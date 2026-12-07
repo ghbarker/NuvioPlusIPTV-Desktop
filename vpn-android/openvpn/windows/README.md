@@ -28,6 +28,6 @@ Validate the profile with ProfileImport first. Run one session per protocol thre
 
 ## Headless verification
 
-The Windows x64 prototype ran against an Authenticode-verified OpenVPN 2.6.20 console executable extracted from the official MSI. The fixture used generated certificates and ran on localhost with dev null, ifconfig-noexec, route-noexec, and DCO disabled. It verified mutual-certificate TLS, negotiation of a private address and DNS, an outbound IP packet sent through the encrypted UDP data channel, and rejection of the wrong CA and server name. The dev-null fixture does not provide return packets. A separate in-process proof verified callback scheduling on the protocol thread and discarded old queued packets when the client was stopped.
+The Windows x64 adapter ran against two local OpenVPN 2 peers. An Authenticode-verified OpenVPN 2.6.20 console executable from the official MSI verified mutual-certificate TLS, address and DNS negotiation, and rejection of the wrong CA or server name. A test-only OpenVPN 2.7.9 build connected its null interface to a private userspace origin and verified encrypted IPv4 traffic in both directions over UDP and TCP.
 
-The library can be built independently. The Windows app must connect its network stack and verify inbound and outbound traffic before offering OpenVPN playback protection.
+The packaged Go helper resolved the private origin through the negotiated DNS, returned the exact HTTP response, recorded traffic in both directions, and shut down cleanly over both transports. The helper's verification probe stayed unverified when the fixture could reach only the private origin. Both peers used synthetic certificates on localhost with host address setup, routing and DCO disabled.
