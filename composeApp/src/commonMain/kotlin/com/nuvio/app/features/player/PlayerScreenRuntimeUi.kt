@@ -258,6 +258,16 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     resizeMode = if (partyPanelInset > 0.dp) PlayerResizeMode.Fit else resizeMode,
                     playbackEngine = if (playingSavedPlaylistDocument) AndroidPlaybackEngine.ExoPlayer
                         else playbackEngineOverride ?: resolvedAutoEngine,
+                    onPlayerControlsAction = { action ->
+                        if (action == PlayerControlsAction.Back && active.value &&
+                            playbackKey == activePlaybackKey && liveGeneration == livePlaybackGeneration
+                        ) {
+                            requestBack()
+                            true
+                        } else {
+                            false
+                        }
+                    },
                     onInitialPositionHandled = { key, handled ->
                         if (active.value && playbackKey == activePlaybackKey && liveGeneration == livePlaybackGeneration && key == currentInitialPositionRequestKey()) {
                             initialSeekApplied = handled
@@ -265,6 +275,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     },
                     onControllerReady = { controller ->
                         if (active.value && playbackKey == activePlaybackKey && liveGeneration == livePlaybackGeneration) {
+                            playerLifecycleController = controller
                             playerController = controller
                             playerControllerSourceUrl = activeSourceUrl
                         }
