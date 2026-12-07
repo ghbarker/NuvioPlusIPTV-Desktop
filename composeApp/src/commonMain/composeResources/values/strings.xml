@@ -3299,6 +3299,15 @@
     <string name="livetv_manage_groups">Groups</string>
     <string name="livetv_manage_channels">Channels</string>
     <string name="livetv_manage_hint">Drag the handle to reorder. The eye shows or hides. Tap a group to rename it.</string>
+    <string name="livetv_manage_move_options">Move options</string>
+    <string name="livetv_manage_move_to_top">Move to top</string>
+    <string name="livetv_manage_move_to_bottom">Move to bottom</string>
+    <string name="livetv_manage_sort_channels">Channel order</string>
+    <string name="livetv_manage_sort_favorites">Favorites order</string>
+    <string name="livetv_manage_sort_playlist">Playlist order</string>
+    <string name="livetv_manage_sort_saved_favorites">Saved order</string>
+    <string name="livetv_manage_sort_name">Name (A–Z)</string>
+    <string name="livetv_manage_sort_channel_number">Channel number</string>
     <string name="livetv_manage_reset_order">Reset order</string>
     <string name="livetv_manage_show_all">Show everything again</string>
     <string name="livetv_manage_hide_all_groups">Hide all groups</string>

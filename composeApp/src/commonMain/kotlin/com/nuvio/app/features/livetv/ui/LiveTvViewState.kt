@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui
 
+import com.nuvio.app.isWindows
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.data.LiveTvRepository
 import com.nuvio.app.features.livetv.model.ChannelGroup
@@ -31,7 +32,7 @@ internal data class LiveTvListState(
     /** Every channel that isn't hidden, sorted, for search and the guide. */
     val visible: List<LiveChannel> = emptyList(),
     val favoriteKeys: Set<String> = emptySet(),
-    /** Your favorites in your order, also those whose own group is hidden (for Home's row). */
+    /** Favorites in display order, including favorites from hidden groups (for Home's row). */
     val favorites: List<LiveChannel> = emptyList(),
     val customGroups: List<CustomGroup> = emptyList(),
     val hasSources: Boolean = false,
@@ -157,11 +158,12 @@ internal object LiveTvViewState {
         // Adult channels never show in Recently watched.
         val recent = user.recent.mapNotNull { byKey[it] }.filterNot { ParentalControls.isAdultChannel(it) }
 
-        fun sorted(list: List<LiveChannel>): List<LiveChannel> = when (s.channelSort) {
+        fun sorted(list: List<LiveChannel>, order: ChannelSort = s.channelSort): List<LiveChannel> = when (order) {
             ChannelSort.PLAYLIST -> list
             ChannelSort.NUMBER -> list.sortedBy { it.number }
             ChannelSort.NAME -> ChannelNameSort.sort(list)
         }
+        val displayedFavorites = if (isWindows) sorted(favorites, s.favoritesSort) else favorites
 
         // Your "Reorder channels" order shows with Playlist order; Name and Number sort every group.
         fun ordered(groupId: String, list: List<LiveChannel>): List<LiveChannel> {
@@ -174,8 +176,10 @@ internal object LiveTvViewState {
 
         val sections = ArrayList<LiveGroupSection>()
         if (s.showFavoritesGroup && favorites.isNotEmpty()) {
-            // Favorites always show in your own order — if you move a channel, it moves.
-            sections += LiveGroupSection(ChannelGroup(ChannelGroup.FAVORITES, "Favorites", favorites.size, special = true), favorites)
+            sections += LiveGroupSection(
+                ChannelGroup(ChannelGroup.FAVORITES, "Favorites", displayedFavorites.size, special = true),
+                displayedFavorites,
+            )
         }
         if (s.showRecentGroup && recent.isNotEmpty()) {
             sections += LiveGroupSection(ChannelGroup(ChannelGroup.RECENT, "Recently watched", recent.size, special = true), recent)
@@ -263,7 +267,7 @@ internal object LiveTvViewState {
             // Adult channels stay out of search while adult content is locked.
             visible = sorted(if (parental && s.lockAdultContent) visible.filterNot { ParentalControls.isAdultChannel(it) } else visible),
             favoriteKeys = user.favorites.toHashSet(),
-            favorites = favorites,
+            favorites = displayedFavorites,
             customGroups = custom,
             hasSources = hasSources,
             lockedGroupIds = lockedIds,

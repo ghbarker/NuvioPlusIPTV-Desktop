@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,12 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.isWindows
 import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtonStyle
@@ -54,7 +57,9 @@ import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.data.LiveTvRepository
 import com.nuvio.app.features.livetv.model.ChannelGroup
+import com.nuvio.app.features.livetv.model.ChannelSort
 import com.nuvio.app.features.livetv.model.LiveChannel
+import com.nuvio.app.features.livetv.model.LiveTvSettings
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_save
@@ -65,9 +70,18 @@ import nuvio.composeapp.generated.resources.livetv_manage_groups
 import nuvio.composeapp.generated.resources.livetv_manage_hide_all_groups
 import nuvio.composeapp.generated.resources.livetv_manage_hide_all_in_group
 import nuvio.composeapp.generated.resources.livetv_manage_hint
+import nuvio.composeapp.generated.resources.livetv_manage_move_options
+import nuvio.composeapp.generated.resources.livetv_manage_move_to_bottom
+import nuvio.composeapp.generated.resources.livetv_manage_move_to_top
 import nuvio.composeapp.generated.resources.livetv_manage_reset_order
 import nuvio.composeapp.generated.resources.livetv_manage_show_all
 import nuvio.composeapp.generated.resources.livetv_manage_show_all_in_group
+import nuvio.composeapp.generated.resources.livetv_manage_sort_channel_number
+import nuvio.composeapp.generated.resources.livetv_manage_sort_channels
+import nuvio.composeapp.generated.resources.livetv_manage_sort_favorites
+import nuvio.composeapp.generated.resources.livetv_manage_sort_name
+import nuvio.composeapp.generated.resources.livetv_manage_sort_playlist
+import nuvio.composeapp.generated.resources.livetv_manage_sort_saved_favorites
 import nuvio.composeapp.generated.resources.livetv_rename_hint
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
@@ -152,7 +166,7 @@ fun LiveTvManageScreen(
         }
         Text(stringResource(Res.string.livetv_manage_hint), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted, modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s4))
         if (tab == "groups") ManageGroups(all.sections.map { it.group }.filter { !it.special }, user.hiddenGroups)
-        else ManageChannels(all, user.hiddenChannels, channelGroupId) { channelGroupId = it }
+        else ManageChannels(all, user.hiddenChannels, channelGroupId, settings) { channelGroupId = it }
     }
 }
 
@@ -175,6 +189,10 @@ private fun ManageGroups(groups: List<ChannelGroup>, hidden: Set<String>) {
         val j = cur.indexOfFirst { it.id == to.key }
         if (i >= 0 && j >= 0) { cur.add(j, cur.removeAt(i)); order = cur; haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     }
+    fun moveGroup(groupId: String, toTop: Boolean) {
+        order = order.movedToEdge(toTop) { it.id == groupId }
+        LiveTvPreferences.setGroupOrder(order.map { it.id })
+    }
     var renaming by remember { mutableStateOf<ChannelGroup?>(null) }
     LazyColumn(
         state = listState,
@@ -182,7 +200,7 @@ private fun ManageGroups(groups: List<ChannelGroup>, hidden: Set<String>) {
         contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
     ) {
-        items(order, key = { it.id }) { g ->
+        itemsIndexed(order, key = { _, group -> group.id }) { index, g ->
             ReorderableItem(reorder, key = g.id) {
                 val isHidden = g.id in hidden
                 ManageRow(
@@ -191,6 +209,8 @@ private fun ManageGroups(groups: List<ChannelGroup>, hidden: Set<String>) {
                     hidden = isHidden,
                     onToggle = { LiveTvPreferences.setGroupHidden(g.id, !isHidden) },
                     onClick = { renaming = g },
+                    moveToTop = if (isWindows && index > 0) ({ moveGroup(g.id, toTop = true) }) else null,
+                    moveToBottom = if (isWindows && index < order.lastIndex) ({ moveGroup(g.id, toTop = false) }) else null,
                     handle = Modifier.draggableHandle(
                         onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                         onDragStopped = { LiveTvPreferences.setGroupOrder(order.map { it.id }) },
@@ -217,11 +237,22 @@ private fun ManageGroups(groups: List<ChannelGroup>, hidden: Set<String>) {
 // ------------------------------------------------------------------ channels
 
 @Composable
-private fun ManageChannels(all: LiveTvListState, hidden: Set<String>, groupId: String?, onGroup: (String) -> Unit) {
+private fun ManageChannels(
+    all: LiveTvListState,
+    hidden: Set<String>,
+    groupId: String?,
+    settings: LiveTvSettings,
+    onGroup: (String) -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
     val haptics = LocalHapticFeedback.current
     val groups = all.sections.map { it.group }.filter { it.id != ChannelGroup.RECENT }
     val selected = manageChannelsSection(all, groupId)
+    val selectedId = selected?.group?.id
+    val isFavorites = selectedId == ChannelGroup.FAVORITES
+    val canSort = selectedId != null && !selectedId.startsWith(ChannelGroup.CUSTOM_PREFIX)
+    val sort = if (isFavorites) settings.favoritesSort else settings.channelSort
+    val canReorder = !isWindows || !canSort || sort == ChannelSort.PLAYLIST
     val source: List<LiveChannel> = selected?.channels.orEmpty()
     var order by remember(source) { mutableStateOf(source) }
     val listState = rememberLazyListState()
@@ -240,6 +271,10 @@ private fun ManageChannels(all: LiveTvListState, hidden: Set<String>, groupId: S
             else -> LiveTvPreferences.setChannelOrder(g.id, keys)
         }
     }
+    fun moveChannel(key: String, toTop: Boolean) {
+        order = order.movedToEdge(toTop) { it.key == key }
+        saveOrder()
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s4),
@@ -247,13 +282,20 @@ private fun ManageChannels(all: LiveTvListState, hidden: Set<String>, groupId: S
         ) {
             groups.forEach { g -> Chip(g.title, selected = selected?.group?.id == g.id, onClick = { onGroup(g.id) }) }
         }
+        if (isWindows && canSort) {
+            ChannelOrderPicker(sort, isFavorites) { choice ->
+                LiveTvPreferences.updateSettings {
+                    if (isFavorites) it.copy(favoritesSort = choice) else it.copy(channelSort = choice)
+                }
+            }
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
         ) {
-            items(order, key = { it.key }) { c ->
+            itemsIndexed(order, key = { _, channel -> channel.key }) { index, c ->
                 ReorderableItem(reorder, key = c.key) {
                     val isHidden = c.key in hidden
                     ManageRow(
@@ -263,12 +305,39 @@ private fun ManageChannels(all: LiveTvListState, hidden: Set<String>, groupId: S
                         leading = { ChannelLogo(c, size = 36.dp, show = true) },
                         onToggle = { LiveTvPreferences.setChannelHidden(c.key, !isHidden) },
                         onClick = { LiveTvPreferences.setChannelHidden(c.key, !isHidden) },
+                        reorderEnabled = canReorder,
+                        moveToTop = if (isWindows && canReorder && index > 0) ({ moveChannel(c.key, toTop = true) }) else null,
+                        moveToBottom = if (isWindows && canReorder && index < order.lastIndex) ({ moveChannel(c.key, toTop = false) }) else null,
                         handle = Modifier.draggableHandle(
                             onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                             onDragStopped = { saveOrder() },
                         ),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChannelOrderPicker(sort: ChannelSort, isFavorites: Boolean, onSelect: (ChannelSort) -> Unit) {
+    var open by remember(isFavorites) { mutableStateOf(false) }
+    val title = stringResource(if (isFavorites) Res.string.livetv_manage_sort_favorites else Res.string.livetv_manage_sort_channels)
+    val labels = mapOf(
+        ChannelSort.PLAYLIST to stringResource(
+            if (isFavorites) Res.string.livetv_manage_sort_saved_favorites else Res.string.livetv_manage_sort_playlist,
+        ),
+        ChannelSort.NAME to stringResource(Res.string.livetv_manage_sort_name),
+        ChannelSort.NUMBER to stringResource(Res.string.livetv_manage_sort_channel_number),
+    )
+    Box(Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s4)) {
+        Chip(label = "$title · ${labels.getValue(sort)}", selected = open, onClick = { open = true })
+        Menu(expanded = open, onDismissRequest = { open = false }) {
+            labels.forEach { (choice, label) ->
+                MenuItem(text = label, selected = sort == choice, onClick = {
+                    open = false
+                    onSelect(choice)
+                })
             }
         }
     }
@@ -282,6 +351,9 @@ private fun ManageRow(
     onToggle: () -> Unit,
     onClick: () -> Unit,
     handle: Modifier,
+    reorderEnabled: Boolean = true,
+    moveToTop: (() -> Unit)? = null,
+    moveToBottom: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -299,6 +371,40 @@ private fun ManageRow(
         IconButton(onClick = onToggle) {
             Icon(if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = null, tint = if (hidden) tokens.colors.textMuted else tokens.colors.accent)
         }
-        Icon(Icons.Filled.DragHandle, contentDescription = null, tint = tokens.colors.textMuted, modifier = handle.padding(NuvioTokens.Space.s8))
+        if (reorderEnabled) {
+            Icon(Icons.Filled.DragHandle, contentDescription = null, tint = tokens.colors.textMuted, modifier = handle.padding(NuvioTokens.Space.s8))
+        }
+        if (isWindows && reorderEnabled) {
+            ManageMoveMenu(moveToTop, moveToBottom)
+        }
     }
+}
+
+@Composable
+private fun ManageMoveMenu(moveToTop: (() -> Unit)?, moveToBottom: (() -> Unit)?) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, enabled = moveToTop != null || moveToBottom != null) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.livetv_manage_move_options))
+        }
+        Menu(expanded = open, onDismissRequest = { open = false }) {
+            MenuItem(
+                text = stringResource(Res.string.livetv_manage_move_to_top),
+                enabled = moveToTop != null,
+                onClick = { open = false; moveToTop?.invoke() },
+            )
+            MenuItem(
+                text = stringResource(Res.string.livetv_manage_move_to_bottom),
+                enabled = moveToBottom != null,
+                onClick = { open = false; moveToBottom?.invoke() },
+            )
+        }
+    }
+}
+
+private fun <T> List<T>.movedToEdge(toTop: Boolean, matches: (T) -> Boolean): List<T> {
+    val index = indexOfFirst(matches)
+    val target = if (toTop) 0 else lastIndex
+    if (index < 0 || index == target) return this
+    return toMutableList().apply { add(target, removeAt(index)) }
 }

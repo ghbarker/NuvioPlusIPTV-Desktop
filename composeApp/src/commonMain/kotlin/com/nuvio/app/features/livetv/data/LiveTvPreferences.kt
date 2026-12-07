@@ -106,6 +106,7 @@ internal object LiveTvKeys {
     const val hideStrayEntries = "hide_stray_entries"
     const val catchupCache = "phone_catchup_cache"
     const val channelSort = "channel_sort"
+    const val favoritesSort = "favorites_sort"
     const val groupDuplicateChannels = "group_duplicate_channels"
     const val guideFilterLanguage = "guide_filter_language"
     const val guideFilterIncludeUnknown = "guide_filter_include_unknown"
@@ -1327,6 +1328,7 @@ internal open class LiveTvPreferencesStore {
             hideStrayEntries = p.bool(LiveTvKeys.hideStrayEntries) ?: d.hideStrayEntries,
             catchupCache = p.bool(LiveTvKeys.catchupCache) ?: d.catchupCache,
             channelSort = p.str(LiveTvKeys.channelSort)?.let { v -> ChannelSort.entries.firstOrNull { it.name == v } } ?: d.channelSort,
+            favoritesSort = p.str(LiveTvKeys.favoritesSort)?.let { v -> ChannelSort.entries.firstOrNull { it.name == v } } ?: d.favoritesSort,
             groupDuplicateChannels = p.bool(LiveTvKeys.groupDuplicateChannels) ?: d.groupDuplicateChannels,
             guideFilterLanguage = p.str(LiveTvKeys.guideFilterLanguage) ?: d.guideFilterLanguage,
             guideFilterIncludeUnknown = p.bool(LiveTvKeys.guideFilterIncludeUnknown) ?: d.guideFilterIncludeUnknown,
@@ -1703,6 +1705,8 @@ internal open class LiveTvPreferencesStore {
         p[LiveTvKeys.hideStrayEntries] = s.hideStrayEntries
         p[LiveTvKeys.catchupCache] = s.catchupCache
         p[LiveTvKeys.channelSort] = s.channelSort.name
+        if (s.favoritesSort == ChannelSort.PLAYLIST) p.remove(LiveTvKeys.favoritesSort)
+        else p[LiveTvKeys.favoritesSort] = s.favoritesSort.name
         p[LiveTvKeys.groupDuplicateChannels] = s.groupDuplicateChannels
         p[LiveTvKeys.guideFilterLanguage] = s.guideFilterLanguage
         p[LiveTvKeys.guideFilterIncludeUnknown] = s.guideFilterIncludeUnknown

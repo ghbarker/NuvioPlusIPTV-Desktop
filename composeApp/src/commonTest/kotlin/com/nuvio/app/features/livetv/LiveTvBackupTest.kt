@@ -8,6 +8,7 @@ import com.nuvio.app.features.livetv.data.PrefValue
 import com.nuvio.app.features.livetv.data.exportForSync
 import com.nuvio.app.features.livetv.data.importFromSync
 import com.nuvio.app.features.livetv.data.syncHasSources
+import com.nuvio.app.features.livetv.model.ChannelSort
 import com.nuvio.app.features.livetv.model.EpgSource
 import com.nuvio.app.features.livetv.model.PlaylistSource
 import kotlinx.serialization.json.JsonArray
@@ -73,6 +74,26 @@ class LiveTvBackupTest {
     private fun entry(t: String, v: kotlinx.serialization.json.JsonElement) = buildJsonObject { put("t", t); put("v", v) }
 
     private fun JsonObject.value(key: String) = this[key]!!.jsonObject["v"]!!
+
+    @Test
+    fun favoritesSortRoundTripsIndependentlyOfChannelSortAndSavedOrder() {
+        val source = TestStore()
+        source.toggleFavorite("pl-m3u:news")
+        source.toggleFavorite("pl-m3u:sports")
+        source.updateSettings { it.copy(channelSort = ChannelSort.NUMBER, favoritesSort = ChannelSort.NAME) }
+
+        val restored = TestStore()
+        restored.importFromSync(source.exportForSync())
+        assertEquals(ChannelSort.NUMBER, restored.currentSettings().channelSort)
+        assertEquals(ChannelSort.NAME, restored.currentSettings().favoritesSort)
+        assertEquals(listOf("pl-m3u:news", "pl-m3u:sports"), restored.currentUserState().favorites)
+
+        restored.updateSettings { it.copy(favoritesSort = ChannelSort.PLAYLIST) }
+        source.importFromSync(restored.exportForSync())
+        assertEquals(ChannelSort.PLAYLIST, source.currentSettings().favoritesSort)
+        assertEquals(ChannelSort.NUMBER, source.currentSettings().channelSort)
+        assertEquals(listOf("pl-m3u:news", "pl-m3u:sports"), source.currentUserState().favorites)
+    }
 
     @Test
     fun adaptiveLiveBufferIsOptInAndStaysOnThisDevice() {

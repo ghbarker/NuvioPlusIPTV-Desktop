@@ -450,6 +450,7 @@ data class LiveTvSettings(
     /** Catch-up replays saved to the device while they play, for instant skipping. */
     val catchupCache: Boolean = false,
     val channelSort: ChannelSort = ChannelSort.PLAYLIST,
+    val favoritesSort: ChannelSort = ChannelSort.PLAYLIST,
     /** Show one row per station (its preferred feed) in the channel lists and guide; the other feeds stay in Backups. */
     val groupDuplicateChannels: Boolean = false,
     /** Guide Channel filters, kept until cleared and synced with the TV: language code ("" = all), unlabeled channels too, and provider listings (TV names). */
