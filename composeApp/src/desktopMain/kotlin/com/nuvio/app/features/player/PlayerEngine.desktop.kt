@@ -53,6 +53,8 @@ import com.nuvio.app.features.vpn.WindowsPreparedMedia
 import com.nuvio.app.features.vpn.prepareWindowsMedia
 import com.nuvio.app.features.livetv.stalker.StalkerGateway
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
+import com.nuvio.app.features.livetv.model.LiveTvLoadReport
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -153,6 +155,7 @@ actual fun PlatformPlayerSurface(
     val rejectingSource = sourceAvailable && protectionError != null
     val waitingForLicense = protection is DesktopPlaybackProtection.LicenseServer
     val needsPreparation = privateSource || (vpnTicket.enabled && !WindowsPlaybackVpn.isLocalMedia(sourceUrl))
+    val reportLiveStartup = continuousLive && DesktopHostOs.current == DesktopHostOs.WINDOWS
     val prepared = remember(sourceUrl, sourceHeaders, stalkerMediaPolicy, streamType, sourceAvailable, vpnTicket) {
         mutableStateOf<WindowsPreparedMedia?>(null)
     }
@@ -162,6 +165,8 @@ actual fun PlatformPlayerSurface(
     }
     LaunchedEffect(prepared, rejectingSource, waitingForLicense) {
         if (!needsPreparation || !sourceAvailable || rejectingSource || waitingForLicense) return@LaunchedEffect
+        val relayStartedAt = TimeSource.Monotonic.markNow().takeIf { reportLiveStartup }
+        val relayType = if (vpnTicket.enabled) "VPN" else "portal"
         var owned: WindowsPreparedMedia? = null
         try {
             if (privateSource) checkNotNull(stalkerMediaPolicy)
@@ -169,12 +174,18 @@ actual fun PlatformPlayerSurface(
                 owned = prepareWindowsMedia(vpnTicket, sourceUrl, sourceHeaders, streamType, stalkerMediaPolicy)
             }
             WindowsPlaybackVpn.requireCurrent(vpnTicket)
+            relayStartedAt?.let {
+                LiveTvLoadReport.add("Live TV playback: Windows $relayType route ready in ${it.elapsedNow().liveStartupSeconds()} s")
+            }
             prepared.value = owned
             WindowsPlaybackVpn.awaitChange(vpnTicket)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             if (WindowsPlaybackVpn.isCurrent(vpnTicket)) {
+                relayStartedAt?.let {
+                    LiveTvLoadReport.add("Live TV playback: Windows $relayType route failed after ${it.elapsedNow().liveStartupSeconds()} s")
+                }
                 val message = if (vpnTicket.enabled) failure.message ?: "The protected Windows stream could not be opened."
                 else "The protected Stalker stream could not be opened. Choose the stream again."
                 latestOnError.value(message)
@@ -261,6 +272,7 @@ private fun NativePlayerSurface(
     val platformDensity = LocalNuvioPlatformDensity.current
     val host = remember { NativePlayerHost() }
     val controller = remember(host) { NativePlayerController(host) }
+    val liveStartup = remember(controller) { WindowsLiveStartupTiming() }
     val liveBufferPolicy = if (continuousLive && DesktopHostOs.current == DesktopHostOs.WINDOWS) {
         val settings by LiveTvPreferences.settings.collectAsState()
         WindowsLiveBufferPolicy(
@@ -363,7 +375,10 @@ private fun NativePlayerSurface(
     }
 
     DisposableEffect(controller, sourceAvailable, sourceUrl, playbackHeaders, clearKeys, vpnTicket) {
-        onDispose { controller.dispose() }
+        onDispose {
+            liveStartup.finish("stopped before video advanced")
+            controller.dispose()
+        }
     }
 
     // The controls overlay owns the player shortcuts. After alt-tab, desktop
@@ -399,6 +414,7 @@ private fun NativePlayerSurface(
         }
         delay(16L)
         if (!WindowsPlaybackVpn.isCurrent(vpnTicket)) return@LaunchedEffect
+        val attempt = if (continuousLive && DesktopHostOs.current == DesktopHostOs.WINDOWS) liveStartup.start() else null
         controller.attach(
             sourceUrl = sourceUrl,
             sourceHeaders = playbackHeaders,
@@ -410,7 +426,12 @@ private fun NativePlayerSurface(
             nvidiaRtxSuperResolutionEnabled = nvidiaRtxSuperResolutionEnabled,
             nvidiaRtxHdrEnabled = nvidiaRtxHdrEnabled,
             liveBufferPolicy = liveBufferPolicy,
-            onError = { message -> latestOnError.value(message) },
+            onError = { message ->
+                if (message != null && attempt != null && liveStartup.attempt === attempt) {
+                    liveStartup.finish("failed before video advanced")
+                }
+                latestOnError.value(message)
+            },
         )
         initialPositionRequestKey?.let { key ->
             latestOnInitialPositionHandled.value(key, initialPositionMs > 0L)
@@ -484,9 +505,11 @@ private fun NativePlayerSurface(
     LaunchedEffect(controller) {
         while (true) {
             if (!controller.isReleasing) {
+                val attempt = liveStartup.attempt
                 val (snapshot, paused) = withContext(Dispatchers.IO) {
                     controller.snapshot() to controller.isPausedForMediaControls()
                 }
+                if (attempt != null && liveStartup.attempt === attempt) liveStartup.observe(attempt, snapshot)
                 onSnapshot(snapshot)
                 mprisPlayer?.setPlaying(!paused)
             }
@@ -550,6 +573,41 @@ private fun NativePlayerSurface(
                 }
             }
         }
+    }
+}
+
+private fun kotlin.time.Duration.liveStartupSeconds() = LiveTvLoadReport.seconds(inWholeMilliseconds)
+
+/** One report outcome per native attach. Source details are intentionally excluded. */
+private class WindowsLiveStartupTiming {
+    class Attempt {
+        val startedAt = TimeSource.Monotonic.markNow()
+        var videoDetected = false
+        var previousPlayingPosition: Long? = null
+    }
+
+    var attempt: Attempt? = null
+        private set
+
+    fun start(): Attempt {
+        finish("replaced before video advanced")
+        LiveTvLoadReport.add("Live TV playback: Windows player opening")
+        return Attempt().also { attempt = it }
+    }
+
+    fun observe(current: Attempt, snapshot: PlayerPlaybackSnapshot) {
+        if (snapshot.videoHeight > 0) current.videoDetected = true
+        if (!snapshot.isPlaying || snapshot.isLoading || snapshot.videoHeight <= 0) return
+        val previous = current.previousPlayingPosition
+        current.previousPlayingPosition = snapshot.positionMs
+        if (previous != null && snapshot.positionMs > previous) finish("video advanced")
+    }
+
+    fun finish(outcome: String) {
+        val current = attempt ?: return
+        attempt = null
+        val detected = if (outcome != "video advanced" && current.videoDetected) " (video track detected)" else ""
+        LiveTvLoadReport.add("Live TV playback: Windows player $outcome after ${current.startedAt.elapsedNow().liveStartupSeconds()} s$detected")
     }
 }
 

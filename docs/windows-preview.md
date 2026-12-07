@@ -10,7 +10,7 @@ Prepare the optional [Windows recording tools](windows-recording-tools.md) to in
 
     .\gradlew.bat :composeApp:packageMsi -Pnuvio.windows=true -Pnuvio.webview2.dir=C:/path/to/WebView2SDK -Pnuvio.windows.libmpv.runtimeDir=C:/path/to/libmpv -Pnuvio.windows.recordingToolsDir=C:/path/to/recording-tools
 
-Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.4 upgrades earlier Windows packages in the same installer family. The application displays the version of the dev build it is based on. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
+Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.5 upgrades earlier Windows packages in the same installer family. The application displays the version of the dev build it is based on. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
 
 ## Windows behavior
 
