@@ -2,6 +2,12 @@
 
 The Windows application uses Brian's NuvioPlusIPTV-Mobile dev commit fd1f11e3431a3da7c402be9e112822207fd4663d and the Compose and libmpv integration from NuvioDesktop commit 61ffbf9fe212bd64c37b58e6b60d891076bd3d21.
 
+## Upstream updates
+
+The GitHub fork's `Dev` branch mirrors `NuvioMedia/NuvioDesktop`. Windows IPTV work belongs on `iptv-dev`. Its first integration commit has upstream `Dev` as its first parent and the verified Windows IPTV history as its second parent. That gives subsequent NuvioDesktop merges a real upstream merge base and preserves the source of the IPTV changes.
+
+In a clone of the fork, add `https://github.com/NuvioMedia/NuvioDesktop.git` as the `upstream` remote. Fetch upstream and merge `upstream/Dev` into `iptv-dev` through a review branch. Build and verify Windows playback, settings, and sync on the merged tree before updating `iptv-dev`.
+
 ## Build on Windows x64
 
 Use JDK 21 x64, the Android SDK used by Gradle, Microsoft C++ Build Tools, and the Microsoft Edge WebView2 Runtime. Extract the Microsoft.Web.WebView2 NuGet package version 1.0.4078.44. Obtain libmpv-2.dll from the pinned NuvioDesktop commit's composeApp/src/desktopMain/native/windows/runtime directory through Git LFS. Its SHA-256 is 07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906.
@@ -10,7 +16,7 @@ Prepare the optional [Windows recording tools](windows-recording-tools.md) to in
 
     .\gradlew.bat :composeApp:packageMsi -Pnuvio.windows=true -Pnuvio.webview2.dir=C:/path/to/WebView2SDK -Pnuvio.windows.libmpv.runtimeDir=C:/path/to/libmpv -Pnuvio.windows.recordingToolsDir=C:/path/to/recording-tools
 
-Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.5 upgrades earlier Windows packages in the same installer family. The application displays the version of the dev build it is based on. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
+Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.6 upgrades earlier Windows packages in the same installer family. The application displays the version of the dev build it is based on. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
 
 ## Windows behavior
 
@@ -18,6 +24,9 @@ Use `:composeApp:createDistributable` for the app image. Both outputs are under 
 - Multiview uses separately managed players. Live TV rewind shows the seekable range held in the playback cache. Adaptive buffering uses libmpv with pitch correction and leaves manually chosen speeds alone.
 - Stalker uses a scoped loopback relay for protected playback, Sports checks, and recording. Downloadable Stalker movies and episodes can be saved to a selected Windows folder.
 - The Windows folder selector supports writable drives and Windows-mounted network folders. Recording also accepts a manually configured SMB folder.
+- Save completed SMB recordings for offline viewing from the Recordings menu. The local copy uses the same staged transfer and validation as Mobile.
+- Manage groups and channels can move entries to either end of the list. Favorites can be sorted by saved order, name, or channel number.
+- The Windows mpv player supports saved audio delay for individual Live TV channels. Crash Report shows uncaught JVM failures and prior sessions that did not record a clean shutdown.
 - Recording schedules, commercial scans, conversion, and notifications run while the app is open. Pending work can resume when the app reopens. Seek thumbnails are available for supported videos on local drives.
 - Profiles & Sync can copy supported preferences across profiles and share portable settings. Live TV settings and the backup comparison cache use the current Windows user's data protection key. Use the app's backup export to move a setup between devices.
 
