@@ -1,11 +1,9 @@
 package com.nuvio.app.features.livetv.sync
 
-import com.nuvio.app.features.livetv.ForkService
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
-import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.livetv.data.LiveTvDirs
 import com.nuvio.app.features.livetv.data.LiveTvFiles
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
@@ -16,6 +14,8 @@ import com.nuvio.app.features.livetv.data.parseObject
 import com.nuvio.app.features.livetv.data.syncHasSources
 import com.nuvio.app.features.livetv.model.LiveTvClock
 import io.github.jan.supabase.auth.auth
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -82,6 +82,7 @@ internal object LiveTvCloudSync {
     private val prefs = LiveTvPreferences
     private val drive = LiveTvDriveSync
     private val store = LiveTvDriveHttp
+    private val transport = CloudSetupTransport()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
 
@@ -98,8 +99,9 @@ internal object LiveTvCloudSync {
     private fun isOfficialServer(): Boolean {
         val config = ServerConfigurationRepository.active.value
         if (config.isCustom) return false
-        val host = config.backendUrl.substringAfter("://").substringBefore('/').substringBefore(':')
-        return host.equals("api.nuvio.tv", ignoreCase = true)
+        val endpoint = runCatching { Url(config.backendUrl) }.getOrNull() ?: return false
+        return endpoint.protocol == URLProtocol.HTTPS && endpoint.host.equals("api.nuvio.tv", ignoreCase = true) &&
+            endpoint.port == URLProtocol.HTTPS.defaultPort
     }
 
     // ------------------------------------------------------------------ start
@@ -416,7 +418,7 @@ internal object LiveTvCloudSync {
         _state.value = _state.value.copy(busy = true)
         val result = runCatching { reconcile(uid) }
         if (tokenFor(uid) == null) return
-        result.exceptionOrNull()?.let { com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("Sync failed: ${it.message?.take(120) ?: it::class.simpleName}") }
+        result.exceptionOrNull()?.let { com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("Sync failed: ${it::class.simpleName}") }
         _state.value = _state.value.copy(
             busy = false,
             lastSyncMs = store.getLong(KEY_LAST_SYNC),
@@ -456,7 +458,7 @@ internal object LiveTvCloudSync {
                         return news
                     }
                     when (val result = putSetup(uid, remote.revision, mergedFull)) {
-                        is Put.Saved -> { saved(uid, merged, removedHere); com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("Sync: this phone's changes saved to your account"); return news }
+                        is Put.Saved -> { saved(uid, merged, removedHere); com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("Sync: this device's changes saved to your account"); return news }
                         Put.Conflict -> Unit // another device saved first: look again
                         else -> return putText(result)
                     }
@@ -642,25 +644,13 @@ internal object LiveTvCloudSync {
     private suspend fun callOnce(uid: String, method: String, path: String, body: JsonObject?): Reply {
         val token = tokenFor(uid)
             ?: return Reply(401, null)
-        val headers = buildMap<String, String> {
-            put("Authorization", "Bearer $token")
-            put("apikey", ServerConfigurationRepository.active.value.publishableKey)
-            put("Accept", "application/json")
-            if (body != null) put("Content-Type", "application/json; charset=utf-8")
-            if (ForkService.hasKey) put(ForkService.HEADER, ForkService.appKey)
-        }
-        val response = httpRequestRaw(
-            method = method,
-            url = CLOUD_URL + ForkService.syncPath(path),
-            headers = headers,
-            body = body?.toString().orEmpty(),
-            followRedirects = false,
-        )
-        return Reply(response.status, runCatching { parseObject(response.body) }.getOrNull())
+        val response = transport.request(method, path, token, ServerConfigurationRepository.active.value.publishableKey, body)
+        return Reply(response.status, response.json)
     }
 
     private fun failText(code: Int) = when (code) {
         401 -> "Sign in to Nuvio again to sync."
+        403 -> "This build or account couldn't access Nuvio setup sync."
         else -> NETWORK_TEXT
     }
 
@@ -672,10 +662,8 @@ internal object LiveTvCloudSync {
         is Put.Saved -> ""
     }
 
-    /** Our own small service (the livetv-cloud Worker), the same one the TV app uses. */
-    const val CLOUD_URL = "https://livetv-cloud.nuvioplusiptv.workers.dev"
     private const val UPDATED_TEXT = "Updated from your other device."
-    private const val LOCAL_SETTINGS_TEXT = "Couldn't prepare this phone's Live TV settings for sync. Try again."
+    private const val LOCAL_SETTINGS_TEXT = "Couldn't prepare this device's Live TV settings for sync. Try again."
     private const val NETWORK_TEXT = "Couldn't reach sync. Will try again."
     private const val BASE_FILE = "cloud_base.json"
     private const val KEY_ENABLED = "cloud_enabled_"

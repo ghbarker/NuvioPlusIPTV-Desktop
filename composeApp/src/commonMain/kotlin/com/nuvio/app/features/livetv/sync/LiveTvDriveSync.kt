@@ -392,7 +392,7 @@ internal object LiveTvDriveSync {
             } else LiveTvBackupApply.apply(data, prefs, repository::reloadAfterSync)
             com.nuvio.app.features.livetv.model.PlaylistServerChanges.lines(playlistsBefore, prefs.currentPlaylists())
                 .forEach { com.nuvio.app.features.livetv.model.LiveTvLoadReport.add(it) }
-            com.nuvio.app.features.livetv.model.LiveTvLoadReport.add(if (applied.changedAnything) "Sync: applied a saved setup to this phone" else "Sync: the saved setup is the same as this phone's; nothing to reload")
+            com.nuvio.app.features.livetv.model.LiveTvLoadReport.add(if (applied.changedAnything) "Sync: applied a saved setup to this device" else "Sync: the saved setup is the same as this device's")
             if (!applied.changedAnything) return
             delay(500)
         } finally {

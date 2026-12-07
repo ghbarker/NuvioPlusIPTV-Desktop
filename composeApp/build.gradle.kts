@@ -99,6 +99,19 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
     @get:Input
     abstract val appKey: Property<String>
 
+    @get:Input
+    abstract val googleDriveClientId: Property<String>
+
+    @get:Input
+    abstract val googleDriveClientSecret: Property<String>
+
+    private fun escapeKotlin(value: String): String = value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\$", "\\\$")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+
     @TaskAction
     fun generate() {
         val props = Properties()
@@ -237,8 +250,8 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |package com.nuvio.app.features.livetv.sync
                 |
                 |object LiveTvDriveConfig {
-                |    const val CLIENT_ID = "${props.getProperty("GOOGLE_DRIVE_CLIENT_ID", "")}"
-                |    const val CLIENT_SECRET = "${props.getProperty("GOOGLE_DRIVE_CLIENT_SECRET", "")}"
+                |    const val CLIENT_ID = "${escapeKotlin(googleDriveClientId.get())}"
+                |    const val CLIENT_SECRET = "${escapeKotlin(googleDriveClientSecret.get())}"
                 |}
                 """.trimMargin()
             )
@@ -420,6 +433,8 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
     testerKey.set(if (isTestBuild) runtimeConfigValue("LIVETV_TESTER_KEY") else "")
     // Our own builds carry the app key (secret LIVETV_APP_KEY) for cloud sync and the sports files.
     appKey.set(runtimeConfigValue("LIVETV_APP_KEY"))
+    googleDriveClientId.set(runtimeConfigValue("GOOGLE_DRIVE_CLIENT_ID"))
+    googleDriveClientSecret.set(runtimeConfigValue("GOOGLE_DRIVE_CLIENT_SECRET"))
     sentryEnvironment.set(
         when {
             requestedGradleTasks.any { "benchmark" in it } -> "benchmark"
@@ -610,6 +625,7 @@ kotlin {
                 kotlin.srcDir("src/windowsDesktopMain/kotlin")
                 dependencies {
                     implementation(compose.desktop.currentOs)
+                    implementation(project(":vpn-core"))
                     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.kotlinx.coroutines.get()}")
                     implementation("io.ktor:ktor-client-cio:${libs.versions.ktor.get()}")
                     implementation(libs.ktor.client.okhttp)
@@ -1010,6 +1026,7 @@ if (windowsDesktopEnabled) {
 
     val windowsRecordingToolsDir = providers.gradleProperty("nuvio.windows.recordingToolsDir")
         .map { file(it) }
+    val windowsWireGuardDir = providers.gradleProperty("nuvio.windows.wireGuardDir").map { file(it) }
     val recordingResources = layout.buildDirectory.dir("windows-recording-resources")
     val recordingToolsHashes = mapOf(
         "ffmpeg.exe" to "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07",
@@ -1022,7 +1039,20 @@ if (windowsDesktopEnabled) {
             into("common/recording-tools")
             include(recordingToolsHashes.keys + listOf("LICENSE-FFmpeg.txt", "LICENSE-Comskip.txt", "SOURCES.txt"))
         }
+        val wireGuard = windowsWireGuardDir.orNull
+        from(wireGuard?.let(::listOf).orEmpty()) {
+            into("common/vpn-tools")
+            include("nuvio-wireguard.exe", "licenses/**")
+        }
         into(recordingResources)
+        if (wireGuard != null) {
+            doFirst {
+                check(wireGuard.resolve("nuvio-wireguard.exe").isFile &&
+                    wireGuard.resolve("licenses").listFiles().orEmpty().any { it.isFile }) {
+                    "The Windows WireGuard executable or its license notices are missing."
+                }
+            }
+        }
         if (directory != null) {
             doFirst {
                 for ((name, hash) in recordingToolsHashes) {
@@ -1067,7 +1097,7 @@ if (windowsDesktopEnabled) {
                 appResourcesRootDir.set(recordingResources)
                 targetFormats(TargetFormat.Msi)
                 packageName = "Nuvio Plus IPTV"
-                packageVersion = "1.1.1"
+                packageVersion = "1.1.2"
                 vendor = "Nuvio Plus IPTV"
                 modules("java.instrument", "java.management", "java.net.http", "java.sql", "jdk.accessibility",
                     "jdk.httpserver", "jdk.management", "jdk.net", "jdk.security.auth", "jdk.unsupported")

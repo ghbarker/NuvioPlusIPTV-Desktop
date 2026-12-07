@@ -19,9 +19,12 @@ import com.nuvio.app.features.livetv.stalker.DesktopStalkerRelay
 import com.nuvio.app.features.livetv.ui.LiveTvViewState
 import com.nuvio.app.features.player.clearKeyLavfOptions
 import com.nuvio.app.features.profiles.ProfileRepository
-import com.nuvio.app.features.streams.toStreamClearKeys
+import com.nuvio.app.features.player.desktop.DesktopPlaybackProtection
+import com.nuvio.app.features.player.desktop.desktopPlaybackProtection
+import com.nuvio.app.features.player.desktop.licensedDesktopPlaybackProtection
 import com.nuvio.app.features.trailer.desktop.NativeMpvSurfacePlayer
 import java.io.Closeable
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -36,11 +39,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlin.math.roundToInt
+
+private class DesktopMultiviewLicenseFailure(message: String) : IOException(message)
 
 actual val isMultiviewSupported: Boolean = true
 
@@ -157,13 +159,9 @@ internal class WindowsMultiviewPlayer(
     }
 
     private suspend fun playWithReconnect(selected: LiveChannel) {
-        val clearKeys = selected.drm?.let { drm ->
-            val input = runCatching { Json.parseToJsonElement(drm.license) }.getOrElse { JsonPrimitive(drm.license) }
-            if (drm.scheme.equals("clearkey", true)) ((input as? JsonObject)?.get("keys") ?: input).toStreamClearKeys()
-            else null
-        }
-        if (selected.drm != null && clearKeys == null) {
-            mutableState.value = MultiviewTileState(error = "This pane cannot play this protected channel.")
+        val protection = desktopPlaybackProtection(selected.drm)
+        if (protection is DesktopPlaybackProtection.Rejected) {
+            mutableState.value = MultiviewTileState(error = protection.message)
             return
         }
         var retries = 0
@@ -171,9 +169,12 @@ internal class WindowsMultiviewPlayer(
             var playingSince = 0L
             try {
                 if (!beforePrepare(selected) || !mayPlay(selected)) break
-                playOnce(selected, clearKeys) { playingSince = System.nanoTime() }
+                playOnce(selected, protection) { playingSince = System.nanoTime() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (failure: DesktopMultiviewLicenseFailure) {
+                mutableState.value = MultiviewTileState(error = failure.message.orEmpty(), failed = true)
+                return
             } catch (_: Exception) {
                 // Feed and portal details may contain credentials. Keep the result generic.
             }
@@ -188,9 +189,15 @@ internal class WindowsMultiviewPlayer(
         mutableState.value = MultiviewTileState()
     }
 
-    private suspend fun playOnce(channel: LiveChannel, clearKeys: String?, onPlaying: () -> Unit) {
+    private suspend fun playOnce(channel: LiveChannel, protection: DesktopPlaybackProtection, onPlaying: () -> Unit) {
         val request = LiveTvPlayback.requestFor(channel, probeMimeType = false)
         check(request.url.toHttpUrlOrNull() != null)
+        val authorized = if (protection is DesktopPlaybackProtection.LicenseServer) {
+            if (request.mediaPolicy != null) throw DesktopMultiviewLicenseFailure("A protected portal source requires a portal-provided DRM transport.")
+            licensedDesktopPlaybackProtection(protection, request.url, request.headers, request.streamType)
+        } else protection
+        if (authorized is DesktopPlaybackProtection.Rejected) throw DesktopMultiviewLicenseFailure(authorized.message)
+        val clearKeys = (authorized as? DesktopPlaybackProtection.InlineClearKey)?.pairs
         var connection: Closeable? = null
         var renderer: NativeMpvSurfacePlayer? = null
         try {

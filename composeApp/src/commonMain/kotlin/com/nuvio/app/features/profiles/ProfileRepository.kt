@@ -96,6 +96,8 @@ object ProfileRepository {
 
     val activeProfileId: Int get() = activeProfileIndex
 
+    internal fun profilesBelongTo(userId: String): Boolean = loadedCacheForUserId == userId
+
     fun setRememberLastProfileEnabled(enabled: Boolean) {
         if (_state.value.rememberLastProfileEnabled == enabled) return
         _state.value = _state.value.copy(rememberLastProfileEnabled = enabled)

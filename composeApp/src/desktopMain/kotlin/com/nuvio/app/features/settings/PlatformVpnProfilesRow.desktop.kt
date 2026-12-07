@@ -1,6 +1,205 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.DialogButton
+import com.nuvio.app.core.ui.DialogButtons
+import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.vpn.WindowsVpnProfile
+import com.nuvio.app.features.vpn.WindowsVpnProfiles
+import com.nuvio.app.features.vpn.WindowsWireGuardRuntime
+import com.nuvio.app.features.vpn.WindowsWireGuardSession
+import com.nuvio.vpn.core.ProtectionMode
+import com.nuvio.vpn.core.ProfileImport
+import java.awt.Frame
+import java.nio.file.Files
+import java.nio.file.Path
+import javax.swing.JFileChooser
+import javax.swing.SwingUtilities
+import javax.swing.filechooser.FileNameExtensionFilter
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 @Composable
-internal actual fun PlatformVpnProfilesRow(isTablet: Boolean) = Unit
+internal actual fun PlatformVpnProfilesRow(isTablet: Boolean) {
+    var open by remember { mutableStateOf(false) }
+    SettingsGroupDivider(isTablet = isTablet)
+    SettingsNavigationRow(
+        title = "VPN profiles",
+        description = "Import and back up WireGuard and OpenVPN profiles",
+        icon = Icons.Default.VpnKey,
+        isTablet = isTablet,
+        onClick = { open = true },
+    )
+    if (open) WindowsVpnProfilesDialog(isTablet) { open = false }
+}
+
+private data class WindowsVpnList(
+    val profiles: List<WindowsVpnProfile> = emptyList(),
+    val selected: String? = null,
+    val failed: Boolean = false,
+)
+
+@Composable
+private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
+    val revision by WindowsVpnProfiles.revision.collectAsState()
+    val profileState by ProfileRepository.state.collectAsState()
+    val profile = profileState.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
+    val list by produceState(WindowsVpnList(), revision, profile) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                WindowsVpnList(WindowsVpnProfiles.list(), WindowsVpnProfiles.preferences(profile).selectedProfileId)
+            }.getOrElse { WindowsVpnList(failed = true) }
+        }
+    }
+    var chosen by remember { mutableStateOf<WindowsVpnProfile?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var diagnostic by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    fun run(failure: String, action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        message = null
+        diagnostic = null
+        scope.launch {
+            try { action() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { message = failure }
+            finally { busy = false }
+        }
+    }
+
+    val editing = chosen
+    DialogSurface(
+        onDismissRequest = { if (!busy) { if (editing != null) chosen = null else dismiss() } },
+        title = editing?.name ?: "VPN profiles",
+        message = if (editing == null) "Profiles can be shared through Setup Sync. Windows playback protection is still unavailable." else null,
+    ) {
+        if (list.failed) Text("Windows could not read the saved VPN profiles. Restore a valid setup backup to recover them.")
+        message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        diagnostic?.let { Text(it) }
+        if (editing == null) {
+            Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                list.profiles.forEach { item ->
+                    val protocol = if (item.protocol == ProfileImport.Protocol.WIREGUARD) "WireGuard" else "OpenVPN"
+                    SettingsNavigationRow(
+                        title = item.name,
+                        description = if (item.id == list.selected) "$protocol · Selected for this profile" else protocol,
+                        isTablet = isTablet,
+                        enabled = !busy,
+                        onClick = { chosen = item; message = null; diagnostic = null },
+                    )
+                }
+            }
+            DialogButtons {
+                DialogButton("Close", dismiss, enabled = !busy)
+                DialogButton("Import profile", onClick = {
+                    run("Could not import this VPN configuration. Choose a valid .conf or .ovpn file.") {
+                        val path = chooseWindowsVpnFile() ?: return@run
+                        val type = if (path.fileName.toString().endsWith(".ovpn", ignoreCase = true))
+                            ProfileImport.Protocol.OPENVPN else ProfileImport.Protocol.WIREGUARD
+                        withContext(Dispatchers.IO) {
+                            Files.newInputStream(path).use {
+                                WindowsVpnProfiles.importProfile(path.fileName.toString().substringBeforeLast('.'), type, it)
+                            }
+                        }
+                    }
+                }, style = DialogButtonStyle.Primary, enabled = !busy && !list.failed)
+            }
+        } else {
+            var name by remember(editing.id) { mutableStateOf(editing.name) }
+            var all by remember(editing.id) { mutableStateOf(true) }
+            var deleting by remember(editing.id) { mutableStateOf(false) }
+            if (deleting) {
+                Text("Remove this VPN profile from your saved setup? Profiles that use it will have no VPN selected.")
+                DialogButtons {
+                    DialogButton("Keep profile", { deleting = false }, enabled = !busy)
+                    DialogButton("Remove", onClick = {
+                        run("Could not remove the VPN profile.") {
+                            withContext(Dispatchers.IO) { WindowsVpnProfiles.remove(editing.id) }
+                            chosen = null
+                        }
+                    }, style = DialogButtonStyle.Destructive, enabled = !busy)
+                }
+            } else {
+                OutlinedTextField(name, { name = it.take(256) }, label = { Text("Profile name") }, singleLine = true, enabled = !busy)
+                SettingsSwitchRow("Use for every profile", checked = all, enabled = !busy, isTablet = isTablet) { all = it }
+                val helper = remember { WindowsWireGuardRuntime.bundledExecutable() }
+                if (editing.protocol == ProfileImport.Protocol.WIREGUARD && helper != null) {
+                    SettingsNavigationRow(
+                        title = "Verify WireGuard profile",
+                        description = "Run a brief connection check without routing playback.",
+                        isTablet = isTablet,
+                        enabled = !busy,
+                        onClick = {
+                            run("The WireGuard verification could not start.") {
+                                val verified = withContext(Dispatchers.IO) {
+                                    val config = WindowsVpnProfiles.wireGuardConfiguration(editing.id)
+                                    WindowsWireGuardSession.start(helper, config, ProtectionMode.HTTP_HTTPS).use { it.probe() }
+                                }
+                                diagnostic = if (verified) "WireGuard handshake and tunneled connection verified."
+                                    else "WireGuard could not verify a tunneled connection."
+                            }
+                        },
+                    )
+                }
+                DialogButtons {
+                    DialogButton("Back", { chosen = null }, enabled = !busy)
+                    DialogButton("Remove", { deleting = true }, style = DialogButtonStyle.Destructive, enabled = !busy)
+                    DialogButton("Save selection", onClick = {
+                        run("Could not save the VPN selection.") {
+                            withContext(Dispatchers.IO) {
+                                check(profile == ProfileRepository.activeProfileId)
+                                WindowsVpnProfiles.saveSelection(editing.id, name, profile, all)
+                            }
+                            chosen = null
+                        }
+                    }, style = DialogButtonStyle.Primary, enabled = !busy && name.isNotBlank())
+                }
+            }
+        }
+    }
+}
+
+private suspend fun chooseWindowsVpnFile(): Path? = suspendCancellableCoroutine { result ->
+    SwingUtilities.invokeLater {
+        if (!result.isActive) return@invokeLater
+        val choice = runCatching {
+            val picker = JFileChooser().apply {
+                isAcceptAllFileFilterUsed = false
+                fileFilter = FileNameExtensionFilter("VPN profiles (*.conf, *.ovpn)", "conf", "ovpn")
+            }
+            val owner = Frame.getFrames().firstOrNull { it.isActive }
+            if (picker.showOpenDialog(owner) != JFileChooser.APPROVE_OPTION) return@runCatching null
+            picker.selectedFile.toPath().takeIf {
+                val name = it.fileName.toString()
+                name.endsWith(".conf", true) || name.endsWith(".ovpn", true)
+            }
+        }
+        if (result.isActive) result.resumeWith(choice)
+    }
+}

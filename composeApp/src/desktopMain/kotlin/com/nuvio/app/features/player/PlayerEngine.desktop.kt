@@ -32,6 +32,10 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.AppPresenceState
 import com.nuvio.app.core.ui.LocalNuvioPlatformDensity
 import com.nuvio.app.core.ui.PresenceSnapshot
+import com.nuvio.app.features.player.desktop.DesktopPlaybackProtection
+import com.nuvio.app.features.player.desktop.desktopPlaybackProtection
+import com.nuvio.app.features.player.desktop.licensedDesktopPlaybackProtection
+import com.nuvio.app.features.livetv.player.LiveTvPlayback
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture
 import com.nuvio.app.features.player.desktop.NativePlayerController
@@ -84,11 +88,32 @@ actual fun PlatformPlayerSurface(
     onError: (String?) -> Unit,
     sourceAvailable: Boolean,
 ) {
+    val playlistDrm = LiveTvPlayback.bufferChannel(sourceUrl)?.drm
+    val admission = remember(playlistDrm, clearKeys) { desktopPlaybackProtection(playlistDrm, clearKeys) }
+    val resolved = remember(sourceUrl, sourceHeaders, streamType, sourceAvailable, admission) {
+        mutableStateOf<DesktopPlaybackProtection>(admission)
+    }
     val privateSource = stalkerMediaPolicy != null || StalkerGateway.isLocator(sourceUrl)
+    LaunchedEffect(resolved, privateSource) {
+        if (!sourceAvailable || admission !is DesktopPlaybackProtection.LicenseServer) return@LaunchedEffect
+        resolved.value = if (privateSource) {
+            DesktopPlaybackProtection.Rejected("A protected portal source requires a portal-provided DRM transport.")
+        } else {
+            licensedDesktopPlaybackProtection(admission, sourceUrl, sourceHeaders, streamType)
+        }
+    }
+    val protection = resolved.value
+    val clearKeyPairs = (protection as? DesktopPlaybackProtection.InlineClearKey)?.pairs
+    val protectionError = (protection as? DesktopPlaybackProtection.Rejected)?.message
+    val rejectingSource = sourceAvailable && protectionError != null
+    val waitingForLicense = protection is DesktopPlaybackProtection.LicenseServer
     val portalUrl = remember(sourceUrl, stalkerMediaPolicy, streamType, sourceAvailable) { mutableStateOf<String?>(null) }
     val latestOnError = rememberUpdatedState(onError)
-    LaunchedEffect(sourceUrl, stalkerMediaPolicy, streamType, sourceAvailable) {
-        if (!privateSource || !sourceAvailable) return@LaunchedEffect
+    LaunchedEffect(sourceUrl, rejectingSource, protectionError) {
+        if (rejectingSource) latestOnError.value(protectionError)
+    }
+    LaunchedEffect(sourceUrl, stalkerMediaPolicy, streamType, sourceAvailable, rejectingSource, waitingForLicense) {
+        if (!privateSource || !sourceAvailable || rejectingSource || waitingForLicense) return@LaunchedEffect
         try {
             val scoped = requireNotNull(stalkerMediaPolicy)
             withContext(Dispatchers.IO) {
@@ -111,9 +136,9 @@ actual fun PlatformPlayerSurface(
     ) {
         NativePlayerSurface(
             sourceUrl = if (privateSource) portalUrl.value.orEmpty() else sourceUrl,
-            sourceAvailable = sourceAvailable && (!privateSource || portalUrl.value != null),
+            sourceAvailable = sourceAvailable && !rejectingSource && !waitingForLicense && (!privateSource || portalUrl.value != null),
             sourceHeaders = if (privateSource) emptyMap() else sourceHeaders,
-            clearKeys = clearKeys,
+            clearKeys = clearKeyPairs,
             continuousLive = continuousLive,
             externalSubtitles = externalSubtitles,
             modifier = modifier,
@@ -172,10 +197,10 @@ private fun NativePlayerSurface(
     val liveBufferPolicy = if (continuousLive && DesktopHostOs.current == DesktopHostOs.WINDOWS) {
         val settings by LiveTvPreferences.settings.collectAsState()
         WindowsLiveBufferPolicy(
-            enabled = settings.timeshiftEnabled,
+            enabled = clearKeys == null && settings.timeshiftEnabled,
             rewindAlways = settings.rewindAlways,
             minutes = settings.timeshiftMinutes,
-            adaptiveEnabled = settings.adaptiveLiveBufferEnabled && !settings.timeshiftEnabled,
+            adaptiveEnabled = clearKeys == null && settings.adaptiveLiveBufferEnabled && !settings.timeshiftEnabled,
         )
     } else null
     val hostFirstPaintComplete = remember { mutableStateOf(false) }

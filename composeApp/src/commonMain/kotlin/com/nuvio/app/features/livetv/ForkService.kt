@@ -18,8 +18,8 @@ internal object ForkService {
     val hasKey: Boolean get() = appKey.isNotEmpty()
 
     /** "/v1/setup" -> "/v2/setup" when this build has the key. */
-    fun syncPath(v1Path: String): String =
-        if (hasKey && v1Path.startsWith("/v1/")) "/v2/" + v1Path.removePrefix("/v1/") else v1Path
+    fun syncPath(v1Path: String, keyed: Boolean = hasKey): String =
+        if (keyed && v1Path.startsWith("/v1/")) "/v2/" + v1Path.removePrefix("/v1/") else v1Path
 
     /** The service's address for a public nuvio-data sports file, or null to use [url] as is. */
     fun dataUrl(url: String): String? {

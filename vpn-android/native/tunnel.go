@@ -45,6 +45,7 @@ type httpTunnel struct {
 	listener         net.Listener
 	token            string
 	tunnelHTTPS      bool
+	prepareRequest   func(context.Context, string) playbackPreparation
 	mu               sync.Mutex
 	closed           bool
 	probeGate        chan struct{}
@@ -76,11 +77,15 @@ func newHTTPTunnel(encoded string) (*httpTunnel, error) {
 	if err != nil {
 		return nil, err
 	}
+	return startHTTPTunnel(input, preparePlayback)
+}
+
+func startHTTPTunnel(input tunnelInput, prepare func(context.Context, string) playbackPreparation) (*httpTunnel, error) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, errors.New("proxy initialization")
 	}
-	tunnel := &httpTunnel{listener: listener, token: input.Token, tunnelHTTPS: input.TunnelHTTPS, hijacked: make(map[net.Conn]bool),
+	tunnel := &httpTunnel{listener: listener, token: input.Token, tunnelHTTPS: input.TunnelHTTPS, hijacked: make(map[net.Conn]bool), prepareRequest: prepare,
 		direct: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 15 * time.Second}).DialContext,
 			DisableCompression: true, ResponseHeaderTimeout: 20 * time.Second}}
 	if input.UAPI != "" {
@@ -175,7 +180,11 @@ const (
 )
 
 func (t *httpTunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	t.servePlayback(w, r, preparePlayback)
+	prepare := t.prepareRequest
+	if prepare == nil {
+		prepare = preparePlayback
+	}
+	t.servePlayback(w, r, prepare)
 }
 
 func (t *httpTunnel) servePlayback(w http.ResponseWriter, r *http.Request, prepare func(context.Context, string) playbackPreparation) {
@@ -467,8 +476,6 @@ func (t *httpTunnel) close() {
 		}
 	})
 }
-
-func main() {}
 
 func (t *httpTunnel) isClosed() bool { t.mu.Lock(); defer t.mu.Unlock(); return t.closed }
 func isLoopback(host string) bool {

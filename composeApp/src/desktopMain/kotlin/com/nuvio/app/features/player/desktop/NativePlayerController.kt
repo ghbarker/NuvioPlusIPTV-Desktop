@@ -169,8 +169,14 @@ internal class NativePlayerController(
             }
 
             override fun onPlayerLog(prefix: String, level: Int, text: String) {
-                mpvDiagnosticLogLine(prefix, level, text)?.let { line -> log.w { line } }
-                errorLog.onLog(prefix, level, text)
+                if (source.lavfOptions.isEmpty()) {
+                    mpvDiagnosticLogLine(prefix, level, text)?.let { line -> log.w { line } }
+                    errorLog.onLog(prefix, level, text)
+                } else {
+                    // FFmpeg can include a decryption option in a diagnostic. Only retain the
+                    // bare HTTP status for retries when this source carries a playback key.
+                    mpvHttpStatusCode(text)?.let { errorLog.onLog("", level, "HTTP error $it") }
+                }
             }
         }
     }
