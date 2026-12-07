@@ -1,12 +1,15 @@
 package com.nuvio.app.features.livetv.sports.probe
 
 import com.nuvio.app.features.livetv.model.LiveTvClock
-import com.nuvio.app.features.livetv.stalker.DesktopStalkerRelay
+import com.nuvio.app.features.vpn.WindowsPlaybackVpn
+import com.nuvio.app.features.vpn.WindowsPreparedMedia
+import com.nuvio.app.features.vpn.prepareWindowsMedia
 import com.nuvio.app.features.livetv.stalker.StalkerGateway
 import com.nuvio.app.features.trailer.desktop.LibMpv
 import com.sun.jna.Pointer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -22,36 +25,45 @@ internal actual suspend fun probeSportsSource(source: SportsProbeSource): Sports
     return withContext(Dispatchers.IO) {
         val api = LibMpv.instance ?: return@withContext result(SportsProbeStatus.UNVERIFIED, "Player unavailable")
         val player = api.mpv_create() ?: return@withContext result(SportsProbeStatus.UNVERIFIED, "Player unavailable")
-        val relay = source.stalkerMediaPolicy?.let { policy ->
-            runCatching { DesktopStalkerRelay.open(url.toString(), policy, source.streamType) }.getOrNull()
-        }
+        val ticket = WindowsPlaybackVpn.current()
+        var prepared: WindowsPreparedMedia? = null
         try {
-            if (source.stalkerMediaPolicy != null && relay == null) {
-                return@withContext result(SportsProbeStatus.PROTECTED, "Protected portal stream")
+            if (!ticket.enabled && source.stalkerMediaPolicy == null &&
+                source.headers.keys.any { it.equals("Authorization", true) || it.equals("Cookie", true) }
+            ) return@withContext result(SportsProbeStatus.PROTECTED, "Stream uses sign-in headers")
+            val media = try {
+                prepareWindowsMedia(ticket, url.toString(), source.headers, source.streamType, source.stalkerMediaPolicy)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return@withContext result(SportsProbeStatus.PROTECTED, "The selected protected route is unavailable")
             }
+            prepared = media
             val timeout = source.checkTimeoutMs.coerceIn(1_000, SPORTS_ADDON_PROBE_TIMEOUT_MS)
-            val options = mapOf(
+            val options = buildMap { putAll(mapOf(
                 "config" to "no", "load-scripts" to "no", "ytdl" to "no",
                 "msg-level" to "all=no", "ao" to "null", "vo" to "null", "sid" to "no", "hwdec" to "no",
                 "audio-display" to "no", "network-timeout" to (timeout / 1000.0).toString(),
-            )
+            ))
+                if (media.url.startsWith("http://127.0.0.1:")) put("stream-lavf-o", "http_proxy=")
+            }
             if (options.any { (name, value) -> api.mpv_set_option_string(player, name, value) < 0 } ||
                 api.mpv_initialize(player) < 0
             ) return@withContext result(SportsProbeStatus.UNVERIFIED, "Player unavailable")
-            // Never use credential-bearing headers on a detached probe. Leave those feeds playable
-            // via the normal source picker, where the app can apply its playback policy.
-            if (relay == null && source.headers.keys.any { it.equals("Authorization", true) || it.equals("Cookie", true) }) {
-                return@withContext result(SportsProbeStatus.PROTECTED, "Stream uses sign-in headers")
-            }
-            if (relay == null) source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let {
+            media.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let {
                 api.mpv_set_property_string(player, "user-agent", it.value)
             }
-            if (api.mpv_command(player, arrayOf("loadfile", relay?.url ?: url.toString(), "replace")) < 0) {
+            if (!WindowsPlaybackVpn.isCurrent(ticket) ||
+                api.mpv_command(player, arrayOf("loadfile", media.url, "replace")) < 0
+            ) {
                 return@withContext result(SportsProbeStatus.UNAVAILABLE, "Could not open stream")
             }
             val deadline = System.nanoTime() + timeout * 1_000_000
             while (System.nanoTime() < deadline) {
                 ensureActive()
+                if (!WindowsPlaybackVpn.isCurrent(ticket)) {
+                    return@withContext result(SportsProbeStatus.PROTECTED, "VPN settings changed")
+                }
                 val event = api.mpv_wait_event(player, 0.08)?.getInt(0) ?: LibMpv.EVENT_NONE
                 if (event == LibMpv.EVENT_END_FILE || event == LibMpv.EVENT_SHUTDOWN) {
                     return@withContext result(SportsProbeStatus.UNAVAILABLE, "Stream ended before video played")
@@ -69,7 +81,7 @@ internal actual suspend fun probeSportsSource(source: SportsProbeSource): Sports
             }
             result(SportsProbeStatus.UNVERIFIED, "Timed out")
         } finally {
-            relay?.close()
+            prepared?.close()
             api.mpv_terminate_destroy(player)
         }
     }
@@ -80,4 +92,6 @@ private fun LibMpv.property(player: Pointer, name: String): String? =
         try { pointer.getString(0, "UTF-8") } finally { mpv_free(pointer) }
     }
 
-internal actual suspend fun sportsProbeTransportChanges(onChange: () -> Unit): Unit = awaitCancellation()
+internal actual suspend fun sportsProbeTransportChanges(onChange: () -> Unit) {
+    WindowsPlaybackVpn.changes.drop(1).collect { onChange() }
+}

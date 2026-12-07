@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player.desktop
 
+import com.nuvio.app.features.vpn.WindowsPlaybackVpn
+
 import com.nuvio.app.features.player.thumbs.SeekThumbsPlatform
 import androidx.compose.ui.graphics.Color
 import co.touchlab.kermit.Logger
@@ -184,6 +186,7 @@ internal class NativePlayerController(
     fun attach(
         sourceUrl: String,
         sourceHeaders: Map<String, String>,
+        mayOpenSource: () -> Boolean = { true },
         // libmpv `demuxer-lavf-o` value (ClearKey keys), empty for clear streams.
         lavfOptions: String = "",
         playWhenReady: Boolean,
@@ -205,6 +208,7 @@ internal class NativePlayerController(
         attachSource(
             PendingSource(
                 sourceUrl = sourceUrl,
+                mayOpenSource = mayOpenSource,
                 headerLines = sentHeaders.toHeaderLines(),
                 lavfOptions = lavfOptions,
                 requestedHeaders = requestedHeaders,
@@ -419,6 +423,7 @@ internal class NativePlayerController(
                 val livePolicy = pending.liveBufferPolicy
                 val liveBuffer = livePolicy?.let { WindowsLiveBuffer(it, initiallyPaused = !pending.playWhenReady) }
                 runCatching {
+                    check(pending.mayOpenSource()) { "VPN settings changed. Reopen the stream." }
                     val sink = eventSinkFor(pending)
                     val headers = pending.headerLines.toTypedArray()
                     val limits = liveBuffer?.initialLimits
@@ -441,7 +446,7 @@ internal class NativePlayerController(
                     created
                 }.onSuccess { created ->
                     val accepted = synchronized(lifecycleLock) {
-                        if (!releaseRequested && terminalReleaseFailure == null && pendingSource === pending) {
+                        if (!releaseRequested && terminalReleaseFailure == null && pendingSource === pending && pending.mayOpenSource()) {
                             livePlayback = liveBuffer?.let {
                                 LivePlayback(created, it, if (livePolicy?.adaptiveEnabled == true) WindowsAdaptiveLiveBuffer() else null)
                             }
@@ -1387,6 +1392,7 @@ internal class NativePlayerController(
     }
 
     override fun setSubtitleUri(url: String) {
+        if (WindowsPlaybackVpn.current().enabled && !WindowsPlaybackVpn.isLocalSubtitle(url)) return
         log.d { "setSubtitleUri ${url.toPlaybackLogKey()} handle=$handle" }
         handle.takeIf { it != 0L }?.let { current ->
             NativePlayerBridge.clearExternalSubtitles(current)
@@ -1586,6 +1592,7 @@ private fun Int.toHexByte(): String {
 
 private data class PendingSource(
     val sourceUrl: String,
+    val mayOpenSource: () -> Boolean,
     val headerLines: List<String>,
     val requestedHeaders: Map<String, String>,
     val fallbackFromHostCache: Boolean,

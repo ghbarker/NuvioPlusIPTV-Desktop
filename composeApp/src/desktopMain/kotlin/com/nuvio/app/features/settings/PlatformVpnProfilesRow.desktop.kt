@@ -24,6 +24,7 @@ import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 import com.nuvio.app.features.vpn.WindowsVpnProfile
 import com.nuvio.app.features.vpn.WindowsVpnProfiles
 import com.nuvio.app.features.vpn.WindowsWireGuardRuntime
@@ -66,6 +67,8 @@ private data class WindowsVpnList(
 @Composable
 private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
     val revision by WindowsVpnProfiles.revision.collectAsState()
+    val routing by WindowsPlaybackVpn.changes.collectAsState()
+    val wireGuardAvailable = remember { WindowsWireGuardRuntime.bundledExecutable() != null }
     val profileState by ProfileRepository.state.collectAsState()
     val profile = profileState.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
     val list by produceState(WindowsVpnList(), revision, profile) {
@@ -76,6 +79,7 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
         }
     }
     var chosen by remember { mutableStateOf<WindowsVpnProfile?>(null) }
+    var choosingScope by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var diagnostic by remember { mutableStateOf<String?>(null) }
@@ -95,15 +99,65 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
 
     val editing = chosen
     DialogSurface(
-        onDismissRequest = { if (!busy) { if (editing != null) chosen = null else dismiss() } },
-        title = editing?.name ?: "VPN profiles",
-        message = if (editing == null) "Profiles can be shared through Setup Sync. Windows playback protection is still unavailable." else null,
+        onDismissRequest = {
+            if (!busy) when {
+                choosingScope -> choosingScope = false
+                editing != null -> chosen = null
+                else -> dismiss()
+            }
+        },
+        title = if (choosingScope) "Playback protection" else editing?.name ?: "VPN profiles",
+        message = when {
+            choosingScope -> "The selected WireGuard profile starts automatically for supported streams in the built-in player."
+            editing == null -> "Profiles can be shared through Setup Sync. Playback protection is set on this device."
+            else -> null
+        },
     ) {
         if (list.failed) Text("Windows could not read the saved VPN profiles. Restore a valid setup backup to recover them.")
         message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         diagnostic?.let { Text(it) }
-        if (editing == null) {
-            Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+        if (choosingScope) {
+            val selected = list.profiles.firstOrNull { it.id == list.selected }
+            val canEnable = wireGuardAvailable && selected?.protocol == ProfileImport.Protocol.WIREGUARD && !list.failed
+            if (!canEnable) {
+                Text("Select a WireGuard profile to enable playback protection on this Windows device.")
+            }
+            val choices = listOf(ProtectionMode.OFF, ProtectionMode.HTTP_ONLY, ProtectionMode.HTTP_HTTPS)
+            choices.forEach { target ->
+                SettingsNavigationRow(
+                    title = scopeLabel(target),
+                    description = if (target == routing.mode) "Selected" else when (target) {
+                        ProtectionMode.HTTP_ONLY -> "Protect HTTP media requests. HTTPS uses your regular connection."
+                        ProtectionMode.HTTP_HTTPS -> "Protect HTTP and HTTPS media requests."
+                        else -> "Use your regular connection."
+                    },
+                    isTablet = isTablet,
+                    enabled = !busy && (target == ProtectionMode.OFF || canEnable),
+                    onClick = {
+                        run("Could not save playback protection.") {
+                            withContext(Dispatchers.IO) { WindowsPlaybackVpn.setMode(target) }
+                            choosingScope = false
+                        }
+                    },
+                )
+            }
+            SettingsNavigationRow(
+                title = scopeLabel(ProtectionMode.APP_WIDE),
+                description = "Full app protection is unavailable on Windows.",
+                isTablet = isTablet,
+                enabled = false,
+                onClick = {},
+            )
+            DialogButtons { DialogButton("Back", { choosingScope = false }, enabled = !busy) }
+        } else if (editing == null) {
+            SettingsNavigationRow(
+                title = "Playback protection",
+                description = scopeLabel(routing.mode),
+                isTablet = isTablet,
+                enabled = !busy,
+                onClick = { choosingScope = true; message = null; diagnostic = null },
+            )
+            Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
                 list.profiles.forEach { item ->
                     val protocol = if (item.protocol == ProfileImport.Protocol.WIREGUARD) "WireGuard" else "OpenVPN"
                     SettingsNavigationRow(
@@ -183,6 +237,13 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
             }
         }
     }
+}
+
+private fun scopeLabel(mode: ProtectionMode): String = when (mode) {
+    ProtectionMode.OFF -> "Off"
+    ProtectionMode.HTTP_ONLY -> "HTTP only"
+    ProtectionMode.HTTP_HTTPS -> "HTTP and HTTPS"
+    ProtectionMode.APP_WIDE -> "Full app"
 }
 
 private suspend fun chooseWindowsVpnFile(): Path? = suspendCancellableCoroutine { result ->

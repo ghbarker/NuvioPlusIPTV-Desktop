@@ -46,11 +46,14 @@ import com.nuvio.app.features.player.thumbs.SeekThumbsPlatform
 import com.nuvio.app.features.audiosync.createDesktopAudioSyncFallback
 import com.nuvio.app.features.autosync.AutoSyncMpvCoordinator
 import com.nuvio.app.features.autosync.DesktopAutoSyncMpvPlatform
-import com.nuvio.app.features.livetv.stalker.DesktopStalkerRelay
+import com.nuvio.app.features.vpn.WindowsPlaybackVpn
+import com.nuvio.app.features.vpn.WindowsPreparedMedia
+import com.nuvio.app.features.vpn.prepareWindowsMedia
 import com.nuvio.app.features.livetv.stalker.StalkerGateway
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -88,18 +91,22 @@ actual fun PlatformPlayerSurface(
     onError: (String?) -> Unit,
     sourceAvailable: Boolean,
 ) {
+    val vpnTicket by WindowsPlaybackVpn.changes.collectAsState()
     val playlistDrm = LiveTvPlayback.bufferChannel(sourceUrl)?.drm
     val admission = remember(playlistDrm, clearKeys) { desktopPlaybackProtection(playlistDrm, clearKeys) }
-    val resolved = remember(sourceUrl, sourceHeaders, streamType, sourceAvailable, admission) {
+    val resolved = remember(sourceUrl, sourceHeaders, streamType, sourceAvailable, admission, vpnTicket) {
         mutableStateOf<DesktopPlaybackProtection>(admission)
     }
     val privateSource = stalkerMediaPolicy != null || StalkerGateway.isLocator(sourceUrl)
     LaunchedEffect(resolved, privateSource) {
         if (!sourceAvailable || admission !is DesktopPlaybackProtection.LicenseServer) return@LaunchedEffect
-        resolved.value = if (privateSource) {
-            DesktopPlaybackProtection.Rejected("A protected portal source requires a portal-provided DRM transport.")
-        } else {
-            licensedDesktopPlaybackProtection(admission, sourceUrl, sourceHeaders, streamType)
+        if (!WindowsPlaybackVpn.isCurrent(vpnTicket)) return@LaunchedEffect
+        resolved.value = when {
+            vpnTicket.enabled -> DesktopPlaybackProtection.Rejected(
+                "Windows VPN playback currently supports HLS, MPEG-TS and progressive video. This source requires DASH licensing.",
+            )
+            privateSource -> DesktopPlaybackProtection.Rejected("A protected portal source requires a portal-provided DRM transport.")
+            else -> licensedDesktopPlaybackProtection(admission, sourceUrl, sourceHeaders, streamType)
         }
     }
     val protection = resolved.value
@@ -107,27 +114,36 @@ actual fun PlatformPlayerSurface(
     val protectionError = (protection as? DesktopPlaybackProtection.Rejected)?.message
     val rejectingSource = sourceAvailable && protectionError != null
     val waitingForLicense = protection is DesktopPlaybackProtection.LicenseServer
-    val portalUrl = remember(sourceUrl, stalkerMediaPolicy, streamType, sourceAvailable) { mutableStateOf<String?>(null) }
+    val needsPreparation = privateSource || (vpnTicket.enabled && !WindowsPlaybackVpn.isLocalMedia(sourceUrl))
+    val prepared = remember(sourceUrl, sourceHeaders, stalkerMediaPolicy, streamType, sourceAvailable, vpnTicket) {
+        mutableStateOf<WindowsPreparedMedia?>(null)
+    }
     val latestOnError = rememberUpdatedState(onError)
     LaunchedEffect(sourceUrl, rejectingSource, protectionError) {
         if (rejectingSource) latestOnError.value(protectionError)
     }
-    LaunchedEffect(sourceUrl, stalkerMediaPolicy, streamType, sourceAvailable, rejectingSource, waitingForLicense) {
-        if (!privateSource || !sourceAvailable || rejectingSource || waitingForLicense) return@LaunchedEffect
+    LaunchedEffect(prepared, rejectingSource, waitingForLicense) {
+        if (!needsPreparation || !sourceAvailable || rejectingSource || waitingForLicense) return@LaunchedEffect
+        var owned: WindowsPreparedMedia? = null
         try {
-            val scoped = requireNotNull(stalkerMediaPolicy)
+            if (privateSource) checkNotNull(stalkerMediaPolicy)
             withContext(Dispatchers.IO) {
-                DesktopStalkerRelay.open(sourceUrl, scoped, streamType).use { relay ->
-                    withContext(Dispatchers.Main) {
-                        portalUrl.value = relay.url
-                        awaitCancellation()
-                    }
-                }
+                owned = prepareWindowsMedia(vpnTicket, sourceUrl, sourceHeaders, streamType, stalkerMediaPolicy)
             }
+            WindowsPlaybackVpn.requireCurrent(vpnTicket)
+            prepared.value = owned
+            WindowsPlaybackVpn.awaitChange(vpnTicket)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            latestOnError.value("The protected Stalker stream could not be opened. Choose the stream again.")
+        } catch (failure: Exception) {
+            if (WindowsPlaybackVpn.isCurrent(vpnTicket)) {
+                val message = if (vpnTicket.enabled) failure.message ?: "The protected Windows stream could not be opened."
+                else "The protected Stalker stream could not be opened. Choose the stream again."
+                latestOnError.value(message)
+            }
+        } finally {
+            prepared.value = null
+            withContext(NonCancellable + Dispatchers.IO) { owned?.close() }
         }
     }
     if (DesktopHostOs.current == DesktopHostOs.MACOS ||
@@ -135,12 +151,14 @@ actual fun PlatformPlayerSurface(
         DesktopHostOs.current == DesktopHostOs.LINUX
     ) {
         NativePlayerSurface(
-            sourceUrl = if (privateSource) portalUrl.value.orEmpty() else sourceUrl,
-            sourceAvailable = sourceAvailable && !rejectingSource && !waitingForLicense && (!privateSource || portalUrl.value != null),
-            sourceHeaders = if (privateSource) emptyMap() else sourceHeaders,
+            sourceUrl = if (needsPreparation) prepared.value?.url.orEmpty() else sourceUrl,
+            sourceAvailable = sourceAvailable && !rejectingSource && !waitingForLicense &&
+                (!needsPreparation || prepared.value != null) && WindowsPlaybackVpn.isCurrent(vpnTicket),
+            sourceHeaders = if (needsPreparation) prepared.value?.headers.orEmpty() else sourceHeaders,
+            vpnTicket = vpnTicket,
             clearKeys = clearKeyPairs,
             continuousLive = continuousLive,
-            externalSubtitles = externalSubtitles,
+            externalSubtitles = if (vpnTicket.enabled) emptyList() else externalSubtitles,
             modifier = modifier,
             playWhenReady = playWhenReady,
             resizeMode = resizeMode,
@@ -154,7 +172,17 @@ actual fun PlatformPlayerSurface(
             onInitialPositionHandled = onInitialPositionHandled,
             onControllerReady = onControllerReady,
             onSnapshot = onSnapshot,
-            onError = if (privateSource) { message -> onError(message?.let { "The protected Stalker stream could not be played." }) } else onError,
+            onError = { message ->
+                if (WindowsPlaybackVpn.isCurrent(vpnTicket)) {
+                    val detail = when {
+                        message == null -> null
+                        vpnTicket.enabled -> "The VPN-protected stream could not be played."
+                        privateSource -> "The protected Stalker stream could not be played."
+                        else -> message
+                    }
+                    onError(detail)
+                }
+            },
         )
         return
     }
@@ -173,6 +201,7 @@ private fun NativePlayerSurface(
     sourceUrl: String,
     sourceAvailable: Boolean,
     sourceHeaders: Map<String, String>,
+    vpnTicket: WindowsPlaybackVpn.Ticket,
     clearKeys: String?,
     continuousLive: Boolean,
     externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
@@ -236,7 +265,8 @@ private fun NativePlayerSurface(
     DisposableEffect(autoSyncCoordinator) {
         onDispose { autoSyncCoordinator.dispose() }
     }
-    val readyController = remember(controller, autoSyncCoordinator) {
+    val readyController = remember(controller, autoSyncCoordinator, vpnTicket) {
+        if (vpnTicket.enabled) return@remember controller
         // setSubtitleUri replaces the external subtitles, so the retimed copy takes the original's place.
         autoSyncCoordinator.wrap(controller) { _, path -> controller.setSubtitleUri(path) }
     }
@@ -294,7 +324,7 @@ private fun NativePlayerSurface(
         )
     }
 
-    DisposableEffect(controller, sourceAvailable, sourceUrl, playbackHeaders, clearKeys) {
+    DisposableEffect(controller, sourceAvailable, sourceUrl, playbackHeaders, clearKeys, vpnTicket) {
         onDispose { controller.dispose() }
     }
 
@@ -315,6 +345,7 @@ private fun NativePlayerSurface(
         controller,
         sourceAvailable,
         sourceUrl,
+        vpnTicket,
         playbackHeaders,
         clearKeys,
         liveBufferPolicy,
@@ -329,9 +360,11 @@ private fun NativePlayerSurface(
             return@LaunchedEffect
         }
         delay(16L)
+        if (!WindowsPlaybackVpn.isCurrent(vpnTicket)) return@LaunchedEffect
         controller.attach(
             sourceUrl = sourceUrl,
             sourceHeaders = playbackHeaders,
+            mayOpenSource = { WindowsPlaybackVpn.isCurrent(vpnTicket) },
             lavfOptions = clearKeys?.let(::clearKeyLavfOptions).orEmpty(),
             playWhenReady = playWhenReady,
             initialPositionMs = initialPositionMs,

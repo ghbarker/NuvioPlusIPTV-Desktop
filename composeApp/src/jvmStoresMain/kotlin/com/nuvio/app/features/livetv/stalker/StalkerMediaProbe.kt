@@ -25,30 +25,32 @@ internal actual suspend fun stalkerProbeStreamType(url: String, policy: StalkerM
         withTimeoutOrNull(1_200) {
             val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(1_200)
             try {
-                suspend fun open(method: String): Pair<Call, Response> {
-                    val request = Request.Builder().url(url).apply {
-                        if (method == "HEAD") head() else header("Range", "bytes=0-8191").get()
-                    }.build()
-                    val call = StalkerMediaHttp.calls(policy).newCall(request)
-                    val remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()).coerceAtLeast(1)
-                    call.timeout().timeout(remaining, TimeUnit.MILLISECONDS)
-                    return try { call to call.awaitProbe() }
-                    catch (failure: Throwable) { call.cancel(); throw failure }
+                withStalkerProbeCalls(url, policy) { calls ->
+                    suspend fun open(method: String): Pair<Call, Response> {
+                        val request = Request.Builder().url(url).apply {
+                            if (method == "HEAD") head() else header("Range", "bytes=0-8191").get()
+                        }.build()
+                        val call = calls.newCall(request)
+                        val remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()).coerceAtLeast(1)
+                        call.timeout().timeout(remaining, TimeUnit.MILLISECONDS)
+                        return try { call to call.awaitProbe() }
+                        catch (failure: Throwable) { call.cancel(); throw failure }
+                    }
+                    var mayTryGet = false
+                    val (headCall, headResponse) = open("HEAD")
+                    val head = try {
+                        val contentType = headResponse.header("Content-Type")
+                        mayTryGet = (headResponse.isSuccessful && !isProgressiveType(contentType)) || headResponse.code in setOf(403, 405, 501)
+                        if (headResponse.isSuccessful) streamType(contentType) else null
+                    } finally {
+                        headCall.cancel()
+                        headResponse.close()
+                    }
+                    if (head != null) return@withStalkerProbeCalls head
+                    if (!mayTryGet || System.nanoTime() >= deadline) return@withStalkerProbeCalls null
+                    val (getCall, getResponse) = open("GET")
+                    readStalkerProbeBody(getCall, getResponse)
                 }
-                var mayTryGet = false
-                val (headCall, headResponse) = open("HEAD")
-                val head = try {
-                    val contentType = headResponse.header("Content-Type")
-                    mayTryGet = (headResponse.isSuccessful && !isProgressiveType(contentType)) || headResponse.code in setOf(403, 405, 501)
-                    if (headResponse.isSuccessful) streamType(contentType) else null
-                } finally {
-                    headCall.cancel()
-                    headResponse.close()
-                }
-                if (head != null) return@withTimeoutOrNull head
-                if (!mayTryGet || System.nanoTime() >= deadline) return@withTimeoutOrNull null
-                val (getCall, getResponse) = open("GET")
-                readStalkerProbeBody(getCall, getResponse)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { null }
         }

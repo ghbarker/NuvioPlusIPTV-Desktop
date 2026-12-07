@@ -1,5 +1,7 @@
 package com.nuvio.app.features.trailer.desktop
 
+import com.nuvio.app.features.vpn.WindowsPlaybackVpn
+
 import androidx.compose.runtime.IntState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.ImageBitmap
@@ -51,6 +53,9 @@ internal class NativeMpvSurfacePlayer(
     private val live: Boolean = false,
     private val headers: Map<String, String> = emptyMap(),
     private val lavfOptions: String = "",
+    private val mayOpenSource: () -> Boolean = {
+        !WindowsPlaybackVpn.current().enabled || WindowsPlaybackVpn.isLocalMedia(videoUrl)
+    },
     private val onVideoParameters: (width: Int, height: Int, frameRate: Float) -> Unit = { _, _, _ -> },
 ) {
     private class FrameBuffer(val bitmap: Bitmap, val pixels: Pointer, val width: Int, val height: Int) {
@@ -156,6 +161,9 @@ internal class NativeMpvSurfacePlayer(
         option("cache", "yes")
         option("demuxer-max-bytes", if (live) "16MiB" else "64MiB")
         if (live) option("demuxer-max-back-bytes", "0")
+        if (videoUrl.startsWith("http://127.0.0.1:")) {
+            check(option("stream-lavf-o", "http_proxy=") >= 0) { "Could not enforce the loopback playback transport." }
+        }
         if (live) {
             option("cache-secs", "2")
             option("config", "no")
@@ -174,6 +182,7 @@ internal class NativeMpvSurfacePlayer(
     }
 
     private fun loadCommand(): Array<String> {
+        check(mayOpenSource()) { "VPN settings changed. Reopen the stream." }
         if (audioUrl.isNullOrBlank()) return arrayOf("loadfile", videoUrl)
         // %<byte length>% quoting passes the URL verbatim, so its commas and semicolons are never split.
         val audioLength = audioUrl.toByteArray(Charsets.UTF_8).size

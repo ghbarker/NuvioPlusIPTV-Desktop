@@ -141,6 +141,7 @@ fun main(args: Array<String>) {
         val closeApplication = {
             P2pStreamingEngine.shutdown()
             DiscordPresenceManager.shutdown()
+            com.nuvio.app.features.vpn.WindowsPlaybackVpn.shutdown()
             com.nuvio.app.features.notifications.DesktopAlerts.shutdown()
             SentryInitializer.close()
             exitApplication()

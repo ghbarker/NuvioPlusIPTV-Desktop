@@ -45,3 +45,9 @@ internal object StalkerMediaHttp {
         .build()
     }
 }
+
+internal suspend fun <T> withStalkerProbeCalls(
+    url: String,
+    policy: StalkerMediaPolicy,
+    block: suspend (Call.Factory) -> T,
+): T = block(StalkerMediaHttp.calls(policy))

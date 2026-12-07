@@ -1914,10 +1914,18 @@ private:
                 setMpvOptionStringLocked("cache-secs", std::to_string(liveForwardSeconds).c_str());
                 setMpvOptionStringLocked("demuxer-readahead-secs", std::to_string(liveForwardSeconds).c_str());
             }
-            setMpvOptionStringLocked(
-                "stream-lavf-o",
-                "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_on_http_error=%23%408,429,500,502,503,504,reconnect_delay_max=15"
-            );
+            std::string streamOptions = "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_on_http_error=%23%408,429,500,502,503,504,reconnect_delay_max=15";
+            const bool loopbackSource = sourceUrl.rfind("http://127.0.0.1:", 0) == 0;
+            if (loopbackSource) {
+                // The app owns relay requests. Keep opaque relay URLs out of inherited proxies.
+                streamOptions += ",http_proxy=";
+                setMpvOptionStringLocked("load-scripts", "no");
+                setMpvOptionStringLocked("ytdl", "no");
+            }
+            const int streamOptionsResult = api.setOptionString(mpv, "stream-lavf-o", streamOptions.c_str());
+            if (loopbackSource && streamOptionsResult < 0) {
+                throw std::runtime_error("Could not enforce the loopback playback transport.");
+            }
             std::string shaderCacheDirectory = mpvShaderCacheDirectory();
             if (!shaderCacheDirectory.empty()) {
                 setMpvOptionStringLocked("gpu-shader-cache-dir", shaderCacheDirectory.c_str());

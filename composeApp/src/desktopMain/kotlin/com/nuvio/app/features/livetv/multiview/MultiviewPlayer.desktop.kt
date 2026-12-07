@@ -15,7 +15,9 @@ import androidx.compose.ui.unit.IntSize
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.model.LiveChannel
 import com.nuvio.app.features.livetv.player.LiveTvPlayback
-import com.nuvio.app.features.livetv.stalker.DesktopStalkerRelay
+import com.nuvio.app.features.vpn.WindowsPlaybackVpn
+import com.nuvio.app.features.vpn.WindowsPreparedMedia
+import com.nuvio.app.features.vpn.prepareWindowsMedia
 import com.nuvio.app.features.livetv.ui.LiveTvViewState
 import com.nuvio.app.features.player.clearKeyLavfOptions
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -23,7 +25,6 @@ import com.nuvio.app.features.player.desktop.DesktopPlaybackProtection
 import com.nuvio.app.features.player.desktop.desktopPlaybackProtection
 import com.nuvio.app.features.player.desktop.licensedDesktopPlaybackProtection
 import com.nuvio.app.features.trailer.desktop.NativeMpvSurfacePlayer
-import java.io.Closeable
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -34,6 +35,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -99,6 +101,12 @@ internal class WindowsMultiviewPlayer(
     private var paused = false
     private var muted = true
     private var released = false
+
+    init {
+        scope.launch {
+            WindowsPlaybackVpn.changes.drop(1).collect { replacePlayback() }
+        }
+    }
 
     override fun play(channel: LiveChannel) {
         if (released) return
@@ -190,29 +198,28 @@ internal class WindowsMultiviewPlayer(
     }
 
     private suspend fun playOnce(channel: LiveChannel, protection: DesktopPlaybackProtection, onPlaying: () -> Unit) {
+        val vpnTicket = WindowsPlaybackVpn.current()
         val request = LiveTvPlayback.requestFor(channel, probeMimeType = false)
+        WindowsPlaybackVpn.requireCurrent(vpnTicket)
         check(request.url.toHttpUrlOrNull() != null)
         val authorized = if (protection is DesktopPlaybackProtection.LicenseServer) {
+            if (vpnTicket.enabled) throw DesktopMultiviewLicenseFailure("The source requires DASH licensing, which is unavailable through Windows VPN playback.")
             if (request.mediaPolicy != null) throw DesktopMultiviewLicenseFailure("A protected portal source requires a portal-provided DRM transport.")
             licensedDesktopPlaybackProtection(protection, request.url, request.headers, request.streamType)
         } else protection
         if (authorized is DesktopPlaybackProtection.Rejected) throw DesktopMultiviewLicenseFailure(authorized.message)
         val clearKeys = (authorized as? DesktopPlaybackProtection.InlineClearKey)?.pairs
-        var connection: Closeable? = null
+        var connection: WindowsPreparedMedia? = null
         var renderer: NativeMpvSurfacePlayer? = null
         try {
-            var source = request.url
-            request.mediaPolicy?.let { policy ->
-                withContext(Dispatchers.IO) {
-                    val relay = DesktopStalkerRelay.open(source, policy)
-                    connection = relay
-                    source = relay.url
-                }
+            withContext(Dispatchers.IO) {
+                connection = prepareWindowsMedia(vpnTicket, request.url, request.headers, request.streamType, request.mediaPolicy)
             }
-            if (!mayPlay(channel)) return
+            if (!mayPlay(channel) || !WindowsPlaybackVpn.isCurrent(vpnTicket)) return
+            val media = checkNotNull(connection)
             val completion = CompletableDeferred<Unit>()
             val next = NativeMpvSurfacePlayer(
-                videoUrl = source,
+                videoUrl = media.url,
                 audioUrl = null,
                 startPositionMillis = 0L,
                 playWhenReady = true,
@@ -230,7 +237,8 @@ internal class WindowsMultiviewPlayer(
                 onEnded = { completion.complete(Unit) },
                 onError = { completion.complete(Unit) },
                 live = true,
-                headers = if (connection == null) request.headers else emptyMap(),
+                mayOpenSource = { WindowsPlaybackVpn.isCurrent(vpnTicket) && mayPlay(channel) },
+                headers = media.headers,
                 lavfOptions = clearKeys?.let(::clearKeyLavfOptions).orEmpty(),
                 onVideoParameters = { width, height, fps ->
                     if (mutableSurface.value === renderer) mutableState.value = mutableState.value.copy(
