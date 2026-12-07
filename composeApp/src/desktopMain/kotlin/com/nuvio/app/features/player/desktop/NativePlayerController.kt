@@ -5,6 +5,8 @@ import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 import com.nuvio.app.features.player.thumbs.SeekThumbsPlatform
 import androidx.compose.ui.graphics.Color
 import co.touchlab.kermit.Logger
+import com.nuvio.app.features.player.AUDIO_DELAY_MAX_MS
+import com.nuvio.app.features.player.AUDIO_DELAY_MIN_MS
 import com.nuvio.app.features.player.PlayerControlAddonSubtitleItem
 import com.nuvio.app.features.player.PlayerControlEpisodeItem
 import com.nuvio.app.features.player.PlayerControlFilterItem
@@ -137,6 +139,7 @@ internal class NativePlayerController(
     private var pictureInPictureActive = false
     @Volatile
     private var currentVolumeLevel = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
+    @Volatile private var pendingAudioDelayMs: Int? = null
     private var pendingSubtitleDelayMs: Int? = null
     private var pendingSubtitleStyle: SubtitleStyleState? = null
     private var pendingUseLibass: Boolean = false
@@ -485,6 +488,7 @@ internal class NativePlayerController(
                         if (currentNowPlayingTitle.isNotEmpty() || currentArtworkUrl.isNotEmpty()) {
                             setNowPlayingMetadata(currentNowPlayingTitle, currentNowPlayingSubtitle, currentArtworkUrl)
                         }
+                        pendingAudioDelayMs?.let { NativePlayerBridge.setAudioDelayMs(created, it) }
                         applyPendingSubtitleSettings()
                     }
                 }.onFailure { error ->
@@ -1423,6 +1427,16 @@ internal class NativePlayerController(
 
     override fun setSubtitleVisible(visible: Boolean) {
         handle.takeIf { it != 0L }?.let { NativePlayerBridge.setSubtitleVisible(it, visible) }
+    }
+
+    override val supportsAudioDelay: Boolean
+        get() = DesktopHostOs.current == DesktopHostOs.WINDOWS
+
+    override fun setAudioDelayMs(delayMs: Int) {
+        if (!supportsAudioDelay || releaseRequested) return
+        val clamped = delayMs.coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS)
+        pendingAudioDelayMs = clamped
+        handle.takeIf { it != 0L }?.let { NativePlayerBridge.setAudioDelayMs(it, clamped) }
     }
 
     override fun setSubtitleDelayMs(delayMs: Int) {

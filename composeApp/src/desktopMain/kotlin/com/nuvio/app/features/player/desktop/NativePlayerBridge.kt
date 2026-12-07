@@ -142,6 +142,7 @@ internal object NativePlayerBridge {
     external fun setMacosWindowFullscreen(windowViewPtr: Long, fullscreen: Boolean)
 
     external fun setSubtitleVisible(handle: Long, visible: Boolean)
+    external fun setAudioDelayMs(handle: Long, delayMs: Int)
     external fun setSubtitleDelayMs(handle: Long, delayMs: Int)
     external fun applySubtitleStyle(
         handle: Long,

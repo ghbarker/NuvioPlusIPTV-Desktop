@@ -1324,12 +1324,12 @@ public:
         mpvApi().setPropertyString(mpv, "sub-visibility", visible ? "yes" : "no");
     }
 
-    void setSubtitleDelayMs(int delayMs) {
+    void setTrackDelayMs(const char *property, int delayMs) {
         std::lock_guard<std::mutex> lock(mpvMutex);
         if (!mpv) return;
         int clamped = std::max(-60000, std::min(60000, delayMs));
         double delaySeconds = (double)clamped / 1000.0;
-        mpvApi().setProperty(mpv, "sub-delay", MPV_FORMAT_DOUBLE, &delaySeconds);
+        mpvApi().setProperty(mpv, property, MPV_FORMAT_DOUBLE, &delaySeconds);
     }
 
     void applySubtitleAppearance(
@@ -3269,9 +3269,15 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleVisible
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setAudioDelayMs(JNIEnv *, jobject, jlong handle, jint delayMs) {
+    auto player = playerFromHandle(handle);
+    if (player) player->setTrackDelayMs("audio-delay", delayMs);
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleDelayMs(JNIEnv *, jobject, jlong handle, jint delayMs) {
     auto player = playerFromHandle(handle);
-    if (player) player->setSubtitleDelayMs(delayMs);
+    if (player) player->setTrackDelayMs("sub-delay", delayMs);
 }
 
 extern "C" JNIEXPORT void JNICALL
