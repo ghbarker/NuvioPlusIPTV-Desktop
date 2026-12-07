@@ -6,7 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,11 +39,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,10 +59,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
+import com.nuvio.app.isDesktop
+import com.nuvio.app.core.ui.NuvioDesktopAnimation
+import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioToastHost
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
+import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.features.membership.CosmeticEntitlement
 import com.nuvio.app.features.settings.MemberBrandWordmark
 import kotlinx.coroutines.delay
@@ -74,12 +81,14 @@ fun ProfileSelectionScreen(
     onBack: (() -> Unit)? = null,
     interactionEnabled: Boolean = true,
     activeProfileIndex: Int? = null,
+    onHoverColorChange: (Color?) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var pinDialogProfile by remember { mutableStateOf<NuvioProfile?>(null) }
     var isEditMode by remember { mutableStateOf(false) }
+    var hoveredProfileIndex by remember { mutableStateOf<Int?>(null) }
 
     val titleAlpha = remember { Animatable(0f) }
     val titleOffset = remember { Animatable(20f) }
@@ -110,6 +119,38 @@ fun ProfileSelectionScreen(
     }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val hoveredProfileColor = remember(profileState.profiles, hoveredProfileIndex) {
+        if (!isDesktop) {
+            null
+        } else {
+            profileState.profiles
+                .firstOrNull { it.profileIndex == hoveredProfileIndex }
+                ?.avatarColorHex
+                ?.let(::parseHexColor)
+        }
+    }
+
+    val currentOnHoverColorChange = rememberUpdatedState(onHoverColorChange)
+    LaunchedEffect(hoveredProfileColor) {
+        currentOnHoverColorChange.value(hoveredProfileColor)
+    }
+    DisposableEffect(Unit) {
+        onDispose { currentOnHoverColorChange.value(null) }
+    }
+
+    LaunchedEffect(profileState.profiles) {
+        if (hoveredProfileIndex != null && profileState.profiles.none { it.profileIndex == hoveredProfileIndex }) {
+            hoveredProfileIndex = null
+        }
+    }
+
+    fun updateHoveredProfile(profile: NuvioProfile, isHovered: Boolean) {
+        hoveredProfileIndex = if (isHovered) {
+            profile.profileIndex
+        } else {
+            hoveredProfileIndex.takeUnless { it == profile.profileIndex }
+        }
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -181,6 +222,7 @@ fun ProfileSelectionScreen(
                                     isEditMode = isEditMode,
                                     animDelay = currentIndex * 80,
                                     enabled = interactionEnabled,
+                                    onHoverChange = { isHovered -> updateHoveredProfile(profile, isHovered) },
                                     onClick = {
                                         onProfileClick(profile)
                                     },
@@ -217,6 +259,7 @@ fun ProfileSelectionScreen(
                                             isEditMode = isEditMode,
                                             animDelay = currentIndex * 80,
                                             enabled = interactionEnabled,
+                                            onHoverChange = { isHovered -> updateHoveredProfile(profile, isHovered) },
                                             onClick = {
                                                 onProfileClick(profile)
                                             },
@@ -256,6 +299,7 @@ fun ProfileSelectionScreen(
                         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                         shape = RoundedCornerShape(24.dp),
                     )
+                    .nuvioFocusBorder(RoundedCornerShape(24.dp))
                     .clickable(enabled = interactionEnabled) { isEditMode = !isEditMode }
                     .padding(horizontal = 24.dp, vertical = 10.dp),
             ) {
@@ -309,6 +353,7 @@ private fun ProfileAvatarCard(
     isEditMode: Boolean,
     animDelay: Int,
     enabled: Boolean,
+    onHoverChange: (Boolean) -> Unit,
     onClick: () -> Unit,
 ) {
     val avatarColor = remember(profile.avatarColorHex) {
@@ -335,7 +380,25 @@ private fun ProfileAvatarCard(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val currentOnHoverChange = rememberUpdatedState(onHoverChange)
     val pressScale = if (isPressed) 0.95f else 1f
+
+    LaunchedEffect(isHovered, profile.profileIndex) {
+        if (isDesktop) {
+            currentOnHoverChange.value(isHovered)
+        }
+    }
+
+    DisposableEffect(profile.profileIndex) {
+        onDispose {
+            if (isDesktop) {
+                currentOnHoverChange.value(false)
+            }
+        }
+    }
+
+    val profileShape = RoundedCornerShape(20.dp)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -347,7 +410,15 @@ private fun ProfileAvatarCard(
                 scaleY = animScale.value * pressScale
                 translationY = animOffset.value
             }
-            .clip(RoundedCornerShape(20.dp))
+            .clip(profileShape)
+            .then(
+                if (isDesktop) {
+                    Modifier.hoverable(interactionSource)
+                } else {
+                    Modifier
+                },
+            )
+            .nuvioFocusBorder(profileShape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -393,6 +464,7 @@ private fun ProfileAvatarCard(
                         contentDescription = avatarItem?.displayName ?: profile.name,
                         modifier = Modifier.size(100.dp).clip(CircleShape),
                         contentScale = ContentScale.Crop,
+                        desktopAnimation = NuvioDesktopAnimation.Always,
                     )
                 } else if (profile.name.isNotBlank()) {
                     Text(
@@ -487,6 +559,8 @@ private fun AddProfileCard(
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale = if (isPressed) 0.95f else 1f
 
+    val addProfileShape = RoundedCornerShape(20.dp)
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -497,7 +571,8 @@ private fun AddProfileCard(
                 scaleY = animScale.value * pressScale
                 translationY = animOffset.value
             }
-            .clip(RoundedCornerShape(20.dp))
+            .clip(addProfileShape)
+            .nuvioFocusBorder(addProfileShape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,

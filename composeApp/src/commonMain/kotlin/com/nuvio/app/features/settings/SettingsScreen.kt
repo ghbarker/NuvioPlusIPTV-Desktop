@@ -708,6 +708,7 @@ private fun MobileSettingsScreen(
                 SettingsPage.Streams -> streamsSettingsContent(
                     isTablet = false,
                 )
+                SettingsPage.HoverPreview -> hoverPreviewSettingsContent(false, posterCardStyleUiState)
                 SettingsPage.Appearance -> appearanceSettingsContent(
                     isTablet = false,
                     selectedTheme = selectedTheme,
@@ -729,6 +730,7 @@ private fun MobileSettingsScreen(
                     onCollectionsClick = onCollectionsClick,
                     onContinueWatchingClick = onContinueWatchingClick,
                     onPosterCustomizationClick = { onPageChange(SettingsPage.PosterCustomization) },
+                    onHoverPreviewClick = { onPageChange(SettingsPage.HoverPreview) },
                 )
                 SettingsPage.About -> aboutSettingsContent(
                     isTablet = false,
@@ -1141,7 +1143,8 @@ private fun TabletSettingsScreen(
                     SettingsPage.Streams -> streamsSettingsContent(
                         isTablet = true,
                     )
-                    SettingsPage.Appearance -> appearanceSettingsContent(
+                    SettingsPage.HoverPreview -> hoverPreviewSettingsContent(true, posterCardStyleUiState)
+                SettingsPage.Appearance -> appearanceSettingsContent(
                         isTablet = true,
                         selectedTheme = selectedTheme,
                         onThemeSelected = onThemeSelected,
@@ -1162,6 +1165,7 @@ private fun TabletSettingsScreen(
                         onCollectionsClick = onCollectionsClick,
                         onContinueWatchingClick = { openInlinePage(SettingsPage.ContinueWatching) },
                         onPosterCustomizationClick = { openInlinePage(SettingsPage.PosterCustomization) },
+                        onHoverPreviewClick = { openInlinePage(SettingsPage.HoverPreview) },
                     )
                     SettingsPage.About -> aboutSettingsContent(
                         isTablet = true,

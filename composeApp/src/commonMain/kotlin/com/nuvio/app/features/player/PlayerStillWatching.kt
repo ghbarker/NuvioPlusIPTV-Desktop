@@ -71,8 +71,7 @@ internal fun PlayerScreenRuntime.onStillWatchingContinue() {
 internal fun PlayerScreenRuntime.exitFromStillWatching() {
     cancelStillWatchingPrompt()
     consecutiveAutoPlayCount = 0
-    flushWatchProgress()
-    args.onBack()
+    requestBack()
 }
 
 internal fun PlayerScreenRuntime.cancelStillWatchingPrompt() {

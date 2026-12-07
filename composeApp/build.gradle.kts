@@ -1,3 +1,4 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
@@ -153,9 +154,9 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |package com.nuvio.app.features.trakt
                 |
                 |object TraktConfig {
-                |    const val CLIENT_ID = "${props.getProperty("TRAKT_CLIENT_ID", "")}" 
-                |    const val CLIENT_SECRET = "${props.getProperty("TRAKT_CLIENT_SECRET", "")}" 
-                |    const val REDIRECT_URI = "${props.getProperty("TRAKT_REDIRECT_URI", "http://localhost:8765/trakt")}" 
+                |    const val CLIENT_ID = "${props.getProperty("TRAKT_CLIENT_ID", "")}"
+                |    const val CLIENT_SECRET = "${props.getProperty("TRAKT_CLIENT_SECRET", "")}"
+                |    const val REDIRECT_URI = "${props.getProperty("TRAKT_REDIRECT_URI", "http://localhost:8765/trakt")}"
                 |}
                 """.trimMargin()
             )
@@ -196,7 +197,7 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |package com.nuvio.app.features.player.skip
                 |
                 |object IntroDbConfig {
-                |    const val URL = "${props.getProperty("INTRODB_API_URL", "")}" 
+                |    const val URL = "${props.getProperty("INTRODB_API_URL", "")}"
                 |}
                 """.trimMargin()
             )
@@ -209,8 +210,8 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |package com.nuvio.app.features.details
                 |
                 |object ImdbEpisodeRatingsConfig {
-                |    const val IMDB_RATINGS_API_BASE_URL = "${props.getProperty("IMDB_RATINGS_API_BASE_URL", "")}" 
-                |    const val IMDB_TAPFRAME_API_BASE_URL = "${props.getProperty("IMDB_TAPFRAME_API_BASE_URL", "")}" 
+                |    const val IMDB_RATINGS_API_BASE_URL = "${props.getProperty("IMDB_RATINGS_API_BASE_URL", "")}"
+                |    const val IMDB_TAPFRAME_API_BASE_URL = "${props.getProperty("IMDB_TAPFRAME_API_BASE_URL", "")}"
                 |}
                 """.trimMargin()
             )
@@ -280,10 +281,10 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |package com.nuvio.app.features.settings
                 |
                 |object CommunityConfig {
-                |    const val CONTRIBUTIONS_URL = "${props.getProperty("CONTRIBUTIONS_URL", "")}" 
+                |    const val CONTRIBUTIONS_URL = "${props.getProperty("CONTRIBUTIONS_URL", "")}"
                 |    const val SUPPORTERS_WALL_URL = "${props.getProperty("SUPPORTERS_WALL_URL", "https://nuvio.tv/api/supporters/wall")}"
-                |    const val DONATIONS_BASE_URL = "${props.getProperty("DONATIONS_BASE_URL", "")}" 
-                |    const val DONATIONS_DONATE_URL = "${props.getProperty("DONATIONS_DONATE_URL", "")}" 
+                |    const val DONATIONS_BASE_URL = "${props.getProperty("DONATIONS_BASE_URL", "")}"
+                |    const val DONATIONS_DONATE_URL = "${props.getProperty("DONATIONS_DONATE_URL", "")}"
                 |}
                 """.trimMargin()
             )
@@ -444,6 +445,9 @@ abstract class DownloadAudioSyncRuntimeTask : DefaultTask() {
     @get:Input
     abstract val sha256: Property<String>
 
+    @get:Input
+    abstract val fileName: Property<String>
+
     @get:OutputFile
     abstract val outputFile: RegularFileProperty
 
@@ -452,7 +456,7 @@ abstract class DownloadAudioSyncRuntimeTask : DefaultTask() {
         val aar = outputFile.get().asFile
         aar.parentFile.mkdirs()
         val partial = File(aar.path + ".part")
-        val url = URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v${version.get()}/sherpa-onnx-${version.get()}.aar")
+        val url = URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v${version.get()}/${fileName.get()}")
         try {
             url.toURL().openConnection().apply {
                 connectTimeout = 30_000
@@ -475,11 +479,37 @@ val sherpaOnnxSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91b
 val sherpaOnnxAar = layout.buildDirectory.file("audio-sync/sherpa-onnx-$sherpaOnnxVersion.aar")
 val downloadAudioSyncRuntime = tasks.register<DownloadAudioSyncRuntimeTask>("downloadAudioSyncRuntime") {
     version.set(sherpaOnnxVersion)
+    fileName.set("sherpa-onnx-$sherpaOnnxVersion.aar")
     sha256.set(sherpaOnnxSha256)
     outputFile.set(sherpaOnnxAar)
 }
 
+val windowsDesktopEnabled = providers.gradleProperty("nuvio.windows").orNull == "true"
+if (windowsDesktopEnabled) {
+    check(System.getProperty("os.name").startsWith("Windows", ignoreCase = true) &&
+        System.getProperty("os.arch") == "amd64") { "Nuvio + IPTV Windows builds require an x64 Windows host." }
+}
+
+val desktopAudioSyncRuntime = if (windowsDesktopEnabled) {
+    mapOf(
+        "sherpa-onnx-jvm-$sherpaOnnxVersion.jar" to "77b7b047fade4eadada96b568eb92615049aaf1dc317c7244e46c1ea38b9a63b",
+        "sherpa-onnx-native-lib-win-x64-$sherpaOnnxVersion.jar" to "33fbdbd5410e9ba9bdda94aa164ec8f7825bb49246420d8ce9bdd88219d97039",
+    ).map { (name, checksum) ->
+        tasks.register<DownloadAudioSyncRuntimeTask>("downloadDesktopAudioSyncRuntime-${name.removeSuffix(".jar")}") {
+            version.set(sherpaOnnxVersion)
+            sha256.set(checksum)
+            fileName.set(name)
+            outputFile.set(layout.buildDirectory.file("audio-sync/desktop/$name"))
+        }
+    }
+} else emptyList()
+
 kotlin {
+    if (windowsDesktopEnabled) {
+        jvm("desktop") {
+            compilerOptions { jvmTarget.set(JvmTarget.JVM_21) }
+        }
+    }
     android {
         namespace = "com.nuvio.app"
         compileSdk {
@@ -495,7 +525,7 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_11)
         }
     }
-    
+
     val iosTargets = listOf(
         iosArm64(),
         iosSimulatorArm64()
@@ -568,12 +598,36 @@ kotlin {
             }
         }
     }
-    
+
     sourceSets {
         val commonMain by getting {
             kotlin.srcDir(generatedRuntimeConfigDir)
         }
+        if (windowsDesktopEnabled) {
+            named("desktopMain") {
+                kotlin.srcDir(fullCommonSourceDir)
+                kotlin.srcDir("src/jvmStoresMain/kotlin")
+                kotlin.srcDir("src/windowsDesktopMain/kotlin")
+                dependencies {
+                    implementation(compose.desktop.currentOs)
+                    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.kotlinx.coroutines.get()}")
+                    implementation("io.ktor:ktor-client-cio:${libs.versions.ktor.get()}")
+                    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+                    implementation(libs.quickjs.kt)
+                    implementation(libs.ksoup)
+                    implementation("io.sentry:sentry:8.52.0")
+                    implementation("net.java.dev.jna:jna-platform:5.19.1")
+                    implementation("com.github.hypfvieh:dbus-java-core:5.2.2")
+                    implementation("com.github.hypfvieh:dbus-java-transport-native-unixsocket:5.2.2")
+                    implementation(libs.smbj)
+                    implementation("org.xerial:sqlite-jdbc:3.53.2.0")
+                    implementation(files("libs/nuvio-engine-jvm-0.1.7.jar"))
+                    implementation(files(desktopAudioSyncRuntime.map { it.flatMap { task -> task.outputFile } }))
+                }
+            }
+        }
         androidMain {
+            kotlin.srcDir("src/jvmStoresMain/kotlin")
             kotlin.srcDir(project.file(androidDistributionSourceDir))
             if (androidDistribution == "full") {
                 kotlin.srcDir(fullCommonSourceDir)
@@ -716,5 +770,269 @@ composeCompiler {
     if (providers.gradleProperty("composeCompilerReports").orNull == "true") {
         metricsDestination = layout.buildDirectory.dir("compose_metrics")
         reportsDestination = layout.buildDirectory.dir("compose_reports")
+    }
+}
+
+fun cmdQuote(value: String): String = "\"${value.replace("\"", "\"\"")}\""
+fun psSingleQuote(value: String): String = "'${value.replace("'", "''")}'"
+
+abstract class GenerateNativeRuntimeIndexTask : DefaultTask() {
+    @get:InputDirectory
+    abstract val runtimeDir: DirectoryProperty
+
+    @get:OutputFile
+    abstract val indexFile: RegularFileProperty
+
+    @TaskAction
+    fun generate() {
+        val dir = runtimeDir.get().asFile
+        val files = dir
+            .listFiles { file -> file.isFile && file.name != indexFile.get().asFile.name }
+            .orEmpty()
+            .map { it.name }
+            .sorted()
+        indexFile.get().asFile.writeText(files.joinToString(separator = "\n", postfix = "\n"))
+    }
+}
+
+if (windowsDesktopEnabled) {
+    val windowsPlayerBridgeArch = when (System.getProperty("os.arch").lowercase()) {
+        "aarch64", "arm64" -> "arm64"
+        "x86" -> "x86"
+        else -> "x64"
+    }
+    val windowsPlayerBridgeSource = layout.projectDirectory.file("src/desktopMain/native/windows/player_bridge.cpp")
+    val windowsPlayerBridgeOutput = layout.buildDirectory.file("native/windows/player_bridge.dll")
+    val windowsPlayerBridgeImportLib = layout.buildDirectory.file("native/windows/player_bridge.lib")
+    val windowsPlayerBridgePdb = layout.buildDirectory.file("native/windows/player_bridge.pdb")
+    val windowsPlayerBridgeObj = layout.buildDirectory.file("native/windows/player_bridge.obj")
+    val windowsPlayerBridgeScript = layout.buildDirectory.file("native/windows/build-player-bridge.bat")
+    val windowsPlayerRuntimeOutput = layout.buildDirectory.dir("native/windows-runtime")
+    if (windowsDesktopEnabled) {
+        windowsPlayerBridgeOutput.get().asFile.parentFile.mkdirs()
+    }
+    val windowsWebView2Root = providers.gradleProperty("nuvio.webview2.dir").orNull
+        ?.takeIf { it.isNotBlank() }
+        ?.let(::File)
+        ?: File(System.getProperty("user.home"), ".nuget/packages/microsoft.web.webview2/1.0.4078.44").takeIf(File::isDirectory)
+        ?: File("__missing_webview2__")
+    val windowsWebView2IncludeDir = File(windowsWebView2Root, "build/native/include")
+    val windowsWebView2NativeDir = File(windowsWebView2Root, "build/native/$windowsPlayerBridgeArch")
+    val windowsWebView2LoaderLib = File(windowsWebView2NativeDir, "WebView2Loader.dll.lib")
+    val windowsWebView2LoaderDll = File(windowsWebView2NativeDir, "WebView2Loader.dll")
+    val bundledWindowsLibmpvRuntimeDir = layout.projectDirectory.dir("src/desktopMain/native/windows/runtime").asFile
+    val windowsLibmpvRuntimeDirOverride = providers.gradleProperty("nuvio.windows.libmpv.runtimeDir").orNull
+        ?.takeIf { it.isNotBlank() }
+        ?.let(::File)
+    val windowsLibmpvRuntimeDir = windowsLibmpvRuntimeDirOverride
+        ?: bundledWindowsLibmpvRuntimeDir.takeIf { File(it, "libmpv-2.dll").exists() }
+    val windowsLibmpvDllOverride = providers.gradleProperty("nuvio.windows.libmpv.dll").orNull
+        ?.takeIf { it.isNotBlank() }
+        ?.let(::File)
+    val windowsLibmpvDll = windowsLibmpvDllOverride
+        ?: windowsLibmpvRuntimeDir?.resolve("libmpv-2.dll")
+        ?: listOf(
+            File("C:/msys64/ucrt64/bin/libmpv-2.dll"),
+            File("C:/msys64/mingw64/bin/libmpv-2.dll"),
+        ).firstOrNull(File::exists)
+    val windowsCppRuntimeDllNames = listOf(
+        "vcruntime140.dll",
+        "vcruntime140_1.dll",
+        "msvcp140.dll",
+        "msvcp140_1.dll",
+        "msvcp140_2.dll",
+        "msvcp140_atomic_wait.dll",
+        "msvcp140_codecvt_ids.dll",
+        "concrt140.dll",
+    )
+    val windowsCppRuntimeDlls = if (windowsDesktopEnabled) {
+        windowsCppRuntimeDllNames
+            .map { File("C:/Windows/System32", it) }
+            .filter(File::exists)
+    } else {
+        emptyList()
+    }
+    val windowsVsWhere = File("C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe")
+    val windowsVcvarsRelativePath = when (windowsPlayerBridgeArch) {
+        "x86" -> "VC\\Auxiliary\\Build\\vcvars32.bat"
+        "arm64" -> "VC\\Auxiliary\\Build\\vcvarsarm64.bat"
+        else -> "VC\\Auxiliary\\Build\\vcvars64.bat"
+    }
+    val windowsVcvarsPath = providers.gradleProperty("nuvio.windows.vcvars.path").orNull
+        ?.takeIf { it.isNotBlank() }
+    val windowsPlayerBridgeJavaHome = providers.systemProperty("java.home").get()
+    val missingWindowsPlayerBridgeInputs = listOfNotNull(
+        "WebView2.h".takeUnless { windowsWebView2IncludeDir.resolve("WebView2.h").exists() },
+        "WebView2Loader.dll.lib".takeUnless { windowsWebView2LoaderLib.exists() },
+    )
+    val missingWindowsPlayerBridgeMessage = """
+        Windows desktop player bridge inputs are missing: ${missingWindowsPlayerBridgeInputs.joinToString()}.
+        Install the Microsoft.Web.WebView2 NuGet package or pass -Pnuvio.webview2.dir=C:/path/to/microsoft.web.webview2/version.
+        libmpv is loaded at runtime; pass -Pnuvio.windows.libmpv.runtimeDir=C:/path/to/mpv-dlls to bundle it.
+    """.trimIndent()
+    val windowsPlayerBridgeCommand = if (missingWindowsPlayerBridgeInputs.isNotEmpty()) {
+        listOf(
+            "cmd",
+            "/c",
+            "echo ${missingWindowsPlayerBridgeMessage.replace("\n", " ")} 1>&2 && exit /b 1",
+        )
+    } else {
+        val sourceFile = windowsPlayerBridgeSource.asFile
+        val outputFile = windowsPlayerBridgeOutput.get().asFile
+        val importLibFile = windowsPlayerBridgeImportLib.get().asFile
+        val pdbFile = windowsPlayerBridgePdb.get().asFile
+        val objFile = windowsPlayerBridgeObj.get().asFile
+        val javaIncludeDir = File(windowsPlayerBridgeJavaHome, "include")
+        val javaWin32IncludeDir = File(javaIncludeDir, "win32")
+        val compileCommand = listOf(
+            "cl",
+            "/nologo",
+            "/EHsc",
+            "/std:c++17",
+            "/LD",
+            "/DUNICODE",
+            "/D_UNICODE",
+            "/DNOMINMAX",
+            "/DWIN32_LEAN_AND_MEAN",
+            "/permissive-",
+            cmdQuote(sourceFile.absolutePath),
+            "/I${cmdQuote(javaIncludeDir.absolutePath)}",
+            "/I${cmdQuote(javaWin32IncludeDir.absolutePath)}",
+            "/I${cmdQuote(windowsWebView2IncludeDir.absolutePath)}",
+            "/Fo${cmdQuote(objFile.absolutePath)}",
+            "/Fd${cmdQuote(pdbFile.absolutePath)}",
+            "/Fe${cmdQuote(outputFile.absolutePath)}",
+            "/link",
+            "/NOLOGO",
+            "/INCREMENTAL:NO",
+            "/IMPLIB:${cmdQuote(importLibFile.absolutePath)}",
+            cmdQuote(windowsWebView2LoaderLib.absolutePath),
+            "Ole32.lib",
+            "User32.lib",
+            "Gdi32.lib",
+            "Dwmapi.lib",
+            "Shell32.lib",
+            "D3d11.lib",
+        ).joinToString(" ")
+        val powershellCompileCommand = compileCommand.replace("\"", "__DQ__")
+        val powershellCommand = """
+            ${'$'}ErrorActionPreference = 'Stop'
+            ${'$'}dq = [char]34
+            ${'$'}vcvars = ${psSingleQuote(windowsVcvarsPath.orEmpty())}
+            if ([string]::IsNullOrWhiteSpace(${'$'}vcvars)) {
+              ${'$'}vswhere = ${psSingleQuote(windowsVsWhere.absolutePath)}
+              if (Test-Path -LiteralPath ${'$'}vswhere) {
+                ${'$'}vcvars = & ${'$'}vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find ${psSingleQuote(windowsVcvarsRelativePath)} | Select-Object -First 1
+              }
+            }
+            if ([string]::IsNullOrWhiteSpace(${'$'}vcvars) -or -not (Test-Path -LiteralPath ${'$'}vcvars)) {
+              Write-Error 'Visual Studio C++ toolchain was not found. Install MSVC or pass -Pnuvio.windows.vcvars.path=C:\path\to\vcvars64.bat.'
+              exit 1
+            }
+            ${'$'}vcvars = ([string]${'$'}vcvars).Trim()
+            ${'$'}bat = ${psSingleQuote(windowsPlayerBridgeScript.get().asFile.absolutePath)}
+            ${'$'}compile = ${psSingleQuote(powershellCompileCommand)}.Replace('__DQ__', ${'$'}dq)
+            ${'$'}lines = @(
+              '@echo off',
+              ('set {0}VCVARS={1}{0}' -f ${'$'}dq, ${'$'}vcvars),
+              ('call {0}%VCVARS%{0} >nul' -f ${'$'}dq),
+              'if errorlevel 1 exit /b %errorlevel%',
+              ${'$'}compile,
+              'exit /b %ERRORLEVEL%'
+            )
+            Set-Content -LiteralPath ${'$'}bat -Value ${'$'}lines -Encoding ASCII
+            & cmd.exe /d /c ${'$'}bat
+            ${'$'}code = ${'$'}LASTEXITCODE
+            if (${'$'}code -ne 0) { exit ${'$'}code }
+        """.trimIndent()
+        listOf(
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            powershellCommand,
+        )
+    }
+    val buildWindowsPlayerBridge = tasks.register<Exec>("buildWindowsPlayerBridge") {
+        notCompatibleWithConfigurationCache("Builds a host-local player bridge against WebView2 and libmpv for Windows.")
+        enabled = windowsDesktopEnabled
+        inputs.file(windowsPlayerBridgeSource)
+        if (windowsWebView2IncludeDir.exists()) {
+            inputs.dir(windowsWebView2IncludeDir)
+        }
+        if (windowsWebView2LoaderLib.exists()) {
+            inputs.file(windowsWebView2LoaderLib)
+        }
+        outputs.file(windowsPlayerBridgeOutput)
+        outputs.file(windowsPlayerBridgeImportLib)
+        outputs.file(windowsPlayerBridgePdb)
+        commandLine(windowsPlayerBridgeCommand)
+    }
+
+    val prepareWindowsPlayerRuntime = tasks.register<Sync>("prepareWindowsPlayerRuntime") {
+        enabled = windowsDesktopEnabled
+        into(windowsPlayerRuntimeOutput)
+        if (windowsWebView2LoaderDll.exists()) {
+            from(windowsWebView2LoaderDll)
+        }
+        windowsCppRuntimeDlls.forEach { dllFile ->
+            from(dllFile)
+        }
+        doFirst { check(windowsLibmpvDll?.isFile == true) { "Set -Pnuvio.windows.libmpv.runtimeDir to the directory containing libmpv-2.dll." } }
+        when {
+            windowsLibmpvRuntimeDir?.exists() == true -> {
+                from(windowsLibmpvRuntimeDir) {
+                    include("*.dll")
+                }
+            }
+            windowsLibmpvDll?.exists() == true -> {
+                from(windowsLibmpvDll)
+            }
+        }
+    }
+
+    val generateWindowsPlayerRuntimeIndex = tasks.register<GenerateNativeRuntimeIndexTask>("generateWindowsPlayerRuntimeIndex") {
+        enabled = windowsDesktopEnabled
+        dependsOn(prepareWindowsPlayerRuntime)
+        runtimeDir.set(windowsPlayerRuntimeOutput)
+        indexFile.set(windowsPlayerRuntimeOutput.map { it.file("runtime-files.txt") })
+    }
+
+    tasks.named<Jar>("desktopJar") {
+        dependsOn(buildWindowsPlayerBridge, generateWindowsPlayerRuntimeIndex)
+        from(windowsPlayerBridgeOutput) { into("native/windows") }
+        from(windowsPlayerRuntimeOutput) { into("native/windows") }
+        from("src/desktopMain/native/windows/engine/nuvio_engine.dll") { into("native/windows") }
+    }
+
+    compose.desktop {
+        application {
+            mainClass = "com.nuvio.app.MainKt"
+            jvmArgs += listOf(
+                "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+                "--add-opens=java.desktop/java.awt.event=ALL-UNNAMED",
+                "--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED",
+                "--enable-native-access=ALL-UNNAMED",
+                "-Xms256m", "-Xmx2g",
+            )
+            providers.gradleProperty("nuvio.desktop.smokePlayerUrl").orNull?.let {
+                jvmArgs += "-Dnuvio.desktop.smokePlayerUrl=$it"
+            }
+            nativeDistributions {
+                targetFormats(TargetFormat.Msi)
+                packageName = "Nuvio Plus IPTV"
+                packageVersion = "1.1.0"
+                vendor = "Nuvio Plus IPTV"
+                modules("java.instrument", "java.management", "java.net.http", "java.sql", "jdk.accessibility",
+                    "jdk.httpserver", "jdk.management", "jdk.net", "jdk.security.auth", "jdk.unsupported")
+                windows {
+                    iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-app-icon-transparent.ico"))
+                    menuGroup = "Nuvio Plus IPTV"
+                    menu = true
+                    upgradeUuid = "db40b4f2-62b7-46c2-ba73-a6d0f4efbe06"
+                }
+            }
+        }
     }
 }

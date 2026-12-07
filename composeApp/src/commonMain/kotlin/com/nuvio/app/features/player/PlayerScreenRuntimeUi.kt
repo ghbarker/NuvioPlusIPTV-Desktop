@@ -163,8 +163,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     event.key == Key.Spacebar -> togglePlayback()
                     event.key == Key.DirectionLeft && playbackGesturesEnabled -> seekBy(-10_000L)
                     event.key == Key.DirectionRight && playbackGesturesEnabled -> seekBy(10_000L)
-                    event.key == Key.DirectionUp -> changeVolumeBy(PlayerKeyVolumeStep)
-                    event.key == Key.DirectionDown -> changeVolumeBy(-PlayerKeyVolumeStep)
+                    event.key == Key.DirectionUp -> playerController?.adjustVolumeBy(0.05f)
+                    event.key == Key.DirectionDown -> playerController?.adjustVolumeBy(-0.05f)
                     else -> return@onKeyEvent false
                 }
                 true
@@ -438,8 +438,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 if (playerControlsLocked) unlockPlayerControls() else lockPlayerControls()
             },
             onBack = {
-                flushWatchProgress()
-                args.onBack()
+                requestBack()
             },
             onPartyClick = if (PartyRepository.available.collectAsStateWithLifecycle().value) {
                 { openPartyPanel() }
@@ -592,8 +591,7 @@ private fun BoxScope.RenderPlaybackOverlays(
         logo = logo,
         title = title,
         onBackWithProgress = {
-            flushWatchProgress()
-            args.onBack()
+            requestBack()
         },
         openingLoadingMessage = if (playerSettingsUiState.showPlayerLoadingStatus) {
             p2pInitialLoadingMessage ?: playerLoadingStatusMessage(
@@ -650,8 +648,7 @@ private fun BoxScope.RenderPlaybackOverlays(
         onExitStillWatching = { exitFromStillWatching() },
         errorMessage = errorMessage,
             onDismissError = {
-                flushWatchProgress()
-                args.onBack()
+                requestBack()
             },
         )
     }
@@ -913,5 +910,53 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             },
             onDismiss = { showSwitchEngineConfirm = false },
         )
+    }
+}
+
+internal fun releaseRetainedPlayerBeforeNavigation(
+    controller: PlayerEngineController?,
+    navigateBack: () -> Unit,
+    onReleaseFailed: (String) -> Unit = {},
+) {
+    if (controller == null) {
+        navigateBack()
+    } else {
+        controller.releaseBeforeNavigation(navigateBack, onReleaseFailed)
+    }
+}
+
+
+internal fun PlayerScreenRuntime.requestBack() {
+    flushWatchProgress()
+    val exitingController = playerLifecycleController
+    args.onBack { afterRelease, releaseFailed ->
+        val releaseAttemptId = playerReleaseSurfaceRetention.begin()
+        try {
+            releaseRetainedPlayerBeforeNavigation(
+                controller = exitingController,
+                navigateBack = {
+                    if (!playerReleaseSurfaceRetention.finish(releaseAttemptId)) {
+                        return@releaseRetainedPlayerBeforeNavigation
+                    }
+                    if (playerLifecycleController === exitingController) {
+                        playerLifecycleController = null
+                    }
+                    if (playerController === exitingController) {
+                        playerController = null
+                    }
+                    afterRelease()
+                },
+                onReleaseFailed = { message ->
+                    if (!playerReleaseSurfaceRetention.finish(releaseAttemptId)) {
+                        return@releaseRetainedPlayerBeforeNavigation
+                    }
+                    errorMessage = message
+                    releaseFailed(message)
+                },
+            )
+        } catch (failure: Throwable) {
+            playerReleaseSurfaceRetention.finish(releaseAttemptId)
+            throw failure
+        }
     }
 }

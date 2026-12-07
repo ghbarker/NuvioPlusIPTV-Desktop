@@ -334,6 +334,7 @@
     <string name="compose_nav_library">Bibliotecă</string>
     <string name="compose_nav_profile">Profil</string>
     <string name="compose_nav_search">Caută</string>
+    <string name="compose_nav_settings">Setări</string>
     <string name="compose_player_audio_tracks">Piste audio</string>
     <string name="compose_player_audio">Audio</string>
     <string name="compose_player_auto_sync">Sincronizare automată</string>
@@ -1924,6 +1925,8 @@
         <item quantity="one">%d titlu</item>
         <item quantity="other">%d titluri</item>
     </plurals>
+    <string name="entity_browse_title_count_one">%1$d titlu</string>
+    <string name="entity_browse_title_count_other">%1$d titluri</string>
     <string name="series_status_ended">Încheiat</string>
     <string name="series_status_continuing">În desfășurare</string>
     <string name="series_status_current">Actual</string>

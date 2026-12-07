@@ -2819,4 +2819,7 @@
     <string name="livetv_playlist_rename_error">Không thể đổi tên danh sách phát này. Hãy thử lại.</string>
     <string name="streams_notice_addons_retrying">Tiện ích bổ sung không phản hồi, nên chỉ hiển thị On Demand. Đang thử lại…</string>
     <string name="streams_notice_addons_failed">Tiện ích bổ sung không phản hồi, nên chỉ hiển thị On Demand. Nhấn Làm mới để thử lại.</string>
+
+    <string name="entity_browse_title_count_one">%1$d tiêu đề</string>
+    <string name="entity_browse_title_count_other">%1$d tiêu đề</string>
 </resources>

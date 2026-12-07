@@ -241,3 +241,9 @@ fun localizedTrackDisplayName(label: String?, language: String?, index: Int): St
     if (!language.isNullOrBlank()) return languageLabelForCode(language)
     return stringResource(Res.string.compose_player_track_number, index + 1)
 }
+
+internal enum class SubtitleTab {
+    BuiltIn,
+    Addons,
+    Style,
+}

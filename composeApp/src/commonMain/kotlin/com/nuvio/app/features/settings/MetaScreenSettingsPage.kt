@@ -63,6 +63,8 @@ import com.nuvio.app.features.details.MetaScreenSectionItem
 import com.nuvio.app.features.details.MetaScreenSectionKey
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
+import com.nuvio.app.features.details.desktopHeroOwnedMetaSectionKeys
+import com.nuvio.app.isDesktop
 import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_reorder
@@ -222,8 +224,9 @@ internal fun LazyListScope.metaScreenSettingsContent(
             },
         ) {
             SettingsGroup(isTablet = isTablet) {
+                val sectionItems = uiState.items.visibleMetaSectionSettingsItems()
                 MetaSectionReorderableList(
-                    items = uiState.items,
+                    items = sectionItems,
                     isTablet = isTablet,
                     tabLayout = uiState.tabLayout,
                 )
@@ -243,7 +246,11 @@ private fun MetaSectionReorderableList(
     val reorderableLazyListState = rememberReorderableLazyListState(
         lazyListState = lazyListState,
     ) { from, to ->
-        MetaScreenSettingsRepository.moveByIndex(from.index, to.index)
+        val fromKey = items.getOrNull(from.index)?.key
+        val toKey = items.getOrNull(to.index)?.key
+        if (fromKey != null && toKey != null) {
+            MetaScreenSettingsRepository.moveByKey(fromKey, toKey)
+        }
         hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
@@ -389,7 +396,7 @@ private fun MetaSectionRow(
             }
         }
 
-        
+
         AnimatedVisibility(
             visible = tabLayout && item.enabled && item.key.canBeTabbed,
             enter = expandVertically(),
@@ -420,6 +427,13 @@ private fun MetaSectionRow(
         }
     }
 }
+
+private fun List<MetaScreenSectionItem>.visibleMetaSectionSettingsItems(): List<MetaScreenSectionItem> =
+    if (!isDesktop) {
+        this
+    } else {
+        filterNot { it.key in desktopHeroOwnedMetaSectionKeys }
+    }
 
 private val MetaScreenBackgroundMode.labelRes: StringResource
     get() = when (this) {

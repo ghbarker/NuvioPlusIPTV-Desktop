@@ -1928,8 +1928,10 @@ internal fun MainAppContent(
                                 profileSwitchLoading = true
                                 NativeTabBridge.publishTabBarVisible(false)
                                 activateTab(AppScreenTab.Home)
-                                ProfileRepository.selectProfile(profile.profileIndex)
-                                SyncManager.pullAllForProfile(profile.profileIndex)
+                                coroutineScope.launch {
+                                    ProfileRepository.switchToProfile(profile.profileIndex)
+                                    SyncManager.pullAllForProfile(profile.profileIndex)
+                                }
                             }
                         },
                         onAddProfileRequested = onSwitchProfile,

@@ -1,11 +1,16 @@
 package com.nuvio.app.core.build
 
 actual object AppFeaturePolicy {
-    actual val pluginsEnabled: Boolean = false
+    actual val downloadsEnabled: Boolean = true
+    actual val notificationsEnabled: Boolean = false
+    actual val donationActionsEnabled: Boolean = true
+    actual val donationProgressEnabled: Boolean = false
+    actual val pluginsEnabled: Boolean = true
     actual val supportersContributorsPageEnabled: Boolean = true
     actual val accountDeletionEnabled: Boolean = false
     actual val personalMediaAddonCopyEnabled: Boolean = false
     actual val p2pEnabled: Boolean = false
+    actual val externalPlayerSupported: Boolean = false
     actual val usenetEnabled: Boolean = false
     actual val trailerPlaybackMode: TrailerPlaybackMode = TrailerPlaybackMode.EXTERNAL
     actual val heroTrailerPlaybackSupported: Boolean = false

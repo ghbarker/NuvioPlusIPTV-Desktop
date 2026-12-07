@@ -83,7 +83,9 @@ internal fun PlayerDestination(
         stream = launch.stream,
         sourceFromLinkCache = launch.sourceFromLinkCache,
         sourceAutoSelected = launch.sourceAutoSelected,
-        onBack = onBack,
+        onBack = { release ->
+            release(onBack) { }
+        },
         onOpenInExternalPlayer = { request ->
             if (launch.stalkerMediaPolicy != null) {
                 NuvioToastController.show(com.nuvio.app.features.livetv.stalker.StalkerPlaybackSupport.ENGINE)

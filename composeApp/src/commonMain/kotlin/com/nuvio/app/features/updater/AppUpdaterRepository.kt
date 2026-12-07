@@ -118,7 +118,7 @@ internal object AppUpdaterRepository {
 
     internal fun releasePath(channel: UpdateChannel): String = when (channel) {
         UpdateChannel.STABLE -> "releases/latest"
-        UpdateChannel.BETA -> "releases?per_page=100"
+        UpdateChannel.BETA, UpdateChannel.ALL_RELEASES -> "releases?per_page=100"
     }
 
     internal fun selectUpdate(
@@ -128,7 +128,7 @@ internal object AppUpdaterRepository {
     ): AppUpdate? {
         val releases = when (channel) {
             UpdateChannel.STABLE -> listOf(json.decodeFromString<GitHubReleaseDto>(responseBody))
-            UpdateChannel.BETA -> json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
+            UpdateChannel.BETA, UpdateChannel.ALL_RELEASES -> json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
         }
         return ReleaseSelector.eligibleReleases(releases, channel).firstNotNullOfOrNull { release ->
             val asset = chooseBestApkAsset(release.assets, supportedAbis) ?: return@firstNotNullOfOrNull null

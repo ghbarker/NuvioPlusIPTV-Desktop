@@ -7,6 +7,12 @@ import org.jetbrains.compose.resources.getString
 
 actual object AppUpdaterPlatform {
     actual val isSupported: Boolean = false
+    actual val hasSingleUpdateChannel: Boolean = true
+    actual val releaseSource = AppUpdateReleaseSource(
+        owner = "homelessbrian", repo = "NuvioPlusIPTV-Mobile", userAgent = "NuvioPlusIPTV-Windows",
+    )
+    actual val assetSelector = AppUpdateAssetSelector(listOf(".msi"))
+    actual val currentVersionName = com.nuvio.app.core.build.AppVersionPolicy.displayVersionName
     actual val isDebugBuild: Boolean = false
 
     actual fun getSupportedAbis(): List<String> = emptyList()
@@ -19,19 +25,19 @@ actual object AppUpdaterPlatform {
 
     actual fun setUpdateChannel(channel: String) = Unit
 
-    actual fun deleteDownloadedApk(path: String) = Unit
+    actual fun deleteDownloadedUpdate(path: String) = Unit
 
-    actual suspend fun downloadApk(
+    actual suspend fun downloadUpdateAsset(
         assetUrl: String,
         assetName: String,
         expectedSha256: String?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): Result<String> = Result.failure(IllegalStateException(getString(Res.string.updates_not_available)))
 
-    actual fun canRequestPackageInstalls(): Boolean = false
+    actual fun canInstallDownloadedUpdate(): Boolean = false
 
-    actual fun openUnknownSourcesSettings() = Unit
+    actual fun openInstallPermissionSettings() = Unit
 
-    actual fun installDownloadedApk(path: String): Result<Unit> =
+    actual fun installDownloadedUpdate(path: String): Result<Unit> =
         Result.failure(IllegalStateException(runBlocking { getString(Res.string.updates_not_available) }))
 }

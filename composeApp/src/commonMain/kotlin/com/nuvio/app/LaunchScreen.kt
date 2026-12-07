@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioTokens
@@ -40,6 +41,7 @@ internal fun LaunchScreen(
     showProfiles: Boolean,
     onLoadingShown: () -> Unit,
     modifier: Modifier = Modifier,
+    backdropColor: Color? = null,
     profiles: @Composable () -> Unit,
 ) {
     val contentTransition = updateTransition(showProfiles, label = "launch_screen")
@@ -59,6 +61,7 @@ internal fun LaunchScreen(
         ) {
             ProfileBackgroundBackdrop(
                 profile = profile,
+                colorOverride = backdropColor,
                 modifier = Modifier.fillMaxSize(),
             )
         }
