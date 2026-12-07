@@ -493,8 +493,8 @@
     <string name="sharing_f_native_nuvio_player_settings_still_watching_episode_threshold">Ask after (episodes)</string>
     <string name="sharing_f_native_nuvio_home_catalog_settings_catalog_settings_payload_followaddonsorder">Follow addon order</string>
     <plurals name="sharing_settings_count">
-        <item quantity="one">%d setting</item>
-        <item quantity="other">%d settings</item>
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
     </plurals>
     <!-- One Profiles & Sync page -->
     <string name="sharing_page_subtitle">Profiles, sync to your other devices and backups, all in one place.</string>

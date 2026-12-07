@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.isDesktop
 import com.nuvio.app.features.player.thumbs.SEEK_THUMB_STORAGE_CHOICES
 import com.nuvio.app.features.player.thumbs.SeekThumbWhen
 import com.nuvio.app.features.player.thumbs.SeekThumbsPlatform
@@ -21,8 +22,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
 /**
- * Settings > Playback > Video: Seek Thumbnails (Android only). Every limit is a choice the user
- * can change; nothing is locked away on lower-end phones.
+ * Settings > Playback > Video: Seek Thumbnails.
  */
 @Composable
 internal fun PlaybackSeekThumbnailSettings(isTablet: Boolean) {
@@ -40,13 +40,15 @@ internal fun PlaybackSeekThumbnailSettings(isTablet: Boolean) {
         SettingsGroup(isTablet = isTablet) {
             SettingsSwitchRow(
                 title = "Seek Thumbnails",
-                description = "Shows a preview picture above the seek bar while you drag it. Pictures are made on this phone from the video itself",
+                description = if (isDesktop) "Shows a preview picture while seeking in a downloaded video or local recording"
+                else "Shows a preview picture above the seek bar while you drag it. Pictures are made on this phone from the video itself",
                 checked = s.enabled,
                 isTablet = isTablet,
                 onCheckedChange = { on -> SeekThumbsPlatform.updateSettings { it.copy(enabled = on) } },
             )
             Text(
-                "Works on: movies and shows (including streamed HLS links), recordings, sports replays and highlights, and streamed (HLS) catch-up.\n" +
+                if (isDesktop) "Pictures are made as you seek and saved on this device. Network locations and streamed videos are excluded."
+                else "Works on: movies and shows (including streamed HLS links), recordings, sports replays and highlights, and streamed (HLS) catch-up.\n" +
                     "Doesn't work on: live channels, torrents, DASH links, protected streams, or catch-up that plays straight from the provider as one file (it would need a second connection on your provider account).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -63,23 +65,26 @@ internal fun PlaybackSeekThumbnailSettings(isTablet: Boolean) {
             SettingsGroupDivider(isTablet = isTablet)
             SettingsSwitchRow(
                 title = "Include 4K and HDR",
-                description = "Also makes thumbnails for 4K and HDR videos. Starts on for devices with plenty of memory and off for lower-end ones, but you can turn it on anywhere and try it. 4K thumbnails may stutter or not work on lower-end devices, and use more data. Pictures of HDR videos can look washed out. Streamed links use their smallest version, so this rarely matters for them",
+                description = if (isDesktop) "Also makes thumbnails for local 4K and HDR videos"
+                else "Also makes thumbnails for 4K and HDR videos. Starts on for devices with plenty of memory and off for lower-end ones, but you can turn it on anywhere and try it. 4K thumbnails may stutter or not work on lower-end devices, and use more data. Pictures of HDR videos can look washed out. Streamed links use their smallest version, so this rarely matters for them",
                 checked = s.include4k,
                 enabled = s.enabled,
                 isTablet = isTablet,
                 onCheckedChange = { on -> SeekThumbsPlatform.updateSettings { it.copy(include4k = on) } },
             )
-            SettingsGroupDivider(isTablet = isTablet)
-            SettingsNavigationRow(
-                title = "When to Make Thumbnails: " + s.whenToMake.label,
-                description = s.whenToMake.detail + ". Tap to change",
-                enabled = s.enabled,
-                isTablet = isTablet,
-                onClick = {
-                    val all = SeekThumbWhen.entries
-                    SeekThumbsPlatform.updateSettings { it.copy(whenToMake = all[(all.indexOf(it.whenToMake) + 1) % all.size]) }
-                },
-            )
+            if (!isDesktop) {
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = "When to Make Thumbnails: " + s.whenToMake.label,
+                    description = s.whenToMake.detail + ". Tap to change",
+                    enabled = s.enabled,
+                    isTablet = isTablet,
+                    onClick = {
+                        val all = SeekThumbWhen.entries
+                        SeekThumbsPlatform.updateSettings { it.copy(whenToMake = all[(all.indexOf(it.whenToMake) + 1) % all.size]) }
+                    },
+                )
+            }
             SettingsGroupDivider(isTablet = isTablet)
             SettingsNavigationRow(
                 title = "Storage Limit: ${s.storageMb} MB",

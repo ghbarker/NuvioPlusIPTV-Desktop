@@ -4,11 +4,13 @@ import androidx.compose.runtime.IntState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
+import com.nuvio.app.features.player.sanitizePlaybackHeaders
 import com.nuvio.app.features.trailer.TrailerExtractionPlatform
 import com.sun.jna.Memory
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.PointerByReference
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.skia.Bitmap
@@ -46,6 +48,10 @@ internal class NativeMpvSurfacePlayer(
     private val onReady: () -> Unit,
     private val onEnded: () -> Unit,
     private val onError: () -> Unit,
+    private val live: Boolean = false,
+    private val headers: Map<String, String> = emptyMap(),
+    private val lavfOptions: String = "",
+    private val onVideoParameters: (width: Int, height: Int, frameRate: Float) -> Unit = { _, _, _ -> },
 ) {
     private class FrameBuffer(val bitmap: Bitmap, val pixels: Pointer, val width: Int, val height: Int) {
         val image: ImageBitmap = bitmap.asComposeImageBitmap()
@@ -58,6 +64,7 @@ internal class NativeMpvSurfacePlayer(
     @Volatile private var frontBuffer: FrameBuffer? = null
 
     private val frameCounter = mutableIntStateOf(0)
+    private val released = CompletableDeferred<Unit>()
 
     /** Changes whenever [currentFrame] holds new pixels; read it while drawing to redraw on each frame. */
     val frameTick: IntState get() = frameCounter
@@ -65,12 +72,21 @@ internal class NativeMpvSurfacePlayer(
     val currentFrame: ImageBitmap? get() = frontBuffer?.image
 
     init {
-        thread(name = "nuvio-trailer-mpv", isDaemon = true) { run() }
+        thread(name = if (live) "nuvio-pane-mpv" else "nuvio-trailer-mpv", isDaemon = true) {
+            try {
+                if (!disposed) run()
+            } finally {
+                released.complete(Unit)
+            }
+        }
     }
 
     fun setSize(width: Int, height: Int) {
         if (width < MinFrameSide || height < MinFrameSide) return
-        val scale = minOf(1f, MaxFrameWidth.toFloat() / width, MaxFrameHeight.toFloat() / height)
+        // Keep each view's conversion/upload cost bounded even on a high resolution monitor.
+        val limitWidth = if (live) 960 else MaxFrameWidth
+        val limitHeight = if (live) 540 else MaxFrameHeight
+        val scale = minOf(1f, limitWidth.toFloat() / width, limitHeight.toFloat() / height)
         val targetWidth = (width * scale).roundToInt().coerceAtLeast(MinFrameSide)
         val targetHeight = (height * scale).roundToInt().coerceAtLeast(MinFrameSide)
         requestedSize = (targetWidth.toLong() shl 32) or targetHeight.toLong()
@@ -85,8 +101,11 @@ internal class NativeMpvSurfacePlayer(
     }
 
     fun dispose() {
+        muted = true
         disposed = true
     }
+
+    suspend fun awaitReleased() = released.await()
 
     private fun run() {
         val api = LibMpv.instance
@@ -102,14 +121,14 @@ internal class NativeMpvSurfacePlayer(
             check(api.mpv_initialize(mpv), api, "mpv_initialize")
             renderContext = createRenderContext(api, mpv)
             check(api.mpv_command(mpv, loadCommand()), api, "loadfile")
-            TrailerExtractionPlatform.diagnostic(
+            if (!live) TrailerExtractionPlatform.diagnostic(
                 "mpv surface open ${TrailerExtractionPlatform.describeUrl(videoUrl)} " +
                     "separateAudio=${!audioUrl.isNullOrBlank()} startMs=$startPositionMillis",
             )
             playbackLoop(api, mpv, renderContext)
         } catch (error: Throwable) {
             if (!disposed) {
-                report("mpv surface failed detail=${error.message}", onError)
+                report(if (live) "Multiview playback failed" else "mpv surface failed detail=${error.message}", onError)
             }
         } finally {
             frontBuffer = null
@@ -128,16 +147,27 @@ internal class NativeMpvSurfacePlayer(
         option("input-vo-keyboard", "no")
         option("sid", "no")
         option("audio-display", "no")
-        option("keep-open", "yes")
+        option("keep-open", if (live) "no" else "yes")
         option("loop-file", "no")
         option("volume", "100")
         option("mute", if (muted) "yes" else "no")
         option("pause", if (paused) "yes" else "no")
         option("panscan", if (fillFrame) "1.0" else "0.0")
         option("cache", "yes")
-        option("demuxer-max-bytes", "64MiB")
-        option("demuxer-readahead-secs", "2")
-        TrailerExtractionPlatform.defaultHeaders["user-agent"]?.let { option("user-agent", it) }
+        option("demuxer-max-bytes", if (live) "16MiB" else "64MiB")
+        if (live) option("demuxer-max-back-bytes", "0")
+        if (live) {
+            option("cache-secs", "2")
+            option("config", "no")
+            option("load-scripts", "no")
+            option("msg-level", "all=no")
+            option("network-timeout", "10")
+            mpvHeaderFields(headers).takeIf(String::isNotEmpty)?.let { option("http-header-fields", it) }
+            if (lavfOptions.isNotEmpty()) option("demuxer-lavf-o", lavfOptions)
+        } else {
+            option("demuxer-readahead-secs", "2")
+            TrailerExtractionPlatform.defaultHeaders["user-agent"]?.let { option("user-agent", it) }
+        }
         if (startPositionMillis > 0L) {
             option("start", "%d.%03d".format(startPositionMillis / 1_000L, startPositionMillis % 1_000L))
         }
@@ -175,11 +205,18 @@ internal class NativeMpvSurfacePlayer(
         while (!disposed) {
             val event = api.mpv_wait_event(mpv, EventWaitSeconds)
             when (event?.getInt(0L) ?: LibMpv.EVENT_NONE) {
-                LibMpv.EVENT_SHUTDOWN -> return
+                LibMpv.EVENT_SHUTDOWN -> {
+                    if (live) report("Multiview playback closed", onEnded)
+                    return
+                }
                 LibMpv.EVENT_END_FILE -> {
                     val data = event?.getPointer(16L)
                     if (data != null && data.getInt(0L) == LibMpv.END_FILE_REASON_ERROR) {
                         error("playback error ${api.mpv_error_string(data.getInt(4L))}")
+                    }
+                    if (live) {
+                        report("Multiview stream ended", onEnded)
+                        return
                     }
                 }
             }
@@ -213,6 +250,7 @@ internal class NativeMpvSurfacePlayer(
                     frameCounter.intValue++
                     if (!ready) {
                         ready = true
+                        if (live) publishVideoParameters(api, mpv)
                         report("mpv surface ready with first frame ${target.width}x${target.height}", onReady)
                     }
                 }
@@ -230,6 +268,16 @@ internal class NativeMpvSurfacePlayer(
                 }
             }
         }
+    }
+
+    private fun publishVideoParameters(api: LibMpv, mpv: Pointer) {
+        fun property(name: String): String? = api.mpv_get_property_string(mpv, name)?.let { value ->
+            try { value.getString(0L) } finally { api.mpv_free(value) }
+        }
+        val width = property("video-params/w")?.toIntOrNull() ?: 0
+        val height = property("video-params/h")?.toIntOrNull() ?: 0
+        val fps = property("container-fps")?.toFloatOrNull() ?: 0f
+        report("Multiview decoded ${width}x$height") { onVideoParameters(width, height, fps) }
     }
 
     private fun allocateBuffer(width: Int, height: Int): FrameBuffer {
@@ -319,3 +367,15 @@ internal class NativeMpvSurfacePlayer(
         }
     }
 }
+
+/** Keep line breaks and separators from being interpreted as additional HTTP headers. */
+internal fun mpvHeaderFields(headers: Map<String, String>): String =
+    sanitizePlaybackHeaders(headers).asSequence()
+        .filter { (name, value) ->
+            name.isNotEmpty() &&
+                name.all { it.isLetterOrDigit() && it.code < 128 || it in "!#$%&'*+-.^_\u0060|~" } &&
+                value.none { it.code < 32 && it != '\t' || it.code == 127 }
+        }
+        .joinToString(",") { (name, value) ->
+            "$name: ${value.replace("\\", "\\\\").replace(",", "\\,")}"
+        }

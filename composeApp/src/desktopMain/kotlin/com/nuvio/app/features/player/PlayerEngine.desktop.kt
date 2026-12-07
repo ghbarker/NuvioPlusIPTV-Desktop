@@ -36,11 +36,18 @@ import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture
 import com.nuvio.app.features.player.desktop.NativePlayerController
 import com.nuvio.app.features.player.desktop.NativePlayerHost
+import com.nuvio.app.features.player.desktop.WindowsLiveBufferPolicy
 import com.nuvio.app.features.player.desktop.desktopFullscreenChanges
+import com.nuvio.app.features.player.thumbs.SeekThumbsPlatform
 import com.nuvio.app.features.audiosync.createDesktopAudioSyncFallback
 import com.nuvio.app.features.autosync.AutoSyncMpvCoordinator
 import com.nuvio.app.features.autosync.DesktopAutoSyncMpvPlatform
+import com.nuvio.app.features.livetv.stalker.DesktopStalkerRelay
+import com.nuvio.app.features.livetv.stalker.StalkerGateway
+import com.nuvio.app.features.livetv.data.LiveTvPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
@@ -77,15 +84,37 @@ actual fun PlatformPlayerSurface(
     onError: (String?) -> Unit,
     sourceAvailable: Boolean,
 ) {
+    val privateSource = stalkerMediaPolicy != null || StalkerGateway.isLocator(sourceUrl)
+    val portalUrl = remember(sourceUrl, stalkerMediaPolicy, streamType, sourceAvailable) { mutableStateOf<String?>(null) }
+    val latestOnError = rememberUpdatedState(onError)
+    LaunchedEffect(sourceUrl, stalkerMediaPolicy, streamType, sourceAvailable) {
+        if (!privateSource || !sourceAvailable) return@LaunchedEffect
+        try {
+            val scoped = requireNotNull(stalkerMediaPolicy)
+            withContext(Dispatchers.IO) {
+                DesktopStalkerRelay.open(sourceUrl, scoped, streamType).use { relay ->
+                    withContext(Dispatchers.Main) {
+                        portalUrl.value = relay.url
+                        awaitCancellation()
+                    }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            latestOnError.value("The protected Stalker stream could not be opened. Choose the stream again.")
+        }
+    }
     if (DesktopHostOs.current == DesktopHostOs.MACOS ||
         DesktopHostOs.current == DesktopHostOs.WINDOWS ||
         DesktopHostOs.current == DesktopHostOs.LINUX
     ) {
         NativePlayerSurface(
-            sourceUrl = sourceUrl,
-            sourceAvailable = sourceAvailable,
-            sourceHeaders = sourceHeaders,
+            sourceUrl = if (privateSource) portalUrl.value.orEmpty() else sourceUrl,
+            sourceAvailable = sourceAvailable && (!privateSource || portalUrl.value != null),
+            sourceHeaders = if (privateSource) emptyMap() else sourceHeaders,
             clearKeys = clearKeys,
+            continuousLive = continuousLive,
             externalSubtitles = externalSubtitles,
             modifier = modifier,
             playWhenReady = playWhenReady,
@@ -100,7 +129,7 @@ actual fun PlatformPlayerSurface(
             onInitialPositionHandled = onInitialPositionHandled,
             onControllerReady = onControllerReady,
             onSnapshot = onSnapshot,
-            onError = onError,
+            onError = if (privateSource) { message -> onError(message?.let { "The protected Stalker stream could not be played." }) } else onError,
         )
         return
     }
@@ -120,6 +149,7 @@ private fun NativePlayerSurface(
     sourceAvailable: Boolean,
     sourceHeaders: Map<String, String>,
     clearKeys: String?,
+    continuousLive: Boolean,
     externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
     modifier: Modifier,
     playWhenReady: Boolean,
@@ -139,6 +169,15 @@ private fun NativePlayerSurface(
     val platformDensity = LocalNuvioPlatformDensity.current
     val host = remember { NativePlayerHost() }
     val controller = remember(host) { NativePlayerController(host) }
+    val liveBufferPolicy = if (continuousLive && DesktopHostOs.current == DesktopHostOs.WINDOWS) {
+        val settings by LiveTvPreferences.settings.collectAsState()
+        WindowsLiveBufferPolicy(
+            enabled = settings.timeshiftEnabled,
+            rewindAlways = settings.rewindAlways,
+            minutes = settings.timeshiftMinutes,
+            adaptiveEnabled = settings.adaptiveLiveBufferEnabled && !settings.timeshiftEnabled,
+        )
+    } else null
     val hostFirstPaintComplete = remember { mutableStateOf(false) }
     val hostFirstFullSizePaintComplete = remember { mutableStateOf(false) }
     val playbackHeaders = remember(sourceHeaders) { sanitizePlaybackHeaders(sourceHeaders) }
@@ -216,6 +255,12 @@ private fun NativePlayerSurface(
     }
 
     LaunchedEffect(controller) {
+        if (SeekThumbsPlatform.supported) {
+            SeekThumbsPlatform.version.collect { controller.refreshSeekThumbnail() }
+        }
+    }
+
+    LaunchedEffect(controller) {
         controller.setControlCallbacks(
             onAction = { action -> latestOnPlayerControlsAction.value(action) },
             onEvent = { type, value -> latestOnPlayerControlsEvent.value(type, value) },
@@ -247,6 +292,7 @@ private fun NativePlayerSurface(
         sourceUrl,
         playbackHeaders,
         clearKeys,
+        liveBufferPolicy,
         decoderPriority,
         nvidiaRtxSuperResolutionEnabled,
         nvidiaRtxHdrEnabled,
@@ -267,6 +313,7 @@ private fun NativePlayerSurface(
             decoderPriority = decoderPriority,
             nvidiaRtxSuperResolutionEnabled = nvidiaRtxSuperResolutionEnabled,
             nvidiaRtxHdrEnabled = nvidiaRtxHdrEnabled,
+            liveBufferPolicy = liveBufferPolicy,
             onError = { message -> latestOnError.value(message) },
         )
         initialPositionRequestKey?.let { key ->
@@ -282,6 +329,10 @@ private fun NativePlayerSurface(
         } else {
             controller.pause()
         }
+    }
+
+    LaunchedEffect(controller, liveBufferPolicy?.adaptiveEnabled) {
+        if (liveBufferPolicy?.adaptiveEnabled != true) controller.disableAdaptiveLiveBuffer()
     }
 
     LaunchedEffect(controller, resizeMode) {

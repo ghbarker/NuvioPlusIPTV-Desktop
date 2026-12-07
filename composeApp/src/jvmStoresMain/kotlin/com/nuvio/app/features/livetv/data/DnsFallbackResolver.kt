@@ -3,7 +3,9 @@ package com.nuvio.app.features.livetv.data
 import okhttp3.OkHttpClient
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
-import org.json.JSONObject
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
@@ -61,28 +63,36 @@ internal class DnsFallbackResolver(
                 val source = response.body?.source() ?: return null
                 source.request(MAX_JSON_BYTES + 1)
                 if (source.buffer.size > MAX_JSON_BYTES || System.nanoTime() >= deadline) return null
-                val json = JSONObject(source.readUtf8())
-                val status = json.optInt("Status", -1)
+                val json: JsonObject = JsonParser.parseString(source.readUtf8()).asJsonObject
+                val status = runCatching { json["Status"].asInt }.getOrNull()
                 if (status != 0 && status != 3) return null
-                val records = json.optJSONArray("Answer")
                 val addresses = ArrayList<InetAddress>()
                 var ttl = 600L
-                if (records != null) for (i in 0 until records.length()) {
-                    val record = records.optJSONObject(i) ?: continue
-                    if (record.optInt("type") != type) continue
-                    val data = record.optString("data")
+                val records: Iterable<JsonElement> = json["Answer"]?.takeIf { it.isJsonArray }?.asJsonArray ?: emptyList()
+                for (element in records) {
+                    val record = element.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+                    if (runCatching { record["type"].asInt }.getOrNull() != type) continue
+                    val data = runCatching { record["data"].asString }.getOrNull() ?: continue
                     val literal = when (type) {
-                        1 -> data.takeIf { value -> value.isNotEmpty() && value.all { it.isDigit() || it == '.' } }
-                        else -> data.takeIf { value -> value.isNotEmpty() && ':' in value && value.all { it.isLetterOrDigit() || it == ':' || it == '.' } }
+                        1 -> data.takeIf { value -> value.isNotEmpty() && value.all { it in '0'..'9' || it == '.' } }
+                        else -> data.takeIf { value -> ':' in value && value.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' } }
                     } ?: continue
                     val parsed = runCatching { InetAddress.getByName(literal) }.getOrNull() ?: continue
                     addresses += InetAddress.getByAddress(hostname, parsed.address)
-                    ttl = minOf(ttl, record.optLong("TTL", 600L))
+                    ttl = minOf(ttl, runCatching { record["TTL"].asLong }.getOrDefault(600L))
                 }
                 Answer(addresses, ttl)
             }
         } catch (_: Exception) { null }
     }
 
-    private companion object { const val MAX_JSON_BYTES = 64L * 1024 }
+    companion object {
+        private const val MAX_JSON_BYTES = 64L * 1024
+
+        fun publicEndpoints(service: DnsChoice): List<String> = when (service) {
+            DnsChoice.CLOUDFLARE -> listOf("https://1.1.1.1/dns-query", "https://1.0.0.1/dns-query")
+            DnsChoice.GOOGLE -> listOf("https://8.8.8.8/resolve", "https://8.8.4.4/resolve")
+            DnsChoice.SYSTEM -> emptyList()
+        }
+    }
 }

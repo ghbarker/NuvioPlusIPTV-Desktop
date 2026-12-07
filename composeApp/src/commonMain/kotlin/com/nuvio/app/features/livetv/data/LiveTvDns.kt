@@ -7,8 +7,8 @@ import io.ktor.client.HttpClient
 internal enum class DnsChoice { SYSTEM, CLOUDFLARE, GOOGLE }
 
 /**
- * The Live TV DNS setting (Android only; [supported] is false where the system's lookup can't be
- * swapped). Android phones can share their selected resolver through Setup Sync.
+ * The Live TV DNS setting for supported app-managed HTTP clients. Supported clients can share
+ * their selected resolver through Setup Sync.
  */
 internal expect object LiveTvDns {
     val supported: Boolean

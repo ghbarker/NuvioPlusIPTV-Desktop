@@ -1,0 +1,5 @@
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Builds up to 20 seconds of buffered Live TV by briefly slowing playback and preserving voice pitch. Available when pause and rewind are off and the audio output supports pitch correction.</string>
+    <string name="livetv_windows_pause_rewind_description">Keep a temporary Live TV buffer in memory when pausing.</string>
+    <string name="livetv_windows_rewind_minutes_description">Maximum rewind time. High-bitrate channels may keep less history within the memory limit.</string>
+</resources>

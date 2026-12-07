@@ -76,6 +76,7 @@ import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.isIos
+import com.nuvio.app.isWindows
 import com.nuvio.app.features.livetv.data.LiveTvKeys
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.data.LiveTvRepository
@@ -176,6 +177,8 @@ import nuvio.composeapp.generated.resources.livetv_rewind_anytime
 import nuvio.composeapp.generated.resources.livetv_rewind_anytime_description
 import nuvio.composeapp.generated.resources.livetv_rewind_minutes
 import nuvio.composeapp.generated.resources.livetv_rewind_minutes_description
+import nuvio.composeapp.generated.resources.livetv_windows_pause_rewind_description
+import nuvio.composeapp.generated.resources.livetv_windows_rewind_minutes_description
 import nuvio.composeapp.generated.resources.livetv_catchup_cache_local
 import nuvio.composeapp.generated.resources.livetv_catchup_cache_local_description
 import nuvio.composeapp.generated.resources.livetv_reconnect_automatically
@@ -272,6 +275,8 @@ import nuvio.composeapp.generated.resources.livetv_dns_dialog_message
 import nuvio.composeapp.generated.resources.livetv_dns_system
 import nuvio.composeapp.generated.resources.livetv_dns_cloudflare
 import nuvio.composeapp.generated.resources.livetv_dns_google
+import nuvio.composeapp.generated.resources.livetv_windows_dns_description
+import nuvio.composeapp.generated.resources.livetv_windows_dns_dialog_message
 import nuvio.composeapp.generated.resources.livetv_field_name
 import nuvio.composeapp.generated.resources.livetv_field_password
 import nuvio.composeapp.generated.resources.livetv_field_server
@@ -504,6 +509,7 @@ import nuvio.composeapp.generated.resources.livetv_switch_backup
 import nuvio.composeapp.generated.resources.livetv_switch_backup_description
 import nuvio.composeapp.generated.resources.livetv_adaptive_buffer
 import nuvio.composeapp.generated.resources.livetv_adaptive_buffer_description
+import nuvio.composeapp.generated.resources.livetv_windows_adaptive_buffer_description
 import nuvio.composeapp.generated.resources.livetv_update_all
 import nuvio.composeapp.generated.resources.livetv_update_all_description
 import nuvio.composeapp.generated.resources.livetv_update_now
@@ -921,7 +927,7 @@ internal fun LiveTvSettingsBody(
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.livetv_dns),
-                        description = stringResource(Res.string.livetv_dns_description),
+                        description = stringResource(if (com.nuvio.app.isDesktop) Res.string.livetv_windows_dns_description else Res.string.livetv_dns_description),
                         isTablet = isTablet,
                         trailingContent = { ValueLabel(dnsLabel(dnsChoice)) },
                         onClick = { dialog = LiveDialog.Dns },
@@ -1060,7 +1066,10 @@ internal fun LiveTvSettingsBody(
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.livetv_adaptive_buffer),
-                        description = stringResource(Res.string.livetv_adaptive_buffer_description),
+                        description = stringResource(
+                            if (isWindows) Res.string.livetv_windows_adaptive_buffer_description
+                            else Res.string.livetv_adaptive_buffer_description,
+                        ),
                         checked = settings.adaptiveLiveBufferEnabled,
                         isTablet = isTablet,
                         onCheckedChange = { on -> update { it.copy(adaptiveLiveBufferEnabled = on) } },
@@ -1068,7 +1077,10 @@ internal fun LiveTvSettingsBody(
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.livetv_pause_rewind),
-                        description = stringResource(Res.string.livetv_pause_rewind_description),
+                        description = stringResource(
+                            if (isWindows) Res.string.livetv_windows_pause_rewind_description
+                            else Res.string.livetv_pause_rewind_description,
+                        ),
                         checked = settings.timeshiftEnabled,
                         isTablet = isTablet,
                         onCheckedChange = { on -> update { it.copy(timeshiftEnabled = on) } },
@@ -1085,7 +1097,10 @@ internal fun LiveTvSettingsBody(
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.livetv_rewind_minutes),
-                        description = stringResource(Res.string.livetv_rewind_minutes_description),
+                        description = stringResource(
+                            if (isWindows) Res.string.livetv_windows_rewind_minutes_description
+                            else Res.string.livetv_rewind_minutes_description,
+                        ),
                         enabled = settings.timeshiftEnabled,
                         isTablet = isTablet,
                         trailingContent = { ValueLabel(minutesLabel(settings.timeshiftMinutes)) },
@@ -1992,7 +2007,7 @@ internal fun LiveTvSettingsBody(
             options = DnsChoice.entries.map { it to dnsLabel(it) },
             selected = dnsChoice,
             onDismiss = close,
-            message = stringResource(Res.string.livetv_dns_dialog_message),
+            message = stringResource(if (com.nuvio.app.isDesktop) Res.string.livetv_windows_dns_dialog_message else Res.string.livetv_dns_dialog_message),
         ) { v -> LiveTvDns.set(v); dnsChoice = v }
         LiveDialog.PlaylistRefresh -> ChoiceDialog(
             title = stringResource(Res.string.livetv_playlist_refresh),

@@ -103,6 +103,7 @@ internal fun LazyListScope.sharingSettingsContent(s:SharingUiState,isTablet:Bool
   item(key) {SettingsGroup(isTablet) {SettingsNavigationRow(title(),description?.invoke(),isTablet=isTablet,enabled=enabled,onClick=onClick)}}
  }
  val active=SharingController.activeProfile
+ val supportedFields=SharingCatalog.fields.filter(SharingPolicy.supportsField).groupBy(SharingField::category)
  s.message?.let {m-> row("sharing-message",{stringResource(SharingMessages.of(m))},{stringResource(Res.string.sharing_dismiss)}) {SharingController.message.value=null} }
  when {
   s.picker!=null -> {
@@ -126,13 +127,13 @@ internal fun LazyListScope.sharingSettingsContent(s:SharingUiState,isTablet:Bool
    row("source",{stringResource(Res.string.sharing_copy_from)},{s.profiles.firstOrNull {it.id==s.source}?.name ?: stringResource(Res.string.sharing_main_profile)},!s.busy) {s.picker="source"}
    row("targets",{stringResource(Res.string.sharing_copy_to)},{s.profiles.filter {it.id in s.targets}.joinToString {it.name}.ifEmpty {stringResource(Res.string.sharing_choose_profiles)}},!s.busy) {s.picker="targets"}
    item("copy-label") {NuvioSectionLabel(text=stringResource(Res.string.sharing_copy_choose_label),modifier=Modifier.padding(top=12.dp,bottom=4.dp))}
-   SharingCategory.entries.filter {c->SharingCatalog.fields.any {it.category==c && it.canCopy}}.forEach {c->
+   SharingCategory.entries.filter {c->supportedFields[c].orEmpty().any {it.canCopy}}.forEach {c->
     item("copy-cat-${c.name}") {SettingsGroup(isTablet) {
      val isOpen=c in s.copyCategories
-     ExpandHeader(stringResource(SharingStrings.category(c)),stringResource(Res.string.sharing_selected_count,SharingCatalog.fields.count {it.category==c && it.id in s.selected}),isOpen,isTablet) {
+     ExpandHeader(stringResource(SharingStrings.category(c)),stringResource(Res.string.sharing_selected_count,supportedFields[c].orEmpty().count {it.id in s.selected}),isOpen,isTablet) {
       s.copyCategories=if(isOpen) s.copyCategories-c else s.copyCategories+c
      }
-     if(isOpen) SharingCatalog.fields.filter {it.category==c && it.canCopy}.forEach {f->
+     if(isOpen) supportedFields[c].orEmpty().filter {it.canCopy}.forEach {f->
       SettingsGroupDivider(isTablet)
       SettingsSwitchRow(label(f),section(f),f.id in s.selected,enabled=!s.busy,isTablet=isTablet) {on->s.selected=if(on) s.selected+f.id else s.selected-f.id}
      }
@@ -192,10 +193,10 @@ internal fun LazyListScope.sharingSettingsContent(s:SharingUiState,isTablet:Bool
     val isOpen=SHARING_CHOICES in s.open
     ExpandHeader(stringResource(Res.string.sharing_section_choices),stringResource(Res.string.sharing_section_choices_summary),isOpen,isTablet,Icons.Default.Tune) {s.toggle(SHARING_CHOICES)}
    }}
-   if(SHARING_CHOICES in s.open) SharingCategory.entries.filter {c->SharingCatalog.fields.any {it.category==c}}.forEach {c->
+   if(SHARING_CHOICES in s.open) SharingCategory.entries.filter {it in supportedFields}.forEach {c->
     item("cat-${c.name}") {SettingsGroup(isTablet,modifier=Modifier.padding(start=12.dp)) {
      val isOpen=c in s.openCategories
-     val fields=SharingCatalog.fields.filter {it.category==c}
+     val fields=supportedFields[c].orEmpty()
      ExpandHeader(stringResource(SharingStrings.category(c)),count(fields.size),isOpen,isTablet) {s.openCategories=if(isOpen) s.openCategories-c else s.openCategories+c}
      if(isOpen) {
       val currentRules by SharingController.rules.collectAsState()

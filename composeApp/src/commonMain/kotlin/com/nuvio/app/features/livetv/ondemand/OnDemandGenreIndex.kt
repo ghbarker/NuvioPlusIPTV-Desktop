@@ -67,7 +67,7 @@ internal object OnDemandGenreFeed {
     })
 }
 
-/** Android's real catalog is SQL-backed; the existing iOS store is only an in-memory stand-in. */
+/** Platforms with a persistent SQL catalog can store and apply this index. */
 internal expect object OnDemandGenreIndexPlatform {
     val available: Boolean
     suspend fun ensure(scope: OnDemandTidyScope, current: () -> Boolean): Boolean

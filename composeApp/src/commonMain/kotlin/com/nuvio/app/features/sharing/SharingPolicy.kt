@@ -8,6 +8,7 @@ import kotlinx.atomicfu.locks.synchronized
 internal object SharingPolicy {
     const val KEY="settings_sharing_v1"
     private val lock=SynchronizedObject()
+    var supportsField: (SharingField) -> Boolean = { true }
     var legacyChoice:(SharingField)->Boolean?={null}
     private val mutable=MutableStateFlow(SharingRules())
     val state:StateFlow<SharingRules> = mutable

@@ -130,13 +130,7 @@ internal object ForkDns {
             .build()
     }
 
-    private fun endpoints(service: DnsChoice): List<String> = when (service) {
-        DnsChoice.CLOUDFLARE -> listOf("https://1.1.1.1/dns-query", "https://1.0.0.1/dns-query")
-        DnsChoice.GOOGLE -> listOf("https://8.8.8.8/resolve", "https://8.8.4.4/resolve")
-        DnsChoice.SYSTEM -> emptyList()
-    }
-
-    private val fallback by lazy { DnsFallbackResolver(client, ::endpoints) }
+    private val fallback by lazy { DnsFallbackResolver(client, DnsFallbackResolver.Companion::publicEndpoints) }
 
     private fun resolve(services: List<DnsChoice>, hostname: String): DnsFallbackAnswer? {
         val answer = fallback.resolve(services, hostname) ?: return null

@@ -46,6 +46,10 @@ internal actual object DownloadsPlatformDownloader {
     ): DownloadsTaskHandle {
         val job = SupervisorJob()
         val scope = CoroutineScope(job + Dispatchers.IO)
+        if (request.item.folder != null || request.item.playlistSource != null ||
+            request.sourceUrl.startsWith("stalker:", ignoreCase = true)) {
+            return startDesktopFolderDownload(scope, request.item, onProgress, onSuccess, onFailure, onPaused)
+        }
 
         scope.launch {
             val destination = File(downloadsDir, request.destinationFileName)

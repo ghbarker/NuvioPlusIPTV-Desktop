@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 import com.nuvio.app.features.livetv.model.LiveChannel
 import kotlinx.coroutines.flow.StateFlow
 
-/** Native pane playback is currently available on Android only. */
+/** Whether this platform has an independently owned player for each pane. */
 expect val isMultiviewSupported: Boolean
 
 /** A pane owns its decoder and connection. Implementations start muted and release idempotently. */

@@ -12,5 +12,7 @@ internal actual object ProfileStorage {
     }
 
     actual fun onActiveProfileChanged(id: Int) = Unit
-    actual fun onProfileRemoved(id: Int) = Unit
+    actual fun onProfileRemoved(id: Int) {
+        com.nuvio.app.features.sharing.SharingPlatform.forgetProfile(id)
+    }
 }

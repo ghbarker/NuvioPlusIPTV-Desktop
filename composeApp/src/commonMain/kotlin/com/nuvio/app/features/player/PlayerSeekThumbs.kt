@@ -7,6 +7,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.nuvio.app.features.livetv.player.LiveTvPlayback
+import com.nuvio.app.isDesktop
 import com.nuvio.app.features.player.thumbs.SeekThumbMessages
 import com.nuvio.app.features.player.thumbs.SeekThumbPlayback
 import com.nuvio.app.features.player.thumbs.SeekThumbSource
@@ -26,7 +27,10 @@ internal fun PlayerScreenRuntime.BindSeekThumbs() {
     if (!SeekThumbsPlatform.supported) return
     val settings by SeekThumbsPlatform.settings.collectAsState()
     val seen = remember { SeekThumbSeen() }
-    LaunchedEffect(settings.enabled) {
+    val desktopSource = if (isDesktop) activeSourceUrl else null
+    val desktopLargeVideos = isDesktop && settings.include4k
+    LaunchedEffect(settings.enabled, desktopSource, desktopLargeVideos) {
+        if (isDesktop) SeekThumbsPlatform.close()
         if (!settings.enabled) { SeekThumbsPlatform.close(); return@LaunchedEffect }
         var n = 0
         while (true) {
@@ -66,10 +70,10 @@ private fun PlayerScreenRuntime.updateSeekThumbs(seen: SeekThumbSeen) {
     val snapshot = playbackSnapshot
     val url = activeSourceUrl
     if (!activeTorrentInfoHash.isNullOrBlank()) { SeekThumbsPlatform.unsupported(SeekThumbMessages.TORRENT); return }
-    // A live channel: nothing to seek through.
-    if (isLiveTv && !LiveTvPlayback.isCatchup(url)) { SeekThumbsPlatform.close(); return }
+    val recording = LiveTvPlayback.isRecording(url)
+    if (isLiveTv && !recording && !LiveTvPlayback.isCatchup(url)) { SeekThumbsPlatform.close(); return }
     if (url.isBlank() || snapshot.durationMs <= 0L) return
-    seen.recording = LiveTvPlayback.isRecording(url)
+    seen.recording = recording
     val path = url.substringBefore('#').substringBefore('?').trimEnd('/').lowercase()
     val hls = activeStreamType.equals("hls", ignoreCase = true) || path.endsWith(".m3u8") || path.endsWith(".m3u")
     val dash = activeStreamType.equals("dash", ignoreCase = true) || path.endsWith(".mpd") || path.endsWith(".ism") || path.endsWith(".ism/manifest")
@@ -77,7 +81,7 @@ private fun PlayerScreenRuntime.updateSeekThumbs(seen: SeekThumbSeen) {
     val key = "${activeSourceIdentityKey ?: url}|$file|${snapshot.durationMs / 1000}"
     val source = when {
         url.startsWith("file:", ignoreCase = true) || url.startsWith("/") ->
-            SeekThumbSource.Local(url.removePrefix("file://").removePrefix("file:").replace("%20", " "), "local|$key")
+            SeekThumbSource.Local(if (isDesktop) url else url.removePrefix("file://").removePrefix("file:").replace("%20", " "), "local|$key")
         !url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true) -> {
             SeekThumbsPlatform.unsupported("No thumbnails for this kind of link"); return
         }

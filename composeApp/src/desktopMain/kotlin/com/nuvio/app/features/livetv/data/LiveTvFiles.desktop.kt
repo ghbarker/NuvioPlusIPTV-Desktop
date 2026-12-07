@@ -23,6 +23,8 @@ import java.util.zip.GZIPOutputStream
 internal actual object LiveTvFiles {
     private val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .dns(LiveTvDns.provider)
+            .connectionPool(LiveTvDns.providerConnections)
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(90, TimeUnit.SECONDS)
             // A provider that trickles data forever would otherwise hold up every other update.

@@ -83,6 +83,24 @@ internal object NativePlayerBridge {
     fun reparentSurface(handle: Long, hostViewPtr: Long): Boolean =
         runCatching { reparentSurfaceNative(handle, hostViewPtr) }.isSuccess
     external fun setPaused(handle: Long, paused: Boolean)
+    external fun configureLiveCache(handle: Long, forwardMiB: Int, backMiB: Int, forwardSeconds: Int)
+    external fun setLiveTimeline(handle: Long, startMs: Long, endMs: Long)
+    external fun createWindowsLive(
+        hostViewPtr: Long,
+        source: String,
+        headerLines: Array<String>,
+        lavfOptions: String,
+        playWhenReady: Boolean,
+        initialPositionMs: Long,
+        controlsPageUrl: String,
+        decoderPriority: Int,
+        nvidiaRtxSuperResolutionEnabled: Boolean,
+        nvidiaRtxHdrEnabled: Boolean,
+        eventSink: NativePlayerEventSink,
+        forwardMiB: Int,
+        backMiB: Int,
+        forwardSeconds: Int,
+    ): Long
     external fun seekTo(handle: Long, positionMs: Long)
     external fun seekBy(handle: Long, offsetMs: Long)
     external fun setSpeed(handle: Long, speed: Float)

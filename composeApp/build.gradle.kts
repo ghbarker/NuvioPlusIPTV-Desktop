@@ -612,7 +612,9 @@ kotlin {
                     implementation(compose.desktop.currentOs)
                     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.kotlinx.coroutines.get()}")
                     implementation("io.ktor:ktor-client-cio:${libs.versions.ktor.get()}")
+                    implementation(libs.ktor.client.okhttp)
                     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+                    implementation("com.google.code.gson:gson:2.11.0")
                     implementation(libs.quickjs.kt)
                     implementation(libs.ksoup)
                     implementation("io.sentry:sentry:8.52.0")
@@ -1006,6 +1008,48 @@ if (windowsDesktopEnabled) {
         from("src/desktopMain/native/windows/engine/nuvio_engine.dll") { into("native/windows") }
     }
 
+    val windowsRecordingToolsDir = providers.gradleProperty("nuvio.windows.recordingToolsDir")
+        .map { file(it) }
+    val recordingResources = layout.buildDirectory.dir("windows-recording-resources")
+    val recordingToolsHashes = mapOf(
+        "ffmpeg.exe" to "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07",
+        "ffprobe.exe" to "df0199f606faa88e9ad192732a7c3987acfb647663534c297772e17730611a08",
+        "comskip.exe" to "a84937a169ad2e2f34d552ca5a0cd8a0c299483c37c1298c9124206fd1bc1e5a",
+    )
+    val prepareWindowsRecordingTools = tasks.register<Sync>("prepareWindowsRecordingTools") {
+        val directory = windowsRecordingToolsDir.orNull
+        from(directory?.let(::listOf).orEmpty()) {
+            into("common/recording-tools")
+            include(recordingToolsHashes.keys + listOf("LICENSE-FFmpeg.txt", "LICENSE-Comskip.txt", "SOURCES.txt"))
+        }
+        into(recordingResources)
+        if (directory != null) {
+            doFirst {
+                for ((name, hash) in recordingToolsHashes) {
+                    val tool = directory.resolve(name)
+                    check(tool.isFile) { "Missing Windows recording tool $name" }
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    tool.inputStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            digest.update(buffer, 0, count)
+                        }
+                    }
+                    check(digest.digest().joinToString("") { "%02x".format(it) } == hash) {
+                        "Windows recording tool checksum mismatch for $name"
+                    }
+                }
+                check(listOf("LICENSE-FFmpeg.txt", "LICENSE-Comskip.txt", "SOURCES.txt").all { directory.resolve(it).isFile }) {
+                    "Windows recording tool notices are missing"
+                }
+            }
+        }
+    }
+    tasks.matching { it.name == "prepareAppResources" }.configureEach {
+        dependsOn(prepareWindowsRecordingTools)
+    }
     compose.desktop {
         application {
             mainClass = "com.nuvio.app.MainKt"
@@ -1020,9 +1064,10 @@ if (windowsDesktopEnabled) {
                 jvmArgs += "-Dnuvio.desktop.smokePlayerUrl=$it"
             }
             nativeDistributions {
+                appResourcesRootDir.set(recordingResources)
                 targetFormats(TargetFormat.Msi)
                 packageName = "Nuvio Plus IPTV"
-                packageVersion = "1.1.0"
+                packageVersion = "1.1.1"
                 vendor = "Nuvio Plus IPTV"
                 modules("java.instrument", "java.management", "java.net.http", "java.sql", "jdk.accessibility",
                     "jdk.httpserver", "jdk.management", "jdk.net", "jdk.security.auth", "jdk.unsupported")

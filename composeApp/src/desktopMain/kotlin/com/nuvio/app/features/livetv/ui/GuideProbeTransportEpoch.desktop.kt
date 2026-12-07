@@ -1,3 +1,5 @@
 package com.nuvio.app.features.livetv.ui
 
-internal actual fun guideProbeTransportEpoch(): String = "unsupported"
+import com.nuvio.app.features.livetv.data.LiveTvDns
+
+internal actual fun guideProbeTransportEpoch(): String = LiveTvDns.current().name

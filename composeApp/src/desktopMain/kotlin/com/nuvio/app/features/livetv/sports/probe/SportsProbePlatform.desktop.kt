@@ -1,6 +1,8 @@
 package com.nuvio.app.features.livetv.sports.probe
 
 import com.nuvio.app.features.livetv.model.LiveTvClock
+import com.nuvio.app.features.livetv.stalker.DesktopStalkerRelay
+import com.nuvio.app.features.livetv.stalker.StalkerGateway
 import com.nuvio.app.features.trailer.desktop.LibMpv
 import com.sun.jna.Pointer
 import kotlinx.coroutines.Dispatchers
@@ -14,13 +16,19 @@ internal actual val sportsProbeSupported: Boolean get() = LibMpv.instance != nul
 internal actual suspend fun probeSportsSource(source: SportsProbeSource): SportsProbeResult {
     fun result(status: SportsProbeStatus, detail: String) =
         SportsProbeResult(status, checkedAtMs = LiveTvClock.nowMs(), detail = detail)
-    if (source.stalkerMediaPolicy != null) return result(SportsProbeStatus.PROTECTED, "Portal stream")
+    if (StalkerGateway.isLocator(source.url)) return result(SportsProbeStatus.PROTECTED, "Protected portal stream")
     val url = source.url.toHttpUrlOrNull()
         ?: return result(SportsProbeStatus.UNVERIFIED, "Unsupported stream address")
     return withContext(Dispatchers.IO) {
         val api = LibMpv.instance ?: return@withContext result(SportsProbeStatus.UNVERIFIED, "Player unavailable")
         val player = api.mpv_create() ?: return@withContext result(SportsProbeStatus.UNVERIFIED, "Player unavailable")
+        val relay = source.stalkerMediaPolicy?.let { policy ->
+            runCatching { DesktopStalkerRelay.open(url.toString(), policy, source.streamType) }.getOrNull()
+        }
         try {
+            if (source.stalkerMediaPolicy != null && relay == null) {
+                return@withContext result(SportsProbeStatus.PROTECTED, "Protected portal stream")
+            }
             val timeout = source.checkTimeoutMs.coerceIn(1_000, SPORTS_ADDON_PROBE_TIMEOUT_MS)
             val options = mapOf(
                 "config" to "no", "load-scripts" to "no", "ytdl" to "no",
@@ -32,13 +40,13 @@ internal actual suspend fun probeSportsSource(source: SportsProbeSource): Sports
             ) return@withContext result(SportsProbeStatus.UNVERIFIED, "Player unavailable")
             // Never use credential-bearing headers on a detached probe. Leave those feeds playable
             // via the normal source picker, where the app can apply its playback policy.
-            if (source.headers.keys.any { it.equals("Authorization", true) || it.equals("Cookie", true) }) {
+            if (relay == null && source.headers.keys.any { it.equals("Authorization", true) || it.equals("Cookie", true) }) {
                 return@withContext result(SportsProbeStatus.PROTECTED, "Stream uses sign-in headers")
             }
-            source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let {
+            if (relay == null) source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let {
                 api.mpv_set_property_string(player, "user-agent", it.value)
             }
-            if (api.mpv_command(player, arrayOf("loadfile", url.toString(), "replace")) < 0) {
+            if (api.mpv_command(player, arrayOf("loadfile", relay?.url ?: url.toString(), "replace")) < 0) {
                 return@withContext result(SportsProbeStatus.UNAVAILABLE, "Could not open stream")
             }
             val deadline = System.nanoTime() + timeout * 1_000_000
@@ -61,6 +69,7 @@ internal actual suspend fun probeSportsSource(source: SportsProbeSource): Sports
             }
             result(SportsProbeStatus.UNVERIFIED, "Timed out")
         } finally {
+            relay?.close()
             api.mpv_terminate_destroy(player)
         }
     }

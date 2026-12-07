@@ -61,8 +61,7 @@ object SeekThumbMessages {
 
 /**
  * Seek thumbnails: small pictures along the seek bar, made on this device from the video itself.
- * Android only (made with Android's own frame reader); on other platforms [supported] is false
- * and nothing is shown.
+ * The platform supplies its own frame reader and advertises availability through [supported].
  */
 expect object SeekThumbsPlatform {
     val supported: Boolean

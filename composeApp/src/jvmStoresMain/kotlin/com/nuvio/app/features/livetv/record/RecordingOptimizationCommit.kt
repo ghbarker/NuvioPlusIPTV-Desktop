@@ -1,6 +1,5 @@
 package com.nuvio.app.features.livetv.record
 
-import android.system.Os
 import com.nuvio.app.features.livetv.data.optLong
 import com.nuvio.app.features.livetv.data.optString
 import com.nuvio.app.features.livetv.data.parseObject
@@ -15,7 +14,7 @@ import java.io.RandomAccessFile
 import java.util.UUID
 
 /** Crash recovery covers the interval between committing new metadata and unlinking old media. */
-internal class RecordingOptimizationCommit(private val replace: (File, File) -> Unit = { from, to -> Os.rename(from.path, to.path) }) {
+internal class RecordingOptimizationCommit(private val replace: (File, File) -> Unit = ::replaceRecordingFileAtomically) {
     data class Prepared(val output: File, val media: File, val metadata: File, val journal: File, val source: File, val sourceBytes: Long, val sourceModified: Long, val raw: String, val bytes: Long)
     private val journalName = "hevc.transaction.json"
 
@@ -98,7 +97,6 @@ internal class RecordingOptimizationCommit(private val replace: (File, File) -> 
 
     fun discard(prepared: Prepared) { prepared.output.delete(); prepared.metadata.delete() }
 
-    @android.annotation.SuppressLint("NewApi") // These export temporaries are only created on API 29+.
     private fun cleanupTemporaryFiles(dir: File, protected: Set<String>) {
         val uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
         val ownedTemporaryName = Regex("hevc-$uuid\\.(?:part\\.mp4|info\\.tmp)")

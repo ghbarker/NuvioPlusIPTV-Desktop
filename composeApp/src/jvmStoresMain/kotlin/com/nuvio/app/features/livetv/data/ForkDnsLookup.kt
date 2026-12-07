@@ -15,7 +15,7 @@ internal class ForkDnsLookup(
     private val system: Dns = Dns.SYSTEM
 ) : Dns {
     override fun lookup(hostname: String): List<InetAddress> {
-        val host = hostname.lowercase()
+        val host = hostname.lowercase().trimEnd('.')
         val allowRetry = retryFor(host)
         if (!isPublicName(host)) return system.lookup(hostname)
         val selected = choice()
@@ -41,6 +41,13 @@ internal class ForkDnsLookup(
     private fun isPublicName(host: String): Boolean {
         if (host.isEmpty() || '.' !in host || host == "localhost") return false
         if (host.startsWith("[") || ':' in host || host.all { it.isDigit() || it == '.' }) return false
-        return listOf(".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa").none { host.endsWith(it) }
+        return localSuffixes.none(host::endsWith)
+    }
+    private companion object {
+        val localSuffixes = listOf(
+            ".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa",
+            ".localhost", ".test", ".example", ".invalid", ".onion", ".corp", ".private",
+            ".in-addr.arpa", ".ip6.arpa",
+        )
     }
 }
