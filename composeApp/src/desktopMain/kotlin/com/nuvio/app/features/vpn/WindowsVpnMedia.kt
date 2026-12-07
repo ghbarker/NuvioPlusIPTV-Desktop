@@ -13,7 +13,7 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 /** Mediates Windows IPTV requests through the session selected by the playback owner. */
-internal object WindowsWireGuardMedia {
+internal object WindowsVpnMedia {
     private val redirectCodes = setOf(301, 302, 303, 307, 308)
     private val requestHeaders = listOf("Range", "If-Range", "Accept", "Accept-Encoding")
     private val reservedHeaders = setOf(
@@ -29,7 +29,7 @@ internal object WindowsWireGuardMedia {
         origin: String,
         headers: Map<String, String>,
         streamType: String?,
-        session: WindowsWireGuardSession,
+        session: WindowsVpnSession,
         requireCurrent: () -> Unit,
         stalkerPolicy: StalkerMediaPolicy? = null,
     ): DesktopMediaRelay {
@@ -42,7 +42,7 @@ internal object WindowsWireGuardMedia {
 
     /** Only GET and HEAD for one media source. A DRM license needs its own request policy. */
     fun calls(
-        session: WindowsWireGuardSession,
+        session: WindowsVpnSession,
         origin: String,
         headers: Map<String, String>,
         requireCurrent: () -> Unit,
@@ -100,7 +100,7 @@ internal object WindowsWireGuardMedia {
     private fun sameOrigin(first: HttpUrl, second: HttpUrl): Boolean =
         first.scheme == second.scheme && first.host == second.host && first.port == second.port
 
-    private fun checkRoute(target: HttpUrl, session: WindowsWireGuardSession, requireCurrent: () -> Unit) {
+    private fun checkRoute(target: HttpUrl, session: WindowsVpnSession, requireCurrent: () -> Unit) {
         requireCurrent()
         if (!session.alive()) throw IOException("The VPN tunnel is unavailable.")
         if (target.username.isNotEmpty() || target.password.isNotEmpty() || target.fragment != null ||

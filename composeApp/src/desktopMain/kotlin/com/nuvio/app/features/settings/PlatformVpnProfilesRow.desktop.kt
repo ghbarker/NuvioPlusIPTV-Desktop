@@ -18,17 +18,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.vpn.WindowsOpenVpnProfile
 import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 import com.nuvio.app.features.vpn.WindowsVpnProfile
 import com.nuvio.app.features.vpn.WindowsVpnProfiles
-import com.nuvio.app.features.vpn.WindowsWireGuardRuntime
-import com.nuvio.app.features.vpn.WindowsWireGuardSession
+import com.nuvio.app.features.vpn.WindowsVpnRuntime
 import com.nuvio.vpn.core.ProtectionMode
 import com.nuvio.vpn.core.ProfileImport
 import java.awt.Frame
@@ -68,7 +69,9 @@ private data class WindowsVpnList(
 private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
     val revision by WindowsVpnProfiles.revision.collectAsState()
     val routing by WindowsPlaybackVpn.changes.collectAsState()
-    val wireGuardAvailable = remember { WindowsWireGuardRuntime.bundledExecutable() != null }
+    val supportedProtocols = remember {
+        ProfileImport.Protocol.entries.filter { WindowsVpnRuntime.bundledExecutable(it) != null }.toSet()
+    }
     val profileState by ProfileRepository.state.collectAsState()
     val profile = profileState.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
     val list by produceState(WindowsVpnList(), revision, profile) {
@@ -80,6 +83,7 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
     }
     var chosen by remember { mutableStateOf<WindowsVpnProfile?>(null) }
     var choosingScope by remember { mutableStateOf(false) }
+    var editingLogin by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var diagnostic by remember { mutableStateOf<String?>(null) }
@@ -102,13 +106,18 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
         onDismissRequest = {
             if (!busy) when {
                 choosingScope -> choosingScope = false
+                editingLogin -> editingLogin = false
                 editing != null -> chosen = null
                 else -> dismiss()
             }
         },
-        title = if (choosingScope) "Playback protection" else editing?.name ?: "VPN profiles",
+        title = when {
+            choosingScope -> "Playback protection"
+            editingLogin -> "OpenVPN service credentials"
+            else -> editing?.name ?: "VPN profiles"
+        },
         message = when {
-            choosingScope -> "The selected WireGuard profile starts automatically for supported streams in the built-in player."
+            choosingScope -> "The selected VPN profile starts automatically for supported streams in the built-in player."
             editing == null -> "Profiles can be shared through Setup Sync. Playback protection is set on this device."
             else -> null
         },
@@ -118,9 +127,9 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
         diagnostic?.let { Text(it) }
         if (choosingScope) {
             val selected = list.profiles.firstOrNull { it.id == list.selected }
-            val canEnable = wireGuardAvailable && selected?.protocol == ProfileImport.Protocol.WIREGUARD && !list.failed
+            val canEnable = selected?.protocol in supportedProtocols && !list.failed
             if (!canEnable) {
-                Text("Select a WireGuard profile to enable playback protection on this Windows device.")
+                Text("Select a VPN profile with an available Windows engine.")
             }
             val choices = listOf(ProtectionMode.OFF, ProtectionMode.HTTP_ONLY, ProtectionMode.HTTP_HTTPS)
             choices.forEach { target ->
@@ -149,6 +158,31 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
                 onClick = {},
             )
             DialogButtons { DialogButton("Back", { choosingScope = false }, enabled = !busy) }
+        } else if (editingLogin && editing != null) {
+            var username by remember(editing.id) { mutableStateOf("") }
+            var password by remember(editing.id) { mutableStateOf("") }
+            OutlinedTextField(
+                username, { username = it.take(1024) }, label = { Text("Service username") },
+                singleLine = true, enabled = !busy,
+            )
+            OutlinedTextField(
+                password, { password = it.take(1024) }, label = { Text("Service password") },
+                singleLine = true, visualTransformation = PasswordVisualTransformation(), enabled = !busy,
+            )
+            DialogButtons {
+                DialogButton("Back", { username = ""; password = ""; editingLogin = false }, enabled = !busy)
+                DialogButton("Save credentials", onClick = {
+                    run("Could not save the OpenVPN service credentials.") {
+                        withContext(Dispatchers.IO) {
+                            check(profile == ProfileRepository.activeProfileId)
+                            WindowsVpnProfiles.saveOpenVpnCredentials(editing.id, username, password)
+                        }
+                        username = ""
+                        password = ""
+                        editingLogin = false
+                    }
+                }, style = DialogButtonStyle.Primary, enabled = !busy && username.isNotBlank() && password.isNotBlank())
+            }
         } else if (editing == null) {
             SettingsNavigationRow(
                 title = "Playback protection",
@@ -202,21 +236,38 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
             } else {
                 OutlinedTextField(name, { name = it.take(256) }, label = { Text("Profile name") }, singleLine = true, enabled = !busy)
                 SettingsSwitchRow("Use for every profile", checked = all, enabled = !busy, isTablet = isTablet) { all = it }
-                val helper = remember { WindowsWireGuardRuntime.bundledExecutable() }
-                if (editing.protocol == ProfileImport.Protocol.WIREGUARD && helper != null) {
+                if (editing.protocol == ProfileImport.Protocol.OPENVPN) {
+                    val serviceLogin by produceState(false, editing.id, revision) {
+                        value = withContext(Dispatchers.IO) {
+                            runCatching {
+                                WindowsOpenVpnProfile.parse(WindowsVpnProfiles.configuration(editing.id).contents).supportsCredentials
+                            }.getOrDefault(false)
+                        }
+                    }
+                    if (serviceLogin) {
+                        SettingsNavigationRow(
+                            title = "OpenVPN service credentials",
+                            description = "Use the manual connection credentials from your VPN provider.",
+                            isTablet = isTablet,
+                            enabled = !busy,
+                            onClick = { editingLogin = true; message = null; diagnostic = null },
+                        )
+                    }
+                }
+                if (editing.protocol in supportedProtocols) {
                     SettingsNavigationRow(
-                        title = "Verify WireGuard profile",
+                        title = "Verify VPN profile",
                         description = "Run a brief connection check without routing playback.",
                         isTablet = isTablet,
                         enabled = !busy,
                         onClick = {
-                            run("The WireGuard verification could not start.") {
+                            run("VPN verification could not start. Check the profile and service credentials.") {
                                 val verified = withContext(Dispatchers.IO) {
-                                    val config = WindowsVpnProfiles.wireGuardConfiguration(editing.id)
-                                    WindowsWireGuardSession.start(helper, config, ProtectionMode.HTTP_HTTPS).use { it.probe() }
+                                    val config = WindowsVpnProfiles.configuration(editing.id)
+                                    WindowsVpnRuntime.start(config, ProtectionMode.HTTP_HTTPS).use { it.probe() }
                                 }
-                                diagnostic = if (verified) "WireGuard handshake and tunneled connection verified."
-                                    else "WireGuard could not verify a tunneled connection."
+                                diagnostic = if (verified) "VPN handshake and tunneled connection verified."
+                                    else "The profile could not verify a tunneled connection."
                             }
                         },
                     )

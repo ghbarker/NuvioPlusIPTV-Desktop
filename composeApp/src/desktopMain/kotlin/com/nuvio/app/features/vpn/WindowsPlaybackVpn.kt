@@ -40,13 +40,13 @@ internal object WindowsPlaybackVpn {
 
     private data class Setting(val mode: ProtectionMode, val revision: Long = 0)
     private class Slot(val ticket: Ticket) {
-        val ready = CompletableDeferred<WindowsWireGuardSession>()
+        val ready = CompletableDeferred<WindowsVpnSession>()
         var refs = 0
         var idle: Job? = null
         var retired = false
     }
 
-    class Lease internal constructor(val session: WindowsWireGuardSession, private val release: () -> Unit) : Closeable {
+    class Lease internal constructor(val session: WindowsVpnSession, private val release: () -> Unit) : Closeable {
         private val closed = AtomicBoolean()
         override fun close() { if (closed.compareAndSet(false, true)) release() }
     }
@@ -165,20 +165,18 @@ internal object WindowsPlaybackVpn {
     }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private fun slotSession(slot: Slot): WindowsWireGuardSession? =
+    private fun slotSession(slot: Slot): WindowsVpnSession? =
         runCatching { slot.ready.getCompleted() }.getOrNull()
 
     private fun connect(slot: Slot) {
         val ticket = slot.ticket
         try {
             requireCurrent(ticket)
-            val executable = WindowsWireGuardRuntime.bundledExecutable()
-                ?: throw IOException("The Windows WireGuard helper is missing.")
             val id = WindowsVpnProfiles.preferences(ticket.profile).selectedProfileId
-                ?: throw IOException("Select a WireGuard profile in VPN profiles.")
-            val configuration = WindowsVpnProfiles.wireGuardConfiguration(id)
+                ?: throw IOException("Select a VPN profile in VPN profiles.")
+            val configuration = WindowsVpnProfiles.configuration(id)
             requireCurrent(ticket)
-            val session = WindowsWireGuardSession.start(executable, configuration, ticket.mode)
+            val session = WindowsVpnRuntime.start(configuration, ticket.mode)
             synchronized(lock) {
                 if (slot.retired || !isCurrent(ticket)) {
                     scope.launch { session.close() }

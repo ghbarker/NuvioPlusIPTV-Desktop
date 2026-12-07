@@ -26,7 +26,7 @@ internal suspend fun prepareWindowsMedia(
     if (WindowsPlaybackVpn.requiresRelay(ticket, url)) {
         val lease = WindowsPlaybackVpn.acquire(ticket)
         try {
-            val relay = WindowsWireGuardMedia.open(url, headers, streamType, lease.session, {
+            val relay = WindowsVpnMedia.open(url, headers, streamType, lease.session, {
                 WindowsPlaybackVpn.requireCurrent(ticket)
             }, stalkerPolicy)
             return WindowsPreparedMedia(relay.url, emptyMap(), relay, lease)

@@ -32,6 +32,10 @@ internal data class WindowsVpnProfile(
     val protocol: ProfileImport.Protocol,
 )
 
+internal class WindowsVpnConfiguration(val protocol: ProfileImport.Protocol, val contents: String) {
+    override fun toString() = "Windows VPN configuration ($protocol, contents redacted)"
+}
+
 internal object WindowsVpnProfiles {
     private val file = WindowsVpnProfileFile { DesktopStorage.rootDir.resolve("vpn-profiles.dat") }
     val revision = file.revision
@@ -41,7 +45,9 @@ internal object WindowsVpnProfiles {
     fun saveSelection(id: String, name: String, profile: Int, allProfiles: Boolean) =
         file.saveSelection(id, name, profile, allProfiles)
     fun remove(id: String) = file.remove(id)
-    fun wireGuardConfiguration(id: String): String = file.wireGuardConfiguration(id)
+    fun configuration(id: String): WindowsVpnConfiguration = file.configuration(id)
+    fun saveOpenVpnCredentials(id: String, username: String, password: String) =
+        file.saveOpenVpnCredentials(id, username, password)
     fun export(legacy: String?): String? = file.export(legacy)
     fun restore(value: String) = file.restore(value)
     fun observe(onChange: () -> Unit) = file.observe(onChange)
@@ -81,7 +87,7 @@ internal class WindowsVpnProfileFile(private val path: () -> Path) {
     fun importProfile(name: String, protocol: ProfileImport.Protocol, from: InputStream): WindowsVpnProfile {
         val profile = WindowsVpnProfile(UUID.randomUUID().toString(), checkedName(name), protocol)
         val entry = ProfileImport.read(from, protocol).use { Entry(profile, readContents(it)) }
-        if (protocol == ProfileImport.Protocol.WIREGUARD) WindowsWireGuardRuntime.validate(entry.configuration)
+        WindowsVpnRuntime.validate(protocol, entry.configuration)
         update { current ->
             require(current.profiles.size < MAX_PROFILES) { "A setup can contain up to 32 VPN profiles." }
             current.copy(profiles = current.profiles + entry)
@@ -118,13 +124,22 @@ internal class WindowsVpnProfileFile(private val path: () -> Path) {
         }
     }
 
-    fun wireGuardConfiguration(id: String): String = synchronized(lock) {
+    fun configuration(id: String): WindowsVpnConfiguration = synchronized(lock) {
         val entry = read()?.profiles?.firstOrNull { it.metadata.id == id }
             ?: throw IOException("Select a VPN profile.")
-        if (entry.metadata.protocol != ProfileImport.Protocol.WIREGUARD) {
-            throw IOException("This Windows tunnel requires a WireGuard profile.")
+        WindowsVpnConfiguration(entry.metadata.protocol, entry.configuration)
+    }
+
+    fun saveOpenVpnCredentials(id: String, username: String, password: String) {
+        update { current ->
+            val profile = current.profiles.firstOrNull { it.metadata.id == id }
+                ?: throw IOException("The OpenVPN profile is missing.")
+            require(profile.metadata.protocol == ProfileImport.Protocol.OPENVPN)
+            val changed = WindowsOpenVpnProfile.parse(profile.configuration).withCredentials(username, password)
+            current.copy(profiles = current.profiles.map {
+                if (it === profile) Entry(it.metadata, changed) else it
+            })
         }
-        entry.configuration
     }
 
     fun export(legacy: String?): String? = synchronized(lock) {

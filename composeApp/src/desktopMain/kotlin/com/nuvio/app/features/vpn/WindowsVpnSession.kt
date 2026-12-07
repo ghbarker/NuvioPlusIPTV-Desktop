@@ -1,5 +1,6 @@
 package com.nuvio.app.features.vpn
 
+import com.nuvio.vpn.core.ProfileImport
 import com.nuvio.vpn.core.ProtectionMode
 import java.io.BufferedReader
 import java.io.BufferedWriter
@@ -19,6 +20,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -28,25 +30,50 @@ import okhttp3.ConnectionPool
 import okhttp3.Credentials
 import okhttp3.OkHttpClient
 
-internal object WindowsWireGuardRuntime {
-    fun validate(configuration: String) {
-        val binary = bundledExecutable() ?: return
-        WindowsWireGuardSession.validate(binary, configuration)
+internal object WindowsVpnRuntime {
+    fun validate(protocol: ProfileImport.Protocol, configuration: String) {
+        val binary = bundledExecutable(protocol) ?: return
+        if (protocol == ProfileImport.Protocol.WIREGUARD) {
+            WindowsVpnSession.validate(binary, configuration)
+        } else {
+            val profile = WindowsOpenVpnProfile.parse(configuration)
+            if (profile.engine == com.nuvio.vpn.core.OpenVpnEnginePolicy.Engine.OPENVPN3) {
+                WindowsVpnSession.validate(binary, profile.configuration, profile)
+            }
+        }
     }
 
-    fun bundledExecutable(): Path? {
+    fun start(profile: WindowsVpnConfiguration, mode: ProtectionMode): WindowsVpnSession {
+        val binary = bundledExecutable(profile.protocol) ?: throw IOException(
+            if (profile.protocol == ProfileImport.Protocol.OPENVPN) "The Windows OpenVPN engine is missing."
+            else "The Windows WireGuard helper is missing.",
+        )
+        if (profile.protocol == ProfileImport.Protocol.WIREGUARD) {
+            return WindowsVpnSession.start(binary, profile.contents, mode)
+        }
+        val openVpn = WindowsOpenVpnProfile.parse(profile.contents)
+        openVpn.requireSupported()
+        if (openVpn.needsCredentials) throw IOException("Save the OpenVPN service credentials in VPN profiles.")
+        return WindowsVpnSession.start(binary, openVpn.configuration, mode, openVpn)
+    }
+
+    fun bundledExecutable(protocol: ProfileImport.Protocol = ProfileImport.Protocol.WIREGUARD): Path? {
         val resources = System.getProperty("compose.application.resources.dir") ?: return null
         return runCatching {
-            val executable = Path.of(resources).toRealPath().resolve("vpn-tools/nuvio-wireguard.exe")
+            val folder = Path.of(resources).toRealPath().resolve("vpn-tools")
+            val executable = folder.resolve("nuvio-wireguard.exe")
+            val files = if (protocol == ProfileImport.Protocol.OPENVPN) {
+                listOf(executable, folder.resolve("nuvio-openvpn3-win.dll"))
+            } else listOf(executable)
             executable.takeIf {
-                Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) && it.toRealPath() == it
+                files.all { file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && file.toRealPath() == file }
             }
         }.getOrNull()
     }
 }
 
 /** Private, authenticated user-mode tunnel. The helper never changes the host routing table. */
-internal class WindowsWireGuardSession private constructor(
+internal class WindowsVpnSession private constructor(
     private val process: Process,
     private val input: BufferedReader,
     private val output: BufferedWriter,
@@ -116,13 +143,17 @@ internal class WindowsWireGuardSession private constructor(
         private const val MAX_RESPONSE_CHARS = 8192
         private val random = SecureRandom()
 
-        fun validate(executable: Path, config: String) {
+        fun validate(executable: Path, config: String, openVpn: WindowsOpenVpnProfile? = null) {
             require(config.length <= 1024 * 1024)
             val child = ProcessBuilder(executable.toString())
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start()
             try {
-                val request = buildJsonObject { put("config", config); put("validate", true) }
+                val request = buildJsonObject {
+                    put("config", config)
+                    put("validate", true)
+                    openVpn?.let { putOpenVpnOptions(it, includeCredentials = false) }
+                }
                 val task = FutureTask {
                     child.outputWriter(Charsets.UTF_8).use {
                         it.write(request.toString())
@@ -132,13 +163,18 @@ internal class WindowsWireGuardSession private constructor(
                     child.inputReader(Charsets.UTF_8).use(::readResponse)
                 }
                 Thread.startVirtualThread(task)
-                if (await(task, 5_000).status() != "valid") throw IOException("The Windows WireGuard configuration is unsupported.")
+                if (await(task, 5_000).status() != "valid") throw IOException("The Windows VPN configuration is unsupported.")
             } finally {
                 if (child.isAlive) child.destroyForcibly()
             }
         }
 
-        fun start(executable: Path, config: String, mode: ProtectionMode): WindowsWireGuardSession {
+        fun start(
+            executable: Path,
+            config: String,
+            mode: ProtectionMode,
+            openVpn: WindowsOpenVpnProfile? = null,
+        ): WindowsVpnSession {
             require(mode.isPlaybackScoped) { "This tunnel supports playback-scoped protection." }
             require(config.length <= 1024 * 1024)
             val token = ByteArray(32).let { bytes ->
@@ -153,6 +189,7 @@ internal class WindowsWireGuardSession private constructor(
                     put("config", config)
                     put("token", token)
                     put("tunnelHttps", mode == ProtectionMode.HTTP_HTTPS)
+                    openVpn?.let { putOpenVpnOptions(it, includeCredentials = true) }
                 }
                 val input = child.inputReader(Charsets.UTF_8)
                 val output = child.outputWriter(Charsets.UTF_8)
@@ -165,16 +202,34 @@ internal class WindowsWireGuardSession private constructor(
                     readResponse(input)
                 }
                 Thread.startVirtualThread(task)
-                val ready = await(task, 10_000)
+                val ready = await(task, if (openVpn == null) 10_000 else 34_000)
                 val port = ready["port"]?.jsonPrimitive?.intOrNull
-                if (ready.status() != "ready" || port == null || port !in 1..65535) {
-                    throw IOException("The Windows WireGuard tunnel could not start.")
+                if (ready.status() != "ready" || port == null || port !in 1..65535 ||
+                    (openVpn != null && ready["connected"]?.jsonPrimitive?.content != "true")
+                ) {
+                    throw IOException(when (ready.status()) {
+                        "credentials_required" -> "Save the OpenVPN service credentials in VPN profiles."
+                        "authentication_rejected" -> "The OpenVPN provider rejected the service credentials."
+                        "engine_unavailable" -> "The Windows OpenVPN engine is unavailable."
+                        "invalid_profile" -> "The Windows VPN configuration is unsupported."
+                        else -> "The Windows VPN tunnel could not start."
+                    })
                 }
-                return WindowsWireGuardSession(child, input, output, port, token)
+                return WindowsVpnSession(child, input, output, port, token)
             } catch (failure: Exception) {
                 child.destroyForcibly()
                 if (failure is InterruptedException) Thread.currentThread().interrupt()
-                throw IOException("The Windows WireGuard tunnel could not start.")
+                throw if (failure is IOException) failure else IOException("The Windows VPN tunnel could not start.")
+            }
+        }
+
+        private fun JsonObjectBuilder.putOpenVpnOptions(profile: WindowsOpenVpnProfile, includeCredentials: Boolean) {
+            put("protocol", "openvpn")
+            put("clientCertOptional", profile.clientCertOptional)
+            put("allowLegacyCbc", profile.allowLegacyCbc)
+            if (includeCredentials) {
+                profile.username?.let { put("username", it) }
+                profile.password?.let { put("password", it) }
             }
         }
 

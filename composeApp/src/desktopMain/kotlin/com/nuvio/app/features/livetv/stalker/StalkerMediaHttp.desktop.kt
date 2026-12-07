@@ -1,7 +1,7 @@
 package com.nuvio.app.features.livetv.stalker
 
 import com.nuvio.app.features.vpn.WindowsPlaybackVpn
-import com.nuvio.app.features.vpn.WindowsWireGuardMedia
+import com.nuvio.app.features.vpn.WindowsVpnMedia
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.InternalCoroutinesApi
@@ -88,7 +88,7 @@ internal suspend fun <T> withWindowsPlaybackCalls(
                 val scopedHeaders = if (policy != null && headers.keys.none { it.equals("User-Agent", true) }) {
                     headers + ("User-Agent" to StalkerMediaHttp.USER_AGENT)
                 } else headers
-                WindowsWireGuardMedia.calls(lease.session, url, scopedHeaders, ::requireCurrent, policy)
+                WindowsVpnMedia.calls(lease.session, url, scopedHeaders, ::requireCurrent, policy)
             } else direct()
             val activeCall = AtomicReference<Call?>()
             val changed = launch(start = CoroutineStart.UNDISPATCHED) {
