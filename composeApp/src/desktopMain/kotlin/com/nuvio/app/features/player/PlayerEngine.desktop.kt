@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture
 import com.nuvio.app.features.player.desktop.NativePlayerController
 import com.nuvio.app.features.player.desktop.NativePlayerHost
 import com.nuvio.app.features.player.desktop.WindowsLiveBufferPolicy
+import com.nuvio.app.features.player.desktop.WindowsProtectedPlayerSurface
 import com.nuvio.app.features.player.desktop.desktopFullscreenChanges
 import com.nuvio.app.features.player.thumbs.SeekThumbsPlatform
 import com.nuvio.app.features.audiosync.createDesktopAudioSyncFallback
@@ -91,13 +93,49 @@ actual fun PlatformPlayerSurface(
     onError: (String?) -> Unit,
     sourceAvailable: Boolean,
 ) {
-    val vpnTicket by WindowsPlaybackVpn.changes.collectAsState()
+    val vpnTicket = WindowsPlaybackVpn.changes.collectAsState().value
     val playlistDrm = LiveTvPlayback.bufferChannel(sourceUrl)?.drm
-    val admission = remember(playlistDrm, clearKeys) { desktopPlaybackProtection(playlistDrm, clearKeys) }
+    val privateSource = stalkerMediaPolicy != null || StalkerGateway.isLocator(sourceUrl)
+    val drmScheme = playlistDrm?.scheme?.trim()?.lowercase()
+    val usesWindowsEme = DesktopHostOs.current == DesktopHostOs.WINDOWS &&
+        (drmScheme == "widevine" || drmScheme == "playready")
+    if (usesWindowsEme && !vpnTicket.enabled && !privateSource &&
+        (drmScheme == "widevine" || java.lang.Boolean.getBoolean("nuvio.windows.experimentalPlayReady"))
+    ) {
+        key(vpnTicket) {
+            WindowsProtectedPlayerSurface(
+                sourceUrl = sourceUrl,
+                sourceHeaders = sourceHeaders,
+                drm = checkNotNull(playlistDrm),
+                sourceAvailable = sourceAvailable,
+                modifier = modifier,
+                playWhenReady = playWhenReady,
+                initialPositionMs = initialPositionMs,
+                initialPositionRequestKey = initialPositionRequestKey,
+                onPlayerControlsAction = onPlayerControlsAction,
+                onInitialPositionHandled = onInitialPositionHandled,
+                onControllerReady = onControllerReady,
+                onSnapshot = onSnapshot,
+                onError = onError,
+                mayOpen = { WindowsPlaybackVpn.isCurrent(vpnTicket) && !WindowsPlaybackVpn.current().enabled },
+            )
+        }
+        return
+    }
+    val admission = remember(playlistDrm, clearKeys, usesWindowsEme, privateSource, vpnTicket.enabled) {
+        when {
+            usesWindowsEme && vpnTicket.enabled -> DesktopPlaybackProtection.Rejected(
+                "This DRM source cannot be played through the Windows playback VPN.",
+            )
+            usesWindowsEme && privateSource -> DesktopPlaybackProtection.Rejected(
+                "A protected portal source requires a portal-provided DRM transport.",
+            )
+            else -> desktopPlaybackProtection(playlistDrm, clearKeys)
+        }
+    }
     val resolved = remember(sourceUrl, sourceHeaders, streamType, sourceAvailable, admission, vpnTicket) {
         mutableStateOf<DesktopPlaybackProtection>(admission)
     }
-    val privateSource = stalkerMediaPolicy != null || StalkerGateway.isLocator(sourceUrl)
     LaunchedEffect(resolved, privateSource) {
         if (!sourceAvailable || admission !is DesktopPlaybackProtection.LicenseServer) return@LaunchedEffect
         if (!WindowsPlaybackVpn.isCurrent(vpnTicket)) return@LaunchedEffect

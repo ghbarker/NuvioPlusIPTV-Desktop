@@ -3325,3 +3325,5 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleAppeara
         shadowBlur
     );
 }
+
+#include "protected_web_player.inc"

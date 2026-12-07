@@ -976,6 +976,7 @@ if (windowsDesktopEnabled) {
         notCompatibleWithConfigurationCache("Builds a host-local player bridge against WebView2 and libmpv for Windows.")
         enabled = windowsDesktopEnabled
         inputs.file(windowsPlayerBridgeSource)
+        inputs.file(windowsPlayerBridgeSource.asFile.resolveSibling("protected_web_player.inc"))
         if (windowsWebView2IncludeDir.exists()) {
             inputs.dir(windowsWebView2IncludeDir)
         }
@@ -1039,17 +1040,22 @@ if (windowsDesktopEnabled) {
             into("common/recording-tools")
             include(recordingToolsHashes.keys + listOf("LICENSE-FFmpeg.txt", "LICENSE-Comskip.txt", "SOURCES.txt"))
         }
-        val wireGuard = windowsWireGuardDir.orNull
-        from(wireGuard?.let(::listOf).orEmpty()) {
+        val vpnTools = windowsWireGuardDir.orNull
+        from(vpnTools?.let(::listOf).orEmpty()) {
             into("common/vpn-tools")
-            include("nuvio-wireguard.exe", "licenses/**")
+            include("nuvio-wireguard.exe", "nuvio-openvpn3-win.dll", "licenses/**")
         }
         into(recordingResources)
-        if (wireGuard != null) {
+        if (vpnTools != null) {
             doFirst {
-                check(wireGuard.resolve("nuvio-wireguard.exe").isFile &&
-                    wireGuard.resolve("licenses").listFiles().orEmpty().any { it.isFile }) {
-                    "The Windows WireGuard executable or its license notices are missing."
+                check(vpnTools.resolve("nuvio-wireguard.exe").isFile &&
+                    vpnTools.resolve("licenses/sources.txt").isFile) {
+                    "The Windows VPN executable or its license notices are missing."
+                }
+                if (vpnTools.resolve("nuvio-openvpn3-win.dll").exists()) {
+                    check(listOf("OpenVPN-LICENSE.md", "OpenVPN-MPL-2.0.txt", "sources.txt").all {
+                        vpnTools.resolve("licenses/openvpn/$it").isFile
+                    }) { "The Windows OpenVPN license notices are missing." }
                 }
             }
         }
@@ -1093,11 +1099,14 @@ if (windowsDesktopEnabled) {
             providers.gradleProperty("nuvio.desktop.smokePlayerUrl").orNull?.let {
                 jvmArgs += "-Dnuvio.desktop.smokePlayerUrl=$it"
             }
+            if (providers.gradleProperty("nuvio.windows.experimentalPlayReady").orNull == "true") {
+                jvmArgs += "-Dnuvio.windows.experimentalPlayReady=true"
+            }
             nativeDistributions {
                 appResourcesRootDir.set(recordingResources)
                 targetFormats(TargetFormat.Msi)
                 packageName = "Nuvio Plus IPTV"
-                packageVersion = "1.1.3"
+                packageVersion = "1.1.4"
                 vendor = "Nuvio Plus IPTV"
                 modules("java.instrument", "java.management", "java.net.http", "java.sql", "jdk.accessibility",
                     "jdk.httpserver", "jdk.management", "jdk.net", "jdk.security.auth", "jdk.unsupported")
