@@ -2861,5 +2861,3 @@ fun isControllerNodeFocused(id: String): Boolean {
     }.collectAsState(initial = ControllerFocusEngine.focusedNodeId.value == id)
     return isFocused
 }
-
-

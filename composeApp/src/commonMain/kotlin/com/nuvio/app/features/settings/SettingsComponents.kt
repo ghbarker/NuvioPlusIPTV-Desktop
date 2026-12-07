@@ -290,6 +290,7 @@ internal fun SettingsSection(
     Column {
         Row(
             modifier = Modifier
+                .settingsSearchRow(title)
                 .fillMaxWidth()
                 .padding(horizontal = NuvioTokens.Radius.card),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -325,6 +326,7 @@ internal fun SettingsNavigationRow(
 
     Row(
         modifier = Modifier
+            .settingsSearchRow(title)
             .fillMaxWidth()
             .nuvioFocusBorder(RoundedCornerShape(NuvioTokens.Space.s4))
             .clickable(enabled = enabled, onClick = onClick)
@@ -406,6 +408,7 @@ internal fun SettingsSwitchRow(
 
     Row(
         modifier = Modifier
+            .settingsSearchRow(title)
             .fillMaxWidth()
             .nuvioFocusBorder(RoundedCornerShape(NuvioTokens.Space.s4))
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
@@ -462,6 +465,7 @@ internal fun SettingsChipRow(
     val tokens = MaterialTheme.nuvio
     Column(
         modifier = Modifier
+            .settingsSearchRow(title)
             .fillMaxWidth()
             .padding(
                 horizontal = if (isTablet) 20.dp else 16.dp,
@@ -562,7 +566,7 @@ internal fun HomescreenCatalogRow(
                                 append(" • ")
                                 append(stringResource(Res.string.settings_homescreen_pinned_to_top))
                             }
-                        } else {
+                        } else if (!item.isLiveRow) {
                             append(" • ")
                             append(
                                 if (item.heroSourceEnabled) {
@@ -576,11 +580,15 @@ internal fun HomescreenCatalogRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.colors.textMuted,
                 )
+                // Live TV hook: a Live TV, Sports or On Demand row with nothing to show says so.
+                if (item.isLiveRow) com.nuvio.app.features.livetv.home.HomeLiveRowEmptyNote(item.key)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // Live TV hook: a row's options (name, what it shows, card shape, remove).
+                if (item.isLiveRow) com.nuvio.app.features.livetv.home.HomeLiveRowEditButton(item.key)
                 Switch(
                     checked = item.enabled,
                     onCheckedChange = onEnabledChange,
@@ -612,7 +620,7 @@ internal fun HomescreenCatalogRow(
             }
         }
 
-        AnimatedVisibility(visible = expanded && !item.isCollection) {
+        AnimatedVisibility(visible = expanded && !item.isCollection && !item.isLiveRow) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {

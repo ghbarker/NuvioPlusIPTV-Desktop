@@ -6,9 +6,9 @@ package com.nuvio.app.features.player
  * demuxer of its fMP4 segments. HLS also needs an FFmpeg whose demuxer keeps the full
  * `SAMPLE-AES-CTR` method (an 11-byte buffer cut it to `SAMPLE-AES`); Android keeps HLS on ExoPlayer.
  *
- * A single pair is also given as the one-key `cenc_decryption_key` / `decryption_key`, the only
+ * A single distinct content key is also given as the one-key `cenc_decryption_key` / `decryption_key`, the only
  * form older FFmpeg builds (before the per-KID dictionaries, e.g. the desktop runtimes) understand.
- * Several pairs are not: one key applied to every track would turn the other tracks into noise.
+ * Different keys are not: one key applied to every track would turn the other tracks into noise.
  * FFmpeg leaves the options it does not know unused, so both forms can always be passed.
  */
 internal fun clearKeyLavfOptions(clearKeys: String): String {
@@ -18,7 +18,7 @@ internal fun clearKeyLavfOptions(clearKeys: String): String {
     val segmentOptions = "decryption_keys=" + keys.replace("=", "\\=").replace(":", "\\:")
     // %n% quoting keeps FFmpeg's separators inside one mpv key-value entry.
     fun quoted(value: String) = "%${value.length}%$value"
-    val singleKey = pairs.singleOrNull()?.substringAfter(':')
+    val singleKey = pairs.map { it.substringAfter(':') }.distinct().singleOrNull()
         ?.let { key -> ",cenc_decryption_key=$key,decryption_key=$key" }
         .orEmpty()
     return "cenc_decryption_keys=${quoted(keys)},decryption_keys=${quoted(keys)}," +

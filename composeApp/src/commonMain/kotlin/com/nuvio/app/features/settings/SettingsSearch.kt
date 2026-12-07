@@ -26,18 +26,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.controller.audio.ControllerSoundSettings
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.isIos
 import com.nuvio.app.supportsPosterNavigationMotion
@@ -46,6 +46,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal sealed class SettingsSearchTarget {
     data class Page(val page: SettingsPage) : SettingsSearchTarget()
+    data class Row(val page: SettingsPage, val title: String) : SettingsSearchTarget()
     object Collections : SettingsSearchTarget()
     object SwitchProfile : SettingsSearchTarget()
     object CheckForUpdates : SettingsSearchTarget()
@@ -54,6 +55,7 @@ internal sealed class SettingsSearchTarget {
 internal val SettingsSearchTarget.icon: ImageVector
     get() = when (this) {
         is SettingsSearchTarget.Page -> page.icon
+        is SettingsSearchTarget.Row -> page.icon
         SettingsSearchTarget.Collections -> Icons.Default.CollectionsBookmark
         SettingsSearchTarget.SwitchProfile -> Icons.Default.People
         SettingsSearchTarget.CheckForUpdates -> Icons.Default.CloudDownload
@@ -83,8 +85,6 @@ internal data class SettingsSearchEntry(
 internal fun settingsSearchEntries(
     isTablet: Boolean,
     pluginsEnabled: Boolean,
-    notificationsEnabled: Boolean,
-    externalPlayerSupported: Boolean,
     supportersContributorsPageEnabled: Boolean,
     accountDeletionEnabled: Boolean,
     personalMediaAddonCopyEnabled: Boolean,
@@ -113,7 +113,6 @@ internal fun settingsSearchEntries(
     val detailPage = stringResource(Res.string.compose_settings_page_meta_screen)
     val continueWatchingPage = stringResource(Res.string.compose_settings_page_continue_watching)
     val posterStylePage = stringResource(Res.string.compose_settings_page_poster_customization)
-    val hoverPreviewPage = stringResource(Res.string.compose_settings_page_hover_preview)
     val addonsPage = stringResource(Res.string.compose_settings_page_addons)
     val pluginsPage = stringResource(Res.string.compose_settings_page_plugins)
     val collectionsPage = stringResource(Res.string.collections_header)
@@ -144,7 +143,11 @@ internal fun settingsSearchEntries(
             description = description,
             page = page,
             section = section,
-            category = (target as? SettingsSearchTarget.Page)?.page?.category?.let(categories::getValue) ?: category,
+            category = when (target) {
+                is SettingsSearchTarget.Page -> categories.getValue(target.page.category)
+                is SettingsSearchTarget.Row -> categories.getValue(target.page.category)
+                else -> category
+            },
             icon = target.icon,
             target = target,
         )
@@ -184,7 +187,7 @@ internal fun settingsSearchEntries(
             page = if (page.parentPage == SettingsPage.Playback) playbackPage else pageLabel,
             section = if (page.parentPage == SettingsPage.Playback) pageTitles.getValue(page) else section,
             category = category,
-            target = SettingsSearchTarget.Page(page),
+            target = SettingsSearchTarget.Row(page, title),
         )
     }
 
@@ -280,14 +283,12 @@ internal fun settingsSearchEntries(
         title = integrationsPage,
         description = stringResource(Res.string.compose_settings_root_integrations_description),
     )
-    if (notificationsEnabled) {
-        addPage(
-            page = SettingsPage.Notifications,
-            key = "notifications",
-            title = notificationsPage,
-            description = stringResource(Res.string.compose_settings_root_notifications_description),
-        )
-    }
+    addPage(
+        page = SettingsPage.Notifications,
+        key = "notifications",
+        title = notificationsPage,
+        description = stringResource(Res.string.compose_settings_root_notifications_description),
+    )
     if (supportersContributorsPageEnabled) {
         addPage(
             page = SettingsPage.SupportersContributors,
@@ -435,17 +436,6 @@ internal fun settingsSearchEntries(
         section = stringResource(Res.string.settings_advanced_section_startup),
         category = advancedCategory,
     )
-    if (DesktopRendererSettings.isSupported) {
-        addRow(
-            page = SettingsPage.Advanced,
-            key = "desktop-opengl-renderer",
-            title = stringResource(Res.string.settings_advanced_opengl_renderer),
-            description = stringResource(Res.string.settings_advanced_opengl_renderer_description),
-            pageLabel = advancedPage,
-            section = stringResource(Res.string.settings_advanced_section_windows_graphics),
-            category = advancedCategory,
-        )
-    }
     if (SentrySettingsRepository.isSupported) {
         addRow(
             page = SettingsPage.Advanced,
@@ -454,17 +444,6 @@ internal fun settingsSearchEntries(
             description = stringResource(Res.string.settings_advanced_sentry_reports_subtitle),
             pageLabel = advancedPage,
             section = stringResource(Res.string.settings_advanced_section_diagnostics),
-            category = advancedCategory,
-        )
-    }
-    if (ControllerSoundSettings.isSupported) {
-        addRow(
-            page = SettingsPage.Advanced,
-            key = "controller-sounds",
-            title = stringResource(Res.string.settings_advanced_controller_sounds),
-            description = stringResource(Res.string.settings_advanced_controller_sounds_description),
-            pageLabel = advancedPage,
-            section = stringResource(Res.string.settings_advanced_section_controller),
             category = advancedCategory,
         )
     }
@@ -489,14 +468,6 @@ internal fun settingsSearchEntries(
         title = posterStylePage,
         description = stringResource(Res.string.settings_appearance_poster_customization_description),
     )
-    if (isDesktop) {
-        addPage(
-            page = SettingsPage.HoverPreview,
-            key = "hover-preview",
-            title = hoverPreviewPage,
-            description = stringResource(Res.string.settings_appearance_hover_preview_description),
-        )
-    }
 
     addPage(
         page = SettingsPage.Addons,
@@ -602,11 +573,11 @@ internal fun settingsSearchEntries(
         section = playbackPlayer,
         page = SettingsPage.PlaybackInterface,
         rows = listOfNotNull(
-            if (!isDesktop) PlaybackSearchRow(
+            PlaybackSearchRow(
                 "legacy-player-layout",
                 stringResource(Res.string.settings_playback_legacy_layout),
                 stringResource(Res.string.settings_playback_legacy_layout_description),
-            ) else null,
+            ),
             PlaybackSearchRow(
                 "loading-overlay",
                 stringResource(Res.string.settings_playback_show_loading_overlay),
@@ -617,29 +588,29 @@ internal fun settingsSearchEntries(
                 stringResource(Res.string.settings_playback_pause_overlay),
                 stringResource(Res.string.settings_playback_pause_overlay_description),
             ),
-            if (externalPlayerSupported) PlaybackSearchRow(
+            PlaybackSearchRow(
                 "external-player",
                 stringResource(Res.string.settings_playback_external_player),
                 stringResource(Res.string.settings_playback_external_player_description_android),
                 page = SettingsPage.PlaybackPlayer,
-            ) else null,
-            if (externalPlayerSupported && isIos) PlaybackSearchRow(
+            ),
+            if (isIos) PlaybackSearchRow(
                 "external-player-app",
                 stringResource(Res.string.settings_playback_external_player_app),
                 page = SettingsPage.PlaybackPlayer,
             ) else null,
-            if (!isDesktop) PlaybackSearchRow(
+            PlaybackSearchRow(
                 "hold-to-speed",
                 stringResource(Res.string.settings_playback_hold_to_speed),
                 stringResource(Res.string.settings_playback_hold_to_speed_description),
-            ) else null,
-            if (!isDesktop) PlaybackSearchRow(
+            ),
+            PlaybackSearchRow(
                 "touch-gestures",
                 stringResource(Res.string.settings_playback_touch_gestures),
                 stringResource(Res.string.settings_playback_touch_gestures_description),
-            ) else null,
-            if (!isDesktop) PlaybackSearchRow("hold-speed", stringResource(Res.string.settings_playback_hold_speed)) else null,
-            PlaybackSearchRow("exo-chapters", stringResource(Res.string.settings_playback_exo_chapters), stringResource(if (isDesktop) Res.string.settings_playback_chapters_description else Res.string.settings_playback_exo_chapters_description)),
+            ),
+            PlaybackSearchRow("hold-speed", stringResource(Res.string.settings_playback_hold_speed)),
+            PlaybackSearchRow("exo-chapters", stringResource(Res.string.settings_playback_exo_chapters), stringResource(Res.string.settings_playback_exo_chapters_description)),
             PlaybackSearchRow("chapter-title", stringResource(Res.string.settings_playback_chapter_title), stringResource(Res.string.settings_playback_chapter_title_description)),
         ),
     )
@@ -693,37 +664,29 @@ internal fun settingsSearchEntries(
             pageLabel = playbackPage,
             section = playbackDecoder,
             page = SettingsPage.PlaybackVideo,
-            rows = buildList {
-                if (!isDesktop) {
-                    add(PlaybackSearchRow("auto-switch-engine", stringResource(Res.string.settings_playback_auto_switch_engine_on_error), stringResource(Res.string.settings_playback_auto_switch_engine_on_error_description), page = SettingsPage.PlaybackPlayer))
-                }
-                add(PlaybackSearchRow("decoder-priority", stringResource(Res.string.settings_playback_decoder_priority)))
-                if (!isDesktop) {
-                    add(PlaybackSearchRow("dv7-hevc", stringResource(Res.string.settings_playback_map_dv7_to_hevc), stringResource(Res.string.settings_playback_map_dv7_to_hevc_description)))
-                    add(PlaybackSearchRow("tunneled-playback", stringResource(Res.string.settings_playback_tunneled_playback), stringResource(Res.string.settings_playback_tunneled_playback_description)))
-                    add(PlaybackSearchRow("exo-native-memory", stringResource(Res.string.settings_playback_exo_native_memory), stringResource(Res.string.settings_playback_exo_native_memory_description), page = SettingsPage.PlaybackBuffer))
-                    add(PlaybackSearchRow("custom-buffers", stringResource(Res.string.settings_playback_buffer_custom), stringResource(Res.string.settings_playback_buffer_custom_description), page = SettingsPage.PlaybackBuffer))
-                    add(PlaybackSearchRow("vod-cache", stringResource(Res.string.settings_playback_vod_cache), stringResource(Res.string.settings_playback_vod_cache_description), page = SettingsPage.PlaybackBuffer))
-                }
-                if (!isDesktop) {
-                    add(PlaybackSearchRow("night-mode", stringResource(Res.string.settings_playback_night_mode), stringResource(Res.string.settings_playback_night_mode_description), page = SettingsPage.PlaybackAudio))
-                }
-                add(PlaybackSearchRow("remember-audio-delay", stringResource(Res.string.settings_playback_remember_audio_delay), stringResource(Res.string.settings_playback_remember_audio_delay_description), page = SettingsPage.PlaybackAudio))
-                add(PlaybackSearchRow("downmix", stringResource(Res.string.settings_playback_downmix), stringResource(Res.string.settings_playback_downmix_description), page = SettingsPage.PlaybackAudio))
-            },
+            rows = listOf(
+                PlaybackSearchRow("auto-switch-engine", stringResource(Res.string.settings_playback_auto_switch_engine_on_error), stringResource(Res.string.settings_playback_auto_switch_engine_on_error_description), page = SettingsPage.PlaybackPlayer),
+                PlaybackSearchRow("decoder-priority", stringResource(Res.string.settings_playback_decoder_priority)),
+                PlaybackSearchRow("dv7-hevc", stringResource(Res.string.settings_playback_map_dv7_to_hevc), stringResource(Res.string.settings_playback_map_dv7_to_hevc_description)),
+                PlaybackSearchRow("tunneled-playback", stringResource(Res.string.settings_playback_tunneled_playback), stringResource(Res.string.settings_playback_tunneled_playback_description)),
+                PlaybackSearchRow("exo-native-memory", stringResource(Res.string.settings_playback_exo_native_memory), stringResource(Res.string.settings_playback_exo_native_memory_description), page = SettingsPage.PlaybackBuffer),
+                PlaybackSearchRow("custom-buffers", stringResource(Res.string.settings_playback_buffer_custom), stringResource(Res.string.settings_playback_buffer_custom_description), page = SettingsPage.PlaybackBuffer),
+                PlaybackSearchRow("vod-cache", stringResource(Res.string.settings_playback_vod_cache), stringResource(Res.string.settings_playback_vod_cache_description), page = SettingsPage.PlaybackBuffer),
+                PlaybackSearchRow("night-mode", stringResource(Res.string.settings_playback_night_mode), stringResource(Res.string.settings_playback_night_mode_description), page = SettingsPage.PlaybackAudio),
+                PlaybackSearchRow("remember-audio-delay", stringResource(Res.string.settings_playback_remember_audio_delay), stringResource(Res.string.settings_playback_remember_audio_delay_description), page = SettingsPage.PlaybackAudio),
+                PlaybackSearchRow("downmix", stringResource(Res.string.settings_playback_downmix), stringResource(Res.string.settings_playback_downmix_description), page = SettingsPage.PlaybackAudio),
+            ),
         )
         addPlaybackRows(
             addRow = ::addRow,
             pageLabel = playbackPage,
             section = playbackSubtitleRendering,
             page = SettingsPage.PlaybackSubtitles,
-            rows = buildList {
-                if (!isDesktop) {
-                    add(PlaybackSearchRow("libass", stringResource(Res.string.settings_playback_enable_libass), stringResource(Res.string.settings_playback_enable_libass_description)))
-                    add(PlaybackSearchRow("libass-render-mode", stringResource(Res.string.settings_playback_render_mode), stringResource(Res.string.settings_playback_render_mode_description)))
-                    add(PlaybackSearchRow("libass-render", stringResource(Res.string.settings_playback_render_scale)))
-                }
-            },
+            rows = listOf(
+                PlaybackSearchRow("libass", stringResource(Res.string.settings_playback_enable_libass), stringResource(Res.string.settings_playback_enable_libass_description)),
+                PlaybackSearchRow("libass-render-mode", stringResource(Res.string.settings_playback_render_mode), stringResource(Res.string.settings_playback_render_mode_description)),
+                PlaybackSearchRow("libass-render", stringResource(Res.string.settings_playback_render_scale)),
+            ),
         )
     }
     addPlaybackRows(
@@ -974,24 +937,15 @@ internal fun settingsSearchEntries(
         )
     }
 
-    if (notificationsEnabled) {
-        val notificationsAlerts = stringResource(Res.string.settings_notifications_section_alerts)
-        addRow(
-            page = SettingsPage.Notifications,
-            key = "episode-release-alerts",
-            title = stringResource(Res.string.settings_notifications_episode_release_alerts),
-            description = stringResource(Res.string.settings_notifications_episode_release_alerts_description),
-            pageLabel = notificationsPage,
-            section = notificationsAlerts,
-        )
-        addRow(
-            page = SettingsPage.Notifications,
-            key = "notification-test",
-            title = stringResource(Res.string.settings_notifications_test_title),
-            pageLabel = notificationsPage,
-            section = stringResource(Res.string.settings_notifications_section_test),
-        )
-    }
+    val notificationsAlerts = stringResource(Res.string.settings_notifications_section_alerts)
+    addRow(
+        page = SettingsPage.Notifications,
+        key = "episode-release-alerts",
+        title = stringResource(Res.string.settings_notifications_episode_release_alerts),
+        description = stringResource(Res.string.settings_notifications_episode_release_alerts_description),
+        pageLabel = notificationsPage,
+        section = notificationsAlerts,
+    )
 
     addRow(
         page = SettingsPage.TraktAuthentication,
@@ -1038,6 +992,7 @@ internal fun settingsSearchEntries(
         )
     }
 
+    entries += liveTvSettingsSearchEntries()
     return entries
 }
 
@@ -1127,6 +1082,8 @@ internal fun LazyListScope.settingsSearchRootContent(
     if (query.isBlank()) return
 
     item(key = "settings-search-results") {
+        val focusManager = LocalFocusManager.current
+        val keyboard = LocalSoftwareKeyboardController.current
         val results = settingsSearchResults(
             query = query,
             entries = entries(),
@@ -1148,7 +1105,11 @@ internal fun LazyListScope.settingsSearchRootContent(
                             description = entry.resultDescription(),
                             icon = entry.icon,
                             isTablet = isTablet,
-                            onClick = { onTargetClick(entry.target) },
+                            onClick = {
+                                focusManager.clearFocus()
+                                keyboard?.hide()
+                                onTargetClick(entry.target)
+                            },
                         )
                     }
                 }

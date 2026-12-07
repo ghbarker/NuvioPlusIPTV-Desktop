@@ -4,6 +4,8 @@ import android.content.Intent
 import android.content.res.Configuration
 import com.nuvio.app.features.audiosync.AudioSyncFallback
 import com.nuvio.app.features.autosync.AutoSyncPreferencesAndroid
+import com.nuvio.app.features.livetv.LiveTvPreferencesAndroid
+import com.nuvio.app.features.livetv.LiveTvStartup
 import android.os.Bundle
 import androidx.activity.compose.setContent
 
@@ -27,6 +29,7 @@ import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
 import com.nuvio.app.features.downloads.DownloadsStorage
 import com.nuvio.app.features.library.LibraryDisplaySettingsStorage
 import com.nuvio.app.features.membership.MemberAssetStorage
+import com.nuvio.app.features.calendar.CalendarStorage
 import com.nuvio.app.features.library.LibraryStorage
 import com.nuvio.app.features.details.MetaScreenSettingsStorage
 import com.nuvio.app.features.home.HomeCatalogSettingsStorage
@@ -85,12 +88,18 @@ open class MainActivity : AppCompatActivity() {
                 scrim = 0xFF020404.toInt(),
             ),
         )
+        com.nuvio.app.features.sharing.SharingPlatform.initialize(applicationContext)
         ThemeSettingsStorage.initialize(applicationContext)
         AppIconPlatform.initialize(applicationContext)
         SentrySettingsStorage.initialize(applicationContext)
         SentryInitializer.start(application)
         super.onCreate(savedInstanceState)
+        com.nuvio.app.features.streams.StreamNetworkRecovery.initialize(applicationContext)
+        // Before the Live TV hook: it reads the active server, which must see a saved custom server.
+        ServerConfigurationStorage.initialize(applicationContext)
         AutoSyncPreferencesAndroid.initialize(applicationContext) // AutoSync hook
+        LiveTvPreferencesAndroid.initialize(applicationContext) // Live TV hook
+        LiveTvStartup.start() // Live TV hook: background updates and Drive sync
         AudioSyncFallback.initialize(applicationContext)
         window.setBackgroundDrawableResource(R.color.nuvio_background)
         pipRemoteActionReceiver = PipRemoteActionReceiver.register(this)
@@ -98,7 +107,6 @@ open class MainActivity : AppCompatActivity() {
         AddonHttpClientProvider.initialize(applicationContext)
         AddonStorage.initialize(applicationContext)
         AuthStorage.initialize(applicationContext)
-        ServerConfigurationStorage.initialize(applicationContext)
         LibraryStorage.initialize(applicationContext)
         WatchedStorage.initialize(applicationContext)
         MetaScreenSettingsStorage.initialize(applicationContext)
@@ -138,6 +146,7 @@ open class MainActivity : AppCompatActivity() {
         ResumePromptStorage.initialize(applicationContext)
         ContinueWatchingEnrichmentStorage.initialize(applicationContext)
         EpisodeReleaseNotificationsStorage.initialize(applicationContext)
+        CalendarStorage.initialize(applicationContext)
         WatchProgressStorage.initialize(applicationContext)
         StreamLinkCacheStorage.initialize(applicationContext)
         StreamBadgeSettingsStorage.initialize(applicationContext)
@@ -155,6 +164,7 @@ open class MainActivity : AppCompatActivity() {
         handleIncomingAppIntent(intent)
 
         setContent {
+            com.nuvio.app.features.livetv.record.RecordingOptimizationAwake()
             App()
         }
     }

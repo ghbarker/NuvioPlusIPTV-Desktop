@@ -1,0 +1,37 @@
+html, body, main, video {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    color: white;
+    background: black;
+}
+body {
+    font: 16px system-ui, sans-serif;
+    overflow: hidden;
+}
+main { position: relative; }
+video { display: block; }
+nav {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+}
+button {
+    padding: 9px 16px;
+    color: white;
+    background: #242424;
+    border: 1px solid #bbb;
+    border-radius: 6px;
+    font: inherit;
+}
+button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 3px;
+}
+#status {
+    position: absolute;
+    inset: 46% 20px auto;
+    margin: 0;
+    text-align: center;
+    pointer-events: none;
+}

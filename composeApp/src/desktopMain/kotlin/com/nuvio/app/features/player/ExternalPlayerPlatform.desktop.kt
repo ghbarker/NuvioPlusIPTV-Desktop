@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 import java.awt.Desktop
 import java.io.File
 import java.net.URI
@@ -21,7 +22,7 @@ internal actual object ExternalPlayerPlatform {
         request: ExternalPlayerPlaybackRequest,
         playerId: String?,
     ): ExternalPlayerOpenResult =
-        if (openUri(request.sourceUrl)) {
+        if (canHandOff(request.sourceUrl) && openUri(request.sourceUrl)) {
             ExternalPlayerOpenResult.Opened
         } else {
             ExternalPlayerOpenResult.Failed
@@ -31,12 +32,19 @@ internal actual object ExternalPlayerPlatform {
         request: ExternalPlayerPlaybackRequest,
         playerId: String?,
     ): ExternalPlayerIntentResult =
-        ExternalPlayerIntentResult.Success(DesktopExternalPlayerIntent(request, playerId))
+        if (canHandOff(request.sourceUrl)) {
+            ExternalPlayerIntentResult.Success(DesktopExternalPlayerIntent(request, playerId))
+        } else {
+            ExternalPlayerIntentResult.Failed
+        }
 
     internal fun launch(intent: Any): Boolean {
         val desktopIntent = intent as? DesktopExternalPlayerIntent ?: return false
         return open(desktopIntent.request, desktopIntent.playerId) == ExternalPlayerOpenResult.Opened
     }
+
+    private fun canHandOff(url: String): Boolean =
+        !WindowsPlaybackVpn.current().enabled || WindowsPlaybackVpn.isLocalMedia(url)
 
     private fun openUri(rawUri: String): Boolean {
         val uri = runCatching { URI(rawUri) }.getOrNull() ?: return false

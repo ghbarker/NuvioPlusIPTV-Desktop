@@ -267,6 +267,7 @@
           <div class="player-badges" id="playerBadges" hidden></div>
         </section>
         <div class="chapter-title" id="chapterTitle" hidden></div>
+        <div class="seek-thumbnail-anchor"><img id="seekThumbnail" class="seek-thumbnail" alt="" hidden></div>
         <input id="seek" class="scrub" type="range" min="0" max="1000" value="0" aria-label="Seek">
         <div class="chapter-marks" id="chapterMarks" aria-hidden="true"></div>
         <div class="time-row">
@@ -278,6 +279,7 @@
             <button class="action playback-action" id="toggle" data-command="toggle" aria-label="Play">
               <svg><use id="toggleIcon" href="#icon-play"></use></svg><span id="toggleLabel">Play</span>
             </button>
+            <button class="action optional" id="goLiveButton" data-command="goLive" type="button" hidden>Go live</button>
             <button class="action optional" id="nextEpisodeButton" data-command="playNextEpisode" aria-label="Next episode" hidden>
               <svg><use href="#icon-skip-next"></use></svg><span id="nextEpisodeButtonLabel">Next episode</span>
             </button>

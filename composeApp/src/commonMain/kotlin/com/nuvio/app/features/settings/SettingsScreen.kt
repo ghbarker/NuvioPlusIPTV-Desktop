@@ -1,18 +1,8 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.runtime.key
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.platform.LocalFocusManager
-import com.nuvio.app.controller.ControllerFocusEngine
-import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.core.build.AppFeaturePolicy
-import com.nuvio.app.core.ui.FocusPresence
-import com.nuvio.app.core.ui.nuvioDesktopDragScroll
-import com.nuvio.app.isDesktop
 
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,12 +34,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -61,13 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.ContentEntry
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.ScreenActivityEffect
-import com.nuvio.app.core.ui.nuvioContentEntry
 import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
-import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.NuvioReorderableLazyColumn
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
@@ -89,6 +71,7 @@ import com.nuvio.app.features.debrid.DebridSettings
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.livetv.ui.liveTvSettingsContent
 import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
 import com.nuvio.app.features.mdblist.MdbListSettings
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
@@ -138,8 +121,7 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         SettingsPage.PlaybackP2p -> P2pSettingsRepository.isVisible
         SettingsPage.Usenet, SettingsPage.UsenetSorting, SettingsPage.UsenetDiagnostics, SettingsPage.UsenetStats ->
             UsenetRepository.isSupported
-        SettingsPage.PlaybackBuffer -> !isIos && !isDesktop
-        SettingsPage.Notifications -> AppFeaturePolicy.notificationsEnabled
+        SettingsPage.PlaybackBuffer -> !isIos
         else -> true
     }
 
@@ -155,14 +137,14 @@ private fun settingsPageTitles(): Map<SettingsPage, String> {
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
-    topChromePadding: Dp? = null,
     rootActionRequests: Flow<Unit> = emptyFlow(),
     initialPageName: String = SettingsPage.Root.name,
     requestedPageName: String? = null,
     onRequestedPageConsumed: () -> Unit = {},
     rootActionsEnabled: Boolean = true,
     isSelectedTab: Boolean = true,
-    onNavigatePage: ((pageName: String, title: String) -> Unit)? = null,
+    onNavigatePage: ((pageName: String, title: String, settingTitle: String?) -> Unit)? = null,
+    initialSettingTitle: String? = null,
     onExternalBack: (() -> Unit)? = null,
     showInternalHeader: Boolean = true,
     onSwitchProfile: (() -> Unit)? = null,
@@ -302,22 +284,12 @@ fun SettingsScreen(
         }
         val previousPage = page.previousPage()
 
-        // Settings sub-pages are Compose-driven; seed a focus target so arrows/Return work right
-        // after opening a page (previously there was no ring and Return did nothing).
-        val focusManager = LocalFocusManager.current
-        LaunchedEffect(page) {
-            if (ControllerFocusEngine.hasInteractiveContent) return@LaunchedEffect
-            if (!ControllerManager.isNavigationActive.value) return@LaunchedEffect
-            delay(200)
-            // Seed the new page's content even if the sidebar still holds focus, so Return works.
-            focusManager.clearFocus(force = true)
-            if (!ContentEntry.request()) focusManager.moveFocus(FocusDirection.Next)
-        }
-
-        fun openPage(targetPage: SettingsPage) {
+        var settingTitle by rememberSaveable(initialPageName, initialSettingTitle) { mutableStateOf(initialSettingTitle) }
+        fun openPage(targetPage: SettingsPage, rowTitle: String? = null) {
             if (!targetPage.isEnabledByPolicy()) return
             val externalNavigator = onNavigatePage
             if (externalNavigator == null) {
+                settingTitle = rowTitle
                 currentPage = targetPage.name
                 return
             }
@@ -328,7 +300,15 @@ fun SettingsScreen(
             externalNavigator(
                 targetPage.name,
                 pageTitles.getValue(targetPage),
+                rowTitle,
             )
+        }
+        val sharingLaunch by com.nuvio.app.features.sharing.SharingLaunch.pending.collectAsState()
+        LaunchedEffect(sharingLaunch) {
+            if (sharingLaunch) {
+                com.nuvio.app.features.sharing.SharingLaunch.pending.value = false
+                openPage(SettingsPage.Sharing)
+            }
         }
 
         fun navigateBack() {
@@ -336,7 +316,8 @@ fun SettingsScreen(
             if (onNavigatePage != null && onExternalBack != null) {
                 onExternalBack()
             } else {
-                currentPage = parentPage.name
+                currentPage = if (settingTitle == null) parentPage.name else SettingsPage.Root.name
+                settingTitle = null
             }
         }
 
@@ -411,23 +392,20 @@ fun SettingsScreen(
             onRequestedPageConsumed()
         }
 
-        // Re-register on every page change so the active page's handler is on top of the Escape
-        // stack (the row focus otherwise kept an older registration active).
-        key(page) {
-            PlatformBackHandler(
-                enabled = screenActive && previousPage != null && (rootActionsEnabled || onExternalBack != null),
-                onBack = ::navigateBack,
-            )
-        }
+        PlatformBackHandler(
+            enabled = screenActive && previousPage != null && (rootActionsEnabled || onExternalBack != null),
+            onBack = ::navigateBack,
+        )
 
         if (isSelectedTab || page == SettingsPage.Root) {
             pageStateHolder.SaveableStateProvider("content") {
-                if (maxWidth >= 960.dp) {
+                if (maxWidth >= 768.dp) {
                     TabletSettingsScreen(
                         page = page,
-                        topChromePadding = topChromePadding,
                         scrollToTopRequests = scrollToTopRequests,
-                        onPageChange = ::openPage,
+                        onPageChange = { openPage(it) },
+                        onSearchRow = { openPage(it.page, it.title) },
+                        settingTitle = settingTitle,
                         onNavigateBack = ::navigateBack,
                         showInternalHeader = showInternalHeader,
                         rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
@@ -472,10 +450,10 @@ fun SettingsScreen(
                 } else {
                     MobileSettingsScreen(
                         page = page,
-                        isTabletLayout = maxWidth >= 768.dp,
-                        topChromePadding = topChromePadding,
                         scrollToTopRequests = scrollToTopRequests,
-                        onPageChange = ::openPage,
+                        onPageChange = { openPage(it) },
+                        onSearchRow = { openPage(it.page, it.title) },
+                        settingTitle = settingTitle,
                         onNavigateBack = ::navigateBack,
                         showInternalHeader = showInternalHeader,
                         rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
@@ -532,10 +510,10 @@ fun SettingsScreen(
 @Composable
 private fun MobileSettingsScreen(
     page: SettingsPage,
-    isTabletLayout: Boolean = false,
-    topChromePadding: Dp? = null,
     scrollToTopRequests: Flow<Unit>,
     onPageChange: (SettingsPage) -> Unit,
+    onSearchRow: (SettingsSearchTarget.Row) -> Unit,
+    settingTitle: String?,
     onNavigateBack: () -> Unit,
     showInternalHeader: Boolean,
     rememberLastProfileEnabled: Boolean,
@@ -583,12 +561,14 @@ private fun MobileSettingsScreen(
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
+    val sharingState=rememberSharingUiState(page==SettingsPage.Sharing)
     val saveableStateHolder = rememberSaveableStateHolder()
     saveableStateHolder.SaveableStateProvider(page.name) {
         var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
         var rootSearchVisible by rememberSaveable { mutableStateOf(false) }
         var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
-        val listState = rememberLazyListState()
+        val sharingLists=remember { mutableMapOf<String,androidx.compose.foundation.lazy.LazyListState>() }
+        val listState = if(page==SettingsPage.Sharing) remember(sharingState.route) {sharingLists.getOrPut(sharingState.route) {androidx.compose.foundation.lazy.LazyListState()}} else rememberLazyListState()
         ScreenActivityEffect(listState) { screenActive ->
             if (!screenActive) listState.stopScroll()
         }
@@ -609,6 +589,7 @@ private fun MobileSettingsScreen(
         }
         fun openSearchTarget(target: SettingsSearchTarget) {
             when (target) {
+                is SettingsSearchTarget.Row -> onSearchRow(target)
                 is SettingsSearchTarget.Page -> when (target.page) {
                     SettingsPage.Account -> onAccountClick()
                     SettingsPage.SupportersContributors -> {
@@ -648,9 +629,9 @@ private fun MobileSettingsScreen(
         }
 
         val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
+        SettingsSearchLanding(settingTitle, listState, headerPadding = if (showInternalHeader) 68.dp else 0.dp) {
         NuvioScreen(
             modifier = Modifier.nestedScroll(rootSearchRevealConnection),
-            topPadding = if (topChromePadding != null) 0.dp else null,
             listState = listState,
             onReorder = ::moveSettingsListRow,
         ) {
@@ -658,9 +639,8 @@ private fun MobileSettingsScreen(
                 stickyHeader {
                     val previousPage = page.previousPage()
                     NuvioScreenHeader(
-                        title = stringResource(page.titleRes),
-                        topPadding = topChromePadding,
-                        onBack = previousPage?.let { { onNavigateBack() } },
+                        title = if(page==SettingsPage.Sharing) sharingState.title() else stringResource(page.titleRes),
+                        onBack = previousPage?.let { { if(page==SettingsPage.Sharing && sharingState.busy) Unit else if(page==SettingsPage.Sharing && sharingState.canBack) sharingState.back() else onNavigateBack() } },
                     )
                 }
             } else {
@@ -675,8 +655,6 @@ private fun MobileSettingsScreen(
                             settingsSearchEntries(
                                 isTablet = false,
                                 pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
-                                notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
-                                externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
                                 supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
                                 accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
                                 personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
@@ -697,10 +675,10 @@ private fun MobileSettingsScreen(
                             onPageClick = { openSearchTarget(SettingsSearchTarget.Page(it)) },
                             onSwitchProfileClick = onSwitchProfile,
                             onWatchPartyClick = watchPartyRowClick,
-                            showNotificationsEntry = AppFeaturePolicy.notificationsEnabled,
                         )
                     }
                 }
+                SettingsPage.Sharing -> sharingSettingsContent(sharingState,isTablet=false,onSwitchProfile=onSwitchProfile)
                 SettingsPage.Account -> accountSettingsContent(
                     isTablet = false,
                 )
@@ -730,8 +708,9 @@ private fun MobileSettingsScreen(
                 SettingsPage.Streams -> streamsSettingsContent(
                     isTablet = false,
                 )
+                SettingsPage.HoverPreview -> hoverPreviewSettingsContent(false, posterCardStyleUiState)
                 SettingsPage.Appearance -> appearanceSettingsContent(
-                    isTablet = isTabletLayout,
+                    isTablet = false,
                     selectedTheme = selectedTheme,
                     onThemeSelected = onThemeSelected,
                     amoledEnabled = amoledEnabled,
@@ -743,7 +722,7 @@ private fun MobileSettingsScreen(
                     onAppLanguageSelected = onAppLanguageSelected,
                 )
                 SettingsPage.Layout -> layoutSettingsContent(
-                    isTablet = isTabletLayout,
+                    isTablet = false,
                     liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                     onHomescreenClick = onHomescreenClick,
                     onMetaScreenClick = onMetaScreenClick,
@@ -752,10 +731,6 @@ private fun MobileSettingsScreen(
                     onContinueWatchingClick = onContinueWatchingClick,
                     onPosterCustomizationClick = { onPageChange(SettingsPage.PosterCustomization) },
                     onHoverPreviewClick = { onPageChange(SettingsPage.HoverPreview) },
-                )
-                SettingsPage.HoverPreview -> hoverPreviewSettingsContent(
-                    isTablet = isTabletLayout,
-                    uiState = posterCardStyleUiState,
                 )
                 SettingsPage.About -> aboutSettingsContent(
                     isTablet = false,
@@ -857,7 +832,9 @@ private fun MobileSettingsScreen(
                     mdbListConnected = mdbListConnected,
                     onCommentsEnabledChange = TraktCommentsSettings::setEnabled,
                 )
+                SettingsPage.LiveTv -> liveTvSettingsContent(isTablet = false, onOpenSync = { com.nuvio.app.features.sharing.SharingLaunch.openSection.value = SHARING_SYNC; com.nuvio.app.features.sharing.SharingLaunch.pending.value = true })
             }
+        }
         }
     }
 }
@@ -907,9 +884,10 @@ private fun rememberSettingsRootSearchRevealConnection(
 @Composable
 private fun TabletSettingsScreen(
     page: SettingsPage,
-    topChromePadding: Dp? = null,
     scrollToTopRequests: Flow<Unit>,
     onPageChange: (SettingsPage) -> Unit,
+    onSearchRow: (SettingsSearchTarget.Row) -> Unit,
+    settingTitle: String?,
     onNavigateBack: () -> Unit,
     showInternalHeader: Boolean,
     rememberLastProfileEnabled: Boolean,
@@ -951,10 +929,11 @@ private fun TabletSettingsScreen(
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
+    val sharingState=rememberSharingUiState(page==SettingsPage.Sharing)
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }
     val activeCategory = settingsCategoryForName(selectedCategory)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topOffset = topChromePadding ?: (max(statusBarPadding + 24.dp, 48.dp) + 64.dp)
+    val topOffset = max(statusBarPadding + 24.dp, 48.dp) + 64.dp
 
     LaunchedEffect(page) {
         if (page.opensInlineOnTablet) {
@@ -966,9 +945,15 @@ private fun TabletSettingsScreen(
         selectedCategory = page.category.name
         onPageChange(page)
     }
+    val sharingLaunch by com.nuvio.app.features.sharing.SharingLaunch.pending.collectAsState()
+    LaunchedEffect(sharingLaunch) {
+        if (sharingLaunch) {
+            com.nuvio.app.features.sharing.SharingLaunch.pending.value = false
+            openInlinePage(SettingsPage.Sharing)
+        }
+    }
 
     val saveableStateHolder = rememberSaveableStateHolder()
-    val categoryEntryRequester = remember { FocusRequester() }
 
     Row(modifier = Modifier.fillMaxSize()) {
         Surface(
@@ -1006,23 +991,6 @@ private fun TabletSettingsScreen(
                                 onPageChange(SettingsPage.Root)
                             }
                         },
-                        modifier = Modifier
-                            .focusProperties {
-                                if (category == SettingsCategory.entries.first()) {
-                                    up = FocusRequester.Cancel
-                                }
-                                if (category == SettingsCategory.entries.last()) {
-                                    down = FocusRequester.Cancel
-                                }
-                                right = ContentEntry.requester
-                            }
-                            .then(
-                                if (category == activeCategory) {
-                                    Modifier.focusRequester(categoryEntryRequester)
-                                } else {
-                                    Modifier
-                                },
-                            ),
                     )
                 }
             }
@@ -1036,6 +1004,7 @@ private fun TabletSettingsScreen(
             val hapticScope = rememberCoroutineScope()
             fun openSearchTarget(target: SettingsSearchTarget) {
                 when (target) {
+                    is SettingsSearchTarget.Row -> onSearchRow(target)
                     is SettingsSearchTarget.Page -> {
                         if (target.page.isEnabledByPolicy()) {
                             openInlinePage(target.page)
@@ -1047,7 +1016,8 @@ private fun TabletSettingsScreen(
                 }
             }
 
-            val listState = rememberLazyListState()
+            val sharingLists=remember { mutableMapOf<String,androidx.compose.foundation.lazy.LazyListState>() }
+    val listState = if(page==SettingsPage.Sharing) remember(sharingState.route) {sharingLists.getOrPut(sharingState.route) {androidx.compose.foundation.lazy.LazyListState()}} else rememberLazyListState()
             ScreenActivityEffect(listState) { screenActive ->
                 if (!screenActive) listState.stopScroll()
             }
@@ -1077,243 +1047,229 @@ private fun TabletSettingsScreen(
                 }
             }
             val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
-            Box(modifier = Modifier.fillMaxSize().nuvioContentEntry()) {
-                NuvioReorderableLazyColumn(
-                    state = listState,
-                    onReorder = ::moveSettingsListRow,
-                    itemSpacing = 18.dp,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(rootSearchRevealConnection)
-                        .nuvioDesktopDragScroll(listState, Orientation.Vertical),
-                    contentPadding = PaddingValues(
-                        start = 40.dp,
-                        top = topOffset,
-                        end = 40.dp,
-                        bottom = 40.dp + bottomOverlayPadding,
-                    ),
-                    scrollThresholdPadding = PaddingValues(top = topOffset, bottom = bottomOverlayPadding),
-                ) {
-                    if (showInternalHeader) {
-                        item {
-                            val previousPage = page.previousPage()
-                            TabletPageHeader(
-                                title = if (page == SettingsPage.Root) {
-                                    if (settingsSearchQuery.isBlank()) {
-                                        stringResource(activeCategory.labelRes)
-                                    } else {
-                                        stringResource(Res.string.compose_settings_page_root)
-                                    }
+            SettingsSearchLanding(settingTitle, listState, headerPadding = 0.dp) {
+            NuvioReorderableLazyColumn(
+                state = listState,
+                onReorder = ::moveSettingsListRow,
+                itemSpacing = 18.dp,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(rootSearchRevealConnection),
+                contentPadding = PaddingValues(
+                    start = 40.dp,
+                    top = topOffset,
+                    end = 40.dp,
+                    bottom = 40.dp + bottomOverlayPadding,
+                ),
+                scrollThresholdPadding = PaddingValues(top = topOffset, bottom = bottomOverlayPadding),
+            ) {
+                if (showInternalHeader) {
+                    item {
+                        val previousPage = page.previousPage()
+                        TabletPageHeader(
+                            title = if(page==SettingsPage.Sharing) sharingState.title() else if (page == SettingsPage.Root) {
+                                if (settingsSearchQuery.isBlank()) {
+                                    stringResource(activeCategory.labelRes)
                                 } else {
-                                    stringResource(page.titleRes)
-                                },
-                                showBack = previousPage != null,
-                                onBack = onNavigateBack,
-                            )
-                        }
+                                    stringResource(Res.string.compose_settings_page_root)
+                                }
+                            } else {
+                                stringResource(page.titleRes)
+                            },
+                            showBack = previousPage != null,
+                            onBack = { if(page==SettingsPage.Sharing && sharingState.busy) Unit else if(page==SettingsPage.Sharing && sharingState.canBack) sharingState.back() else onNavigateBack() },
+                        )
                     }
-                    when (page) {
-                        SettingsPage.Root -> {
-                            settingsSearchRootContent(
-                                query = settingsSearchQuery,
-                                entries = {
-                                    settingsSearchEntries(
-                                        isTablet = true,
-                                        pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
-                                        notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
-                                        externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
-                                        supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
-                                        accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
-                                        personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
-                                        liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                                        switchProfileAvailable = onSwitchProfile != null,
-                                        checkForUpdatesAvailable = onCheckForUpdatesClick != null,
-                                    )
-                                },
-                                isTablet = true,
-                                showSearchField = rootSearchVisible,
-                                animateSearchField = rootSearchRevealAnimating,
-                                onQueryChange = { settingsSearchQuery = it },
-                                onTargetClick = { openSearchTarget(it) },
-                            )
-                            if (settingsSearchQuery.isBlank()) {
-                                settingsRootContent(
+                }
+                when (page) {
+                    SettingsPage.Root -> {
+                        settingsSearchRootContent(
+                            query = settingsSearchQuery,
+                            entries = {
+                                settingsSearchEntries(
                                     isTablet = true,
-                                    onPageClick = ::openInlinePage,
-                                    onSwitchProfileClick = onSwitchProfile,
-                                    onWatchPartyClick = watchPartyRowClick,
-                                    showNotificationsEntry = AppFeaturePolicy.notificationsEnabled,
-                                    category = activeCategory,
+                                    pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
+                                    supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
+                                    accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
+                                    personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
+                                    liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
+                                    switchProfileAvailable = onSwitchProfile != null,
+                                    checkForUpdatesAvailable = onCheckForUpdatesClick != null,
                                 )
-                            }
+                            },
+                            isTablet = true,
+                            showSearchField = rootSearchVisible,
+                            animateSearchField = rootSearchRevealAnimating,
+                            onQueryChange = { settingsSearchQuery = it },
+                            onTargetClick = { openSearchTarget(it) },
+                        )
+                        if (settingsSearchQuery.isBlank()) {
+                            settingsRootContent(
+                                isTablet = true,
+                                onPageClick = ::openInlinePage,
+                                onSwitchProfileClick = onSwitchProfile,
+                                onWatchPartyClick = watchPartyRowClick,
+                                category = activeCategory,
+                            )
                         }
-                        SettingsPage.Account -> accountSettingsContent(
-                            isTablet = true,
-                        )
-                        SettingsPage.SupportersContributors -> {
-                            if (AppFeaturePolicy.supportersContributorsPageEnabled) {
-                                supportersContributorsContent(isTablet = true)
-                            }
-                        }
-                        SettingsPage.LicensesAttributions -> licensesAttributionsContent(
-                            isTablet = true,
-                        )
-                        SettingsPage.Playback,
-                        SettingsPage.PlaybackPlayer,
-                        SettingsPage.PlaybackStreamSelection,
-                        SettingsPage.PlaybackUpNext,
-                        SettingsPage.PlaybackSkipSegments,
-                        SettingsPage.PlaybackInterface,
-                        SettingsPage.PlaybackAudio,
-                        SettingsPage.PlaybackSubtitles,
-                        SettingsPage.PlaybackVideo,
-                        SettingsPage.PlaybackBuffer,
-                        SettingsPage.PlaybackP2p -> playbackSettingsContent(
-                            isTablet = true,
-                            page = page,
-                            onPageChange = ::openInlinePage,
-                        )
-                        SettingsPage.Streams -> streamsSettingsContent(
-                            isTablet = true,
-                        )
-                        SettingsPage.Appearance -> appearanceSettingsContent(
-                            isTablet = true,
-                            selectedTheme = selectedTheme,
-                            onThemeSelected = onThemeSelected,
-                            amoledEnabled = amoledEnabled,
-                            onAmoledToggle = onAmoledToggle,
-                            appIconState = appIconState,
-                            onAppIconSelected = onAppIconSelected,
-                            onAppIconFailureDismissed = onAppIconFailureDismissed,
-                            selectedAppLanguage = selectedAppLanguage,
-                            onAppLanguageSelected = onAppLanguageSelected,
-                        )
-                        SettingsPage.Layout -> layoutSettingsContent(
-                            isTablet = true,
-                            liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                            onHomescreenClick = { openInlinePage(SettingsPage.Homescreen) },
-                            onMetaScreenClick = { openInlinePage(SettingsPage.MetaScreen) },
-                            onStreamsClick = { openInlinePage(SettingsPage.Streams) },
-                            onCollectionsClick = onCollectionsClick,
-                            onContinueWatchingClick = { openInlinePage(SettingsPage.ContinueWatching) },
-                            onPosterCustomizationClick = { openInlinePage(SettingsPage.PosterCustomization) },
-                            onHoverPreviewClick = { openInlinePage(SettingsPage.HoverPreview) },
-                        )
-                        SettingsPage.HoverPreview -> hoverPreviewSettingsContent(
-                            isTablet = true,
-                            uiState = posterCardStyleUiState,
-                        )
-                        SettingsPage.About -> aboutSettingsContent(
-                            isTablet = true,
-                            onSupportersContributorsClick = { openInlinePage(SettingsPage.SupportersContributors) },
-                            onLicensesAttributionsClick = { openInlinePage(SettingsPage.LicensesAttributions) },
-                            onCheckForUpdatesClick = onCheckForUpdatesClick,
-                            onTestUpdateBannerClick = onTestUpdateBannerClick,
-                            showSupportersContributorsPage = AppFeaturePolicy.supportersContributorsPageEnabled,
-                        )
-                        SettingsPage.Advanced -> advancedSettingsContent(
-                            isTablet = true,
-                            rememberLastProfileEnabled = rememberLastProfileEnabled,
-                        )
-                        SettingsPage.Notifications -> notificationsSettingsContent(
-                            isTablet = true,
-                            uiState = episodeReleaseNotificationsUiState,
-                        )
-                        SettingsPage.ContinueWatching -> continueWatchingSettingsContent(
-                            isTablet = true,
-                            isVisible = continueWatchingPreferencesUiState.isVisible,
-                            style = continueWatchingPreferencesUiState.style,
-                            upNextFromFurthestEpisode = continueWatchingPreferencesUiState.upNextFromFurthestEpisode,
-                            useEpisodeThumbnails = continueWatchingPreferencesUiState.useEpisodeThumbnails,
-                            showUnairedNextUp = continueWatchingPreferencesUiState.showUnairedNextUp,
-                            blurNextUp = continueWatchingPreferencesUiState.blurNextUp,
-                            showResumePromptOnLaunch = continueWatchingPreferencesUiState.showResumePromptOnLaunch,
-                            sortMode = continueWatchingPreferencesUiState.sortMode,
-                            clickAction = continueWatchingPreferencesUiState.clickAction,
-                        )
-                        SettingsPage.PosterCustomization -> posterCustomizationSettingsContent(
-                            isTablet = true,
-                            uiState = posterCardStyleUiState,
-                        )
-                        SettingsPage.ContentDiscovery -> contentDiscoveryContent(
-                            isTablet = true,
-                            showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
-                            onAddonsClick = { openInlinePage(SettingsPage.Addons) },
-                            onPluginsClick = { openInlinePage(SettingsPage.Plugins) },
-                            onMediaServersClick = { openInlinePage(SettingsPage.MediaServers) },
-                        )
-                        SettingsPage.Usenet -> usenetSettingsContent(
-                            isTablet = true,
-                            onSortingClick = { openInlinePage(SettingsPage.UsenetSorting) },
-                            onDiagnosticsClick = { openInlinePage(SettingsPage.UsenetDiagnostics) },
-                            onStatsClick = { openInlinePage(SettingsPage.UsenetStats) },
-                        )
-                        SettingsPage.UsenetSorting -> usenetSortingContent(isTablet = true)
-                        SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(isTablet = true)
-                        SettingsPage.UsenetStats -> usenetStatsContent(isTablet = true)
-                        SettingsPage.Addons -> addonsSettingsContent(addonListRows)
-                        SettingsPage.MediaServers -> mediaServersSettingsContent(
-                            isTablet = true,
-                            onServerClick = { openInlinePage(SettingsPage.MediaServer) },
-                        )
-                        SettingsPage.MediaServer -> mediaServerSettingsContent(
-                            isTablet = true,
-                            onBack = onNavigateBack,
-                        )
-                        SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent(addonListRows)
-                        SettingsPage.Homescreen -> homescreenSettingsContent(
-                            isTablet = true,
-                            heroEnabled = homescreenHeroEnabled,
-                            showCatalogType = homescreenShowCatalogType,
-                            hideUnreleasedContent = homescreenHideUnreleasedContent,
-                            followAddonsOrder = homescreenFollowAddonsOrder,
-                            items = homescreenItems,
-                            isCatalogLoading = homescreenCatalogLoading,
-                            catalogErrorMessage = homescreenCatalogErrorMessage,
-                        )
-                        SettingsPage.MetaScreen -> metaScreenSettingsContent(
-                            isTablet = true,
-                            uiState = metaScreenSettingsUiState,
-                        )
-                        SettingsPage.Integrations -> integrationsContent(
-                            isTablet = true,
-                            onTmdbClick = { onPageChange(SettingsPage.TmdbEnrichment) },
-                            onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
-                            onDebridClick = { onPageChange(SettingsPage.Debrid) },
-                            onUsenetClick = { onPageChange(SettingsPage.Usenet) },
-                        )
-                        SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
-                            isTablet = true,
-                            settings = tmdbSettings,
-                        )
-                        SettingsPage.MdbListRatings -> mdbListSettingsContent(
-                            isTablet = true,
-                            settings = mdbListSettings,
-                        )
-                        SettingsPage.Debrid -> debridSettingsContent(
-                            isTablet = true,
-                            settings = debridSettings,
-                        )
-                        SettingsPage.TraktAuthentication -> trackingSettingsContent(
-                            isTablet = true,
-                            traktUiState = traktAuthUiState,
-                            simklUiState = simklAuthUiState,
-                            settingsUiState = trackingSettingsUiState,
-                            commentsEnabled = traktCommentsEnabled,
-                            mdbListConnected = mdbListConnected,
-                            onCommentsEnabledChange = TraktCommentsSettings::setEnabled,
-                        )
                     }
-                }
-                if (isDesktop) {
-                    NuvioDesktopVerticalScrollbar(
-                        state = listState,
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .fillMaxHeight()
-                            .padding(top = topOffset, bottom = 8.dp, end = 4.dp),
+                    SettingsPage.Sharing -> sharingSettingsContent(sharingState,isTablet=true,onSwitchProfile=onSwitchProfile)
+                    SettingsPage.Account -> accountSettingsContent(
+                        isTablet = true,
                     )
+                    SettingsPage.SupportersContributors -> {
+                        if (AppFeaturePolicy.supportersContributorsPageEnabled) {
+                            supportersContributorsContent(isTablet = true)
+                        }
+                    }
+                    SettingsPage.LicensesAttributions -> licensesAttributionsContent(
+                        isTablet = true,
+                    )
+                    SettingsPage.Playback,
+                    SettingsPage.PlaybackPlayer,
+                    SettingsPage.PlaybackStreamSelection,
+                    SettingsPage.PlaybackUpNext,
+                    SettingsPage.PlaybackSkipSegments,
+                    SettingsPage.PlaybackInterface,
+                    SettingsPage.PlaybackAudio,
+                    SettingsPage.PlaybackSubtitles,
+                    SettingsPage.PlaybackVideo,
+                    SettingsPage.PlaybackBuffer,
+                    SettingsPage.PlaybackP2p -> playbackSettingsContent(
+                        isTablet = true,
+                        page = page,
+                        onPageChange = ::openInlinePage,
+                    )
+                    SettingsPage.Streams -> streamsSettingsContent(
+                        isTablet = true,
+                    )
+                    SettingsPage.HoverPreview -> hoverPreviewSettingsContent(true, posterCardStyleUiState)
+                SettingsPage.Appearance -> appearanceSettingsContent(
+                        isTablet = true,
+                        selectedTheme = selectedTheme,
+                        onThemeSelected = onThemeSelected,
+                        amoledEnabled = amoledEnabled,
+                        onAmoledToggle = onAmoledToggle,
+                        appIconState = appIconState,
+                        onAppIconSelected = onAppIconSelected,
+                        onAppIconFailureDismissed = onAppIconFailureDismissed,
+                        selectedAppLanguage = selectedAppLanguage,
+                        onAppLanguageSelected = onAppLanguageSelected,
+                    )
+                    SettingsPage.Layout -> layoutSettingsContent(
+                        isTablet = true,
+                        liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
+                        onHomescreenClick = { openInlinePage(SettingsPage.Homescreen) },
+                        onMetaScreenClick = { openInlinePage(SettingsPage.MetaScreen) },
+                        onStreamsClick = { openInlinePage(SettingsPage.Streams) },
+                        onCollectionsClick = onCollectionsClick,
+                        onContinueWatchingClick = { openInlinePage(SettingsPage.ContinueWatching) },
+                        onPosterCustomizationClick = { openInlinePage(SettingsPage.PosterCustomization) },
+                        onHoverPreviewClick = { openInlinePage(SettingsPage.HoverPreview) },
+                    )
+                    SettingsPage.About -> aboutSettingsContent(
+                        isTablet = true,
+                        onSupportersContributorsClick = { openInlinePage(SettingsPage.SupportersContributors) },
+                        onLicensesAttributionsClick = { openInlinePage(SettingsPage.LicensesAttributions) },
+                        onCheckForUpdatesClick = onCheckForUpdatesClick,
+                        onTestUpdateBannerClick = onTestUpdateBannerClick,
+                        showSupportersContributorsPage = AppFeaturePolicy.supportersContributorsPageEnabled,
+                    )
+                    SettingsPage.Advanced -> advancedSettingsContent(
+                        isTablet = true,
+                        rememberLastProfileEnabled = rememberLastProfileEnabled,
+                    )
+                    SettingsPage.Notifications -> notificationsSettingsContent(
+                        isTablet = true,
+                        uiState = episodeReleaseNotificationsUiState,
+                    )
+                    SettingsPage.ContinueWatching -> continueWatchingSettingsContent(
+                        isTablet = true,
+                        isVisible = continueWatchingPreferencesUiState.isVisible,
+                        style = continueWatchingPreferencesUiState.style,
+                        upNextFromFurthestEpisode = continueWatchingPreferencesUiState.upNextFromFurthestEpisode,
+                        useEpisodeThumbnails = continueWatchingPreferencesUiState.useEpisodeThumbnails,
+                        showUnairedNextUp = continueWatchingPreferencesUiState.showUnairedNextUp,
+                        blurNextUp = continueWatchingPreferencesUiState.blurNextUp,
+                        showResumePromptOnLaunch = continueWatchingPreferencesUiState.showResumePromptOnLaunch,
+                        sortMode = continueWatchingPreferencesUiState.sortMode,
+                        clickAction = continueWatchingPreferencesUiState.clickAction,
+                    )
+                    SettingsPage.PosterCustomization -> posterCustomizationSettingsContent(
+                        isTablet = true,
+                        uiState = posterCardStyleUiState,
+                    )
+                    SettingsPage.ContentDiscovery -> contentDiscoveryContent(
+                        isTablet = true,
+                        showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
+                        onAddonsClick = { openInlinePage(SettingsPage.Addons) },
+                        onPluginsClick = { openInlinePage(SettingsPage.Plugins) },
+                        onMediaServersClick = { openInlinePage(SettingsPage.MediaServers) },
+                    )
+                    SettingsPage.Usenet -> usenetSettingsContent(
+                        isTablet = true,
+                        onSortingClick = { openInlinePage(SettingsPage.UsenetSorting) },
+                        onDiagnosticsClick = { openInlinePage(SettingsPage.UsenetDiagnostics) },
+                        onStatsClick = { openInlinePage(SettingsPage.UsenetStats) },
+                    )
+                    SettingsPage.UsenetSorting -> usenetSortingContent(isTablet = true)
+                    SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(isTablet = true)
+                    SettingsPage.UsenetStats -> usenetStatsContent(isTablet = true)
+                    SettingsPage.Addons -> addonsSettingsContent(addonListRows)
+                    SettingsPage.MediaServers -> mediaServersSettingsContent(
+                        isTablet = true,
+                        onServerClick = { openInlinePage(SettingsPage.MediaServer) },
+                    )
+                    SettingsPage.MediaServer -> mediaServerSettingsContent(
+                        isTablet = true,
+                        onBack = onNavigateBack,
+                    )
+                    SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent(addonListRows)
+                    SettingsPage.Homescreen -> homescreenSettingsContent(
+                        isTablet = true,
+                        heroEnabled = homescreenHeroEnabled,
+                        showCatalogType = homescreenShowCatalogType,
+                        hideUnreleasedContent = homescreenHideUnreleasedContent,
+                        followAddonsOrder = homescreenFollowAddonsOrder,
+                        items = homescreenItems,
+                        isCatalogLoading = homescreenCatalogLoading,
+                        catalogErrorMessage = homescreenCatalogErrorMessage,
+                    )
+                    SettingsPage.MetaScreen -> metaScreenSettingsContent(
+                        isTablet = true,
+                        uiState = metaScreenSettingsUiState,
+                    )
+                    SettingsPage.Integrations -> integrationsContent(
+                        isTablet = true,
+                        onTmdbClick = { onPageChange(SettingsPage.TmdbEnrichment) },
+                        onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
+                        onDebridClick = { onPageChange(SettingsPage.Debrid) },
+                        onUsenetClick = { onPageChange(SettingsPage.Usenet) },
+                    )
+                    SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
+                        isTablet = true,
+                        settings = tmdbSettings,
+                    )
+                    SettingsPage.MdbListRatings -> mdbListSettingsContent(
+                        isTablet = true,
+                        settings = mdbListSettings,
+                    )
+                    SettingsPage.Debrid -> debridSettingsContent(
+                        isTablet = true,
+                        settings = debridSettings,
+                    )
+                    SettingsPage.TraktAuthentication -> trackingSettingsContent(
+                        isTablet = true,
+                        traktUiState = traktAuthUiState,
+                        simklUiState = simklAuthUiState,
+                        settingsUiState = trackingSettingsUiState,
+                        commentsEnabled = traktCommentsEnabled,
+                        mdbListConnected = mdbListConnected,
+                        onCommentsEnabledChange = TraktCommentsSettings::setEnabled,
+                    )
+                    SettingsPage.LiveTv -> liveTvSettingsContent(isTablet = true, onOpenSync = { com.nuvio.app.features.sharing.SharingLaunch.openSection.value = SHARING_SYNC; com.nuvio.app.features.sharing.SharingLaunch.pending.value = true })
                 }
+            }
             }
         }
     }

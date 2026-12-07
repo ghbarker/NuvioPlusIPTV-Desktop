@@ -14,8 +14,8 @@ internal fun currentDesktopSentryMetadata(): DesktopSentryMetadata =
     desktopSentryMetadata(
         osName = System.getProperty("os.name").orEmpty(),
         osArchitecture = System.getProperty("os.arch").orEmpty(),
-        versionName = AppVersionConfig.DESKTOP_VERSION_NAME,
-        versionCode = AppVersionConfig.DESKTOP_VERSION_CODE,
+        versionName = AppVersionConfig.VERSION_NAME,
+        versionCode = AppVersionConfig.VERSION_CODE,
     )
 
 internal fun desktopSentryMetadata(

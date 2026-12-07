@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watchprogress
 
+
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -1279,6 +1280,31 @@ object WatchProgressRepository {
         pushDeleteToServer(entriesToRemove)
     }
 
+    /** Clears Live TV entries saved by older versions (or synced in from them), here and on the server. */
+    fun removeLiveTvProgress() {
+        ensureLoaded()
+        val entriesToRemove = currentEntries().filter { entry -> entry.isLiveTvEntry() }
+        if (entriesToRemove.isEmpty()) return
+
+        activeProgressProvider()?.let { provider ->
+            val locallyRemovedEntries = removeStoredLocalEntries(entriesToRemove)
+            provider.applyOptimisticRemoval(entriesToRemove)
+            if (locallyRemovedEntries.isNotEmpty()) persist()
+            publish()
+            syncScope.launch {
+                removeProviderProgress(provider, entriesToRemove, "remove live tv progress")
+            }
+            return
+        }
+
+        entriesToRemove.forEach { entry ->
+            removeLocalEntry(entry.resolvedProgressKey())
+        }
+        publish()
+        persist()
+        pushDeleteToServer(entriesToRemove)
+    }
+
     fun progressForVideo(
         videoId: String,
         parentMetaId: String? = null,
@@ -1329,6 +1355,10 @@ object WatchProgressRepository {
         persist: Boolean,
         syncRemote: Boolean,
     ) {
+        // Live TV (channels, catch-up, recordings) is never recorded as watch progress.
+        if (session.contentType == LiveTvWatchProgressType || session.parentMetaType == LiveTvWatchProgressType) return
+        // Adult On Demand titles never go in Continue watching.
+        if (com.nuvio.app.features.livetv.ondemand.OnDemandPlayback.neverSaves(session.videoId)) return
         val targetProfileId = session.profileId
         val positionMs = snapshot.positionMs.coerceAtLeast(0L)
         val durationMs = snapshot.durationMs.coerceAtLeast(0L)
@@ -1412,6 +1442,13 @@ object WatchProgressRepository {
 
         if (entry.parentMetaType.equals("series", ignoreCase = true)) {
             ContinueWatchingPreferencesRepository.removeDismissedNextUpKeysForContent(entry.parentMetaId)
+        }
+
+        if (syncRemote && progressProvider == null && entry.isCompleted && entry.durationMs <= 0L) {
+            // No duration to sync (MX Player completion): record it like "Mark as watched".
+            clearProgress(videoId = entry.videoId, parentMetaId = entry.parentMetaId)
+            WatchingActions.onProgressEntryUpdated(entry)
+            return
         }
 
         upsertLocalEntry(entry)
@@ -1797,6 +1834,8 @@ object WatchProgressRepository {
     fun isDroppedShow(contentId: String): Boolean {
         return activeProgressProvider()?.isHiddenFromProgress(contentId) == true
     }
+
+    fun showIdSiblings(): Map<String, Set<String>> = activeProgressProvider()?.showIdSiblings().orEmpty()
 
     fun activeProviderOwnsCompletedHistoryProjection(): Boolean =
         activeProgressProvider()?.ownsCompletedHistoryProjection == true

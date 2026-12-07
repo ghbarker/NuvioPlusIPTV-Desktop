@@ -1,5 +1,9 @@
 package com.nuvio.app.features.profiles
 
+import com.nuvio.app.features.livetv.data.LiveTvPreferences
+import com.nuvio.app.features.livetv.data.MobileSetupSettings
+import com.nuvio.app.features.livetv.data.PrefValue
+
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -82,14 +86,22 @@ object ProfileRepository {
     val state: StateFlow<ProfileState> = _state.asStateFlow()
 
     private var activeProfileIndex: Int = 1
+        set(value) {
+            ProfileStorage.onActiveProfileChanged(value)
+            field = value
+            // Live TV keeps favorites, hidden groups and so on per profile, like the TV app.
+            runCatching { com.nuvio.app.features.livetv.data.LiveTvPreferences.onProfileChanged(value) }
+        }
     private var loadedCacheForUserId: String? = null
 
     val activeProfileId: Int get() = activeProfileIndex
 
+    internal fun profilesBelongTo(userId: String): Boolean = loadedCacheForUserId == userId
+
     fun setRememberLastProfileEnabled(enabled: Boolean) {
         if (_state.value.rememberLastProfileEnabled == enabled) return
-
         _state.value = _state.value.copy(rememberLastProfileEnabled = enabled)
+        LiveTvPreferences.edit { it[MobileSetupSettings.REMEMBER_PROFILE] = PrefValue.Bool(enabled) }
         persist()
     }
 
@@ -137,6 +149,9 @@ object ProfileRepository {
         try {
             val result = SupabaseProvider.client.postgrest.rpc("sync_pull_profiles")
             val profiles = result.decodeList<NuvioProfile>()
+            val retainedIds = profiles.mapTo(mutableSetOf()) { it.profileIndex }
+            _state.value.profiles.filter { it.profileIndex !in retainedIds }
+                .forEach { onProfileRemoved(it.profileIndex) }
             _state.value = _state.value.copy(
                 profiles = profiles.sortedBy { it.profileIndex },
                 isLoaded = true,
@@ -238,15 +253,16 @@ object ProfileRepository {
         }
     }
 
+    /** Creates a profile and returns its number, or null when it could not be created. */
     suspend fun createProfile(
         name: String,
         avatarColorHex: String,
         avatarId: String? = null,
         avatarUrl: String? = null,
         usesPrimaryAddons: Boolean = false,
-    ) {
+    ): Int? {
         val existing = _state.value.profiles
-        val nextIndex = ((1..MAX_PROFILES).toSet() - existing.map { it.profileIndex }.toSet()).minOrNull() ?: return
+        val nextIndex = ((1..MAX_PROFILES).toSet() - existing.map { it.profileIndex }.toSet()).minOrNull() ?: return null
 
         val allPayloads = existing.map { profile ->
             ProfilePushPayload(
@@ -270,6 +286,7 @@ object ProfileRepository {
         )
 
         pushProfiles(allPayloads)
+        return nextIndex.takeIf { index -> _state.value.profiles.any { it.profileIndex == index } }
     }
 
     suspend fun updateProfile(
@@ -316,6 +333,7 @@ object ProfileRepository {
         if (AuthRepository.state.value.isAnonymous) {
             val remaining = _state.value.profiles.filter { it.profileIndex != profileIndex }
             ProfilePinCacheStorage.removePayload(profileIndex)
+            onProfileRemoved(profileIndex)
             ServerRepository.removeProfile(profileIndex)
             UsenetRepository.removeProfile(profileIndex)
             _state.value = _state.value.copy(
@@ -334,6 +352,7 @@ object ProfileRepository {
                 putSyncOriginClientId()
             }
             SupabaseProvider.client.postgrest.rpc("sync_delete_profile_data", params)
+            onProfileRemoved(profileIndex)
             ServerRepository.removeProfile(profileIndex)
             UsenetRepository.removeProfile(profileIndex)
             pullProfiles()
@@ -341,6 +360,15 @@ object ProfileRepository {
             if (AuthRepository.signOutIfSessionInvalid(e, "Profile delete")) return
             log.e(e) { "Failed to delete profile $profileIndex" }
         }
+    }
+
+    private suspend fun onProfileRemoved(profileIndex: Int) {
+        com.nuvio.app.features.watchstats.WatchStatsRepository.clear(profileIndex)
+        // The profile is gone: it stops matching and its own Live TV choices go with it,
+        // the same as deleting a profile on the TV app.
+        runCatching { LiveTvPreferences.stopMatching(profileIndex, keepCopy = false) }
+            .onFailure { log.e(it) { "Failed to take out Live TV choices for removed profile $profileIndex" } }
+        ProfileStorage.onProfileRemoved(profileIndex)
     }
 
     suspend fun verifyPin(profileIndex: Int, pin: String): PinVerifyResult {

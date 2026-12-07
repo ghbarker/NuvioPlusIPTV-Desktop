@@ -12,4 +12,7 @@ internal actual object DownloadsStorage {
     actual fun savePayload(payload: String) {
         store.putString(ProfileScopedKey.of("downloads"), payload)
     }
+
+    actual fun legacyProfilePayloads(): Map<String, String> = emptyMap()
+    actual fun removeLegacyPayloads(keys: Collection<String>) = Unit
 }

@@ -258,4 +258,3 @@ object ControllerManager {
         return ControllerFocusEngine.handleEvent(ControllerEvent.ButtonPressed(button))
     }
 }
-

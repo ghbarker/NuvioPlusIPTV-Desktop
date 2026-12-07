@@ -896,6 +896,9 @@ public:
     // ClearKey keys for FFmpeg's DASH/MP4/HLS demuxers (see clearKeyLavfOptions), set before
     // initialize() starts the UI thread that reads it. Never logged.
     std::string lavfOptions;
+    int liveForwardMiB = 0;
+    int liveBackMiB = 0;
+    int liveForwardSeconds = 0;
 
     void initialize(
         HWND host,
@@ -1141,6 +1144,24 @@ public:
         if (!mpv) return;
         int flag = paused ? 1 : 0;
         mpvApi().setProperty(mpv, "pause", MPV_FORMAT_FLAG, &flag);
+    }
+
+    void configureLiveCache(int forwardMiB, int backMiB, int forwardSeconds) {
+        std::lock_guard<std::mutex> lock(mpvMutex);
+        if (!mpv) return;
+        auto &api = mpvApi();
+        api.setPropertyString(mpv, "cache", "yes");
+        api.setPropertyString(mpv, "demuxer-donate-buffer", "no");
+        api.setPropertyString(mpv, "demuxer-max-back-bytes", (std::to_string(backMiB) + "MiB").c_str());
+        api.setPropertyString(mpv, "demuxer-max-bytes", (std::to_string(forwardMiB) + "MiB").c_str());
+        api.setPropertyString(mpv, "cache-secs", std::to_string(forwardSeconds).c_str());
+        api.setPropertyString(mpv, "demuxer-readahead-secs", std::to_string(forwardSeconds).c_str());
+    }
+
+    void setLiveTimeline(long long startMs, long long endMs) {
+        std::lock_guard<std::mutex> lock(controlsMutex);
+        liveBufferStart = startMs / 1000.0;
+        liveBufferEnd = endMs / 1000.0;
     }
 
     bool isPaused() {
@@ -1513,7 +1534,10 @@ private:
 
     std::atomic_bool controlsWebReady = false;
     std::atomic_bool layoutSubviewsPending = false;
+    std::atomic_bool continuousLive = false;
     std::mutex controlsMutex;
+    double liveBufferStart = 0.0;
+    double liveBufferEnd = 0.0;
     std::string pendingControlsJson;
     double initialStartSeconds = 0.0;
 
@@ -1879,10 +1903,29 @@ private:
             setMpvOptionStringLocked("demuxer-max-bytes", "150MiB");
             setMpvOptionStringLocked("demuxer-max-back-bytes", "50MiB");
             setMpvOptionStringLocked("demuxer-seekable-cache", "yes");
-            setMpvOptionStringLocked(
-                "stream-lavf-o",
-                "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_on_http_error=%23%408,429,500,502,503,504,reconnect_delay_max=15"
-            );
+            if (liveForwardMiB > 0) {
+                continuousLive.store(true);
+                setMpvOptionStringLocked("cache", "yes");
+                setMpvOptionStringLocked("cache-pause-initial", "no");
+                setMpvOptionStringLocked("demuxer-donate-buffer", "no");
+                setMpvOptionStringLocked("audio-pitch-correction", "yes");
+                setMpvOptionStringLocked("demuxer-max-bytes", (std::to_string(liveForwardMiB) + "MiB").c_str());
+                setMpvOptionStringLocked("demuxer-max-back-bytes", (std::to_string(liveBackMiB) + "MiB").c_str());
+                setMpvOptionStringLocked("cache-secs", std::to_string(liveForwardSeconds).c_str());
+                setMpvOptionStringLocked("demuxer-readahead-secs", std::to_string(liveForwardSeconds).c_str());
+            }
+            std::string streamOptions = "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_on_http_error=%23%408,429,500,502,503,504,reconnect_delay_max=15";
+            const bool loopbackSource = sourceUrl.rfind("http://127.0.0.1:", 0) == 0;
+            if (loopbackSource) {
+                // The app owns relay requests. Keep opaque relay URLs out of inherited proxies.
+                streamOptions += ",http_proxy=";
+                setMpvOptionStringLocked("load-scripts", "no");
+                setMpvOptionStringLocked("ytdl", "no");
+            }
+            const int streamOptionsResult = api.setOptionString(mpv, "stream-lavf-o", streamOptions.c_str());
+            if (loopbackSource && streamOptionsResult < 0) {
+                throw std::runtime_error("Could not enforce the loopback playback transport.");
+            }
             std::string shaderCacheDirectory = mpvShaderCacheDirectory();
             if (!shaderCacheDirectory.empty()) {
                 setMpvOptionStringLocked("gpu-shader-cache-dir", shaderCacheDirectory.c_str());
@@ -2000,9 +2043,18 @@ private:
 
     void syncControls() {
         if (!webView) return;
-        double duration = doubleProperty("duration", 0.0);
+        const bool live = continuousLive.load();
+        double start = 0.0;
+        double duration;
+        if (live) {
+            std::lock_guard<std::mutex> lock(controlsMutex);
+            start = liveBufferStart;
+            duration = liveBufferEnd;
+        } else {
+            duration = doubleProperty("duration", 0.0);
+        }
         double position = doubleProperty("time-pos", 0.0);
-        double bufferedPosition = (double)(bufferedPositionMs() / 1000.0);
+        double bufferedPosition = live ? duration : (double)(bufferedPositionMs() / 1000.0);
         double volumeLevel = volume();
         bool paused = isPaused();
         bool loading = isLoading();
@@ -2012,6 +2064,9 @@ private:
 
         std::ostringstream script;
         script << "window.playerUpdate({duration:" << duration
+               << ",timelineStart:" << start
+               << ",live:" << (live ? "true" : "false")
+               << ",canGoLive:" << (live && duration > start && (paused || duration - position >= 5.0) ? "true" : "false")
                << ",position:" << position
                << ",bufferedPosition:" << bufferedPosition
                << ",volumeLevel:" << volumeLevel
@@ -2042,7 +2097,7 @@ private:
         }
         if (type == "setPlaybackState" || type == "setPlaybackStateQuiet") {
             bool shouldPlay = value >= 0.5;
-            if (shouldPlay && isEnded()) {
+            if (shouldPlay && isEnded() && !continuousLive.load()) {
                 seekToMilliseconds(0);
             }
             setPaused(!shouldPlay);
@@ -2557,10 +2612,8 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     return TRUE;
 }
 
-extern "C" JNIEXPORT jlong JNICALL
-Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_create(
+static jlong createWindowsMpvPlayer(
     JNIEnv *env,
-    jobject,
     jlong hostViewPtr,
     jstring sourceUrl,
     jobjectArray headerLines,
@@ -2571,7 +2624,10 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_create(
     jint decoderPriority,
     jboolean nvidiaRtxSuperResolutionEnabled,
     jboolean nvidiaRtxHdrEnabled,
-    jobject eventSink
+    jobject eventSink,
+    int forwardMiB,
+    int backMiB,
+    int forwardSeconds
 ) {
     HWND hostHwnd = (HWND)(intptr_t)hostViewPtr;
     std::string sourceUrlText = jstringToUtf8(env, sourceUrl);
@@ -2602,6 +2658,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_create(
 
     auto player = std::make_shared<WindowsMpvWebPlayer>();
     player->lavfOptions = jstringToUtf8(env, lavfOptions);
+    player->liveForwardMiB = forwardMiB;
+    player->liveBackMiB = backMiB;
+    player->liveForwardSeconds = forwardSeconds;
     try {
         player->initialize(
             hostHwnd,
@@ -2627,6 +2686,34 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_create(
     auto *holder = new std::shared_ptr<WindowsMpvWebPlayer>(player);
     jlong handle = (jlong)(intptr_t)holder;
     return handle;
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_create(
+    JNIEnv *env, jobject, jlong hostViewPtr, jstring sourceUrl, jobjectArray headerLines,
+    jstring lavfOptions, jboolean playWhenReady, jlong initialPositionMs, jstring controlsPageUrl,
+    jint decoderPriority, jboolean nvidiaRtxSuperResolutionEnabled, jboolean nvidiaRtxHdrEnabled,
+    jobject eventSink
+) {
+    return createWindowsMpvPlayer(
+        env, hostViewPtr, sourceUrl, headerLines, lavfOptions, playWhenReady, initialPositionMs,
+        controlsPageUrl, decoderPriority, nvidiaRtxSuperResolutionEnabled, nvidiaRtxHdrEnabled,
+        eventSink, 0, 0, 0
+    );
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_createWindowsLive(
+    JNIEnv *env, jobject, jlong hostViewPtr, jstring sourceUrl, jobjectArray headerLines,
+    jstring lavfOptions, jboolean playWhenReady, jlong initialPositionMs, jstring controlsPageUrl,
+    jint decoderPriority, jboolean nvidiaRtxSuperResolutionEnabled, jboolean nvidiaRtxHdrEnabled,
+    jobject eventSink, jint forwardMiB, jint backMiB, jint forwardSeconds
+) {
+    return createWindowsMpvPlayer(
+        env, hostViewPtr, sourceUrl, headerLines, lavfOptions, playWhenReady, initialPositionMs,
+        controlsPageUrl, decoderPriority, nvidiaRtxSuperResolutionEnabled, nvidiaRtxHdrEnabled,
+        eventSink, forwardMiB, backMiB, forwardSeconds
+    );
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -2974,6 +3061,22 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setPaused(JNIEnv *
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_configureLiveCache(
+    JNIEnv *, jobject, jlong handle, jint forwardMiB, jint backMiB, jint forwardSeconds
+) {
+    auto player = playerFromHandle(handle);
+    if (player) player->configureLiveCache(forwardMiB, backMiB, forwardSeconds);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setLiveTimeline(
+    JNIEnv *, jobject, jlong handle, jlong startMs, jlong endMs
+) {
+    auto player = playerFromHandle(handle);
+    if (player) player->setLiveTimeline(startMs, endMs);
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_seekTo(JNIEnv *, jobject, jlong handle, jlong positionMs) {
     auto player = playerFromHandle(handle);
     if (player) player->seekToMilliseconds(positionMs);
@@ -3222,3 +3325,5 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleAppeara
         shadowBlur
     );
 }
+
+#include "protected_web_player.inc"

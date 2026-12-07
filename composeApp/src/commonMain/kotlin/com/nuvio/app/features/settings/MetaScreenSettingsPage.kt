@@ -396,7 +396,7 @@ private fun MetaSectionRow(
             }
         }
 
-        
+
         AnimatedVisibility(
             visible = tabLayout && item.enabled && item.key.canBeTabbed,
             enter = expandVertically(),
@@ -457,6 +457,7 @@ private fun MetaEpisodeCardStyleSelector(
 ) {
     Column(
         modifier = Modifier
+            .settingsSearchRow(stringResource(Res.string.settings_meta_episode_cards))
             .fillMaxWidth()
             .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = if (isTablet) 18.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

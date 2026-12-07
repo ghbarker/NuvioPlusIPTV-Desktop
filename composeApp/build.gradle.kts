@@ -1,33 +1,62 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
-import org.gradle.api.tasks.Sync
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
-import org.gradle.jvm.tasks.Jar
-import org.gradle.language.jvm.tasks.ProcessResources
-import org.gradle.process.ExecOperations
-import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
-import java.io.ByteArrayOutputStream
-import java.io.File
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.Properties
-import javax.inject.Inject
+
+// Fails the build when one language defines the same text name in two files (e.g. Nuvio's strings.xml
+// and our strings_livetv_*.xml). Compose resources don't catch this at build time; the app crashes when
+// the screen that uses the text opens.
+abstract class CheckDuplicateStringsTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val resourcesDir: DirectoryProperty
+
+    @TaskAction
+    fun check() {
+        val namePattern = Regex("""<(?:string|plurals|string-array)\s+name="([^"]+)"""")
+        val problems = mutableListOf<String>()
+        resourcesDir.get().asFile.listFiles { file -> file.isDirectory && file.name.startsWith("values") }
+            ?.sortedBy { it.name }
+            ?.forEach { valuesDir ->
+                val seen = linkedMapOf<String, MutableList<String>>()
+                valuesDir.listFiles { file -> file.extension == "xml" }?.sortedBy { it.name }?.forEach { file ->
+                    namePattern.findAll(file.readText()).forEach { match ->
+                        seen.getOrPut(match.groupValues[1]) { mutableListOf() }.add(file.name)
+                    }
+                }
+                seen.filterValues { it.size > 1 }.forEach { (name, files) ->
+                    problems += "${valuesDir.name}: \"$name\" in ${files.joinToString(", ")}"
+                }
+            }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "Duplicate text names (each must be in only one file per language):\n" +
+                    problems.joinToString("\n")
+            )
+        }
+    }
+}
 
 abstract class GenerateRuntimeConfigsTask : DefaultTask() {
     @get:OutputDirectory
@@ -44,12 +73,6 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
     abstract val appVersionCode: Property<Int>
 
     @get:Input
-    abstract val desktopAppVersionName: Property<String>
-
-    @get:Input
-    abstract val desktopAppVersionCode: Property<Int>
-
-    @get:Input
     abstract val supabaseUrl: Property<String>
 
     @get:Input
@@ -62,13 +85,32 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
     abstract val sentryDsn: Property<String>
 
     @get:Input
-    abstract val sentryDesktopDsn: Property<String>
-
-    @get:Input
     abstract val sentryEnvironment: Property<String>
 
     @get:Input
     abstract val tmdbApiKey: Property<String>
+
+    @get:Input
+    abstract val testBuild: Property<Boolean>
+
+    @get:Input
+    abstract val testerKey: Property<String>
+
+    @get:Input
+    abstract val appKey: Property<String>
+
+    @get:Input
+    abstract val googleDriveClientId: Property<String>
+
+    @get:Input
+    abstract val googleDriveClientSecret: Property<String>
+
+    private fun escapeKotlin(value: String): String = value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\$", "\\\$")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
 
     @TaskAction
     fun generate() {
@@ -99,7 +141,6 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |
                 |object SentryConfig {
                 |    const val DSN = "${sentryDsn.get()}"
-                |    const val DESKTOP_DSN = "${sentryDesktopDsn.get()}"
                 |    const val ENVIRONMENT = "${sentryEnvironment.get()}"
                 |}
                 """.trimMargin()
@@ -126,9 +167,9 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |package com.nuvio.app.features.trakt
                 |
                 |object TraktConfig {
-                |    const val CLIENT_ID = "${props.getProperty("TRAKT_CLIENT_ID", "")}" 
-                |    const val CLIENT_SECRET = "${props.getProperty("TRAKT_CLIENT_SECRET", "")}" 
-                |    const val REDIRECT_URI = "${props.getProperty("TRAKT_REDIRECT_URI", "nuvio://auth/trakt")}" 
+                |    const val CLIENT_ID = "${props.getProperty("TRAKT_CLIENT_ID", "")}"
+                |    const val CLIENT_SECRET = "${props.getProperty("TRAKT_CLIENT_SECRET", "")}"
+                |    const val REDIRECT_URI = "${props.getProperty("TRAKT_REDIRECT_URI", "http://localhost:8765/trakt")}"
                 |}
                 """.trimMargin()
             )
@@ -149,19 +190,6 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
             )
         }
 
-        outDir.resolve("com/nuvio/app/features/discordrpc").apply {
-            mkdirs()
-            resolve("DiscordConfig.kt").writeText(
-                """
-                |package com.nuvio.app.features.discordrpc
-                |
-                |object DiscordConfig {
-                |    const val CLIENT_ID = "${props.getProperty("NUVIO_DISCORD_CLIENT_ID", "1538974392376369212")}" 
-                |}
-                """.trimMargin()
-            )
-        }
-
         outDir.resolve("com/nuvio/app/features/mdblist").apply {
             mkdirs()
             resolve("MdbListConfig.kt").writeText(
@@ -169,7 +197,7 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |package com.nuvio.app.features.mdblist
                 |
                 |object MdbListConfig {
-                |    const val CLIENT_ID = "${props.getProperty("MDBLIST_CLIENT_ID", "")}" 
+                |    const val CLIENT_ID = "${props.getProperty("MDBLIST_CLIENT_ID", "")}"
                 |}
                 """.trimMargin()
             )
@@ -182,7 +210,7 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |package com.nuvio.app.features.player.skip
                 |
                 |object IntroDbConfig {
-                |    const val URL = "${props.getProperty("INTRODB_API_URL", "")}" 
+                |    const val URL = "${props.getProperty("INTRODB_API_URL", "")}"
                 |}
                 """.trimMargin()
             )
@@ -195,8 +223,8 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |package com.nuvio.app.features.details
                 |
                 |object ImdbEpisodeRatingsConfig {
-                |    const val IMDB_RATINGS_API_BASE_URL = "${props.getProperty("IMDB_RATINGS_API_BASE_URL", "")}" 
-                |    const val IMDB_TAPFRAME_API_BASE_URL = "${props.getProperty("IMDB_TAPFRAME_API_BASE_URL", "")}" 
+                |    const val IMDB_RATINGS_API_BASE_URL = "${props.getProperty("IMDB_RATINGS_API_BASE_URL", "")}"
+                |    const val IMDB_TAPFRAME_API_BASE_URL = "${props.getProperty("IMDB_TAPFRAME_API_BASE_URL", "")}"
                 |}
                 """.trimMargin()
             )
@@ -215,6 +243,20 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
             )
         }
 
+        outDir.resolve("com/nuvio/app/features/livetv/sync").apply {
+            mkdirs()
+            resolve("LiveTvDriveConfig.kt").writeText(
+                """
+                |package com.nuvio.app.features.livetv.sync
+                |
+                |object LiveTvDriveConfig {
+                |    const val CLIENT_ID = "${escapeKotlin(googleDriveClientId.get())}"
+                |    const val CLIENT_SECRET = "${escapeKotlin(googleDriveClientSecret.get())}"
+                |}
+                """.trimMargin()
+            )
+        }
+
         outDir.resolve("com/nuvio/app/core/build").apply {
             mkdirs()
             resolve("AppVersionConfig.kt").writeText(
@@ -224,8 +266,22 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |object AppVersionConfig {
                 |    const val VERSION_NAME = "${appVersionName.get()}"
                 |    const val VERSION_CODE = ${appVersionCode.get()}
-                |    const val DESKTOP_VERSION_NAME = "${desktopAppVersionName.get()}"
-                |    const val DESKTOP_VERSION_CODE = ${desktopAppVersionCode.get()}
+                |}
+                """.trimMargin()
+            )
+        }
+
+        outDir.resolve("com/nuvio/app/features/updater").apply {
+            mkdirs()
+            resolve("UpdateConfig.kt").writeText(
+                """
+                |package com.nuvio.app.features.updater
+                |
+                |object UpdateConfig {
+                |    const val IS_TEST_BUILD = ${testBuild.get()}
+                |    const val TEST_UPDATES_URL = "https://livetv-cloud.nuvioplusiptv.workers.dev"
+                |    const val TESTER_KEY = "${testerKey.get()}"
+                |    const val APP_KEY = "${appKey.get()}"
                 |}
                 """.trimMargin()
             )
@@ -238,128 +294,14 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |package com.nuvio.app.features.settings
                 |
                 |object CommunityConfig {
-                |    const val CONTRIBUTIONS_URL = "${props.getProperty("CONTRIBUTIONS_URL", "")}" 
+                |    const val CONTRIBUTIONS_URL = "${props.getProperty("CONTRIBUTIONS_URL", "")}"
                 |    const val SUPPORTERS_WALL_URL = "${props.getProperty("SUPPORTERS_WALL_URL", "https://nuvio.tv/api/supporters/wall")}"
-                |    const val DONATIONS_BASE_URL = "${props.getProperty("DONATIONS_BASE_URL", "")}" 
-                |    const val DONATIONS_DONATE_URL = "${props.getProperty("DONATIONS_DONATE_URL", "")}" 
+                |    const val DONATIONS_BASE_URL = "${props.getProperty("DONATIONS_BASE_URL", "")}"
+                |    const val DONATIONS_DONATE_URL = "${props.getProperty("DONATIONS_DONATE_URL", "")}"
                 |}
                 """.trimMargin()
             )
         }
-    }
-}
-
-abstract class NotarizeMacosDmgWithKeychainTask @Inject constructor(
-    private val execOperations: ExecOperations,
-) : DefaultTask() {
-    @get:InputDirectory
-    abstract val dmgDir: DirectoryProperty
-
-    @get:OutputDirectory
-    abstract val artifactDir: DirectoryProperty
-
-    @get:Input
-    abstract val finalDmgName: Property<String>
-
-    @get:Input
-    abstract val defaultDmgName: Property<String>
-
-    @get:Input
-    abstract val keychainProfile: Property<String>
-
-    @get:Optional
-    @get:Input
-    abstract val keychainPath: Property<String>
-
-    @get:Input
-    abstract val signingIdentity: Property<String>
-
-    init {
-        outputs.upToDateWhen { false }
-    }
-
-    @TaskAction
-    fun notarize() {
-        val profile = keychainProfile.get().trim()
-        require(profile.isNotEmpty()) {
-            "Set NUVIO_MACOS_NOTARY_PASSWORD=@keychain:<profile> or NUVIO_MACOS_NOTARY_KEYCHAIN_PROFILE=<profile>."
-        }
-        val identity = signingIdentity.get().trim()
-        require(identity.isNotEmpty()) {
-            "Set NUVIO_MACOS_SIGNING_IDENTITY to a Developer ID Application identity."
-        }
-
-        val dmg = ensureFinalDmg()
-        signDmg(dmg, identity)
-        val notaryCommand = mutableListOf(
-            "xcrun",
-            "notarytool",
-            "submit",
-            dmg.absolutePath,
-            "--wait",
-            "--keychain-profile",
-            profile,
-        )
-        keychainPath.orNull
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { notaryCommand += listOf("--keychain", it) }
-        execOperations.exec {
-            commandLine(notaryCommand)
-        }
-        execOperations.exec {
-            commandLine("xcrun", "stapler", "staple", dmg.absolutePath)
-        }
-        publishDmg(dmg)
-        logger.lifecycle("Notarized and stapled macOS DMG: ${dmg.absolutePath}")
-    }
-
-    private fun signDmg(dmg: File, identity: String) {
-        execOperations.exec {
-            commandLine(
-                "codesign",
-                "--force",
-                "--sign",
-                identity,
-                "--timestamp",
-                dmg.absolutePath,
-            )
-        }
-        logger.lifecycle("Signed macOS DMG: ${dmg.absolutePath}")
-    }
-
-    private fun ensureFinalDmg(): File {
-        val outputDir = dmgDir.get().asFile
-        val finalDmg = outputDir.resolve(finalDmgName.get())
-        val defaultDmg = outputDir.resolve(defaultDmgName.get())
-        val sourceDmg = defaultDmg.takeIf { it.exists() }
-            ?: finalDmg.takeIf { it.exists() }
-            ?: error("Expected macOS DMG output in ${outputDir.absolutePath}")
-
-        if (sourceDmg != finalDmg) {
-            if (finalDmg.exists() && !finalDmg.delete()) {
-                error("Could not replace existing DMG: ${finalDmg.absolutePath}")
-            }
-            if (!sourceDmg.renameTo(finalDmg)) {
-                sourceDmg.copyTo(finalDmg, overwrite = true)
-                if (!sourceDmg.delete()) {
-                    logger.warn("Could not delete old DMG after copy: ${sourceDmg.absolutePath}")
-                }
-            }
-        }
-
-        logger.lifecycle("macOS DMG artifact: ${finalDmg.absolutePath}")
-        return finalDmg
-    }
-
-    private fun publishDmg(dmg: File) {
-        val publishedDir = artifactDir.get().asFile
-        publishedDir.mkdirs()
-        val publishedDmg = publishedDir.resolve(dmg.name)
-        if (dmg.canonicalFile != publishedDmg.canonicalFile) {
-            dmg.copyTo(publishedDmg, overwrite = true)
-        }
-        logger.lifecycle("Published macOS DMG artifact: ${publishedDmg.absolutePath}")
     }
 }
 
@@ -377,42 +319,6 @@ fun readXcconfigValue(file: File, key: String): String? {
         ?.second
 }
 
-fun shellQuote(value: String): String = "'${value.replace("'", "'\"'\"'")}'"
-
-fun cmdQuote(value: String): String = "\"${value.replace("\"", "\"\"")}\""
-
-fun psSingleQuote(value: String): String = "'${value.replace("'", "''")}'"
-
-fun semanticVersionSortKey(value: String): String =
-    value.split('.', '-', '_')
-        .joinToString(".") { part ->
-            part.toIntOrNull()?.toString()?.padStart(8, '0') ?: part
-        }
-
-fun newestDirectory(root: File): File? =
-    root.takeIf(File::exists)
-        ?.listFiles(File::isDirectory)
-        ?.maxByOrNull { semanticVersionSortKey(it.name) }
-
-fun jpackageCompatibleVersion(version: String): String {
-    val versionCore = version.substringBefore('-').substringBefore('+').trim()
-    val parts = versionCore.split('.').filter { it.isNotBlank() }
-    require(parts.isNotEmpty() && parts.size <= 3) {
-        "Desktop package version must use one to three numeric components: $version"
-    }
-    val numbers = parts.map { part ->
-        part.toIntOrNull() ?: error("Desktop package version component is not numeric: $version")
-    }.toMutableList()
-    require(numbers.all { it >= 0 }) {
-        "Desktop package version components must not be negative: $version"
-    }
-    while (numbers.size < 3) {
-        numbers += 0
-    }
-    numbers[0] = numbers[0].coerceAtLeast(1)
-    return numbers.joinToString(".")
-}
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKotlinMultiplatformLibrary)
@@ -425,64 +331,18 @@ val supabaseProps = Properties().apply {
     val propsFile = rootProject.file("local.properties")
     if (propsFile.exists()) propsFile.inputStream().use { load(it) }
 }
-
-fun localOrEnvProperty(name: String): String? =
-    (
-        providers.gradleProperty(name).orNull
-            ?: System.getenv(name)
-            ?: supabaseProps.getProperty(name)
-        )
-        ?.trim()
-        ?.takeIf { it.isNotBlank() }
-
-val macosSigningIdentity = localOrEnvProperty("NUVIO_MACOS_SIGNING_IDENTITY")
-val macosNotaryAppleId = localOrEnvProperty("NUVIO_MACOS_NOTARY_APPLE_ID")
-val macosNotaryTeamId = localOrEnvProperty("NUVIO_MACOS_NOTARY_TEAM_ID")
-val macosNotaryPassword = localOrEnvProperty("NUVIO_MACOS_NOTARY_PASSWORD")
-val macosNotaryKeychainProfile = localOrEnvProperty("NUVIO_MACOS_NOTARY_KEYCHAIN_PROFILE")
-    ?: macosNotaryPassword
-        ?.takeIf { it.startsWith("@keychain:", ignoreCase = true) }
-        ?.substringAfter(':')
-        ?.trim()
-        ?.takeIf { it.isNotBlank() }
-val macosNotaryKeychainPath = localOrEnvProperty("NUVIO_MACOS_NOTARY_KEYCHAIN_PATH")
-val macosNotaryAppSpecificPassword = macosNotaryPassword
-    ?.takeUnless { it.startsWith("@keychain:", ignoreCase = true) }
-
 val appVersionConfigFile = rootProject.file("iosApp/Configuration/Version.xcconfig")
 val releaseAppVersionName = providers.gradleProperty("nuvio.app.versionName").orNull
     ?: readXcconfigValue(appVersionConfigFile, "MARKETING_VERSION")
     ?: error("MARKETING_VERSION is missing from ${appVersionConfigFile.path}")
-val releaseAppVersionCode = readXcconfigValue(appVersionConfigFile, "CURRENT_PROJECT_VERSION")
-    ?.toIntOrNull()
+// Android version code = Nuvio's build number x 100 + this app's own release number (0 to 99), so builds
+// made between Nuvio releases always count as newer and Android accepts them as updates.
+// -Pnuvio.app.versionCode sets the whole number; without it the release number is 0.
+val releaseAppVersionCode = providers.gradleProperty("nuvio.app.versionCode").orNull?.toIntOrNull()
+    ?: readXcconfigValue(appVersionConfigFile, "CURRENT_PROJECT_VERSION")
+        ?.toIntOrNull()
+        ?.let { it * 100 }
     ?: error("CURRENT_PROJECT_VERSION is missing or invalid in ${appVersionConfigFile.path}")
-val desktopVersionConfigFile = rootProject.file("composeApp/Configuration/DesktopVersion.properties")
-val desktopVersionProps = Properties().apply {
-    if (desktopVersionConfigFile.exists()) {
-        desktopVersionConfigFile.inputStream().use { load(it) }
-    }
-}
-val desktopReleaseVersionName = (
-    providers.gradleProperty("nuvio.desktop.versionName").orNull
-        ?: System.getenv("NUVIO_DESKTOP_VERSION_NAME")
-        ?: supabaseProps.getProperty("NUVIO_DESKTOP_VERSION_NAME")
-        ?: desktopVersionProps.getProperty("VERSION_NAME")
-        ?: "0.1.0"
-    ).trim()
-require(desktopReleaseVersionName.isNotBlank()) {
-    "Desktop version name must not be blank."
-}
-val desktopReleaseVersionCode = (
-    providers.gradleProperty("nuvio.desktop.versionCode").orNull
-        ?: System.getenv("NUVIO_DESKTOP_VERSION_CODE")
-        ?: supabaseProps.getProperty("NUVIO_DESKTOP_VERSION_CODE")
-        ?: desktopVersionProps.getProperty("VERSION_CODE")
-    )?.trim()
-    ?.takeIf { it.isNotBlank() }
-    ?.toIntOrNull()
-    ?: 1
-val desktopReleasePackageVersion = jpackageCompatibleVersion(desktopReleaseVersionName)
-val windowsMsiUpgradeUuid = "395990ee-9b8a-3548-922c-e7a23a495b8d"
 val iosDistribution = (
     providers.gradleProperty("nuvio.ios.distribution").orNull
         ?: System.getenv("NUVIO_IOS_DISTRIBUTION")
@@ -500,10 +360,7 @@ val iosDistributionSourceDir = if (iosDistribution == "full") {
 val iosFrameworkBundleId = "com.nuvio.media"
 val nuvioEngineAppleFramework = rootProject.file("../nuvio-engine/platform/apple/NuvioEngine.xcframework")
 val fullCommonSourceDir = project.file("src/fullCommonMain/kotlin")
-val fullPluginSourceDir = fullCommonSourceDir.resolve("com/nuvio/app/features/plugins")
-val fullTrailerSourceDir = fullCommonSourceDir.resolve("com/nuvio/app/features/trailer")
 val generatedRuntimeConfigDir = layout.buildDirectory.dir("generated/runtime-config/kotlin")
-val desktopSentryResourceDir = rootProject.layout.projectDirectory.dir("desktopSentry/build/generated/sentry")
 val requestedGradleTasks = gradle.startParameter.taskNames.map { taskName ->
     taskName.substringAfterLast(':').lowercase()
 }
@@ -564,14 +421,20 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
     localPropertiesFile.set(rootProject.layout.projectDirectory.file("local.properties"))
     appVersionName.set(releaseAppVersionName)
     appVersionCode.set(releaseAppVersionCode)
-    desktopAppVersionName.set(desktopReleaseVersionName)
-    desktopAppVersionCode.set(desktopReleaseVersionCode)
     supabaseUrl.set(runtimeConfigValue("NUVIO_SUPABASE_URL"))
     supabaseAnonKey.set(runtimeConfigValue("NUVIO_SUPABASE_ANON_KEY"))
     supabaseFallbackUrl.set(runtimeConfigValue("NUVIO_SUPABASE_FALLBACK_URL"))
     sentryDsn.set(runtimeConfigValue("SENTRY_DSN"))
-    sentryDesktopDsn.set(runtimeConfigValue("SENTRY_DESKTOP_DSN"))
     tmdbApiKey.set(runtimeConfigValue("TMDB_API_KEY"))
+    // Test builds (-Pnuvio.app.testBuild=true) update themselves from the private test service; the key is
+    // only ever put into a test build.
+    val isTestBuild = providers.gradleProperty("nuvio.app.testBuild").orNull == "true"
+    testBuild.set(isTestBuild)
+    testerKey.set(if (isTestBuild) runtimeConfigValue("LIVETV_TESTER_KEY") else "")
+    // Our own builds carry the app key (secret LIVETV_APP_KEY) for cloud sync and the sports files.
+    appKey.set(runtimeConfigValue("LIVETV_APP_KEY"))
+    googleDriveClientId.set(runtimeConfigValue("GOOGLE_DRIVE_CLIENT_ID"))
+    googleDriveClientSecret.set(runtimeConfigValue("GOOGLE_DRIVE_CLIENT_SECRET"))
     sentryEnvironment.set(
         when {
             requestedGradleTasks.any { "benchmark" in it } -> "benchmark"
@@ -581,456 +444,13 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
     )
 }
 
-val isMacHost = System.getProperty("os.name").contains("mac", ignoreCase = true)
-val isWindowsHost = System.getProperty("os.name").contains("win", ignoreCase = true)
-val macosPlayerBridgeSource = layout.projectDirectory.file("src/desktopMain/native/macos/player_bridge.mm")
-val macosLibmpvHeaders = layout.projectDirectory.dir("src/desktopMain/native/macos/include")
-fun normalizedMacosArch(value: String): String =
-    when (value.lowercase()) {
-        "aarch64", "arm64" -> "arm64"
-        "amd64", "x64", "x86_64" -> "x86_64"
-        else -> error("Unsupported macOS architecture '$value'. Use arm64 or x86_64.")
-    }
-val macosHostJvmArch = normalizedMacosArch(System.getProperty("os.arch"))
-val requestedMacosArch = providers.gradleProperty("nuvio.macos.arch").orNull
-    ?: System.getenv("NUVIO_MACOS_ARCH")
-val macosPlayerBridgeArch = requestedMacosArch?.let(::normalizedMacosArch) ?: macosHostJvmArch
-val isMacosDmgBuildRequested = requestedGradleTasks.any { taskName ->
-    taskName == "packagedmg" ||
-        taskName == "packagereleasedmg" ||
-        taskName == "notarizedmg" ||
-        taskName == "notarizereleasedmg" ||
-        taskName == "notarizereleasedmgwithkeychain"
-}
-if (isMacHost && isMacosDmgBuildRequested && macosPlayerBridgeArch != macosHostJvmArch) {
-    error(
-        "macOS DMG architecture '$macosPlayerBridgeArch' must match the Gradle JVM architecture '$macosHostJvmArch'. " +
-            "Run Gradle with a $macosPlayerBridgeArch JDK/Rosetta, then pass -Pnuvio.macos.arch=$macosPlayerBridgeArch."
-    )
-}
-val macosPlayerBridgeOutput = layout.buildDirectory.file("native/macos/$macosPlayerBridgeArch/libplayer_bridge.dylib")
-val macosPlayerRuntimeOutput = layout.buildDirectory.dir("native/macos-runtime/$macosPlayerBridgeArch")
-val macosPlayerAppResourcesRoot = layout.buildDirectory.dir("generated/macos-player-app-resources")
-val macosDmgArchName = macosPlayerBridgeArch
-val isMacosDmgNotarizationRequested = requestedGradleTasks.any { taskName ->
-    taskName == "notarizedmg" || taskName == "notarizereleasedmg"
-}
-val bundledMacosLibmpvRuntimeRoot = layout.projectDirectory.dir("src/desktopMain/native/macos/runtime").asFile
-val bundledMacosLibmpvRuntimeDir = File(bundledMacosLibmpvRuntimeRoot, macosPlayerBridgeArch)
-val bundledMacosLibmpvDylib = File(bundledMacosLibmpvRuntimeDir, "libmpv.2.dylib")
-val missingMacosPlayerBridgeInputs = listOfNotNull(
-    "libmpv headers".takeUnless { macosLibmpvHeaders.file("mpv/client.h").asFile.exists() },
-    "bundled libmpv.2.dylib".takeUnless { bundledMacosLibmpvDylib.exists() },
-)
-val missingMacosPlayerBridgeMessage = """
-    macOS libmpv inputs are missing for $macosPlayerBridgeArch: ${missingMacosPlayerBridgeInputs.joinToString()}.
-    The libmpv headers must be present under ${macosLibmpvHeaders.asFile.absolutePath}.
-    The dynamic libmpv runtime must be present under ${bundledMacosLibmpvRuntimeDir.absolutePath}.
-""".trimIndent()
-val missingMacosPlayerBridgeShellMessage = missingMacosPlayerBridgeMessage.replace("'", "'\"'\"'")
-val macosPlayerBridgeSourceFile = macosPlayerBridgeSource.asFile
-val macosPlayerBridgeOutputFile = macosPlayerBridgeOutput.get().asFile
-val macosPlayerBridgeJavaHome = providers.systemProperty("java.home").get()
-if (isMacHost) {
-    macosPlayerBridgeOutputFile.parentFile.mkdirs()
-}
-val macosPlayerBridgeCommand = if (missingMacosPlayerBridgeInputs.isNotEmpty()) {
-    listOf(
-        "/bin/sh",
-        "-c",
-        "printf '%s\\n' '$missingMacosPlayerBridgeShellMessage' >&2; exit 1",
-    )
-} else {
-    mutableListOf(
-        "/bin/sh",
-        "-c",
-        """
-        set -eu
-        SDKROOT="${'$'}(xcrun --sdk macosx --show-sdk-path)"
-        SWIFTC="${'$'}(xcrun --toolchain XcodeDefault --find swiftc)"
-        SWIFT_TOOLCHAIN="${'$'}{SWIFTC%/usr/bin/swiftc}"
-        SWIFT_LIB="${'$'}{SWIFT_TOOLCHAIN}/usr/lib/swift/macosx"
-        exec xcrun clang++ \
-          -std=c++17 \
-          -dynamiclib \
-          -fobjc-arc \
-          -ObjC++ \
-          -arch ${shellQuote(macosPlayerBridgeArch)} \
-          -isysroot "${'$'}{SDKROOT}" \
-          -mmacosx-version-min=12.0 \
-          ${shellQuote(macosPlayerBridgeSourceFile.absolutePath)} \
-          -o ${shellQuote(macosPlayerBridgeOutputFile.absolutePath)} \
-          -I${shellQuote("$macosPlayerBridgeJavaHome/include")} \
-          -I${shellQuote("$macosPlayerBridgeJavaHome/include/darwin")} \
-          -I${shellQuote(macosLibmpvHeaders.asFile.absolutePath)} \
-          -L"${'$'}{SWIFT_LIB}" \
-          -L/usr/lib/swift \
-          -framework AppKit \
-          -framework IOKit \
-          -framework OpenGL \
-          -framework QuartzCore \
-          -framework WebKit \
-          -framework Metal \
-          -framework Security \
-          -framework MediaPlayer \
-          -lswiftCompatibility56 \
-          -lswiftCompatibilityConcurrency \
-          -lswiftCompatibilityPacks \
-          -lc++ \
-          -Wl,-rpath,@loader_path \
-          ${shellQuote(bundledMacosLibmpvDylib.absolutePath)}
-        """.trimIndent(),
-    )
-}
-val buildMacosPlayerBridge = tasks.register<Exec>("buildMacosPlayerBridge") {
-    notCompatibleWithConfigurationCache("Builds a host-local player bridge against the bundled macOS libmpv runtime.")
-    enabled = isMacHost
-    inputs.file(macosPlayerBridgeSource)
-    inputs.file(bundledMacosLibmpvDylib)
-    inputs.dir(macosLibmpvHeaders)
-    outputs.file(macosPlayerBridgeOutput)
-    commandLine(macosPlayerBridgeCommand)
-}
-
-// ---- Linux player bridge (system libmpv, X11 "wid" embedding) ----
-// Compiles a single JNI .so against the system libmpv + JDK JNI headers.
-// Requires a C++ toolchain, pkg-config, and libmpv development files on the
-// build host (all provided by the Nix dev shell).
-val isLinuxHost = System.getProperty("os.name").contains("linux", ignoreCase = true)
-val linuxPlayerBridgeSource = layout.projectDirectory.file("src/desktopMain/native/linux/player_bridge.cpp")
-val linuxPlayerBridgeOutput = layout.buildDirectory.file("native/linux/libplayer_bridge.so")
-val linuxPlayerBridgeJavaHome = providers.systemProperty("java.home").get()
-val linuxPlayerBridgeSourceFile = linuxPlayerBridgeSource.asFile
-val linuxPlayerBridgeOutputFile = linuxPlayerBridgeOutput.get().asFile
-// Keep the distributed bridge compatible with x86-64 CPUs without AVX.
-val linuxPlayerBridgeCpuFlags = if (isLinuxHost && normalizedLinuxArch(System.getProperty("os.arch")) == "x86_64") {
-    "-march=x86-64 -mtune=generic"
-} else {
-    ""
-}
-val buildLinuxPlayerBridge = tasks.register<Exec>("buildLinuxPlayerBridge") {
-    notCompatibleWithConfigurationCache("Builds a host-local player bridge against system libmpv.")
-    enabled = isLinuxHost
-    inputs.file(linuxPlayerBridgeSourceFile)
-    inputs.property("cpuFlags", linuxPlayerBridgeCpuFlags)
-    outputs.file(linuxPlayerBridgeOutputFile)
-    val src = linuxPlayerBridgeSourceFile.absolutePath
-    val out = linuxPlayerBridgeOutputFile.absolutePath
-    val outParent = linuxPlayerBridgeOutputFile.parentFile
-    val jni = "$linuxPlayerBridgeJavaHome/include"
-    doFirst { outParent.mkdirs() }
-    commandLine(
-        "bash", "-c",
-        "c++ -std=c++17 -shared -fPIC -O2 " +
-            "-I'$jni' -I'$jni/linux' " +
-            "$(pkg-config --cflags mpv webkit2gtk-4.1 gtk+-3.0 x11 xcomposite xext) " +
-            "$linuxPlayerBridgeCpuFlags " +
-            "'$src' -o '$out' " +
-            "$(pkg-config --libs mpv webkit2gtk-4.1 gtk+-3.0 x11 xcomposite xext) -lpthread",
-    )
-}
-
-val windowsPlayerBridgeArch = when (System.getProperty("os.arch").lowercase()) {
-    "aarch64", "arm64" -> "arm64"
-    "x86" -> "x86"
-    else -> "x64"
-}
-val windowsPlayerBridgeSource = layout.projectDirectory.file("src/desktopMain/native/windows/player_bridge.cpp")
-val windowsPlayerBridgeOutput = layout.buildDirectory.file("native/windows/player_bridge.dll")
-val windowsPlayerBridgeImportLib = layout.buildDirectory.file("native/windows/player_bridge.lib")
-val windowsPlayerBridgePdb = layout.buildDirectory.file("native/windows/player_bridge.pdb")
-val windowsPlayerBridgeObj = layout.buildDirectory.file("native/windows/player_bridge.obj")
-val windowsPlayerBridgeScript = layout.buildDirectory.file("native/windows/build-player-bridge.bat")
-val windowsPlayerRuntimeOutput = layout.buildDirectory.dir("native/windows-runtime")
-if (isWindowsHost) {
-    windowsPlayerBridgeOutput.get().asFile.parentFile.mkdirs()
-}
-val windowsWebView2Root = providers.gradleProperty("nuvio.webview2.dir").orNull
-    ?.takeIf { it.isNotBlank() }
-    ?.let(::File)
-    ?: newestDirectory(File(System.getProperty("user.home"), ".nuget/packages/microsoft.web.webview2"))
-    ?: File("__missing_webview2__")
-val windowsWebView2IncludeDir = File(windowsWebView2Root, "build/native/include")
-val windowsWebView2NativeDir = File(windowsWebView2Root, "build/native/$windowsPlayerBridgeArch")
-val windowsWebView2LoaderLib = File(windowsWebView2NativeDir, "WebView2Loader.dll.lib")
-val windowsWebView2LoaderDll = File(windowsWebView2NativeDir, "WebView2Loader.dll")
-val bundledWindowsLibmpvRuntimeDir = layout.projectDirectory.dir("src/desktopMain/native/windows/runtime").asFile
-val windowsLibmpvRuntimeDirOverride = providers.gradleProperty("nuvio.windows.libmpv.runtimeDir").orNull
-    ?.takeIf { it.isNotBlank() }
-    ?.let(::File)
-val windowsLibmpvRuntimeDir = windowsLibmpvRuntimeDirOverride
-    ?: bundledWindowsLibmpvRuntimeDir.takeIf { File(it, "libmpv-2.dll").exists() }
-val windowsLibmpvDllOverride = providers.gradleProperty("nuvio.windows.libmpv.dll").orNull
-    ?.takeIf { it.isNotBlank() }
-    ?.let(::File)
-val windowsLibmpvDll = windowsLibmpvDllOverride
-    ?: windowsLibmpvRuntimeDir?.resolve("libmpv-2.dll")
-    ?: listOf(
-        File("C:/msys64/ucrt64/bin/libmpv-2.dll"),
-        File("C:/msys64/mingw64/bin/libmpv-2.dll"),
-    ).firstOrNull(File::exists)
-val windowsCppRuntimeDllNames = listOf(
-    "vcruntime140.dll",
-    "vcruntime140_1.dll",
-    "msvcp140.dll",
-    "msvcp140_1.dll",
-    "msvcp140_2.dll",
-    "msvcp140_atomic_wait.dll",
-    "msvcp140_codecvt_ids.dll",
-    "concrt140.dll",
-)
-val windowsCppRuntimeDlls = if (isWindowsHost) {
-    windowsCppRuntimeDllNames
-        .map { File("C:/Windows/System32", it) }
-        .filter(File::exists)
-} else {
-    emptyList()
-}
-val windowsVsWhere = File("C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe")
-val windowsVcvarsRelativePath = when (windowsPlayerBridgeArch) {
-    "x86" -> "VC\\Auxiliary\\Build\\vcvars32.bat"
-    "arm64" -> "VC\\Auxiliary\\Build\\vcvarsarm64.bat"
-    else -> "VC\\Auxiliary\\Build\\vcvars64.bat"
-}
-val windowsVcvarsPath = providers.gradleProperty("nuvio.windows.vcvars.path").orNull
-    ?.takeIf { it.isNotBlank() }
-val windowsPlayerBridgeJavaHome = providers.systemProperty("java.home").get()
-val missingWindowsPlayerBridgeInputs = listOfNotNull(
-    "WebView2.h".takeUnless { windowsWebView2IncludeDir.resolve("WebView2.h").exists() },
-    "WebView2Loader.dll.lib".takeUnless { windowsWebView2LoaderLib.exists() },
-)
-val missingWindowsPlayerBridgeMessage = """
-    Windows desktop player bridge inputs are missing: ${missingWindowsPlayerBridgeInputs.joinToString()}.
-    Install the Microsoft.Web.WebView2 NuGet package or pass -Pnuvio.webview2.dir=C:/path/to/microsoft.web.webview2/version.
-    libmpv is loaded at runtime; pass -Pnuvio.windows.libmpv.runtimeDir=C:/path/to/mpv-dlls to bundle it.
-""".trimIndent()
-val windowsPlayerBridgeCommand = if (missingWindowsPlayerBridgeInputs.isNotEmpty()) {
-    listOf(
-        "cmd",
-        "/c",
-        "echo ${missingWindowsPlayerBridgeMessage.replace("\n", " ")} 1>&2 && exit /b 1",
-    )
-} else {
-    val sourceFile = windowsPlayerBridgeSource.asFile
-    val outputFile = windowsPlayerBridgeOutput.get().asFile
-    val importLibFile = windowsPlayerBridgeImportLib.get().asFile
-    val pdbFile = windowsPlayerBridgePdb.get().asFile
-    val objFile = windowsPlayerBridgeObj.get().asFile
-    val javaIncludeDir = File(windowsPlayerBridgeJavaHome, "include")
-    val javaWin32IncludeDir = File(javaIncludeDir, "win32")
-    val compileCommand = listOf(
-        "cl",
-        "/nologo",
-        "/EHsc",
-        "/std:c++17",
-        "/LD",
-        "/DUNICODE",
-        "/D_UNICODE",
-        "/DNOMINMAX",
-        "/DWIN32_LEAN_AND_MEAN",
-        "/permissive-",
-        cmdQuote(sourceFile.absolutePath),
-        "/I${cmdQuote(javaIncludeDir.absolutePath)}",
-        "/I${cmdQuote(javaWin32IncludeDir.absolutePath)}",
-        "/I${cmdQuote(windowsWebView2IncludeDir.absolutePath)}",
-        "/Fo${cmdQuote(objFile.absolutePath)}",
-        "/Fd${cmdQuote(pdbFile.absolutePath)}",
-        "/Fe${cmdQuote(outputFile.absolutePath)}",
-        "/link",
-        "/NOLOGO",
-        "/INCREMENTAL:NO",
-        "/IMPLIB:${cmdQuote(importLibFile.absolutePath)}",
-        cmdQuote(windowsWebView2LoaderLib.absolutePath),
-        "Ole32.lib",
-        "User32.lib",
-        "Gdi32.lib",
-        "Dwmapi.lib",
-        "Shell32.lib",
-        "D3d11.lib",
-    ).joinToString(" ")
-    val powershellCompileCommand = compileCommand.replace("\"", "__DQ__")
-    val powershellCommand = """
-        ${'$'}ErrorActionPreference = 'Stop'
-        ${'$'}dq = [char]34
-        ${'$'}vcvars = ${psSingleQuote(windowsVcvarsPath.orEmpty())}
-        if ([string]::IsNullOrWhiteSpace(${'$'}vcvars)) {
-          ${'$'}vswhere = ${psSingleQuote(windowsVsWhere.absolutePath)}
-          if (Test-Path -LiteralPath ${'$'}vswhere) {
-            ${'$'}vcvars = & ${'$'}vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find ${psSingleQuote(windowsVcvarsRelativePath)} | Select-Object -First 1
-          }
-        }
-        if ([string]::IsNullOrWhiteSpace(${'$'}vcvars) -or -not (Test-Path -LiteralPath ${'$'}vcvars)) {
-          Write-Error 'Visual Studio C++ toolchain was not found. Install MSVC or pass -Pnuvio.windows.vcvars.path=C:\path\to\vcvars64.bat.'
-          exit 1
-        }
-        ${'$'}vcvars = ([string]${'$'}vcvars).Trim()
-        ${'$'}bat = ${psSingleQuote(windowsPlayerBridgeScript.get().asFile.absolutePath)}
-        ${'$'}compile = ${psSingleQuote(powershellCompileCommand)}.Replace('__DQ__', ${'$'}dq)
-        ${'$'}lines = @(
-          '@echo off',
-          ('set {0}VCVARS={1}{0}' -f ${'$'}dq, ${'$'}vcvars),
-          ('call {0}%VCVARS%{0} >nul' -f ${'$'}dq),
-          'if errorlevel 1 exit /b %errorlevel%',
-          ${'$'}compile,
-          'exit /b %ERRORLEVEL%'
-        )
-        Set-Content -LiteralPath ${'$'}bat -Value ${'$'}lines -Encoding ASCII
-        & cmd.exe /d /c ${'$'}bat
-        ${'$'}code = ${'$'}LASTEXITCODE
-        if (${'$'}code -ne 0) { exit ${'$'}code }
-    """.trimIndent()
-    listOf(
-        "powershell",
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-Command",
-        powershellCommand,
-    )
-}
-val buildWindowsPlayerBridge = tasks.register<Exec>("buildWindowsPlayerBridge") {
-    notCompatibleWithConfigurationCache("Builds a host-local player bridge against WebView2 and libmpv for Windows.")
-    enabled = isWindowsHost
-    inputs.file(windowsPlayerBridgeSource)
-    if (windowsWebView2IncludeDir.exists()) {
-        inputs.dir(windowsWebView2IncludeDir)
-    }
-    if (windowsWebView2LoaderLib.exists()) {
-        inputs.file(windowsWebView2LoaderLib)
-    }
-    outputs.file(windowsPlayerBridgeOutput)
-    outputs.file(windowsPlayerBridgeImportLib)
-    outputs.file(windowsPlayerBridgePdb)
-    onlyIf { !windowsPlayerBridgeOutput.get().asFile.exists() }
-    commandLine(windowsPlayerBridgeCommand)
-}
-
-val prepareWindowsPlayerRuntime = tasks.register<Sync>("prepareWindowsPlayerRuntime") {
-    enabled = isWindowsHost
-    into(windowsPlayerRuntimeOutput)
-    if (windowsWebView2LoaderDll.exists()) {
-        from(windowsWebView2LoaderDll)
-    }
-    windowsCppRuntimeDlls.forEach { dllFile ->
-        from(dllFile)
-    }
-    when {
-        windowsLibmpvRuntimeDir?.exists() == true -> {
-            from(windowsLibmpvRuntimeDir) {
-                include("*.dll")
-            }
-        }
-        windowsLibmpvDll?.exists() == true -> {
-            from(windowsLibmpvDll)
-        }
-    }
-}
-
-val generateWindowsPlayerRuntimeIndex = tasks.register<GenerateNativeRuntimeIndexTask>("generateWindowsPlayerRuntimeIndex") {
-    enabled = isWindowsHost
-    dependsOn(prepareWindowsPlayerRuntime)
-    runtimeDir.set(windowsPlayerRuntimeOutput)
-    indexFile.set(windowsPlayerRuntimeOutput.map { it.file("runtime-files.txt") })
-}
-
-abstract class GenerateNativeRuntimeIndexTask : DefaultTask() {
-    @get:InputDirectory
-    abstract val runtimeDir: DirectoryProperty
-
-    @get:OutputFile
-    abstract val indexFile: RegularFileProperty
-
-    @TaskAction
-    fun generate() {
-        val dir = runtimeDir.get().asFile
-        val files = dir
-            .listFiles { file -> file.isFile && file.name != indexFile.get().asFile.name }
-            .orEmpty()
-            .map { it.name }
-            .sorted()
-        indexFile.get().asFile.writeText(files.joinToString(separator = "\n", postfix = "\n"))
-    }
-}
-
-val prepareMacosPlayerRuntime = tasks.register<Sync>("prepareMacosPlayerRuntime") {
-    enabled = isMacHost
-    from(bundledMacosLibmpvRuntimeDir) {
-        include("*.dylib")
-    }
-    into(macosPlayerRuntimeOutput)
-}
-
-val prepareMacosPlayerAppResources = tasks.register<Sync>("prepareMacosPlayerAppResources") {
-    enabled = isMacHost
-    dependsOn(buildMacosPlayerBridge, prepareMacosPlayerRuntime)
-    from(macosPlayerBridgeOutput)
-    from(macosPlayerRuntimeOutput) {
-        include("*.dylib")
-    }
-    from(layout.projectDirectory.file("src/desktopMain/native/macos/engine/libnuvio_engine.dylib"))
-    into(macosPlayerAppResourcesRoot.map { it.dir("macos/native/macos") })
-}
-
-tasks.withType<Jar>().configureEach {
-    if (isWindowsHost && name == "desktopJar") {
-        dependsOn(buildWindowsPlayerBridge, prepareWindowsPlayerRuntime, generateWindowsPlayerRuntimeIndex)
-        from(windowsPlayerBridgeOutput) {
-            into("native/windows")
-        }
-        from(windowsPlayerRuntimeOutput) {
-            into("native/windows")
-        }
-        from(layout.projectDirectory.file("src/desktopMain/native/windows/engine/nuvio_engine.dll")) {
-            into("native/windows")
-        }
-    }
-    if (isLinuxHost && name == "desktopJar") {
-        dependsOn(buildLinuxPlayerBridge)
-        from(linuxPlayerBridgeOutput) {
-            into("native/linux")
-        }
-        from(layout.projectDirectory.file("src/desktopMain/native/linux/engine/libnuvio_engine.so")) {
-            into("native/linux")
-        }
-    }
-}
-
-tasks.matching { it.name == "prepareAppResources" }.configureEach {
-    if (isMacHost) {
-        dependsOn(prepareMacosPlayerAppResources)
-    }
-}
-
-if (isWindowsHost) {
-    val desktopNativePlayerTasks = setOf(
-        "run",
-        "runRelease",
-        "desktopRun",
-        "runDistributable",
-        "runReleaseDistributable",
-        "desktopRunHot",
-        "hotRunDesktop",
-        "hotRunDesktopAsync",
-        "hotDevDesktop",
-        "hotDevDesktopAsync",
-        "createDistributable",
-        "createReleaseDistributable",
-        "createRuntimeImage",
-        "package",
-        "packageDistributionForCurrentOS",
-        "packageMsi",
-        "packageUberJarForCurrentOS",
-        "packageReleaseDistributionForCurrentOS",
-        "packageReleaseMsi",
-        "packageReleaseUberJarForCurrentOS",
-    )
-    tasks.matching { it.name in desktopNativePlayerTasks }.configureEach {
-        dependsOn(buildWindowsPlayerBridge, prepareWindowsPlayerRuntime, generateWindowsPlayerRuntimeIndex)
-    }
+val checkDuplicateStrings = tasks.register<CheckDuplicateStringsTask>("checkDuplicateStrings") {
+    resourcesDir.set(layout.projectDirectory.dir("src/commonMain/composeResources"))
 }
 
 tasks.withType<KotlinCompilationTask<*>>().configureEach {
     dependsOn(generateRuntimeConfigs)
+    dependsOn(checkDuplicateStrings)
 }
 
 abstract class DownloadAudioSyncRuntimeTask : DefaultTask() {
@@ -1045,10 +465,6 @@ abstract class DownloadAudioSyncRuntimeTask : DefaultTask() {
 
     @get:OutputFile
     abstract val outputFile: RegularFileProperty
-
-    init {
-        fileName.convention(version.map { "sherpa-onnx-$it.aar" })
-    }
 
     @TaskAction
     fun download() {
@@ -1078,47 +494,37 @@ val sherpaOnnxSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91b
 val sherpaOnnxAar = layout.buildDirectory.file("audio-sync/sherpa-onnx-$sherpaOnnxVersion.aar")
 val downloadAudioSyncRuntime = tasks.register<DownloadAudioSyncRuntimeTask>("downloadAudioSyncRuntime") {
     version.set(sherpaOnnxVersion)
+    fileName.set("sherpa-onnx-$sherpaOnnxVersion.aar")
     sha256.set(sherpaOnnxSha256)
     outputFile.set(sherpaOnnxAar)
 }
 
-val sherpaOnnxDesktopJars = buildMap {
-    put("sherpa-onnx-jvm-$sherpaOnnxVersion.jar", "77b7b047fade4eadada96b568eb92615049aaf1dc317c7244e46c1ea38b9a63b")
-    when {
-        isLinuxHost -> put(
-            "sherpa-onnx-native-lib-linux-x64-$sherpaOnnxVersion.jar",
-            "30c93b59381113f9c20aedbbf9fc1ad399158f6bc03dddc0f8934a6e28e069ba",
-        )
-        isWindowsHost -> put(
-            "sherpa-onnx-native-lib-win-x64-$sherpaOnnxVersion.jar",
-            "33fbdbd5410e9ba9bdda94aa164ec8f7825bb49246420d8ce9bdd88219d97039",
-        )
-        isMacHost -> {
-            put(
-                "sherpa-onnx-native-lib-osx-aarch64-$sherpaOnnxVersion.jar",
-                "42e272180c8836127f024f3335d7afcdfb30fe0164b78330d5d449034e34ce34",
-            )
-            put(
-                "sherpa-onnx-native-lib-osx-x64-$sherpaOnnxVersion.jar",
-                "9190c28951d85efdbd376bae6b6dff12993311ad605945289e8459bf9c886a96",
-            )
+val windowsDesktopEnabled = providers.gradleProperty("nuvio.windows").orNull == "true"
+if (windowsDesktopEnabled) {
+    check(System.getProperty("os.name").startsWith("Windows", ignoreCase = true) &&
+        System.getProperty("os.arch") == "amd64") { "Nuvio + IPTV Windows builds require an x64 Windows host." }
+}
+
+val desktopAudioSyncRuntime = if (windowsDesktopEnabled) {
+    mapOf(
+        "sherpa-onnx-jvm-$sherpaOnnxVersion.jar" to "77b7b047fade4eadada96b568eb92615049aaf1dc317c7244e46c1ea38b9a63b",
+        "sherpa-onnx-native-lib-win-x64-$sherpaOnnxVersion.jar" to "33fbdbd5410e9ba9bdda94aa164ec8f7825bb49246420d8ce9bdd88219d97039",
+    ).map { (name, checksum) ->
+        tasks.register<DownloadAudioSyncRuntimeTask>("downloadDesktopAudioSyncRuntime-${name.removeSuffix(".jar")}") {
+            version.set(sherpaOnnxVersion)
+            sha256.set(checksum)
+            fileName.set(name)
+            outputFile.set(layout.buildDirectory.file("audio-sync/desktop/$name"))
         }
     }
-}
-val downloadDesktopAudioSyncRuntime = sherpaOnnxDesktopJars.map { (jarName, jarSha256) ->
-    tasks.register<DownloadAudioSyncRuntimeTask>("downloadDesktopAudioSyncRuntime-${jarName.removeSuffix(".jar")}") {
-        version.set(sherpaOnnxVersion)
-        sha256.set(jarSha256)
-        fileName.set(jarName)
-        outputFile.set(layout.buildDirectory.file("audio-sync/desktop/$jarName"))
-    }
-}
-
-tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "desktopTest" }.configureEach {
-    jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
-}
+} else emptyList()
 
 kotlin {
+    if (windowsDesktopEnabled) {
+        jvm("desktop") {
+            compilerOptions { jvmTarget.set(JvmTarget.JVM_21) }
+        }
+    }
     android {
         namespace = "com.nuvio.app"
         compileSdk {
@@ -1135,12 +541,6 @@ kotlin {
         }
     }
 
-    jvm("desktop") {
-        compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_11)
-        }
-    }
-    
     val iosTargets = listOf(
         iosArm64(),
         iosSimulatorArm64()
@@ -1213,18 +613,49 @@ kotlin {
             }
         }
     }
-    
+
     sourceSets {
         val commonMain by getting {
             kotlin.srcDir(generatedRuntimeConfigDir)
         }
+        if (windowsDesktopEnabled) {
+            named("desktopMain") {
+                kotlin.srcDir(fullCommonSourceDir)
+                kotlin.srcDir("src/jvmStoresMain/kotlin")
+                kotlin.srcDir("src/windowsDesktopMain/kotlin")
+                dependencies {
+                    implementation(compose.desktop.currentOs)
+                    implementation(project(":vpn-core"))
+                    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.kotlinx.coroutines.get()}")
+                    implementation("io.ktor:ktor-client-cio:${libs.versions.ktor.get()}")
+                    implementation(libs.ktor.client.okhttp)
+                    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+                    implementation("com.google.code.gson:gson:2.11.0")
+                    implementation(libs.quickjs.kt)
+                    implementation(libs.ksoup)
+                    implementation("io.sentry:sentry:8.52.0")
+                    implementation("net.java.dev.jna:jna-platform:5.19.1")
+                    implementation("com.github.hypfvieh:dbus-java-core:5.2.2")
+                    implementation("com.github.hypfvieh:dbus-java-transport-native-unixsocket:5.2.2")
+                    implementation(libs.smbj)
+                    implementation("org.xerial:sqlite-jdbc:3.53.2.0")
+                    implementation(files("libs/nuvio-engine-jvm-0.1.7.jar"))
+                    implementation(files(desktopAudioSyncRuntime.map { it.flatMap { task -> task.outputFile } }))
+                }
+            }
+        }
         androidMain {
+            kotlin.srcDir("src/jvmStoresMain/kotlin")
             kotlin.srcDir(project.file(androidDistributionSourceDir))
             if (androidDistribution == "full") {
                 kotlin.srcDir(fullCommonSourceDir)
             }
 
             dependencies {
+                implementation(project(":vpn-android"))
+                implementation(project(":vpn-core"))
+                // Live TV: watching the TVs' recordings on a network folder (NAS / shared folder on a computer)
+                implementation(libs.smbj)
                 implementation(files(sherpaOnnxAar).builtBy(downloadAudioSyncRuntime))
                 implementation(libs.compose.uiToolingPreview)
                 implementation(libs.androidx.appcompat)
@@ -1255,6 +686,7 @@ kotlin {
                 implementation("com.google.guava:guava:33.3.1-android")
                 implementation("androidx.media3:media3-database:1.8.0")
                 implementation("androidx.media3:media3-effect:1.8.0")
+                implementation("androidx.media3:media3-transformer:1.8.0")
                 implementation("androidx.annotation:annotation-experimental:1.3.1")
                 implementation(libs.mpv.android.lib)
                 implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("lib-*.aar"))))
@@ -1264,40 +696,9 @@ kotlin {
                 }
             }
         }
-        val desktopMain by getting {
-            kotlin.srcDir(fullPluginSourceDir)
-            kotlin.srcDir(fullTrailerSourceDir)
-            kotlin.srcDir(
-                if (isWindowsHost) {
-                    "src/windowsDesktopMain/kotlin"
-                } else {
-                    "src/nonWindowsDesktopMain/kotlin"
-                },
-            )
-            resources.srcDir(desktopSentryResourceDir)
-            dependencies {
-                implementation(compose.desktop.currentOs)
-                if (!isWindowsHost) {
-                    implementation(project(":composeMediaPlayer"))
-                }
-                implementation(libs.kotlinx.coroutines.swing)
-                implementation(libs.ktor.client.cio)
-                implementation("com.squareup.okhttp3:okhttp:4.12.0")
-                implementation(libs.quickjs.kt)
-                implementation(libs.ksoup)
-                implementation(libs.sentry.jvm)
-                implementation(libs.jna)
-                implementation(libs.dbus.java.core)
-                implementation(libs.dbus.java.transport.native.unixsocket)
-                implementation(files("libs/nuvio-engine-jvm-0.1.7.jar"))
-                implementation(
-                    files(downloadDesktopAudioSyncRuntime.map { task -> task.flatMap { it.outputFile } })
-                        .builtBy(downloadDesktopAudioSyncRuntime),
-                )
-            }
-        }
         val androidHostTest by getting {
             dependencies {
+                implementation("io.mockk:mockk:1.13.12")
                 implementation("org.robolectric:robolectric:4.16")
                 implementation("androidx.compose.ui:ui-test-junit4:${libs.versions.composeMultiplatform.get()}")
                 implementation("androidx.compose.ui:ui-test-manifest:${libs.versions.composeMultiplatform.get()}")
@@ -1348,11 +749,6 @@ kotlin {
             implementation(libs.supabase.realtime)
             implementation(libs.reorderable)
         }
-        val desktopTest by getting {
-            dependencies {
-                implementation(compose.desktop.uiTestJUnit4)
-            }
-        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}")
@@ -1361,462 +757,6 @@ kotlin {
     }
 }
 
-tasks.matching {
-    it.name == "desktopProcessResources" || it.name == "processDesktopMainResources"
-}.configureEach {
-    dependsOn(":desktopSentry:generateSentryDebugMetaPropertiesjava")
-}
-
-compose.desktop {
-    application {
-        mainClass = "com.nuvio.app.MainKt"
-        val smokePlayerUrl = providers.gradleProperty("nuvio.desktop.smokePlayerUrl").orNull
-            ?: System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL")
-        jvmArgs += listOfNotNull(
-            "-Dapple.awt.application.appearance=NSAppearanceNameDarkAqua",
-            // Keep AWT from loading its own GTK (Swing L&F/file dialogs): the
-            // bridge owns the process's GTK via initGtkEarly (skoruppa's fix).
-            "-Djdk.gtk.version=0",
-            "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
-            "--add-opens=java.desktop/java.awt.event=ALL-UNNAMED",
-            "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
-            "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED",
-            "--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED",
-            "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED",
-            // The player bridge, JNA and Skiko load native libraries with System.load. JDK 25
-            // warns about it at startup and later JDKs will block it unless this is set.
-            "--enable-native-access=ALL-UNNAMED",
-            // Without these the JVM sizes the heap from the machine's RAM (about
-            // 1 GB initial and a quarter of RAM as maximum) and G1 keeps hundreds
-            // of MB committed for a live set of roughly 100 MB.
-            "-Xms256m",
-            "-Xmx2g",
-            "-XX:MinHeapFreeRatio=15",
-            "-XX:MaxHeapFreeRatio=50",
-            // Lets an idle app hand unused heap back to the system.
-            "-XX:G1PeriodicGCInterval=15000",
-            // Skiko's FrameWatcher calls System.gc() every 30 s while frames are
-            // being rendered; as a full collection that is a 40-50 ms pause.
-            "-XX:+ExplicitGCInvokesConcurrent",
-            smokePlayerUrl?.takeIf { it.isNotBlank() }?.let { "-Dnuvio.desktop.smokePlayerUrl=$it" },
-        )
-
-        nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
-            packageName = "Nuvio"
-            packageVersion = desktopReleasePackageVersion
-            vendor = "Nuvio Media"
-            if (isMacHost) {
-                appResourcesRootDir.set(macosPlayerAppResourcesRoot)
-            }
-            modules(
-                "java.instrument",
-                "java.management",
-                "java.net.http",
-                "jdk.accessibility",
-                "jdk.httpserver",
-                "jdk.management",
-                "jdk.net",
-                "jdk.security.auth",
-                "jdk.unsupported",
-            )
-            macOS {
-                bundleID = "com.nuvio.media.desktop"
-                iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-app-icon-transparent.icns"))
-                infoPlist {
-                    extraKeysRawXml = """
-                        <key>CFBundleURLTypes</key>
-                        <array>
-                            <dict>
-                                <key>CFBundleURLName</key>
-                                <string>com.nuvio.media.desktop</string>
-                                <key>CFBundleURLSchemes</key>
-                                <array>
-                                    <string>nuvio</string>
-                                    <string>stremio</string>
-                                </array>
-                            </dict>
-                        </array>
-                    """.trimIndent()
-                }
-                if (macosSigningIdentity != null) {
-                    signing {
-                        sign.set(true)
-                        identity.set(macosSigningIdentity)
-                    }
-                }
-                if (
-                    macosNotaryAppleId != null &&
-                    macosNotaryTeamId != null &&
-                    macosNotaryAppSpecificPassword != null
-                ) {
-                    notarization {
-                        appleID.set(macosNotaryAppleId)
-                        teamID.set(macosNotaryTeamId)
-                        password.set(macosNotaryAppSpecificPassword)
-                    }
-                }
-            }
-            windows {
-                iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-app-icon-transparent.ico"))
-                upgradeUuid = windowsMsiUpgradeUuid
-                shortcut = true
-                menu = true
-                menuGroup = "Nuvio"
-            }
-            linux {
-                iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-app-icon-transparent.png"))
-                debMaintainer = "contact@nuvio.tv"
-                appRelease = "1"
-                shortcut = true
-                menuGroup = "Nuvio"
-                appCategory = "AudioVideo"
-            }
-        }
-
-        buildTypes.release.proguard {
-            isEnabled.set(false)
-        }
-    }
-}
-
-tasks.withType<AbstractJPackageTask>()
-    .matching { it.name.endsWith("Msi") || it.name.endsWith("Exe") }
-    .configureEach {
-        freeArgs.add("--win-shortcut-prompt")
-    }
-
-val prepareLinuxJpackageResources = tasks.register<Sync>("prepareLinuxJpackageResources") {
-    from("src/desktopMain/resources/icons/nuvio-app-icon-transparent.png")
-    rename { "Nuvio.png" }
-    into(layout.buildDirectory.dir("generated/linux-jpackage-resources"))
-}
-
-tasks.withType<AbstractJPackageTask>()
-    .matching { it.name.endsWith("Deb") || it.name.endsWith("Rpm") }
-    .configureEach {
-        dependsOn(prepareLinuxJpackageResources)
-        freeArgs.add("--resource-dir")
-        freeArgs.add(prepareLinuxJpackageResources.map { it.destinationDir.absolutePath })
-    }
-
-fun renameMacosDmgOutput(release: Boolean) {
-    if (!isMacHost) return
-
-    val distributionName = if (release) "main-release" else "main"
-    val outputDir = layout.buildDirectory.dir("compose/binaries/$distributionName/dmg").get().asFile
-    val finalDmg = outputDir.resolve("Nuvio-macOS-$macosDmgArchName-$desktopReleaseVersionName.dmg")
-    val defaultDmg = outputDir.resolve("Nuvio-$desktopReleasePackageVersion.dmg")
-    val sourceDmg = defaultDmg.takeIf { it.exists() }
-        ?: finalDmg.takeIf { it.exists() }
-        ?: error("Expected macOS DMG output in ${outputDir.absolutePath}")
-
-    if (sourceDmg != finalDmg) {
-        if (finalDmg.exists() && !finalDmg.delete()) {
-            error("Could not replace existing DMG: ${finalDmg.absolutePath}")
-        }
-        if (!sourceDmg.renameTo(finalDmg)) {
-            sourceDmg.copyTo(finalDmg, overwrite = true)
-            if (!sourceDmg.delete()) {
-                logger.warn("Could not delete old DMG after copy: ${sourceDmg.absolutePath}")
-            }
-        }
-    }
-
-    logger.lifecycle("macOS DMG artifact: ${finalDmg.absolutePath}")
-    publishMacosDmgArtifact(finalDmg)
-}
-
-fun publishMacosDmgArtifact(dmg: File) {
-    val publishedDir = layout.buildDirectory.dir("compose/release-dmgs").get().asFile
-    publishedDir.mkdirs()
-    val publishedDmg = publishedDir.resolve(dmg.name)
-    if (dmg.canonicalFile != publishedDmg.canonicalFile) {
-        dmg.copyTo(publishedDmg, overwrite = true)
-    }
-    logger.lifecycle("Published macOS DMG artifact: ${publishedDmg.absolutePath}")
-}
-
-fun publishWindowsMsiOutput(release: Boolean) {
-    if (!isWindowsHost) return
-
-    val distributionName = if (release) "main-release" else "main"
-    val outputDir = layout.buildDirectory.dir("compose/binaries/$distributionName/msi").get().asFile
-    val finalMsi = outputDir.resolve("Nuvio-Windows-$windowsPlayerBridgeArch-$desktopReleaseVersionName.msi")
-    val defaultMsi = outputDir.resolve("Nuvio-$desktopReleasePackageVersion.msi")
-    val sourceMsi = defaultMsi.takeIf { it.exists() }
-        ?: finalMsi.takeIf { it.exists() }
-        ?: error("Expected Windows MSI output in ${outputDir.absolutePath}")
-
-    if (sourceMsi.canonicalFile != finalMsi.canonicalFile) {
-        sourceMsi.copyTo(finalMsi, overwrite = true)
-    }
-
-    logger.lifecycle("Windows MSI artifact: ${finalMsi.absolutePath}")
-    publishWindowsMsiArtifact(finalMsi)
-}
-
-fun publishWindowsMsiArtifact(msi: File) {
-    val publishedDir = layout.buildDirectory.dir("compose/release-msis").get().asFile
-    publishedDir.mkdirs()
-    val publishedMsi = publishedDir.resolve(msi.name)
-    if (msi.canonicalFile != publishedMsi.canonicalFile) {
-        msi.copyTo(publishedMsi, overwrite = true)
-    }
-    logger.lifecycle("Published Windows MSI artifact: ${publishedMsi.absolutePath}")
-}
-
-fun normalizedLinuxArch(value: String): String =
-    when (value.lowercase()) {
-        "amd64", "x64", "x86_64" -> "x86_64"
-        "aarch64", "arm64" -> "aarch64"
-        else -> value.lowercase()
-    }
-
-val linuxAppImageArch = normalizedLinuxArch(System.getProperty("os.arch"))
-
-fun findExecutableOnPath(name: String): File? =
-    System.getenv("PATH")
-        ?.split(File.pathSeparatorChar)
-        ?.asSequence()
-        ?.map(::File)
-        ?.map { it.resolve(name) }
-        ?.firstOrNull { it.isFile && it.canExecute() }
-
-tasks.matching { it.name == "packageDmg" }.configureEach {
-    doLast {
-        if (!isMacosDmgNotarizationRequested) {
-            renameMacosDmgOutput(release = false)
-        }
-    }
-}
-
-tasks.matching { it.name == "packageReleaseDmg" }.configureEach {
-    doLast {
-        if (!isMacosDmgNotarizationRequested) {
-            renameMacosDmgOutput(release = true)
-        }
-    }
-}
-
-tasks.matching { it.name == "notarizeDmg" }.configureEach {
-    notCompatibleWithConfigurationCache("Compose Desktop notarization settings are not configuration-cache safe.")
-    doLast {
-        renameMacosDmgOutput(release = false)
-    }
-}
-
-tasks.matching { it.name == "notarizeReleaseDmg" }.configureEach {
-    notCompatibleWithConfigurationCache("Compose Desktop notarization settings are not configuration-cache safe.")
-    doLast {
-        renameMacosDmgOutput(release = true)
-    }
-}
-
-tasks.matching { it.name == "packageMsi" }.configureEach {
-    notCompatibleWithConfigurationCache("Windows MSI artifact publication uses script file operations.")
-    doLast {
-        publishWindowsMsiOutput(release = false)
-    }
-}
-
-tasks.matching { it.name == "packageReleaseMsi" }.configureEach {
-    notCompatibleWithConfigurationCache("Windows MSI artifact publication uses script file operations.")
-    doLast {
-        publishWindowsMsiOutput(release = true)
-    }
-}
-
-if (isLinuxHost) {
-    val linuxDebPatchScript = rootProject.layout.projectDirectory.file("scripts/linux/patch-linux-deb.sh")
-    val linuxDebVerifyScript = rootProject.layout.projectDirectory.file("scripts/linux/verify-linux-deb.sh")
-    val linuxRpmPatchScript = rootProject.layout.projectDirectory.file("scripts/linux/patch-linux-rpm.sh")
-    val linuxRpmVerifyScript = rootProject.layout.projectDirectory.file("scripts/linux/verify-linux-rpm.sh")
-    val linuxAppImageBuildScript = rootProject.layout.projectDirectory.file("scripts/linux/build-appimage.sh")
-
-    fun tailLines(text: String, maxLines: Int = 120): String {
-        val lines = text.lines()
-        if (lines.size <= maxLines) {
-            return text.trimEnd()
-        }
-        return lines.takeLast(maxLines).joinToString("\n").trimEnd()
-    }
-
-    fun runLinuxPackagingScript(command: List<String>, artifactLabel: String) {
-        val process = ProcessBuilder(command)
-            .redirectErrorStream(true)
-            .start()
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        val exitCode = process.waitFor()
-        if (output.isNotBlank()) {
-            logger.lifecycle(output.trimEnd())
-        }
-        check(exitCode == 0) {
-            buildString {
-                appendLine("Linux $artifactLabel command failed with exit code $exitCode: ${command.joinToString(" ")}")
-                val trimmed = output.trim()
-                if (trimmed.isNotEmpty()) {
-                    appendLine("--- command output (tail) ---")
-                    appendLine(tailLines(trimmed))
-                } else {
-                    appendLine("--- command output ---")
-                    appendLine("<empty>")
-                }
-            }
-        }
-    }
-
-    fun publishLinuxAppImageOutput(
-        task: AbstractJPackageTask,
-        release: Boolean,
-        appImageBuildScript: File,
-    ) {
-        val outputDir = task.destinationDir.get().asFile
-        val effectivePackageName = task.packageName.get().toString()
-        val appRootCandidates = listOf(
-            outputDir.resolve(effectivePackageName),
-            outputDir.resolve(effectivePackageName.lowercase()),
-        )
-        val appRoot = appRootCandidates.firstOrNull(File::isDirectory)
-            ?: error("Expected Linux app-image directory in ${outputDir.absolutePath} for ${task.name}.")
-
-        val appImageTool = providers.gradleProperty("nuvio.appimagetool.path").orNull
-            ?.takeIf { it.isNotBlank() }
-            ?.let(::File)
-            ?: System.getenv("APPIMAGETOOL")
-                ?.takeIf { it.isNotBlank() }
-                ?.let(::File)
-            ?: findExecutableOnPath("appimagetool")
-            ?: error(
-                "AppImage packaging requires appimagetool. Install it on PATH, set APPIMAGETOOL, " +
-                    "or pass -Pnuvio.appimagetool.path=/path/to/appimagetool."
-            )
-
-        val updateInformation = providers.gradleProperty("nuvio.appimage.updateInformation").orNull
-            ?.takeIf { it.isNotBlank() }
-            ?: System.getenv("APPIMAGE_UPDATE_INFORMATION")?.takeIf { it.isNotBlank() }
-            ?: System.getenv("UPDATE_INFORMATION")?.takeIf { it.isNotBlank() }
-        val websiteUrl = providers.gradleProperty("nuvio.appimage.websiteUrl").orNull
-            ?.takeIf { it.isNotBlank() }
-            ?: System.getenv("APPIMAGE_WEBSITE_URL")?.takeIf { it.isNotBlank() }
-
-        val distributionName = if (release) "main-release" else "main"
-        val appImageName = "Nuvio-Linux-$linuxAppImageArch-$desktopReleaseVersionName.AppImage"
-        val outputAppImage = layout.buildDirectory
-            .dir("compose/binaries/$distributionName/app")
-            .get()
-            .asFile
-            .resolve(appImageName)
-
-        runLinuxPackagingScript(
-            buildList {
-                add("bash")
-                add(appImageBuildScript.absolutePath)
-                add(appRoot.absolutePath)
-                add(outputAppImage.absolutePath)
-                add(appImageTool.absolutePath)
-                if (updateInformation != null) {
-                    add("--update-information")
-                    add(updateInformation)
-                }
-                if (websiteUrl != null) {
-                    add("--website-url")
-                    add(websiteUrl)
-                }
-            },
-            "AppImage",
-        )
-
-        val publishedDir = layout.buildDirectory.dir("compose/release-appimages").get().asFile
-        publishedDir.mkdirs()
-        val publishedAppImage = publishedDir.resolve(appImageName)
-        if (outputAppImage.canonicalFile != publishedAppImage.canonicalFile) {
-            outputAppImage.copyTo(publishedAppImage, overwrite = true)
-        }
-        logger.lifecycle("Published Linux AppImage artifact: ${publishedAppImage.absolutePath}")
-    }
-
-    tasks.withType<AbstractJPackageTask>()
-        .matching { it.name == "packageDeb" || it.name == "packageReleaseDeb" }
-        .configureEach {
-            doLast {
-                val effectiveLinuxPackageName = linuxPackageName.orNull ?: packageName.get().lowercase()
-                val effectiveLinuxAppRelease = linuxAppRelease.orNull ?: "1"
-                val artifactPrefix =
-                    "${effectiveLinuxPackageName}_${packageVersion.get()}-${effectiveLinuxAppRelease}_"
-                val debs = destinationDir.get().asFile
-                    .listFiles { file ->
-                        file.isFile && file.name.startsWith(artifactPrefix) && file.extension == "deb"
-                    }
-                    ?.sortedBy { it.name }
-                    .orEmpty()
-                require(debs.size == 1) {
-                    "Expected exactly one current Linux DEB matching $artifactPrefix in " +
-                        "${destinationDir.get().asFile.absolutePath}, found ${debs.size}."
-                }
-                val deb = debs.single()
-                listOf(linuxDebPatchScript, linuxDebVerifyScript).forEach { script ->
-                    val command = listOf("bash", script.asFile.absolutePath, deb.absolutePath)
-                    runLinuxPackagingScript(command, "DEB")
-                }
-            }
-        }
-
-    tasks.withType<AbstractJPackageTask>()
-        .matching { it.name == "packageRpm" || it.name == "packageReleaseRpm" }
-        .configureEach {
-            doLast {
-                val effectiveLinuxPackageName = linuxPackageName.orNull ?: packageName.get().lowercase()
-                val effectiveLinuxAppRelease = linuxAppRelease.orNull ?: "1"
-                val artifactPrefix =
-                    "${effectiveLinuxPackageName}-${packageVersion.get()}-${effectiveLinuxAppRelease}."
-                val rpms = destinationDir.get().asFile
-                    .listFiles { file ->
-                        file.isFile && file.name.startsWith(artifactPrefix) && file.extension == "rpm"
-                    }
-                    ?.sortedBy { it.name }
-                    .orEmpty()
-                require(rpms.size == 1) {
-                    "Expected exactly one current Linux RPM matching $artifactPrefix in " +
-                        "${destinationDir.get().asFile.absolutePath}, found ${rpms.size}."
-                }
-                val rpm = rpms.single()
-                listOf(linuxRpmPatchScript, linuxRpmVerifyScript).forEach { script ->
-                    val command = listOf("bash", script.asFile.absolutePath, rpm.absolutePath)
-                    runLinuxPackagingScript(command, "RPM")
-                }
-            }
-        }
-
-    tasks.withType<AbstractJPackageTask>()
-        .matching { it.name == "packageAppImage" || it.name == "packageReleaseAppImage" }
-        .configureEach {
-            notCompatibleWithConfigurationCache("Linux AppImage artifact publication uses script file operations.")
-            doLast {
-                val packageTask = this as AbstractJPackageTask
-                publishLinuxAppImageOutput(
-                    task = packageTask,
-                    release = packageTask.name == "packageReleaseAppImage",
-                    appImageBuildScript = linuxAppImageBuildScript.asFile,
-                )
-            }
-        }
-}
-
-if (isMacHost) {
-    tasks.register<NotarizeMacosDmgWithKeychainTask>("notarizeReleaseDmgWithKeychain") {
-        group = "distribution"
-        description = "Packages, notarizes, and staples the release macOS DMG using a notarytool keychain profile."
-        dependsOn("packageReleaseDmg")
-        dmgDir.set(layout.buildDirectory.dir("compose/binaries/main-release/dmg"))
-        artifactDir.set(layout.buildDirectory.dir("compose/release-dmgs"))
-        finalDmgName.set("Nuvio-macOS-$macosDmgArchName-$desktopReleaseVersionName.dmg")
-        defaultDmgName.set("Nuvio-$desktopReleasePackageVersion.dmg")
-        keychainProfile.set(macosNotaryKeychainProfile.orEmpty())
-        keychainPath.set(macosNotaryKeychainPath.orEmpty())
-        signingIdentity.set(macosSigningIdentity.orEmpty())
-    }
-}
 val bootIosTestSimulator by tasks.registering(Exec::class) {
     val device = tasks.named<KotlinNativeSimulatorTest>("iosSimulatorArm64Test").flatMap { it.device }
     commandLine("xcrun", "simctl", "boot")
@@ -1848,5 +788,335 @@ composeCompiler {
     if (providers.gradleProperty("composeCompilerReports").orNull == "true") {
         metricsDestination = layout.buildDirectory.dir("compose_metrics")
         reportsDestination = layout.buildDirectory.dir("compose_reports")
+    }
+}
+
+fun cmdQuote(value: String): String = "\"${value.replace("\"", "\"\"")}\""
+fun psSingleQuote(value: String): String = "'${value.replace("'", "''")}'"
+
+abstract class GenerateNativeRuntimeIndexTask : DefaultTask() {
+    @get:InputDirectory
+    abstract val runtimeDir: DirectoryProperty
+
+    @get:OutputFile
+    abstract val indexFile: RegularFileProperty
+
+    @TaskAction
+    fun generate() {
+        val dir = runtimeDir.get().asFile
+        val files = dir
+            .listFiles { file -> file.isFile && file.name != indexFile.get().asFile.name }
+            .orEmpty()
+            .map { it.name }
+            .sorted()
+        indexFile.get().asFile.writeText(files.joinToString(separator = "\n", postfix = "\n"))
+    }
+}
+
+if (windowsDesktopEnabled) {
+    val windowsPlayerBridgeArch = when (System.getProperty("os.arch").lowercase()) {
+        "aarch64", "arm64" -> "arm64"
+        "x86" -> "x86"
+        else -> "x64"
+    }
+    val windowsPlayerBridgeSource = layout.projectDirectory.file("src/desktopMain/native/windows/player_bridge.cpp")
+    val windowsPlayerBridgeOutput = layout.buildDirectory.file("native/windows/player_bridge.dll")
+    val windowsPlayerBridgeImportLib = layout.buildDirectory.file("native/windows/player_bridge.lib")
+    val windowsPlayerBridgePdb = layout.buildDirectory.file("native/windows/player_bridge.pdb")
+    val windowsPlayerBridgeObj = layout.buildDirectory.file("native/windows/player_bridge.obj")
+    val windowsPlayerBridgeScript = layout.buildDirectory.file("native/windows/build-player-bridge.bat")
+    val windowsPlayerRuntimeOutput = layout.buildDirectory.dir("native/windows-runtime")
+    if (windowsDesktopEnabled) {
+        windowsPlayerBridgeOutput.get().asFile.parentFile.mkdirs()
+    }
+    val windowsWebView2Root = providers.gradleProperty("nuvio.webview2.dir").orNull
+        ?.takeIf { it.isNotBlank() }
+        ?.let(::File)
+        ?: File(System.getProperty("user.home"), ".nuget/packages/microsoft.web.webview2/1.0.4078.44").takeIf(File::isDirectory)
+        ?: File("__missing_webview2__")
+    val windowsWebView2IncludeDir = File(windowsWebView2Root, "build/native/include")
+    val windowsWebView2NativeDir = File(windowsWebView2Root, "build/native/$windowsPlayerBridgeArch")
+    val windowsWebView2LoaderLib = File(windowsWebView2NativeDir, "WebView2Loader.dll.lib")
+    val windowsWebView2LoaderDll = File(windowsWebView2NativeDir, "WebView2Loader.dll")
+    val bundledWindowsLibmpvRuntimeDir = layout.projectDirectory.dir("src/desktopMain/native/windows/runtime").asFile
+    val windowsLibmpvRuntimeDirOverride = providers.gradleProperty("nuvio.windows.libmpv.runtimeDir").orNull
+        ?.takeIf { it.isNotBlank() }
+        ?.let(::File)
+    val windowsLibmpvRuntimeDir = windowsLibmpvRuntimeDirOverride
+        ?: bundledWindowsLibmpvRuntimeDir.takeIf { File(it, "libmpv-2.dll").exists() }
+    val windowsLibmpvDllOverride = providers.gradleProperty("nuvio.windows.libmpv.dll").orNull
+        ?.takeIf { it.isNotBlank() }
+        ?.let(::File)
+    val windowsLibmpvDll = windowsLibmpvDllOverride
+        ?: windowsLibmpvRuntimeDir?.resolve("libmpv-2.dll")
+        ?: listOf(
+            File("C:/msys64/ucrt64/bin/libmpv-2.dll"),
+            File("C:/msys64/mingw64/bin/libmpv-2.dll"),
+        ).firstOrNull(File::exists)
+    val windowsCppRuntimeDllNames = listOf(
+        "vcruntime140.dll",
+        "vcruntime140_1.dll",
+        "msvcp140.dll",
+        "msvcp140_1.dll",
+        "msvcp140_2.dll",
+        "msvcp140_atomic_wait.dll",
+        "msvcp140_codecvt_ids.dll",
+        "concrt140.dll",
+    )
+    val windowsCppRuntimeDlls = if (windowsDesktopEnabled) {
+        windowsCppRuntimeDllNames
+            .map { File("C:/Windows/System32", it) }
+            .filter(File::exists)
+    } else {
+        emptyList()
+    }
+    val windowsVsWhere = File("C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe")
+    val windowsVcvarsRelativePath = when (windowsPlayerBridgeArch) {
+        "x86" -> "VC\\Auxiliary\\Build\\vcvars32.bat"
+        "arm64" -> "VC\\Auxiliary\\Build\\vcvarsarm64.bat"
+        else -> "VC\\Auxiliary\\Build\\vcvars64.bat"
+    }
+    val windowsVcvarsPath = providers.gradleProperty("nuvio.windows.vcvars.path").orNull
+        ?.takeIf { it.isNotBlank() }
+    val windowsPlayerBridgeJavaHome = providers.systemProperty("java.home").get()
+    val missingWindowsPlayerBridgeInputs = listOfNotNull(
+        "WebView2.h".takeUnless { windowsWebView2IncludeDir.resolve("WebView2.h").exists() },
+        "WebView2Loader.dll.lib".takeUnless { windowsWebView2LoaderLib.exists() },
+    )
+    val missingWindowsPlayerBridgeMessage = """
+        Windows desktop player bridge inputs are missing: ${missingWindowsPlayerBridgeInputs.joinToString()}.
+        Install the Microsoft.Web.WebView2 NuGet package or pass -Pnuvio.webview2.dir=C:/path/to/microsoft.web.webview2/version.
+        libmpv is loaded at runtime; pass -Pnuvio.windows.libmpv.runtimeDir=C:/path/to/mpv-dlls to bundle it.
+    """.trimIndent()
+    val windowsPlayerBridgeCommand = if (missingWindowsPlayerBridgeInputs.isNotEmpty()) {
+        listOf(
+            "cmd",
+            "/c",
+            "echo ${missingWindowsPlayerBridgeMessage.replace("\n", " ")} 1>&2 && exit /b 1",
+        )
+    } else {
+        val sourceFile = windowsPlayerBridgeSource.asFile
+        val outputFile = windowsPlayerBridgeOutput.get().asFile
+        val importLibFile = windowsPlayerBridgeImportLib.get().asFile
+        val pdbFile = windowsPlayerBridgePdb.get().asFile
+        val objFile = windowsPlayerBridgeObj.get().asFile
+        val javaIncludeDir = File(windowsPlayerBridgeJavaHome, "include")
+        val javaWin32IncludeDir = File(javaIncludeDir, "win32")
+        val compileCommand = listOf(
+            "cl",
+            "/nologo",
+            "/EHsc",
+            "/std:c++17",
+            "/LD",
+            "/DUNICODE",
+            "/D_UNICODE",
+            "/DNOMINMAX",
+            "/DWIN32_LEAN_AND_MEAN",
+            "/permissive-",
+            cmdQuote(sourceFile.absolutePath),
+            "/I${cmdQuote(javaIncludeDir.absolutePath)}",
+            "/I${cmdQuote(javaWin32IncludeDir.absolutePath)}",
+            "/I${cmdQuote(windowsWebView2IncludeDir.absolutePath)}",
+            "/Fo${cmdQuote(objFile.absolutePath)}",
+            "/Fd${cmdQuote(pdbFile.absolutePath)}",
+            "/Fe${cmdQuote(outputFile.absolutePath)}",
+            "/link",
+            "/NOLOGO",
+            "/INCREMENTAL:NO",
+            "/IMPLIB:${cmdQuote(importLibFile.absolutePath)}",
+            cmdQuote(windowsWebView2LoaderLib.absolutePath),
+            "Ole32.lib",
+            "User32.lib",
+            "Gdi32.lib",
+            "Dwmapi.lib",
+            "Shell32.lib",
+            "D3d11.lib",
+        ).joinToString(" ")
+        val powershellCompileCommand = compileCommand.replace("\"", "__DQ__")
+        val powershellCommand = """
+            ${'$'}ErrorActionPreference = 'Stop'
+            ${'$'}dq = [char]34
+            ${'$'}vcvars = ${psSingleQuote(windowsVcvarsPath.orEmpty())}
+            if ([string]::IsNullOrWhiteSpace(${'$'}vcvars)) {
+              ${'$'}vswhere = ${psSingleQuote(windowsVsWhere.absolutePath)}
+              if (Test-Path -LiteralPath ${'$'}vswhere) {
+                ${'$'}vcvars = & ${'$'}vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find ${psSingleQuote(windowsVcvarsRelativePath)} | Select-Object -First 1
+              }
+            }
+            if ([string]::IsNullOrWhiteSpace(${'$'}vcvars) -or -not (Test-Path -LiteralPath ${'$'}vcvars)) {
+              Write-Error 'Visual Studio C++ toolchain was not found. Install MSVC or pass -Pnuvio.windows.vcvars.path=C:\path\to\vcvars64.bat.'
+              exit 1
+            }
+            ${'$'}vcvars = ([string]${'$'}vcvars).Trim()
+            ${'$'}bat = ${psSingleQuote(windowsPlayerBridgeScript.get().asFile.absolutePath)}
+            ${'$'}compile = ${psSingleQuote(powershellCompileCommand)}.Replace('__DQ__', ${'$'}dq)
+            ${'$'}lines = @(
+              '@echo off',
+              ('set {0}VCVARS={1}{0}' -f ${'$'}dq, ${'$'}vcvars),
+              ('call {0}%VCVARS%{0} >nul' -f ${'$'}dq),
+              'if errorlevel 1 exit /b %errorlevel%',
+              ${'$'}compile,
+              'exit /b %ERRORLEVEL%'
+            )
+            Set-Content -LiteralPath ${'$'}bat -Value ${'$'}lines -Encoding ASCII
+            & cmd.exe /d /c ${'$'}bat
+            ${'$'}code = ${'$'}LASTEXITCODE
+            if (${'$'}code -ne 0) { exit ${'$'}code }
+        """.trimIndent()
+        listOf(
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            powershellCommand,
+        )
+    }
+    val buildWindowsPlayerBridge = tasks.register<Exec>("buildWindowsPlayerBridge") {
+        notCompatibleWithConfigurationCache("Builds a host-local player bridge against WebView2 and libmpv for Windows.")
+        enabled = windowsDesktopEnabled
+        inputs.file(windowsPlayerBridgeSource)
+        inputs.file(windowsPlayerBridgeSource.asFile.resolveSibling("protected_web_player.inc"))
+        if (windowsWebView2IncludeDir.exists()) {
+            inputs.dir(windowsWebView2IncludeDir)
+        }
+        if (windowsWebView2LoaderLib.exists()) {
+            inputs.file(windowsWebView2LoaderLib)
+        }
+        outputs.file(windowsPlayerBridgeOutput)
+        outputs.file(windowsPlayerBridgeImportLib)
+        outputs.file(windowsPlayerBridgePdb)
+        commandLine(windowsPlayerBridgeCommand)
+    }
+
+    val prepareWindowsPlayerRuntime = tasks.register<Sync>("prepareWindowsPlayerRuntime") {
+        enabled = windowsDesktopEnabled
+        into(windowsPlayerRuntimeOutput)
+        if (windowsWebView2LoaderDll.exists()) {
+            from(windowsWebView2LoaderDll)
+        }
+        windowsCppRuntimeDlls.forEach { dllFile ->
+            from(dllFile)
+        }
+        doFirst { check(windowsLibmpvDll?.isFile == true) { "Set -Pnuvio.windows.libmpv.runtimeDir to the directory containing libmpv-2.dll." } }
+        when {
+            windowsLibmpvRuntimeDir?.exists() == true -> {
+                from(windowsLibmpvRuntimeDir) {
+                    include("*.dll")
+                }
+            }
+            windowsLibmpvDll?.exists() == true -> {
+                from(windowsLibmpvDll)
+            }
+        }
+    }
+
+    val generateWindowsPlayerRuntimeIndex = tasks.register<GenerateNativeRuntimeIndexTask>("generateWindowsPlayerRuntimeIndex") {
+        enabled = windowsDesktopEnabled
+        dependsOn(prepareWindowsPlayerRuntime)
+        runtimeDir.set(windowsPlayerRuntimeOutput)
+        indexFile.set(windowsPlayerRuntimeOutput.map { it.file("runtime-files.txt") })
+    }
+
+    tasks.named<Jar>("desktopJar") {
+        dependsOn(buildWindowsPlayerBridge, generateWindowsPlayerRuntimeIndex)
+        from(windowsPlayerBridgeOutput) { into("native/windows") }
+        from(windowsPlayerRuntimeOutput) { into("native/windows") }
+        from("src/desktopMain/native/windows/engine/nuvio_engine.dll") { into("native/windows") }
+    }
+
+    val windowsRecordingToolsDir = providers.gradleProperty("nuvio.windows.recordingToolsDir")
+        .map { file(it) }
+    val windowsWireGuardDir = providers.gradleProperty("nuvio.windows.wireGuardDir").map { file(it) }
+    val recordingResources = layout.buildDirectory.dir("windows-recording-resources")
+    val recordingToolsHashes = mapOf(
+        "ffmpeg.exe" to "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07",
+        "ffprobe.exe" to "df0199f606faa88e9ad192732a7c3987acfb647663534c297772e17730611a08",
+        "comskip.exe" to "a84937a169ad2e2f34d552ca5a0cd8a0c299483c37c1298c9124206fd1bc1e5a",
+    )
+    val prepareWindowsRecordingTools = tasks.register<Sync>("prepareWindowsRecordingTools") {
+        val directory = windowsRecordingToolsDir.orNull
+        from(directory?.let(::listOf).orEmpty()) {
+            into("common/recording-tools")
+            include(recordingToolsHashes.keys + listOf("LICENSE-FFmpeg.txt", "LICENSE-Comskip.txt", "SOURCES.txt"))
+        }
+        val vpnTools = windowsWireGuardDir.orNull
+        from(vpnTools?.let(::listOf).orEmpty()) {
+            into("common/vpn-tools")
+            include("nuvio-wireguard.exe", "nuvio-openvpn3-win.dll", "licenses/**")
+        }
+        into(recordingResources)
+        if (vpnTools != null) {
+            doFirst {
+                check(vpnTools.resolve("nuvio-wireguard.exe").isFile &&
+                    vpnTools.resolve("licenses/sources.txt").isFile) {
+                    "The Windows VPN executable or its license notices are missing."
+                }
+                if (vpnTools.resolve("nuvio-openvpn3-win.dll").exists()) {
+                    check(listOf("OpenVPN-LICENSE.md", "OpenVPN-MPL-2.0.txt", "sources.txt").all {
+                        vpnTools.resolve("licenses/openvpn/$it").isFile
+                    }) { "The Windows OpenVPN license notices are missing." }
+                }
+            }
+        }
+        if (directory != null) {
+            doFirst {
+                for ((name, hash) in recordingToolsHashes) {
+                    val tool = directory.resolve(name)
+                    check(tool.isFile) { "Missing Windows recording tool $name" }
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    tool.inputStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            digest.update(buffer, 0, count)
+                        }
+                    }
+                    check(digest.digest().joinToString("") { "%02x".format(it) } == hash) {
+                        "Windows recording tool checksum mismatch for $name"
+                    }
+                }
+                check(listOf("LICENSE-FFmpeg.txt", "LICENSE-Comskip.txt", "SOURCES.txt").all { directory.resolve(it).isFile }) {
+                    "Windows recording tool notices are missing"
+                }
+            }
+        }
+    }
+    tasks.matching { it.name == "prepareAppResources" }.configureEach {
+        dependsOn(prepareWindowsRecordingTools)
+    }
+    compose.desktop {
+        application {
+            mainClass = "com.nuvio.app.MainKt"
+            jvmArgs += listOf(
+                "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+                "--add-opens=java.desktop/java.awt.event=ALL-UNNAMED",
+                "--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED",
+                "--enable-native-access=ALL-UNNAMED",
+                "-Xms256m", "-Xmx2g",
+            )
+            providers.gradleProperty("nuvio.desktop.smokePlayerUrl").orNull?.let {
+                jvmArgs += "-Dnuvio.desktop.smokePlayerUrl=$it"
+            }
+            if (providers.gradleProperty("nuvio.windows.experimentalPlayReady").orNull == "true") {
+                jvmArgs += "-Dnuvio.windows.experimentalPlayReady=true"
+            }
+            nativeDistributions {
+                appResourcesRootDir.set(recordingResources)
+                targetFormats(TargetFormat.Msi)
+                packageName = "Nuvio Plus IPTV"
+                packageVersion = "1.1.5"
+                vendor = "Nuvio Plus IPTV"
+                modules("java.instrument", "java.management", "java.net.http", "java.sql", "jdk.accessibility",
+                    "jdk.httpserver", "jdk.management", "jdk.net", "jdk.security.auth", "jdk.unsupported")
+                windows {
+                    iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-app-icon-transparent.ico"))
+                    menuGroup = "Nuvio Plus IPTV"
+                    menu = true
+                    upgradeUuid = "db40b4f2-62b7-46c2-ba73-a6d0f4efbe06"
+                }
+            }
+        }
     }
 }

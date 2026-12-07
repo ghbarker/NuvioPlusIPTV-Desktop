@@ -10,4 +10,9 @@ internal actual object ProfileStorage {
     actual fun savePayload(payload: String) {
         store.putString("profiles", payload)
     }
+
+    actual fun onActiveProfileChanged(id: Int) = Unit
+    actual fun onProfileRemoved(id: Int) {
+        com.nuvio.app.features.sharing.SharingPlatform.forgetProfile(id)
+    }
 }

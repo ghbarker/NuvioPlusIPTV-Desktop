@@ -5,7 +5,6 @@ import android.content.SharedPreferences
 
 internal actual object SentrySettingsPlatform {
     actual val crashReportsSupported: Boolean = true
-    actual val usesDesktopCopy: Boolean = false
 }
 
 internal actual object SentrySettingsStorage {
@@ -15,7 +14,7 @@ internal actual object SentrySettingsStorage {
     private var preferences: SharedPreferences? = null
 
     fun initialize(context: Context) {
-        preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+        preferences = com.nuvio.app.features.sharing.SharingPreferences("native:nuvio_sentry_settings", context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE))
     }
 
     actual fun loadEnabled(): Boolean? =

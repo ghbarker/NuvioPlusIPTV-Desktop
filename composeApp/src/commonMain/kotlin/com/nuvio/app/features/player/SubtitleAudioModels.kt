@@ -2,7 +2,7 @@ package com.nuvio.app.features.player
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import com.nuvio.app.isDesktop
+import com.nuvio.app.features.livetv.model.LiveSubtitleAppearance
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_track_number
@@ -54,12 +54,6 @@ data class AddonSubtitle(
     val label: String? = null,
     val title: String? = null,
 )
-
-internal enum class SubtitleTab {
-    BuiltIn,
-    Addons,
-    Style,
-}
 
 const val SUBTITLE_DELAY_MIN_MS = -60_000
 const val SUBTITLE_DELAY_MAX_MS = 60_000
@@ -125,7 +119,7 @@ internal const val SUBTITLE_OUTLINE_WIDTH_DEFAULT = 2
 internal val subtitleOutlineWidthRange: IntRange = 1..5
 
 internal val subtitleFontSizeRangeSp: IntRange
-    get() = if (isDesktop || isIos) 6..40 else 12..60
+    get() = if (isIos) 6..40 else 12..60
 
 data class SubtitleStyleState(
     val textColor: Color = Color.White,
@@ -140,10 +134,20 @@ data class SubtitleStyleState(
     val useForcedSubtitles: Boolean = true,
     val showOnlyPreferredLanguages: Boolean = false,
     val appearance: SubtitleAppearance = SubtitleAppearance(),
+    val liveVerticalOffsetPercent: Int = 0,
 ) {
     companion object {
         val DEFAULT = SubtitleStyleState()
     }
+}
+
+internal fun SubtitleStyleState.withLiveAppearance(appearance: LiveSubtitleAppearance?): SubtitleStyleState {
+    val live = appearance?.clamped() ?: return this
+    if (live.sizePercent == 100 && live.verticalOffsetPercent == 0) return this
+    return copy(
+        fontSizeSp = (fontSizeSp * live.sizePercent / 100f).roundToInt().coerceIn(subtitleFontSizeRangeSp),
+        liveVerticalOffsetPercent = live.verticalOffsetPercent,
+    )
 }
 
 data class SubtitleSyncCue(
@@ -236,4 +240,10 @@ fun localizedTrackDisplayName(label: String?, language: String?, index: Int): St
     if (!label.isNullOrBlank()) return label
     if (!language.isNullOrBlank()) return languageLabelForCode(language)
     return stringResource(Res.string.compose_player_track_number, index + 1)
+}
+
+internal enum class SubtitleTab {
+    BuiltIn,
+    Addons,
+    Style,
 }

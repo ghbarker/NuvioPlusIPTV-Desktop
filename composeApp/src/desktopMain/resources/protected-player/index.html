@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Protected playback</title>
+<link rel="stylesheet" href="style.css">
+<main>
+  <video id="video" controls playsinline controlslist="nodownload noremoteplayback nofullscreen" disablepictureinpicture disableremoteplayback></video>
+  <nav aria-label="Player navigation"><button id="back" type="button">Back</button></nav>
+  <p id="status" role="status">Opening protected stream…</p>
+</main>
+<script src="shaka-player.compiled.js"></script>
+<script src="controls.js"></script>
+</html>

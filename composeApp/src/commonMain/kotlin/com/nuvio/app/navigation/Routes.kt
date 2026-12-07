@@ -38,6 +38,7 @@ data class DetailRoute(
     val type: String,
     val id: String,
     override val title: String? = null,
+    val chooseDownloadEpisode: Boolean = false,
 ) : AppRoute
 
 @Serializable
@@ -68,6 +69,7 @@ data class EntityBrowseRoute(
 data class SettingsPageRoute(
     val pageName: String,
     override val title: String,
+    val settingTitle: String? = null,
 ) : SettingsDestinationRoute
 
 @Serializable
@@ -87,6 +89,12 @@ data class PartyRoute(
 
 @Serializable
 data class DownloadsRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "Library"
+}
+
+@Serializable
+data class CalendarRoute(override val title: String = "") : AppRoute {
     override val preferredTabName: String
         get() = "Library"
 }
@@ -147,6 +155,79 @@ data class CatalogRoute(
     override val title: String = "",
     override val subtitle: String? = null,
 ) : AppRoute
+
+@Serializable
+data class LiveTvGuideRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "LiveTv"
+}
+
+@Serializable
+data class LiveTvOnDemandRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "LiveTv"
+}
+
+@Serializable
+data class LiveTvRecordingsRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "LiveTv"
+}
+
+/** Recordings settings on their own, from the gear on Recordings. */
+@Serializable
+data class LiveTvRecordingSettingsRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "LiveTv"
+}
+
+@Serializable
+data class LiveTvCalendarRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "LiveTv"
+}
+
+@Serializable
+data class LiveTvManageRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "LiveTv"
+}
+
+@Serializable
+data class LiveTvMultiviewRoute(override val title: String = "Multiview", val sportsMode: Boolean = false) : AppRoute {
+    override val preferredTabName: String
+        get() = "LiveTv"
+    override val hidesNavigationBar: Boolean
+        get() = true
+}
+
+@Serializable
+data class LiveTvSportsRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "LiveTv"
+}
+
+@Serializable
+data class LiveTvSportsGameRoute(val eventId: String, override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "LiveTv"
+}
+
+@Serializable
+data class LiveTvSportsLeagueRoute(val leagueId: String, override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "LiveTv"
+}
+
+@Serializable
+data class LiveTvOnDemandSeeAllRoute(
+    val kind: String,
+    val categoryUid: String? = null,
+    override val title: String = "",
+) : AppRoute {
+    override val preferredTabName: String
+        get() = "LiveTv"
+}
 
 @Serializable
 data class PlayerRoute(

@@ -16,6 +16,7 @@ import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
+import com.nuvio.app.features.livetv.record.LiveTvRecorder
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -44,6 +45,7 @@ internal fun PlayerScreenRuntime.updatePlaybackSnapshot(
     }
     playbackSnapshotKey = playbackKey
     playbackSnapshotMark = TimeSource.Monotonic.markNow()
+    if (playbackSnapshot.isEnded) noteRecordingRetentionProgress()
     val targetPositionMs = scrubbingPositionMs ?: return true
     if (!isScrubbingTimeline && (
             !snapshot.isLoading || snapshot.isEnded ||
@@ -102,7 +104,7 @@ internal val PlayerScreenRuntime.playbackSession: WatchProgressPlaybackSession
         lastStreamTitle = activeStreamTitle,
         lastStreamSubtitle = activeStreamSubtitle,
         pauseDescription = activePauseDescription,
-        lastSourceUrl = activeSourceUrl.takeUnless { ServerStreams.isServerSourceId(activeProviderAddonId) },
+        lastSourceUrl = activeSourceUrl.takeUnless { activeStalkerMediaPolicy != null || ServerStreams.isServerSourceId(activeProviderAddonId) },
     )
 
 internal fun PlayerScreenRuntime.currentLaunch(launch: PlayerLaunch): PlayerLaunch {
@@ -113,6 +115,7 @@ internal fun PlayerScreenRuntime.currentLaunch(launch: PlayerLaunch): PlayerLaun
         sourceUrl = activeSourceUrl,
         sourceAudioUrl = activeSourceAudioUrl,
         sourceHeaders = activeSourceHeaders,
+        stalkerMediaPolicy = activeStalkerMediaPolicy,
         sourceResponseHeaders = activeSourceResponseHeaders,
         externalSubtitles = externalSubtitles,
         streamType = activeStreamType,
@@ -150,6 +153,7 @@ internal fun PlayerScreenRuntime.resetIdentityStateIfNeeded() {
 
     val identity = activePlaybackKey
     if (lastResetPlaybackIdentity != identity) {
+        cancelLiveEndReconnect(resetAttempts = true)
         lastResetPlaybackIdentity = identity
         shouldPlay = true
         initialLoadCompleted = false
@@ -246,7 +250,14 @@ private fun TrackingScrobbleItemInputs.buildMedia(): TrackingMediaReference =
     )
 
 internal fun PlayerScreenRuntime.currentTrackingMedia(): TrackingMediaReference =
-    snapshotTrackingScrobbleItemInputs().buildMedia()
+    snapshotTrackingScrobbleItemInputs().buildMedia().let { media ->
+        // Adult On Demand titles are never sent to Trakt or Simkl (no identity: nothing is scrobbled).
+        if (com.nuvio.app.features.livetv.ondemand.OnDemandPlayback.neverSaves(activeVideoId)) {
+            TrackingMediaReference(kind = media.kind)
+        } else {
+            media
+        }
+    }
 
 internal fun PlayerScreenRuntime.emitTrackingScrobbleStart() {
     if (isShortPlaceholderDuration(playbackSnapshot.durationMs)) return
@@ -421,6 +432,7 @@ internal fun PlayerScreenRuntime.resendAddonPlayerStateAfterSeek() {
 internal fun PlayerScreenRuntime.flushWatchProgress(
     scrobbleAction: TrackingScrobbleAction = TrackingScrobbleAction.STOP,
 ) {
+    noteRecordingRetentionProgress(final = true)
     when (scrobbleAction) {
         TrackingScrobbleAction.PAUSE -> emitTrackingScrobblePause()
         TrackingScrobbleAction.STOP -> emitStopScrobbleForCurrentProgress()
@@ -495,11 +507,24 @@ internal fun PlayerScreenRuntime.persistPlaybackProgressTick() {
     val now = WatchProgressClock.nowEpochMs()
     if (now - lastProgressPersistEpochMs < PlaybackProgressPersistIntervalMs) return
     lastProgressPersistEpochMs = now
+    noteRecordingRetentionProgress()
     WatchProgressRepository.upsertPlaybackProgress(
         session = playbackSession,
         snapshot = playbackSnapshot,
         syncRemote = false,
     )
+}
+
+/** Kept separate from Live TV's intentionally disabled account/provider watch progress. */
+private fun PlayerScreenRuntime.noteRecordingRetentionProgress(final: Boolean = false) {
+    if (activeVideoId?.startsWith("recording:") != true) return
+    // Where you'd got to follows the recording to your other devices (account sync).
+    com.nuvio.app.features.livetv.record.RecordingResume.note(
+        activeVideoId.orEmpty().removePrefix("recording:"), playbackSnapshot.positionMs, playbackSnapshot.durationMs,
+        playbackSnapshot.isEnded, final,
+    )
+    LiveTvRecorder.noteRetentionPlayback(activeVideoId, activeSourceUrl, playbackSnapshot.positionMs,
+        playbackSnapshot.durationMs, playbackSnapshot.isEnded)
 }
 
 internal val AndroidPlaybackEngine.switchTarget: AndroidPlaybackEngine

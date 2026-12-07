@@ -1,8 +1,9 @@
 package com.nuvio.app.features.home.components
 
-import com.nuvio.app.core.ui.rememberAnimatedArtworkAnimation
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,7 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -45,25 +46,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.DisintegratingContainer
 import com.nuvio.app.core.ui.DisintegrationRequest
-import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
-import com.nuvio.app.core.ui.NuvioDesktopImageScaling
 import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
-import com.nuvio.app.core.ui.desktopCatalogShelfPosterBaseWidthDp
 import com.nuvio.app.core.ui.PosterCardStyleUiState
 import com.nuvio.app.core.ui.ScopedDisintegrationTracker
 import com.nuvio.app.core.ui.landscapePosterHeightForWidth
 import com.nuvio.app.core.ui.landscapePosterWidth
-import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.core.ui.posterCardClickable
-import com.nuvio.app.core.ui.desktopPosterHoverScale
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.cloud.cloudLibraryDisplayArtworkUrl
@@ -74,7 +70,7 @@ import com.nuvio.app.features.watchprogress.WatchProgressCompletionPercentThresh
 import com.nuvio.app.features.watchprogress.continueWatchingItemKey
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.computeAirDateBadgeText
-import com.nuvio.app.isDesktop
+import com.nuvio.app.features.watchprogress.computePremiereBadgeText
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -82,7 +78,8 @@ import com.nuvio.app.core.i18n.localizedEpisodeTitle
 
 private val ContinueWatchingStatusBadgeShape = RoundedCornerShape(4.dp)
 private val ContinueWatchingNewEpisodeBadgeColor = Color(0xFF1D4ED8)
-private val ContinueWatchingNewSeasonBadgeColor = Color(0xFFB45309)
+internal val ContinueWatchingNewSeasonBadgeColor = Color(0xFFB45309)
+internal val ContinueWatchingPremiereBadgeColor = Color(0xFF7C3AED)
 private const val ContinueWatchingLandscapeCardScale = 1.2f
 internal val HomeContinueWatchingSectionBottomPadding = 12.dp
 
@@ -266,6 +263,7 @@ internal fun ContinueWatchingItem.shouldBlurContinueWatchingArtwork(
 ): Boolean {
     if (!blurUnwatchedEpisodes || !useEpisodeThumbnails || isWatched) return false
     val thumbnail = episodeThumbnail?.trim()?.takeIf { it.isNotBlank() } ?: return false
+    if (listOf(background, poster).any { it?.trim() == thumbnail }) return false
     val artwork = artworkUrl?.trim()?.takeIf { it.isNotBlank() } ?: return false
     val isUnwatched = isNextUp || progressFraction < WatchProgressCompletionPercentThreshold / 100f
     return isUnwatched && artwork == thumbnail
@@ -672,6 +670,7 @@ private fun continueWatchingLandscapeCardMetrics(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContinueWatchingCard(
     item: ContinueWatchingItem,
@@ -682,14 +681,15 @@ private fun ContinueWatchingCard(
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val cardMetrics = remember(posterCardStyle.widthDp, posterCardStyle.cornerRadiusDp) {
-        val basePosterWidthDp = desktopCatalogShelfPosterBaseWidthDp(posterCardStyle.widthDp)
         continueWatchingLandscapeCardMetrics(
-            basePosterWidthDp = basePosterWidthDp,
+            basePosterWidthDp = posterCardStyle.widthDp,
             cornerRadiusDp = posterCardStyle.cornerRadiusDp,
         )
     }
     val todayIsoDate = CurrentDateProvider.todayIsoDate()
-    val airDateText = if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
+    val airDateText = if (item.isPremiere) {
+        computePremiereBadgeText(item.released, todayIsoDate)
+    } else if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
         computeAirDateBadgeText(item.released, todayIsoDate)
     } else {
         null
@@ -716,13 +716,6 @@ private fun ContinueWatchingCard(
 
     Box(
         modifier = Modifier
-            .nuvioFocusBorder(RoundedCornerShape(cardMetrics.cornerRadius))
-            .posterCardClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-                zoomImageUrl = imageUrl,
-                zoomCornerRadius = cardMetrics.cornerRadius,
-            )
             .width(cardMetrics.width)
             .aspectRatio(PosterLandscapeAspectRatio)
             .clip(RoundedCornerShape(cardMetrics.cornerRadius))
@@ -730,6 +723,12 @@ private fun ContinueWatchingCard(
             .nuvioCardDepth(
                 shape = RoundedCornerShape(cardMetrics.cornerRadius),
                 surface = NuvioCardDepthSurface.ContinueWatching,
+            )
+            .posterCardClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                zoomImageUrl = imageUrl,
+                zoomCornerRadius = cardMetrics.cornerRadius,
             ),
     ) {
         if (imageUrl != null) {
@@ -744,7 +743,9 @@ private fun ContinueWatchingCard(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier)
-                    .drawWithCache {
+                    .drawWithContent {
+                        drawContent()
+
                         val startY = size.height * 0.45f
                         val gradient = Brush.verticalGradient(
                             colorStops = arrayOf(
@@ -755,19 +756,14 @@ private fun ContinueWatchingCard(
                             startY = startY,
                             endY = size.height,
                         )
-                        val rectTopLeft = Offset(-2f, startY)
-                        val rectSize = Size(size.width + 4f, (size.height - startY) + 4f)
-                        onDrawWithContent {
-                            drawContent()
-                            drawRect(
-                                brush = gradient,
-                                topLeft = rectTopLeft,
-                                size = rectSize,
-                            )
-                        }
+
+                        drawRect(
+                            brush = gradient,
+                            topLeft = Offset(-2f, startY),
+                            size = Size(size.width + 4f, (size.height - startY) + 4f),
+                        )
                     },
                 contentScale = ContentScale.Crop,
-                desktopAnimation = rememberAnimatedArtworkAnimation(),
             )
         }
         if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
@@ -886,6 +882,7 @@ private fun continueWatchingCardBadgeText(
     }
 
     return when {
+        item.isPremiere -> airDateText ?: stringResource(Res.string.cw_premiere)
         item.isReleaseAlert && item.isNewSeasonRelease -> stringResource(Res.string.cw_new_season)
         item.isReleaseAlert -> stringResource(Res.string.cw_new_episode)
         airDateText != null -> airDateText
@@ -893,6 +890,7 @@ private fun continueWatchingCardBadgeText(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContinueWatchingWideCard(
     item: ContinueWatchingItem,
@@ -903,16 +901,8 @@ private fun ContinueWatchingWideCard(
     onLongClick: (() -> Unit)?,
 ) {
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
-    val artworkUrl = item.continueWatchingArtworkUrl(useEpisodeThumbnails)
     Row(
         modifier = Modifier
-            .nuvioFocusBorder(RoundedCornerShape(cornerRadius))
-            .posterCardClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-                zoomImageUrl = artworkUrl,
-                zoomCornerRadius = cornerRadius,
-            )
             .width(layout.wideCardWidth)
             .height(layout.wideCardHeight)
             .clip(RoundedCornerShape(cornerRadius))
@@ -921,8 +911,14 @@ private fun ContinueWatchingWideCard(
                 width = 1.5.dp,
                 color = Color.White.copy(alpha = 0.15f),
                 shape = RoundedCornerShape(cornerRadius),
+            )
+            .combinedClickable(
+                enabled = onClick != null || onLongClick != null,
+                onClick = { onClick?.invoke() },
+                onLongClick = onLongClick,
             ),
     ) {
+        val artworkUrl = item.continueWatchingArtworkUrl(useEpisodeThumbnails)
         val shouldBlurArtwork = item.shouldBlurContinueWatchingArtwork(
             blurUnwatchedEpisodes = blurNextUp,
             useEpisodeThumbnails = useEpisodeThumbnails,
@@ -967,6 +963,10 @@ private fun ContinueWatchingWideCard(
                     if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
                         val todayIsoDate = CurrentDateProvider.todayIsoDate()
                         val badgeText = when {
+                            item.isPremiere -> {
+                                computePremiereBadgeText(item.released, todayIsoDate)
+                                    ?: stringResource(Res.string.cw_premiere)
+                            }
                             item.isReleaseAlert -> {
                                 if (item.isNewSeasonRelease) stringResource(Res.string.cw_new_season)
                                 else stringResource(Res.string.cw_new_episode)
@@ -1028,6 +1028,7 @@ private fun ContinueWatchingWideCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContinueWatchingPosterCard(
     item: ContinueWatchingItem,
@@ -1040,28 +1041,24 @@ private fun ContinueWatchingPosterCard(
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
     val imageUrl = item.continueWatchingPosterArtworkUrl(useEpisodeThumbnails)
     Column(
-        modifier = Modifier
-            .desktopPosterHoverScale()
-            .width(layout.posterCardWidth),
+        modifier = Modifier.width(layout.posterCardWidth),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .let { if (isDesktop) it.aspectRatio(0.675f) else it.height(layout.posterCardHeight) }
-                .nuvioFocusBorder(RoundedCornerShape(cornerRadius))
-                .posterCardClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    zoomImageUrl = imageUrl,
-                    zoomCornerRadius = cornerRadius,
-                    hoverScaleEnabled = false,
-                )
+                .height(layout.posterCardHeight)
                 .clip(RoundedCornerShape(cornerRadius))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .nuvioCardDepth(
                     shape = RoundedCornerShape(cornerRadius),
                     surface = NuvioCardDepthSurface.ContinueWatching,
+                )
+                .posterCardClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    zoomImageUrl = imageUrl,
+                    zoomCornerRadius = cornerRadius,
                 ),
         ) {
             val shouldBlurArtwork = item.shouldBlurContinueWatchingArtwork(
@@ -1082,8 +1079,6 @@ private fun ContinueWatchingPosterCard(
                         .fillMaxSize()
                         .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier),
                     contentScale = if (item.isCloudLibraryItem()) ContentScale.Fit else ContentScale.Crop,
-                    desktopImageScaling = NuvioDesktopImageScaling.Card,
-                    desktopAnimation = rememberAnimatedArtworkAnimation(),
                 )
             }
             if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
@@ -1095,6 +1090,10 @@ private fun ContinueWatchingPosterCard(
                 ) {
                     val todayIsoDate = CurrentDateProvider.todayIsoDate()
                     val badgeText = when {
+                        item.isPremiere -> {
+                            computePremiereBadgeText(item.released, todayIsoDate)
+                                ?: stringResource(Res.string.cw_premiere)
+                        }
                         item.isReleaseAlert -> {
                             if (item.isNewSeasonRelease) stringResource(Res.string.cw_new_season)
                             else stringResource(Res.string.cw_new_episode)
@@ -1196,8 +1195,6 @@ private fun ArtworkPanel(
                     .fillMaxSize()
                     .then(if (blurred) Modifier.blur(18.dp) else Modifier),
                 contentScale = contentScale,
-                desktopImageScaling = NuvioDesktopImageScaling.Card,
-                desktopAnimation = rememberAnimatedArtworkAnimation(),
             )
         }
     }
@@ -1205,6 +1202,7 @@ private fun ArtworkPanel(
 
 @Composable
 private fun continueWatchingBadgeBackground(item: ContinueWatchingItem): Color = when {
+    item.isPremiere -> ContinueWatchingPremiereBadgeColor
     item.isNewSeasonRelease -> ContinueWatchingNewSeasonBadgeColor
     item.isReleaseAlert -> ContinueWatchingNewEpisodeBadgeColor
     else -> MaterialTheme.colorScheme.background.copy(alpha = 0.80f)
@@ -1268,7 +1266,7 @@ internal fun rememberContinueWatchingLayout(
             wideCardHeight = 160.dp,
             widePosterStripWidth = 100.dp,
             wideContentPadding = 16.dp,
-            posterCardWidth = desktopCatalogShelfPosterBaseWidthDp(posterCardStyle.widthDp).dp,
+            posterCardWidth = posterCardStyle.widthDp.dp,
             posterCardHeight = posterCardStyle.heightDp.dp,
             progressHeight = 6.dp,
             wideTitleSize = 20.sp,
@@ -1286,7 +1284,7 @@ internal fun rememberContinueWatchingLayout(
             wideCardHeight = 140.dp,
             widePosterStripWidth = 90.dp,
             wideContentPadding = 14.dp,
-            posterCardWidth = desktopCatalogShelfPosterBaseWidthDp(posterCardStyle.widthDp).dp,
+            posterCardWidth = posterCardStyle.widthDp.dp,
             posterCardHeight = posterCardStyle.heightDp.dp,
             progressHeight = 5.dp,
             wideTitleSize = 18.sp,
@@ -1304,7 +1302,7 @@ internal fun rememberContinueWatchingLayout(
             wideCardHeight = 130.dp,
             widePosterStripWidth = 85.dp,
             wideContentPadding = 12.dp,
-            posterCardWidth = desktopCatalogShelfPosterBaseWidthDp(posterCardStyle.widthDp).dp,
+            posterCardWidth = posterCardStyle.widthDp.dp,
             posterCardHeight = posterCardStyle.heightDp.dp,
             progressHeight = 4.dp,
             wideTitleSize = 17.sp,
@@ -1322,7 +1320,7 @@ internal fun rememberContinueWatchingLayout(
             wideCardHeight = 120.dp,
             widePosterStripWidth = 80.dp,
             wideContentPadding = 12.dp,
-            posterCardWidth = desktopCatalogShelfPosterBaseWidthDp(posterCardStyle.widthDp).dp,
+            posterCardWidth = posterCardStyle.widthDp.dp,
             posterCardHeight = posterCardStyle.heightDp.dp,
             progressHeight = 4.dp,
             wideTitleSize = 16.sp,

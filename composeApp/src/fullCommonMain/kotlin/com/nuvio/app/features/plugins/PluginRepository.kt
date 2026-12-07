@@ -1,8 +1,11 @@
 package com.nuvio.app.features.plugins
 
+import com.nuvio.app.features.livetv.data.LiveTvPreferences
+import com.nuvio.app.features.livetv.data.MobileSetupSettings
+import com.nuvio.app.features.livetv.data.PrefValue
+
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.SupabaseProvider
-import com.nuvio.app.features.addons.encodeUnsafeHttpUrlCharacters
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfilePreload
@@ -323,12 +326,14 @@ actual object PluginRepository {
 
     actual fun setPluginsEnabled(enabled: Boolean) {
         initialize()
+        saveOption(MobileSetupSettings.PLUGINS_ENABLED, enabled)
         _uiState.update { it.copy(pluginsEnabled = enabled) }
         persist()
     }
 
     actual fun setGroupStreamsByRepository(enabled: Boolean) {
         initialize()
+        saveOption(MobileSetupSettings.PLUGINS_GROUPED, enabled)
         _uiState.update { it.copy(groupStreamsByRepository = enabled) }
         persist()
     }
@@ -488,11 +493,11 @@ actual object PluginRepository {
     }
 
     private fun PluginManifestScraper.isSupportedOnCurrentPlatform(): Boolean {
-        val platformTags = currentPluginPlatformTags().map { it.lowercase() }.toSet()
+        val platform = currentPluginPlatform().lowercase()
         val supported = supportedPlatforms?.map { it.lowercase() }?.toSet().orEmpty()
         val disabled = disabledPlatforms?.map { it.lowercase() }?.toSet().orEmpty()
-        if (supported.isNotEmpty() && platformTags.none { it in supported }) return false
-        if (platformTags.any { it in disabled }) return false
+        if (supported.isNotEmpty() && platform !in supported) return false
+        if (platform in disabled) return false
         return true
     }
 
@@ -599,8 +604,28 @@ actual object PluginRepository {
         activeRefreshJobs.clear()
     }
 
+    private fun optionKey(name: String, slot: Int) = ProfileRepository.state.value.profiles
+        .firstOrNull { it.profileIndex == slot }?.id?.takeIf { it.isNotBlank() }?.let { MobileSetupSettings.profileKey(name, it) }
+
+    private fun saveOption(name: String, enabled: Boolean) {
+        val key = optionKey(name, currentProfileId) ?: return
+        LiveTvPreferences.edit { it[key] = PrefValue.Bool(enabled) }
+    }
+
+    private fun applySavedOptions(profileId: Int) {
+        val local = LiveTvPreferences.rawData.value
+        val enabled = (local[optionKey(MobileSetupSettings.PLUGINS_ENABLED, profileId)] as? PrefValue.Bool)?.value
+        val grouped = (local[optionKey(MobileSetupSettings.PLUGINS_GROUPED, profileId)] as? PrefValue.Bool)?.value
+        if (enabled != null || grouped != null) _uiState.update {
+            it.copy(pluginsEnabled = enabled ?: it.pluginsEnabled, groupStreamsByRepository = grouped ?: it.groupStreamsByRepository)
+        }
+    }
+
     private fun ensureStateLoadedForProfile(profileId: Int) {
-        if (initialized && currentProfileId == profileId) return
+        if (initialized && currentProfileId == profileId) {
+            applySavedOptions(profileId)
+            return
+        }
 
         if (currentProfileId != profileId) {
             cancelActiveRefreshes()
@@ -611,6 +636,7 @@ actual object PluginRepository {
         currentProfileId = profileId
         val loadedState = preloaded ?: loadStateAsUiState(profileId)
         _uiState.value = loadedState.state
+        applySavedOptions(profileId)
         initialized = true
         if (loadedState.requiresMigration) persist()
     }
@@ -658,8 +684,7 @@ actual object PluginRepository {
         val path = url.substringBefore("?").trimEnd('/')
         val query = url.substringAfter("?", "")
         val withSuffix = if (path.endsWith("/manifest.json")) path else "$path/manifest.json"
-        val manifestUrl = if (query.isEmpty()) withSuffix else "$withSuffix?$query"
-        return manifestUrl.encodeUnsafeHttpUrlCharacters()
+        return if (query.isEmpty()) withSuffix else "$withSuffix?$query"
     }
 
     private fun normalizeManifestUrl(rawUrl: String): String {
@@ -675,8 +700,7 @@ actual object PluginRepository {
         val query = withoutFragment.substringAfter("?", "")
         val path = withoutFragment.substringBefore("?").trimEnd('/')
         val manifestPath = if (path.endsWith("/manifest.json")) path else "$path/manifest.json"
-        val manifestUrl = if (query.isEmpty()) manifestPath else "$manifestPath?$query"
-        return manifestUrl.encodeUnsafeHttpUrlCharacters()
+        return if (query.isEmpty()) manifestPath else "$manifestPath?$query"
     }
 
     private fun resolveEffectiveProfileId(profileId: Int): Int =

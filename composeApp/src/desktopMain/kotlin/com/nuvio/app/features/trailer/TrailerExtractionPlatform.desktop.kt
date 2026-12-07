@@ -152,7 +152,7 @@ internal object TrailerExtractionPlatform {
             bestVideo?.url?.let { resolveReachableUrlOrNull(it) }
         }
         if (!preferManifestPlayback && bestVideo != null && separatedVideoUrl == null) {
-            diagnostic("blocked stage=video_probe candidate=${bestVideo.diagnosticSummary()}")
+            diagnostic("blocked stage=video_probe candidate=")
         }
         val separatedAudioUrl = if (!separatedVideoUrl.isNullOrBlank()) {
             bestAudio?.url?.let { resolveReachableUrlOrNull(it) }
@@ -160,7 +160,7 @@ internal object TrailerExtractionPlatform {
             null
         }
         if (separatedVideoUrl != null && bestAudio != null && separatedAudioUrl == null) {
-            diagnostic("blocked stage=audio_probe candidate=${bestAudio.diagnosticSummary()}")
+            diagnostic("blocked stage=audio_probe candidate=")
         }
         val useSeparatedStreams = separatedVideoUrl != null && separatedAudioUrl != null
         val combinedCandidateUrl = if (!useSeparatedStreams) {
@@ -180,15 +180,7 @@ internal object TrailerExtractionPlatform {
             combinedCandidateUrl != null -> "combined_fallback"
             else -> "adaptive_video_only"
         }
-        val videoSummary = when {
-            useSeparatedStreams -> bestVideo.diagnosticSummary()
-            combinedCandidateUrl != null && bestCombinedIsManifest -> bestManifest.diagnosticSummary()
-            combinedCandidateUrl != null -> bestProgressive.diagnosticSummary()
-            else -> bestVideo.diagnosticSummary()
-        }
-        diagnostic(
-            "selected mode=$mode video=[$videoSummary] audio=[${bestAudio.takeIf { useSeparatedStreams }.diagnosticSummary()}]",
-        )
+        diagnostic("selected mode=$mode")
         diagnostic("source videoUrl=$videoUrl")
         diagnostic("source audioUrl=${audioUrl ?: "none"}")
         TrailerPlaybackSource(

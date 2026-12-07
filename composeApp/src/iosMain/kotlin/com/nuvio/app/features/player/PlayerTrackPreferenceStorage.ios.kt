@@ -10,7 +10,6 @@ internal actual object PlayerTrackPreferenceStorage {
     private const val subtitleTrackIdKey = "subtitle_track_id"
     private const val addonSubtitleIdKey = "addon_subtitle_id"
     private const val addonSubtitleUrlKey = "addon_subtitle_url"
-    private const val addonSubtitleItemIdKey = "addon_subtitle_item_id"
     private const val addonSubtitleAddonNameKey = "addon_subtitle_addon_name"
     private const val audioLanguageKey = "audio_language"
     private const val audioNameKey = "audio_name"
@@ -28,7 +27,6 @@ internal actual object PlayerTrackPreferenceStorage {
             subtitleTrackId = loadString(subtitleTrackIdKey, id),
             addonSubtitleId = loadString(addonSubtitleIdKey, id),
             addonSubtitleUrl = loadString(addonSubtitleUrlKey, id),
-            addonSubtitleItemId = loadString(addonSubtitleItemIdKey, id),
             addonSubtitleAddonName = loadString(addonSubtitleAddonNameKey, id),
             audioLanguage = loadString(audioLanguageKey, id),
             audioName = loadString(audioNameKey, id),
@@ -43,7 +41,6 @@ internal actual object PlayerTrackPreferenceStorage {
                 it.subtitleTrackId,
                 it.addonSubtitleId,
                 it.addonSubtitleUrl,
-                it.addonSubtitleItemId,
                 it.addonSubtitleAddonName,
                 it.audioLanguage,
                 it.audioName,
@@ -60,7 +57,6 @@ internal actual object PlayerTrackPreferenceStorage {
         saveOptionalString(subtitleTrackIdKey, id, preference.subtitleTrackId)
         saveOptionalString(addonSubtitleIdKey, id, preference.addonSubtitleId)
         saveOptionalString(addonSubtitleUrlKey, id, preference.addonSubtitleUrl)
-        saveOptionalString(addonSubtitleItemIdKey, id, preference.addonSubtitleItemId)
         saveOptionalString(addonSubtitleAddonNameKey, id, preference.addonSubtitleAddonName)
         saveOptionalString(audioLanguageKey, id, preference.audioLanguage)
         saveOptionalString(audioNameKey, id, preference.audioName)

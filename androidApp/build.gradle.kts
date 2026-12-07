@@ -42,9 +42,16 @@ val appVersionConfigFile = rootProject.file("iosApp/Configuration/Version.xcconf
 val releaseAppVersionName = providers.gradleProperty("nuvio.app.versionName").orNull
     ?: readXcconfigValue(appVersionConfigFile, "MARKETING_VERSION")
     ?: error("MARKETING_VERSION is missing from ${appVersionConfigFile.path}")
-val releaseAppVersionCode = readXcconfigValue(appVersionConfigFile, "CURRENT_PROJECT_VERSION")
-    ?.toIntOrNull()
+// Android version code = Nuvio's build number x 100 + this app's own release number (0 to 99), so builds
+// made between Nuvio releases always count as newer and Android accepts them as updates.
+// -Pnuvio.app.versionCode sets the whole number; without it the release number is 0.
+val releaseAppVersionCode = providers.gradleProperty("nuvio.app.versionCode").orNull?.toIntOrNull()
+    ?: readXcconfigValue(appVersionConfigFile, "CURRENT_PROJECT_VERSION")
+        ?.toIntOrNull()
+        ?.let { it * 100 }
     ?: error("CURRENT_PROJECT_VERSION is missing or invalid in ${appVersionConfigFile.path}")
+// Test builds (-Pnuvio.app.testBuild=true) install as their own app next to the real one.
+val isTestBuild = providers.gradleProperty("nuvio.app.testBuild").orNull == "true"
 val requestedTaskNames = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
 val buildsReleaseApks = requestedTaskNames.any {
     it.startsWith("assemble", ignoreCase = true) && it.endsWith("Release", ignoreCase = true)
@@ -52,6 +59,7 @@ val buildsReleaseApks = requestedTaskNames.any {
 
 android {
     namespace = "com.nuvio.android"
+    ndkVersion = "29.0.14206865"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
     compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
 
@@ -67,7 +75,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nuvio.app"
+        applicationId = "com.nuvio.livetv.mobile"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = releaseAppVersionCode
@@ -91,6 +99,10 @@ android {
     }
 
     sourceSets.getByName("androidTest").assets.srcDir("../testFixtures")
+    // Native tasks in native/dvr/android.gradle.kts run before preBuild. AGP's
+    // SourceSet accepts a resolved directory, rather than a Provider instance.
+    sourceSets.getByName("main").jniLibs.directories.add(layout.buildDirectory.dir("generated/dvr/jniLibs").get().asFile.absolutePath)
+    sourceSets.getByName("main").assets.directories.add(rootProject.file("native/dvr/licenses").absolutePath)
     // The Usenet engine executable, downloaded and verified by native/usenet/android.gradle.kts,
     // and its license notices.
     sourceSets.getByName("main") {
@@ -98,6 +110,11 @@ android {
         assets.directories.add("../native/usenet/licenses")
     }
     sourceSets.getByName("main").baselineProfiles.directories.add("src/main/generated/baselineProfiles")
+
+    // The test app's own name ("Nuvio + IPTV Test"); only added for test builds.
+    if (isTestBuild) {
+        sourceSets.getByName("release").res.directories.add("src/iptvTest/res")
+    }
 
     packaging {
         resources {
@@ -122,6 +139,14 @@ android {
 
     androidResources {
         noCompress += "cvr"
+    }
+
+    // Seek thumbnails' fast reader (libnuvioseekthumb): reads only the keyframes, with MPV's own FFmpeg.
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     splits {
@@ -166,9 +191,21 @@ android {
     }
 }
 
+extra["dvrSdk"] = localProps.getProperty("sdk.dir")
+    ?: System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+    ?: error("Android SDK directory is not configured")
+extra["dvrNdk"] = android.ndkVersion
+extra["dvrMpvVersion"] = libs.versions.mpv.android.lib.get()
+apply(from = rootProject.file("native/dvr/android.gradle.kts"))
+
 androidComponents {
+    if (isTestBuild) {
+        onVariants(selector().withBuildType("release")) { variant ->
+            variant.applicationId.set("com.nuvio.livetv.mobile.test")
+        }
+    }
     onVariants(selector().withBuildType("debug")) { variant ->
-        variant.applicationId.set("com.nuviodebug.com")
+        variant.applicationId.set("com.nuvio.livetv.mobile.debug")
     }
     onVariants(selector().withBuildType("benchmark")) { variant ->
         variant.applicationId.set("com.nuviodebug.com")

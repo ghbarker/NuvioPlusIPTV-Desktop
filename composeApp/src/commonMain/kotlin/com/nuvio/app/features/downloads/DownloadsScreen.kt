@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +41,10 @@ import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.profiles.ProfileRepository
+import nuvio.composeapp.generated.resources.playlist_download_reconnect
+import nuvio.composeapp.generated.resources.playlist_download_folder
+import nuvio.composeapp.generated.resources.playlist_download_choose
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
@@ -76,7 +81,7 @@ fun DownloadsScreen(
 ) {
     val uiState by remember {
         DownloadsRepository.ensureLoaded()
-        DownloadsRepository.uiState
+        DownloadsRepository.shownState
     }.collectAsStateWithLifecycle()
     val watchProgressState by remember {
         WatchProgressRepository.ensureLoaded()
@@ -94,6 +99,7 @@ fun DownloadsScreen(
     var actionsItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val speeds = rememberDownloadSpeeds(uiState.items)
+    val picker = rememberPlaylistDownloadFolderPicker(ProfileRepository.activeProfileId)
     val watchStatusOf = remember(watchProgressState, watchedState) {
         { item: DownloadItem -> item.watchStatus(watchProgressState) }
     }
@@ -143,6 +149,15 @@ fun DownloadsScreen(
 
         val showId = selectedShowId
         if (showId == null) {
+            if (picker != null) item(key = "playlist_destination") {
+                TextButton(onClick = picker.choose) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = NuvioTokens.Space.s12)) {
+                        Text(stringResource(Res.string.playlist_download_folder), style = MaterialTheme.typography.labelLarge)
+                        Text(picker.folder?.label ?: stringResource(Res.string.playlist_download_choose),
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
             downloadsRootContent(
                 items = uiState.items,
                 speeds = speeds,
@@ -179,10 +194,13 @@ fun DownloadsScreen(
 
     val deleteItem = deleteItemId?.let { id -> uiState.items.firstOrNull { it.id == id } }
     if (deleteItem != null) {
+        val reconnectMessage = deleteItem.folder?.let { stringResource(Res.string.playlist_download_reconnect, it.label) }
         DeleteDownloadDialog(
             item = deleteItem,
             onConfirm = {
-                DownloadsRepository.cancelDownload(deleteItem.id)
+                if (!DownloadsRepository.cancelDownload(deleteItem.id) && reconnectMessage != null) {
+                    NuvioToastController.show(reconnectMessage)
+                }
                 deleteItemId = null
             },
             onDismiss = { deleteItemId = null },
@@ -445,7 +463,7 @@ private fun DeleteDownloadDialog(
     )
 }
 
-private sealed interface DownloadedEntry {
+internal sealed interface DownloadedEntry {
     val key: String
     val addedAtEpochMs: Long
 
@@ -463,7 +481,7 @@ private sealed interface DownloadedEntry {
     }
 }
 
-private fun List<DownloadItem>.downloadedEntries(): List<DownloadedEntry> {
+internal fun List<DownloadItem>.downloadedEntries(): List<DownloadedEntry> {
     val completed = filter { it.status == DownloadStatus.Completed }
     val downloadingByShow = filter { it.isEpisode && it.status != DownloadStatus.Completed }
         .groupingBy { it.parentMetaId }

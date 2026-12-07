@@ -45,12 +45,12 @@ private const val WatchingActivityType = 3
 internal object DiscordPresenceManager {
     private val log = Logger.withTag("DiscordPresenceManager")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val client = DiscordIpcClient(DiscordConfig.CLIENT_ID)
+    private val client = DiscordIpcClient(DesktopDiscordConfig.CLIENT_ID)
     private var syncJob: Job? = null
     private var lastActivity: DiscordActivity? = null
 
     fun start() {
-        if (DiscordConfig.CLIENT_ID.isBlank()) return
+        if (DesktopDiscordConfig.CLIENT_ID.isBlank()) return
         DiscordRichPresenceRepository.ensureLoaded()
         scope.launch {
             DiscordRichPresenceRepository.enabled.collectLatest { enabled ->

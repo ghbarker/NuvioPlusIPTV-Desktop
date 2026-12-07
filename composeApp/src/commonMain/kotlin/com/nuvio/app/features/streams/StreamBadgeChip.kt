@@ -21,16 +21,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
-import com.nuvio.app.core.i18n.localizedByteUnit
-import com.nuvio.app.core.ui.NuvioDesktopAnimation
-import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.usenet.usenetBadgeText
 import kotlin.math.round
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.streams_size
+import nuvio.composeapp.generated.resources.unit_bytes_gb
+import nuvio.composeapp.generated.resources.unit_bytes_mb
 import org.jetbrains.compose.resources.stringResource
 
 private const val STREAM_SIZE_PLACEHOLDER = "\uE000"
@@ -120,7 +120,7 @@ internal fun StreamBadgeChip(
         contentAlignment = Alignment.Center,
     ) {
         val platformContext = LocalPlatformContext.current
-        NuvioAsyncImage(
+        AsyncImage(
             model = imageURL,
             imageLoader = BadgeImageLoader.get(platformContext),
             contentDescription = name,
@@ -129,7 +129,6 @@ internal fun StreamBadgeChip(
                 .widthIn(min = size.minImageWidth, max = size.maxImageWidth)
                 .clip(shape),
             contentScale = ContentScale.Fit,
-            desktopAnimation = NuvioDesktopAnimation.Always,
         )
     }
 }
@@ -184,10 +183,10 @@ internal fun StreamFileSizeBadge(stream: StreamItem) {
     val gib = bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
     val sizeLabel = if (gib >= 1.0) {
         val roundedGiB = round(gib * 10.0) / 10.0
-        "$roundedGiB ${localizedByteUnit("GB")}"
+        "$roundedGiB ${stringResource(Res.string.unit_bytes_gb)}"
     } else {
         val mib = bytes.toDouble() / (1024.0 * 1024.0)
-        "${round(mib).toInt()} ${localizedByteUnit("MB")}"
+        "${round(mib).toInt()} ${stringResource(Res.string.unit_bytes_mb)}"
     }
 
     val badgeShape = StreamBadgeChipDefaults.shape

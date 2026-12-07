@@ -68,6 +68,7 @@ internal object MatroskaChapterLoader {
         .followRedirects(true)
         .followSslRedirects(true)
         .retryOnConnectionFailure(true)
+        .addInterceptor(PlayerPlaybackNetworking.userAgentFallbackInterceptor)
         .build()
 
     suspend fun load(url: String, headers: Map<String, String>): List<PlayerChapter> {
@@ -245,7 +246,7 @@ internal object MatroskaChapterLoader {
                 }
             }
             .build()
-        val call = httpClient.newCall(request)
+        val call = com.nuvio.vpn.android.VpnHttpClient.wrap(httpClient).newCall(request)
         return suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {

@@ -1,5 +1,6 @@
 const root = document.getElementById("playerRoot");
 const seek = document.getElementById("seek");
+const goLiveButton = document.getElementById("goLiveButton");
 const positionLabel = document.getElementById("position");
 const durationLabel = document.getElementById("duration");
 const timeLabel = document.getElementById("timeLabel");
@@ -410,6 +411,22 @@ let state = {
   notificationToken: 0,
 };
 let isScrubbing = false;
+const seekThumbnail = document.getElementById("seekThumbnail");
+
+const renderSeekThumbnail = () => {
+  const source = state.seekThumbnail;
+  if (!isScrubbing || !state.controlsVisible ||
+      Number(state.seekThumbnailPositionMs) !== scrubPositionMs ||
+      typeof source !== "string" || !source.startsWith("data:image/jpeg;base64,")) {
+    seekThumbnail.hidden = true;
+    seekThumbnail.removeAttribute("src");
+    return;
+  }
+  const percent = Math.max(0, Math.min(100, Number(seek.value) / 10));
+  seekThumbnail.style.left = "clamp(81px, " + percent + "%, calc(100% - 81px))";
+  if (seekThumbnail.getAttribute("src") !== source) seekThumbnail.src = source;
+  seekThumbnail.hidden = false;
+};
 let scrubPositionMs = 0;
 let tapTimer = 0;
 let activeModal = "";
@@ -873,15 +890,25 @@ const formatTime = milliseconds => {
 };
 
 const setProgress = (positionMs, durationMs, bufferedPositionMs) => {
+  const startMs = state.timelineStartMs || 0;
+  positionMs = Math.max(0, positionMs - startMs);
+  durationMs = Math.max(0, durationMs - startMs);
+  bufferedPositionMs = Math.max(0, bufferedPositionMs - startMs);
+  seek.disabled = Boolean(state.live && durationMs === 0);
+  goLiveButton.hidden = !state.canGoLive;
   const percent = durationMs > 0 ? Math.max(0, Math.min(100, positionMs / durationMs * 100)) : 0;
-  const bufferPercent = bufferedPositionMs > 0 ?
+  const bufferPercent = durationMs > 0 && bufferedPositionMs > 0 ?
     Math.max(0, Math.min(100, bufferedPositionMs / durationMs * 100)) : 0;
   seek.value = Math.round(percent * 10);
   seek.style.setProperty("--progress", `${percent}%`);
   seek.style.setProperty("--bufferProgress", `${bufferPercent}%`);
-  setTextContent(positionLabel, formatTime(positionMs));
-  setTextContent(durationLabel, formatTime(durationMs));
+  setTextContent(positionLabel, state.live && !durationMs ? "" : formatTime(positionMs));
+  setTextContent(durationLabel, state.live && !durationMs ? "" : formatTime(durationMs));
   if (timeLabel) {
+    if (state.live && !durationMs) {
+      setTextContent(timeLabel, "Live");
+      return;
+    }
     durationMs = durationMs - (durationMs % 1000);
     if (timeLabelShowRemaining) {
       let remainingTimeMs = durationMs - positionMs + (positionMs % 1000 == 0 ? 0 : 1000);
@@ -1062,8 +1089,9 @@ const normalizedOpeningProgress = () => {
 const playbackErrorText = () => String(state.playbackErrorMessage || "").trim();
 
 const rangePositionMs = () => {
+  const startMs = state.timelineStartMs || 0;
   const durationMs = Math.max(0, Number(state.durationMs) || 0);
-  return durationMs > 0 ? Math.round(durationMs * Number(seek.value) / 1000) : 0;
+  return durationMs > startMs ? startMs + Math.round((durationMs - startMs) * Number(seek.value) / 1000) : 0;
 };
 
 const modalByName = {
@@ -1905,15 +1933,15 @@ const buildSourceRow = (item, onSelect) => {
     badges.forEach(badge => {
       const container = document.createElement("span");
       container.className = "stream-badge-chip-container";
-      
+
       const tagStyle = (badge.tagStyle || "").trim().toLowerCase();
       const isFilled = tagStyle === "filled";
-      
+
       if (badge.tagColor && isFilled) {
         const bg = formatCssColor(badge.tagColor);
         if (bg) container.style.backgroundColor = bg;
       }
-      
+
       if (badge.borderColor) {
         const borderCol = formatCssColor(badge.borderColor);
         if (borderCol) container.style.border = `1px solid ${borderCol}`;
@@ -2932,6 +2960,7 @@ const renderChrome = () => {
   setAttr(submitIntroButton, "aria-label", state.submitIntroLabel || "Submit Intro");
   setAttr(videoSettingsButton, "aria-label", state.videoSettingsLabel || "Video settings");
   setProgress(positionMs, durationMs, bufferedPositionMs);
+  renderSeekThumbnail();
   if (showError) {
     skipPrompt.classList.remove("visible", "show-progress");
     setAttr(skipPrompt, "aria-hidden", "true");
@@ -3706,6 +3735,7 @@ seek.addEventListener("input", () => {
   noteChromeActivity();
   isScrubbing = true;
   scrubPositionMs = rangePositionMs();
+  renderSeekThumbnail();
   setProgress(scrubPositionMs, state.durationMs, state.bufferedPositionMs);
   send("scrubChange", scrubPositionMs);
 });
@@ -3762,6 +3792,9 @@ timeLabel.addEventListener("click", () => {
 
 window.playerUpdate = update => {
   const durationMs = Math.round((Number(update.duration) || 0) * 1000);
+  const timelineStartMs = Math.round((Number(update.timelineStart) || 0) * 1000);
+  const canGoLive = Boolean(update.canGoLive);
+  const live = Boolean(update.live);
   const positionMs = Math.round((Number(update.position) || 0) * 1000);
   const bufferedPositionMs = Math.round((Number(update.bufferedPosition) || 0) * 1000);
   const reportedVolumeLevel = Number(update.volumeLevel);
@@ -3782,6 +3815,9 @@ window.playerUpdate = update => {
   const nextIsPlaying = pendingIsPlaying === null ? nativeIsPlaying : pendingIsPlaying;
   const nextIsLoading = Boolean(update.loading || update.isLoading);
   const unchanged = state.durationMs === durationMs &&
+    state.timelineStartMs === timelineStartMs &&
+    state.canGoLive === canGoLive &&
+    state.live === live &&
     Math.floor(state.positionMs / 1000) === Math.floor(positionMs / 1000) &&
     Math.floor(state.bufferedPositionMs / 1000) === Math.floor(bufferedPositionMs / 1000) &&
     state.isPlaying === nextIsPlaying &&
@@ -3792,6 +3828,9 @@ window.playerUpdate = update => {
   state = {
     ...state,
     durationMs,
+    timelineStartMs,
+    canGoLive,
+    live,
     positionMs,
     bufferedPositionMs,
     isPlaying: nextIsPlaying,

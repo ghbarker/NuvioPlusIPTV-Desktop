@@ -1,5 +1,7 @@
 package com.nuvio.app.core.storage
 
+import com.nuvio.app.features.sharing.SharingPlatform
+import java.nio.file.StandardCopyOption
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
@@ -27,7 +29,7 @@ internal object DesktopStorage {
     }
 
     fun store(name: String): Store = synchronized(stores) {
-        stores.getOrPut(name) { Store(rootDir.resolve("$name.properties")) }
+        stores.getOrPut(name) { Store(name, rootDir.resolve("$name.properties")) }
     }
 
     fun wipe() {
@@ -51,7 +53,7 @@ internal object DesktopStorage {
             osName.contains("mac") -> userHome.resolve("Library/Application Support/Nuvio")
             osName.contains("win") -> {
                 val appData = System.getenv("APPDATA")?.takeIf { it.isNotBlank() }
-                (appData?.let(Paths::get) ?: userHome.resolve("AppData/Roaming")).resolve("Nuvio")
+                (appData?.let(Paths::get) ?: userHome.resolve("AppData/Roaming")).resolve("NuvioPlusIPTV")
             }
             else -> {
                 val xdgConfig = System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }
@@ -67,7 +69,7 @@ internal object DesktopStorage {
             osName.contains("mac") -> userHome.resolve("Library/Caches/Nuvio")
             osName.contains("win") -> {
                 val localAppData = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
-                (localAppData?.let(Paths::get) ?: userHome.resolve("AppData/Local")).resolve("Nuvio/Cache")
+                (localAppData?.let(Paths::get) ?: userHome.resolve("AppData/Local")).resolve("NuvioPlusIPTV/Cache")
             }
             else -> {
                 val xdgCache = System.getenv("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() }
@@ -77,31 +79,39 @@ internal object DesktopStorage {
     }
 
     internal class Store(
+        private val name: String,
         private val file: Path,
     ) {
         private val lock = Any()
         private val properties = Properties()
         private var loaded = false
 
-        fun contains(key: String): Boolean = synchronized(lock) {
-            ensureLoaded()
-            properties.containsKey(key)
+        fun contains(key: String): Boolean = getString(key) != null
+
+        fun getString(key: String): String? = SharingPlatform.visibleValue(name, key, ::rawGet)
+
+        fun putString(key: String, value: String?) {
+            SharingPlatform.writeSetting(name, key, value, this)
         }
 
-        fun getString(key: String): String? = synchronized(lock) {
+        internal fun rawGet(key: String): String? = synchronized(lock) {
             ensureLoaded()
             properties.getProperty(key)
         }
 
-        fun putString(key: String, value: String?) = synchronized(lock) {
-            ensureLoaded()
-            val changed = if (value == null) {
-                properties.remove(key) != null
-            } else {
-                properties.setProperty(key, value) != value
+        internal fun updateRaw(guard: () -> Unit = {}, write: (MutableMap<String, String>) -> Unit): Boolean =
+            synchronized(lock) {
+                ensureLoaded()
+                val previous = properties.stringPropertyNames().associateWith(properties::getProperty)
+                val next = previous.toMutableMap()
+                write(next)
+                if (previous == next) return@synchronized false
+                val contents = Properties().apply { putAll(next) }
+                persist(contents, guard)
+                properties.clear()
+                properties.putAll(contents)
+                true
             }
-            if (changed) persist()
-        }
 
         fun getBoolean(key: String): Boolean? =
             getString(key)?.toBooleanStrictOrNull()
@@ -133,19 +143,9 @@ internal object DesktopStorage {
             putString(key, json.encodeToString(values.toList()))
         }
 
-        fun remove(key: String) = synchronized(lock) {
-            ensureLoaded()
-            if (properties.remove(key) != null) persist()
-        }
+        fun remove(key: String) { updateRaw { it.remove(key) } }
 
-        fun removeAll(keys: Iterable<String>) = synchronized(lock) {
-            ensureLoaded()
-            var changed = false
-            keys.forEach { key ->
-                if (properties.remove(key) != null) changed = true
-            }
-            if (changed) persist()
-        }
+        fun removeAll(keys: Iterable<String>) { updateRaw { raw -> keys.forEach(raw::remove) } }
 
         fun clearInMemory() = synchronized(lock) {
             properties.clear()
@@ -164,10 +164,18 @@ internal object DesktopStorage {
             }
         }
 
-        private fun persist() {
+        private fun persist(contents: Properties, guard: () -> Unit) {
             Files.createDirectories(file.parent)
-            Files.newOutputStream(file).use { output ->
-                properties.store(output, "Nuvio desktop preferences")
+            val temporary = Files.createTempFile(file.parent, "preferences-", ".tmp")
+            try {
+                temporary.toFile().outputStream().use { output ->
+                    contents.store(output, "Nuvio desktop preferences")
+                    output.fd.sync()
+                }
+                guard()
+                Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                Files.deleteIfExists(temporary)
             }
         }
     }

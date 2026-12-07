@@ -2,6 +2,7 @@ package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.player.SubtitleAddonRequest
 import com.nuvio.app.features.streams.StreamSubtitle
+import com.nuvio.app.features.livetv.ondemand.PlaylistDownloadSource
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
@@ -9,6 +10,7 @@ import nuvio.composeapp.generated.resources.downloads_enqueue_missing_url
 import nuvio.composeapp.generated.resources.downloads_enqueue_replaced
 import nuvio.composeapp.generated.resources.downloads_enqueue_started
 import nuvio.composeapp.generated.resources.downloads_enqueue_unsupported_format
+import nuvio.composeapp.generated.resources.downloads_playlist_already_saved
 import org.jetbrains.compose.resources.getString
 
 @Serializable
@@ -18,6 +20,9 @@ enum class DownloadStatus {
     Completed,
     Failed,
 }
+
+@Serializable
+data class DownloadFolder(val treeUri: String, val label: String)
 
 @Serializable
 data class DownloadItem(
@@ -51,6 +56,10 @@ data class DownloadItem(
     val errorMessage: String? = null,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
+    val folder: DownloadFolder? = null,
+    val playlistSource: PlaylistDownloadSource? = null,
+    /** On Demand downloads: the title's group ("movie:<playlist>:<group>"), so profiles that hide it don't see it. */
+    val vodCategory: String? = null,
 ) {
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null
@@ -91,6 +100,7 @@ enum class DownloadEnqueueResult {
     Started,
     Replaced,
     MissingUrl,
+    AlreadySaved,
     UnsupportedFormat;
 
     fun toastMessage(): String = runBlocking {
@@ -98,6 +108,7 @@ enum class DownloadEnqueueResult {
             Started -> getString(Res.string.downloads_enqueue_started)
             Replaced -> getString(Res.string.downloads_enqueue_replaced)
             MissingUrl -> getString(Res.string.downloads_enqueue_missing_url)
+            AlreadySaved -> getString(Res.string.downloads_playlist_already_saved)
             UnsupportedFormat -> getString(Res.string.downloads_enqueue_unsupported_format)
         }
     }

@@ -79,7 +79,7 @@ fun TrailerPlayerPopup(
         controller: PlayerEngineController? = playbackState.controller,
         afterRelease: () -> Unit,
     ) {
-        if (releasing) 
+        if (releasing)
             return
 
         releasing = true
@@ -101,20 +101,20 @@ fun TrailerPlayerPopup(
     val restoreAppFullscreen = {
         val initial = appFullscreenOnEnter
         appFullscreenOnEnter = null
-        if (initial != null && initial != appFullscreen) 
+        if (initial != null && initial != appFullscreen)
             toggleFullscreenAction()
     }
     val toggleFullscreen: () -> Unit = toggle@{
-        if (releasing) 
+        if (releasing)
             return@toggle
-        
+
         val controller = playbackState.controller
         val entering = !fullscreen
         playbackState.changePresentation()
         releasePlayerThen(controller) {
-            if (entering) 
-                appFullscreenOnEnter = appFullscreen 
-            else 
+            if (entering)
+                appFullscreenOnEnter = appFullscreen
+            else
                 restoreAppFullscreen()
             fullscreen = entering
         }

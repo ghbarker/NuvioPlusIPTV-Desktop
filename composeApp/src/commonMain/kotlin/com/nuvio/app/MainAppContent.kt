@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -49,8 +50,6 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigationevent.DirectNavigationEventInput
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.nuvio.app.core.ui.LocalPosterClickAnchor
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.collectMappedAsState
@@ -66,12 +65,14 @@ import com.nuvio.app.core.deeplink.AppDeepLinkRepository
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.poster.playbackBackground
 import com.nuvio.app.core.sync.AppForegroundMonitor
 import com.nuvio.app.core.sync.AppVisibility
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.sync.SyncManager
 import com.nuvio.app.core.ui.DisintegrationRequestController
 import com.nuvio.app.core.ui.NativeTabBridge
+import com.nuvio.app.features.livetv.sports.SportsRepository
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioContinueWatchingActionSheet
 import com.nuvio.app.core.ui.NuvioFloatingPrompt
@@ -110,6 +111,7 @@ import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadSubtitles
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.home.HomeCatalogSection
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
@@ -138,12 +140,39 @@ import com.nuvio.app.features.party.PartyMedia
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.party.PartyScreen
 import com.nuvio.app.features.party.PartySync
-import com.nuvio.app.features.party.message
 import com.nuvio.app.features.player.ExternalPlayerIntentResult
 import com.nuvio.app.features.player.externalPlaybackSession
 import com.nuvio.app.features.player.infusePlaybackCallbacks
 import com.nuvio.app.features.player.recordExternalPlaybackProgress
 import com.nuvio.app.features.player.ExternalPlayerPlatform
+import com.nuvio.app.features.livetv.model.EpgProgram
+import com.nuvio.app.features.livetv.model.LiveChannel
+import com.nuvio.app.features.livetv.player.LiveTvPlayback
+import com.nuvio.app.features.livetv.player.PendingLiveTvLaunch
+import com.nuvio.app.features.livetv.multiview.MultiviewScreen
+import com.nuvio.app.features.livetv.multiview.MultiviewSession
+import com.nuvio.app.features.livetv.multiview.LocalOpenMultiview
+import com.nuvio.app.features.livetv.multiview.LocalOpenNuvioTitle
+import com.nuvio.app.features.livetv.multiview.MultiviewQueue
+import com.nuvio.app.features.livetv.sports.SportsWatchController
+import com.nuvio.app.features.livetv.multiview.isMultiviewSupported
+import com.nuvio.app.features.livetv.ui.LiveTvCloudSyncPrompts
+import com.nuvio.app.features.livetv.ui.LiveTvGuideScreen
+import com.nuvio.app.features.livetv.ui.OnDemandActions
+import com.nuvio.app.features.livetv.ui.OnDemandScreen
+import com.nuvio.app.features.livetv.ui.OnDemandSeeAllScreen
+import com.nuvio.app.features.livetv.ui.CalendarScreen
+import com.nuvio.app.features.livetv.ui.RecordingsScreen
+import com.nuvio.app.features.livetv.ui.LiveTvManageScreen
+import com.nuvio.app.features.livetv.ui.sports.SportsActions
+import com.nuvio.app.features.livetv.ui.sports.SportsGameScreen
+import com.nuvio.app.features.livetv.ui.sports.SportsLeagueScreen
+import com.nuvio.app.features.livetv.ui.sports.SportsScreen
+import com.nuvio.app.features.livetv.LiveTvDeepLinks
+import com.nuvio.app.features.livetv.LiveTvLink
+import com.nuvio.app.features.livetv.data.LiveTvRepository
+import com.nuvio.app.features.livetv.record.LiveTvRecorder
+import com.nuvio.app.features.livetv.record.LiveTvRecording
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.player.PlayerLaunchStore
 import com.nuvio.app.features.player.PlayerSettingsRepository
@@ -188,36 +217,26 @@ import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import com.nuvio.app.features.watchprogress.continueWatchingItemKey
 import com.nuvio.app.features.watchprogress.nextUpDismissKey
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
+import com.nuvio.app.features.watching.domain.isSeriesLikeWatchingContentType
 import com.nuvio.app.navigation.*
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.nuvio.app.features.servers.ServerRepository
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
+import nuvio.composeapp.generated.resources.playlist_download_reconnect
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.input.pointer.PointerButton
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
-import com.nuvio.app.core.ui.AppPresenceState
-import com.nuvio.app.core.ui.PresenceSnapshot
-import androidx.compose.ui.ExperimentalComposeUiApi
-import com.nuvio.app.features.player.dispatchNavigationBack
-import com.nuvio.app.core.ui.PlatformEscapeShortcut
-import com.nuvio.app.controller.ControllerFocusEngine
-import com.nuvio.app.controller.ControllerMainOverlay
-import com.nuvio.app.controller.ControllerNavigationHost
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun MainAppContent(
     initialTab: AppScreenTab = AppScreenTab.Home,
@@ -236,6 +255,12 @@ internal fun MainAppContent(
     onSwitchProfile: () -> Unit = {},
 ) {
         val navBackStack = rememberNavBackStack(navigationSavedStateConfiguration, initialRoute)
+        val coroutineScope = rememberCoroutineScope()
+        val pendingLiveTvLaunch = remember(coroutineScope) { PendingLiveTvLaunch(coroutineScope) }
+        val pendingRecordingLaunch = remember(coroutineScope) {
+            com.nuvio.app.features.livetv.record.documents.RecordingPlaybackCommand(coroutineScope)
+        }
+        DisposableEffect(pendingRecordingLaunch) { onDispose { pendingRecordingLaunch.cancel() } }
         val posterNavigation = remember { PosterNavigationState() }
         val posterTransitionEnabled by remember {
             MetaScreenSettingsRepository.ensureLoaded()
@@ -256,29 +281,37 @@ internal fun MainAppContent(
                 onExternalReplace = onReplace,
                 onLocalNavigate = if (posterNavigationEnabled) posterNavigation::navigate else null,
                 onLocalPop = if (posterNavigationEnabled) posterNavigation::clear else null,
+                beforeNavigate = { route ->
+                    if (route is PlayerRoute || route is StreamRoute || route is PartyRoute || route is LiveTvMultiviewRoute) {
+                        pendingLiveTvLaunch.cancel()
+                    }
+                },
             )
         }
         val appUpdaterController = rememberAppUpdaterController()
+        if (ownsAppRuntime) {
+            remember {
+                EpisodeReleaseNotificationsRepository.ensureLoaded()
+            }
+            remember {
+                CollectionSyncService.startObserving()
+            }
+            remember {
+                ProfileSettingsSync.startObserving()
+            }
+        }
         val hapticFeedback = LocalHapticFeedback.current
         val focusManager = LocalFocusManager.current
         val uriHandler = LocalUriHandler.current
-        val coroutineScope = rememberCoroutineScope()
         var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
         var searchFocusRequestCount by remember { mutableStateOf(0) }
         val homeScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val searchScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val searchListState = rememberLazyListState()
         val libraryScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+        val liveTvScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val settingsRootActionRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
-
-        LaunchedEffect(ownsAppRuntime) {
-            if (!ownsAppRuntime) return@LaunchedEffect
-            warmProfileBoundRepositories()
-        }
         val currentRoute = navBackStack.lastOrNull() as? AppRoute
-        var registeredPlayerSystemBack by remember {
-            mutableStateOf<Pair<PlayerRoute, () -> Unit>?>(null)
-        }
         LaunchedEffect(currentRoute, posterNavigationEnabled) {
             val request = posterNavigation.active
             if (!posterNavigationEnabled || (request != null && currentRoute != request.to)) posterNavigation.clear()
@@ -293,9 +326,6 @@ internal fun MainAppContent(
         }
         val liquidGlassNativeTabBarEnabled by remember {
             ThemeSettingsRepository.liquidGlassNativeTabBarEnabled
-        }.collectAsStateWithLifecycle()
-        val desktopNavigationLayout by remember {
-            ThemeSettingsRepository.desktopNavigationLayout
         }.collectAsStateWithLifecycle()
         val liquidGlassNativeTabBarSupported = remember { isLiquidGlassNativeTabBarSupported() }
         var showExitConfirmation by rememberSaveable { mutableStateOf(false) }
@@ -341,7 +371,9 @@ internal fun MainAppContent(
     )
     var visiblePlayerEntries by remember { mutableIntStateOf(0) }
     var streamLandscapeLoadingVisible by remember(currentRoute) { mutableStateOf(false) }
-    if (currentRoute is PlayerRoute || visiblePlayerEntries > 0 || streamLandscapeLoadingVisible) {
+    if (currentRoute is PlayerRoute || visiblePlayerEntries > 0 || streamLandscapeLoadingVisible ||
+        (isMultiviewSupported && currentRoute is LiveTvMultiviewRoute)
+    ) {
         LockPlayerToLandscape()
         HidePlayerSystemBars()
     }
@@ -356,7 +388,7 @@ internal fun MainAppContent(
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val completedDownloads by remember {
         DownloadsRepository.ensureLoaded()
-        DownloadsRepository.uiState
+        DownloadsRepository.shownState
     }.collectMappedAsState { it.completedItems }
     val networkCondition by NetworkStatusRepository.uiState.collectMappedAsState { it.condition }
     val playbackAvailability = rememberPlaybackAvailability()
@@ -380,6 +412,7 @@ internal fun MainAppContent(
     val continueWatchingSettingsTitle = stringResource(Res.string.compose_settings_page_continue_watching)
     val debridSettingsTitle = stringResource(Res.string.compose_settings_page_debrid)
     val downloadsTitle = stringResource(Res.string.compose_settings_root_downloads_title)
+    val calendarTitle = stringResource(Res.string.calendar_title)
     val addonsSettingsTitle = stringResource(Res.string.compose_settings_page_addons)
     val pluginsSettingsTitle = stringResource(Res.string.compose_settings_page_plugins)
     val accountSettingsTitle = stringResource(Res.string.compose_settings_page_account)
@@ -389,6 +422,15 @@ internal fun MainAppContent(
     val newCollectionTitle = stringResource(Res.string.collections_new)
     val detailsFallbackTitle = stringResource(Res.string.meta_section_details_title)
     val watchPartyTitle = stringResource(Res.string.party_title)
+    val liveTvGuideTitle = stringResource(Res.string.livetv_guide)
+    val liveTvSettingsTitle = stringResource(Res.string.compose_settings_page_livetv)
+    val liveTvCatchupUnavailable = stringResource(Res.string.livetv_catchup_unavailable)
+    val liveTvOnDemandTitle = stringResource(Res.string.livetv_on_demand)
+    val liveTvRecordingsTitle = stringResource(Res.string.livetv_recordings)
+    val liveTvCalendarTitle = stringResource(Res.string.livetv_calendar)
+    val liveTvSportsTitle = stringResource(Res.string.livetv_sports)
+    val liveTvChannelGone = stringResource(Res.string.livetv_channel_gone)
+    val liveTvManageTitle = stringResource(Res.string.livetv_manage)
     val isRemoteLibrarySource = librarySourceMode != LibrarySourceMode.LOCAL
     val appContentGeneration = if (ownsAppRuntime && appGateController != null) {
         val generation by appGateController.contentGeneration.collectAsStateWithLifecycle()
@@ -445,6 +487,8 @@ internal fun MainAppContent(
                 searchScrollToTopRequests.tryEmit(Unit)
             }
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
+            AppScreenTab.LiveTv -> liveTvScrollToTopRequests.tryEmit(Unit)
+            AppScreenTab.Sports -> Unit // Keep the chosen Sports filter and position on reselect.
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
         }
     }
@@ -507,19 +551,6 @@ internal fun MainAppContent(
                 searchFocusRequestCount = 0
             }
         }
-    }
-
-    LaunchedEffect(selectedTab, navBackStack.lastOrNull()) {
-        val topRoute = navBackStack.lastOrNull()
-        if (topRoute is PlayerRoute) return@LaunchedEffect
-        val detailTitle = (topRoute as? DetailRoute)?.title
-        AppPresenceState.publish(
-            if (!detailTitle.isNullOrBlank()) {
-                PresenceSnapshot.Details(detailTitle)
-            } else {
-                PresenceSnapshot.Tab(selectedTab)
-            },
-        )
     }
 
     var profileSwitchLoading by remember { mutableStateOf(false) }
@@ -665,11 +696,10 @@ internal fun MainAppContent(
             NetworkCondition.ServersUnreachable,
             -> {
                 offlineLaunchRouteHandled = true
-                if (!AppFeaturePolicy.downloadsEnabled) return@LaunchedEffect
-                val hasPlayableDownload = completedDownloads.any {
-                    DownloadsRepository.playableLocalFileUri(it) != null
+                val hasOfflineLibrary = completedDownloads.any {
+                    it.folder != null || DownloadsRepository.playableLocalFileUri(it) != null
                 }
-                if (hasPlayableDownload) {
+                if (hasOfflineLibrary) {
                     activateTab(AppScreenTab.Library)
                     navController.navigate(DownloadsRoute(downloadsTitle)) {
                         launchSingleTop = true
@@ -686,11 +716,7 @@ internal fun MainAppContent(
         val syncProfileId = activeProfileId?.takeIf {
             authenticatedState != null && !authenticatedState.isAnonymous
         }
-        if (syncProfileId != null) {
-            withContext(Dispatchers.Default) {
-                SyncManager.pullAllForProfile(syncProfileId)
-            }
-        }
+        syncProfileId?.let(SyncManager::pullAllForProfile)
         try {
             AppForegroundMonitor.events().collect { visibility ->
                 when (visibility) {
@@ -719,8 +745,18 @@ internal fun MainAppContent(
     }
     var resumePromptItem by remember { mutableStateOf<ContinueWatchingItem?>(null) }
     var lastExternalPlayerLaunch by remember { mutableStateOf<PlayerLaunch?>(null) }
+    val recordingExternalPlayback = remember {
+        com.nuvio.app.features.livetv.record.documents.RecordingDocumentPlayback.externalOwner()
+    }
     val activePlaybackProfileId = activeProfileIndex ?: ProfileRepository.activeProfileId
+    val recordingProfileSnapshot = ProfileRepository.state.value
+    val recordingProfileGeneration = com.nuvio.app.features.livetv.data.LiveTvPreferences.activeProfileGeneration
+    LaunchedEffect(activePlaybackProfileId, currentRoute, ownsAppRuntime) { pendingRecordingLaunch.cancel() }
+    LaunchedEffect(activePlaybackProfileId) { pendingLiveTvLaunch.cancel() }
+    val multiviewSession = remember(activePlaybackProfileId) { MultiviewSession(activePlaybackProfileId) }
+    var sportsMultiviewSession by remember(activePlaybackProfileId) { mutableStateOf(MultiviewSession(activePlaybackProfileId)) }
     val launchExternalPlayer = rememberExternalPlayerLauncher { result ->
+        recordingExternalPlayback?.finish()
         // Back from the external player: nothing plays its Usenet session any more.
         UsenetPlayback.release(lastExternalPlayerLaunch?.sourceUrl)
         if (result != null) {
@@ -748,14 +784,17 @@ internal fun MainAppContent(
         if (!ownsAppRuntime) return@LaunchedEffect
         if (!initialHomeReady || profileSwitchLoading) return@LaunchedEffect
         if (resumePromptItem != null) return@LaunchedEffect
-        if (currentRoute is StreamRoute || currentRoute is PlayerRoute || currentRoute is PartyRoute) return@LaunchedEffect
+        if (currentRoute is StreamRoute || currentRoute is PlayerRoute || currentRoute is PartyRoute ||
+            (isMultiviewSupported && currentRoute is LiveTvMultiviewRoute)
+        ) return@LaunchedEffect
         if (showResumePromptOnLaunch) {
             resumePromptItem = ResumePromptRepository.consumeResumePrompt()
         }
     }
 
     LaunchedEffect(currentRoute) {
-        val inPlaybackFlow = currentRoute is StreamRoute || currentRoute is PlayerRoute || currentRoute is PartyRoute
+        val inPlaybackFlow = currentRoute is StreamRoute || currentRoute is PlayerRoute || currentRoute is PartyRoute ||
+            (isMultiviewSupported && currentRoute is LiveTvMultiviewRoute)
         if (inPlaybackFlow) {
             resumePromptItem = null
         }
@@ -808,11 +847,9 @@ internal fun MainAppContent(
                     }
 
                     AppDeepLink.Downloads -> {
-                        if (AppFeaturePolicy.downloadsEnabled) {
-                            activateTab(AppScreenTab.Library)
-                            navController.navigate(DownloadsRoute(downloadsTitle)) {
-                                launchSingleTop = true
-                            }
+                        activateTab(AppScreenTab.Library)
+                        navController.navigate(DownloadsRoute(downloadsTitle)) {
+                            launchSingleTop = true
                         }
                         AppDeepLinkRepository.markConsumed(deepLink)
                     }
@@ -830,10 +867,23 @@ internal fun MainAppContent(
             }
         }
 
-        suspend fun openExternalPlayback(launch: PlayerLaunch): Boolean {
-            if (!externalPlayerSupported) return false
+        suspend fun launchPreparedExternalPlayer(
+            launch: PlayerLaunch,
+            intent: ExternalPlayerIntentResult.Success,
+        ): Boolean {
+            val open = {
+                lastExternalPlayerLaunch = launch
+                launchExternalPlayer(intent)
+            }
+            return recordingExternalPlayback?.launch(launch.sourceUrl, open) ?: open()
+        }
 
-            lastExternalPlayerLaunch = launch
+        suspend fun openExternalPlayback(launch: PlayerLaunch): Boolean {
+            if (launch.stalkerMediaPolicy != null) {
+                NuvioToastController.show(com.nuvio.app.features.livetv.stalker.StalkerPlaybackSupport.ENGINE)
+                return false
+            }
+            pendingLiveTvLaunch.cancel()
 
             val bingeGroup = launch.bingeGroup
             if (bingeGroup != null && launch.parentMetaId.isNotBlank()) {
@@ -869,7 +919,7 @@ internal fun MainAppContent(
                 )
             ) {
                 is ExternalPlayerIntentResult.Success -> {
-                    val launched = launchExternalPlayer(intentResult)
+                    val launched = launchPreparedExternalPlayer(launch, intentResult)
                     if (!launched) {
                         NuvioToastController.show(externalPlayerFailedText)
                     }
@@ -890,7 +940,13 @@ internal fun MainAppContent(
         }
 
         fun openDownloadedItem(item: DownloadItem) {
-            val sourceUrl = DownloadsRepository.playableLocalFileUri(item) ?: return
+            val sourceUrl = DownloadsRepository.playableLocalFileUri(item)
+            if (sourceUrl == null) {
+                item.folder?.let { folder ->
+                    coroutineScope.launch { NuvioToastController.show(getString(Res.string.playlist_download_reconnect, folder.label)) }
+                }
+                return
+            }
             val resumeEntry = item.videoId
                 .takeIf { it.isNotBlank() }
                 ?.let(WatchProgressRepository::progressForVideo)
@@ -928,6 +984,214 @@ internal fun MainAppContent(
             }
             val launchId = PlayerLaunchStore.put(playerLaunch)
             navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
+        }
+
+        fun openLiveChannel(channel: LiveChannel, nowTitle: String?) {
+            pendingLiveTvLaunch.start(
+                prepare = { LiveTvPlayback.prepare(channel, activePlaybackProfileId, nowTitle?.let { com.nuvio.app.features.livetv.record.RecordingRules.shownTitle(it) }) },
+                onPrepared = { result ->
+                    result.onSuccess { launchId ->
+                        if (launchId != null) navController.navigate(PlayerRoute(launchId = launchId, title = channel.name))
+                    }.onFailure { failure ->
+                        NuvioToastController.show(when (failure) {
+                            is com.nuvio.app.features.livetv.stalker.StalkerRoutingException,
+                            is com.nuvio.app.features.livetv.stalker.StalkerRouteMismatchException,
+                            is com.nuvio.app.features.livetv.data.AddonChannels.AddonLinkException -> failure.message.orEmpty()
+                            else -> "The provider could not open this channel. Check the source and VPN settings."
+                        })
+                    }
+                },
+            )
+        }
+
+        fun openOnDemandLaunch(playerLaunch: PlayerLaunch) {
+            if (playerSettingsUiState.externalPlayerEnabled) {
+                coroutineScope.launch { openExternalPlayback(playerLaunch) }
+                return
+            }
+            val launchId = PlayerLaunchStore.put(playerLaunch)
+            navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
+        }
+
+        val onDemandActions = OnDemandActions(
+            onPlay = ::openOnDemandLaunch,
+            onOpenStreams = { launch ->
+                val id = StreamLaunchStore.put(launch)
+                navController.navigate(StreamRoute(launchId = id, title = launch.title))
+            },
+            onOpenCatalog = { meta -> navController.navigate(DetailRoute(type = meta.type, id = meta.id, title = meta.name)) },
+            onOpenDetails = { type, tmdbId, title -> navController.navigate(DetailRoute(type = type, id = "tmdb:$tmdbId", title = title)) },
+            onSeeAll = { kind, categoryUid, title -> navController.navigate(LiveTvOnDemandSeeAllRoute(kind = kind.key, categoryUid = categoryUid, title = title)) },
+        )
+
+        androidx.compose.runtime.SideEffect { com.nuvio.app.features.livetv.ui.OnDemandSearchBridge.actions = onDemandActions }
+
+        fun openRecording(rec: LiveTvRecording) {
+            val expectedProfile = activePlaybackProfileId
+            val expectedState = recordingProfileSnapshot
+            val expectedGeneration = recordingProfileGeneration
+            val origin = navController.currentRoute
+            pendingRecordingLaunch.start(rec,
+                current = {
+                    ownsAppRuntime && navController.currentRoute === origin &&
+                        ProfileRepository.activeProfileId == expectedProfile && ProfileRepository.state.value === expectedState &&
+                        com.nuvio.app.features.livetv.data.LiveTvPreferences.activeProfile.value == expectedProfile &&
+                        com.nuvio.app.features.livetv.data.LiveTvPreferences.activeProfileGeneration == expectedGeneration
+                },
+                createLaunch = { recordingUrl ->
+                    // Use the poster already found by Recordings, with a bounded lookup.
+                    val poster = withTimeoutOrNull(1_500) {
+                        runCatching { com.nuvio.app.features.livetv.ui.recordingPosterFor(rec) }.getOrNull()
+                    }
+                    PlayerLaunch(
+                        profileId = expectedProfile,
+                        title = rec.title,
+                        sourceUrl = recordingUrl,
+                        // Network recordings and their offline copies both use HLS.
+                        streamType = if (com.nuvio.app.features.livetv.record.NetworkLibrary.isNetwork(rec) ||
+                            rec.fileName.endsWith(".m3u8", ignoreCase = true)) "hls" else null,
+                        logo = rec.channelLogo,
+                        poster = poster ?: rec.channelLogo,
+                        streamTitle = rec.title,
+                        streamSubtitle = rec.channelName,
+                        pauseDescription = rec.description,
+                        providerName = rec.channelName,
+                        providerAddonId = LiveTvPlayback.PROVIDER_ID + "-recording",
+                        contentType = LiveTvPlayback.CONTENT_TYPE,
+                        videoId = "recording:" + rec.id,
+                        parentMetaId = "recording:" + rec.id,
+                        parentMetaType = LiveTvPlayback.CONTENT_TYPE,
+                        sourceFilename = rec.fileName,
+                        // Carries on from where you got to (on this phone or another device).
+                        initialPositionMs = com.nuvio.app.features.livetv.record.RecordingResume.resumePositionMs(rec.id),
+                    )
+                },
+                navigate = { playerLaunch ->
+                    val launchId = PlayerLaunchStore.put(playerLaunch)
+                    navController.navigate(PlayerRoute(launchId = launchId, title = rec.title))
+                },
+                onError = { error -> coroutineScope.launch {
+                    NuvioToastController.show(error.message ?: getString(Res.string.livetv_recording_open_failed))
+                } },
+            )
+        }
+
+        fun openLiveCatchup(channel: LiveChannel, program: EpgProgram) {
+            pendingLiveTvLaunch.start(
+                prepare = { LiveTvPlayback.prepareCatchup(channel, program, activePlaybackProfileId) },
+                onPrepared = { result ->
+                    result.onSuccess { launchId ->
+                        if (launchId == null) NuvioToastController.show(liveTvCatchupUnavailable)
+                        else navController.navigate(PlayerRoute(launchId = launchId, title = program.title))
+                    }.onFailure { failure ->
+                        NuvioToastController.show(when (failure) {
+                            is com.nuvio.app.features.livetv.stalker.StalkerRoutingException,
+                            is com.nuvio.app.features.livetv.stalker.StalkerRouteMismatchException -> failure.message.orEmpty()
+                            else -> "The provider could not open this archive. Check the source and VPN settings."
+                        })
+                    }
+                },
+            )
+        }
+
+        fun openSportsMultiview(channelKey: String? = null) {
+            if (!isMultiviewSupported) return
+            val watching = SportsWatchController(activePlaybackProfileId)
+            val seed = try { watching.seedChannel(channelKey) } finally { watching.close() }
+            sportsMultiviewSession = MultiviewSession(activePlaybackProfileId).also { session ->
+                if (seed != null) { session.assign(0, seed); session.focus(0) }
+            }
+            navController.navigate(LiveTvMultiviewRoute(sportsMode = true)) {
+                if (navController.currentRoute is PlayerRoute) popUpTo<PlayerRoute> { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+
+        /** The player's Multiview button: the one Multiview, with this channel in the first pane. */
+        fun openMultiviewWith(channelKey: String? = null) {
+            if (!isMultiviewSupported) return
+            channelKey?.let(MultiviewQueue::addFirst)
+            navController.navigate(LiveTvMultiviewRoute()) {
+                if (navController.currentRoute is PlayerRoute) popUpTo<PlayerRoute> { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+
+        /** Find in Nuvio from the player's guide: the title's page, in place of the player. */
+        fun openNuvioTitleFromPlayer(type: String, tmdbId: Int, title: String) {
+            navController.navigate(DetailRoute(type = type, id = "tmdb:$tmdbId", title = title)) {
+                if (navController.currentRoute is PlayerRoute) popUpTo<PlayerRoute> { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+
+        val sportsActions = SportsActions(
+            onPlay = ::openLiveChannel,
+            onPlayCatchup = ::openLiveCatchup,
+            onOpenGame = { ev -> navController.navigate(LiveTvSportsGameRoute(eventId = ev.id, title = ev.title)) },
+            onOpenLeague = { l -> navController.navigate(LiveTvSportsLeagueRoute(leagueId = l.id, title = l.name)) },
+            onOpenMultiview = { openSportsMultiview() },
+        )
+
+        // Live TV hook: what Home's Live TV, Sports and On Demand rows open.
+        androidx.compose.runtime.SideEffect {
+            com.nuvio.app.features.livetv.home.HomeLiveRowActions.apply {
+                playChannel = { channel, nowTitle -> openLiveChannel(channel, nowTitle) }
+                openGuide = { navController.navigate(LiveTvGuideRoute(liveTvGuideTitle)) }
+                openGame = { ev -> navController.navigate(LiveTvSportsGameRoute(eventId = ev.id, title = ev.title)) }
+                openMultiview = if (isMultiviewSupported) { key -> openSportsMultiview(key) } else null
+                openVodSeeAll = { kind, categoryUid, title ->
+                    navController.navigate(LiveTvOnDemandSeeAllRoute(kind = kind.key, categoryUid = categoryUid, title = title))
+                }
+                // Downloaded and Recordings rows (Back comes back to Home).
+                openDownload = { item -> openDownloadedItem(item) }
+                openDownloadShow = { showId, title -> navController.navigate(DownloadShowRoute(showId, title)) }
+                openDownloads = { navController.navigate(DownloadsRoute(downloadsTitle)) }
+                playRecording = { rec -> openRecording(rec) }
+                openRecordings = { showKey ->
+                    showKey?.let { com.nuvio.app.features.livetv.ui.RecordingsLaunch.openShow(it) }
+                    navController.navigate(LiveTvRecordingsRoute(liveTvRecordingsTitle))
+                }
+            }
+        }
+
+        fun openSportsRoot() = navController.openSportsRoot(
+            showSportsTab = SportsRepository.settings.value.showInSidebar,
+            useNativeNavigation = useNativeNavigation,
+            title = liveTvSportsTitle,
+            activateTab = ::activateTab,
+        )
+
+        // Live TV hook: a reminder or game notification was tapped.
+        LaunchedEffect(navController) {
+            if (!ownsAppRuntime) return@LaunchedEffect
+            LiveTvDeepLinks.pending.collectLatest { link ->
+                when (link) {
+                    is LiveTvLink.Channel -> {
+                        LiveTvRepository.ensureLoaded(updateCheckDelayMs = 0L)
+                        val channel = withTimeoutOrNull(15_000L) {
+                            LiveTvRepository.displayChannels.first { list -> list.any { it.key == link.key } }
+                        }?.firstOrNull { it.key == link.key }
+                        if (channel != null) openLiveChannel(channel, null) else NuvioToastController.show(liveTvChannelGone)
+                        LiveTvDeepLinks.consume(link)
+                    }
+                    is LiveTvLink.SportsGame -> {
+                        navController.openSportsGameNotification(
+                            eventId = link.eventId,
+                            title = liveTvSportsTitle,
+                            showSportsTab = SportsRepository.settings.value.showInSidebar,
+                            useNativeNavigation = useNativeNavigation,
+                            activateTab = ::activateTab,
+                        )
+                        LiveTvDeepLinks.consume(link)
+                    }
+                    LiveTvLink.Sports -> {
+                        openSportsRoot()
+                        LiveTvDeepLinks.consume(link)
+                    }
+                    null -> Unit
+                }
+            }
         }
 
         fun openExternalStreamUrl(url: String): Boolean {
@@ -973,7 +1237,7 @@ internal fun MainAppContent(
                         initialPositionMs = if (startFromBeginning) 0L else (resumePositionMs ?: 0L),
                         initialProgressFraction = if (startFromBeginning) null else resumeProgressFraction,
                     )
-                    if (externalPlayerSupported && playerSettingsUiState.externalPlayerEnabled) {
+                    if (playerSettingsUiState.externalPlayerEnabled) {
                         openExternalPlayback(playerLaunch)
                         true
                     } else {
@@ -1005,11 +1269,12 @@ internal fun MainAppContent(
             resumeProgressFraction: Float?,
             manualSelection: Boolean,
             startFromBeginning: Boolean,
+            downloadMode: Boolean = false,
         ) {
             val targetResumePositionMs = if (startFromBeginning) 0L else (resumePositionMs ?: 0L)
             val targetResumeProgressFraction = if (startFromBeginning) null else resumeProgressFraction
 
-            if (!manualSelection && AppFeaturePolicy.downloadsEnabled) {
+            if (!downloadMode && !manualSelection) {
                 val downloadedItem = DownloadsRepository.findPlayableDownload(
                     parentMetaId = parentMetaId,
                     seasonNumber = seasonNumber,
@@ -1044,7 +1309,7 @@ internal fun MainAppContent(
                         initialPositionMs = targetResumePositionMs,
                         initialProgressFraction = targetResumeProgressFraction,
                     )
-                    if (externalPlayerSupported && playerSettingsUiState.externalPlayerEnabled) {
+                    if (playerSettingsUiState.externalPlayerEnabled) {
                         coroutineScope.launch { openExternalPlayback(playerLaunch) }
                         return
                     }
@@ -1054,7 +1319,7 @@ internal fun MainAppContent(
                 }
             }
 
-            if (!PlaybackAvailability.current().canStream(type, videoId)) {
+            if (!downloadMode && !PlaybackAvailability.current().canStream(type, videoId)) {
                 NuvioToastController.show(playbackUnavailableMessage)
                 return
             }
@@ -1079,6 +1344,7 @@ internal fun MainAppContent(
                     resumeProgressFraction = targetResumeProgressFraction,
                     manualSelection = manualSelection,
                     startFromBeginning = startFromBeginning,
+                    downloadMode = downloadMode,
                 ),
             )
             navController.navigate(
@@ -1158,10 +1424,63 @@ internal fun MainAppContent(
                 )
             }
 
+        val onDownloadMedia: ContentPlayAction =
+            { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, _ ->
+                launchPlaybackWithDownloadPreference(
+                    type = type,
+                    videoId = videoId,
+                    parentMetaId = parentMetaId,
+                    parentMetaType = parentMetaType,
+                    title = title,
+                    logo = logo,
+                    poster = poster,
+                    background = background,
+                    seasonNumber = seasonNumber,
+                    episodeNumber = episodeNumber,
+                    episodeTitle = episodeTitle,
+                    episodeThumbnail = episodeThumbnail,
+                    pauseDescription = pauseDescription,
+                    resumePositionMs = null,
+                    resumeProgressFraction = null,
+                    manualSelection = true,
+                    startFromBeginning = false,
+                    downloadMode = true,
+                )
+            }
+
+        fun openPosterDownload(preview: MetaPreview) {
+            if (preview.type.isSeriesLikeWatchingContentType()) {
+                navController.navigate(
+                    DetailRoute(
+                        type = preview.type,
+                        id = preview.id,
+                        title = preview.name,
+                        chooseDownloadEpisode = true,
+                    ),
+                )
+            } else {
+                onDownloadMedia(
+                    preview.type, preview.id, preview.id, preview.type, preview.name,
+                    preview.logo, preview.poster, preview.landscapePoster ?: preview.banner,
+                    null, null, null, null, preview.description, null,
+                )
+            }
+        }
+
         LaunchedEffect(Unit) {
             if (!ownsAppRuntime) return@LaunchedEffect
             PartyRepository.events.collect { event ->
-                NuvioToastController.show(event.message())
+                val message = when (event) {
+                    is PartyEvent.MemberJoined -> getString(Res.string.party_member_joined, event.name)
+                    is PartyEvent.MemberLeft -> getString(Res.string.party_member_left, event.name)
+                    PartyEvent.Removed -> getString(Res.string.party_removed)
+                    PartyEvent.Ended -> getString(Res.string.party_ended)
+                    is PartyEvent.MediaChanged -> getString(Res.string.party_media_changed, event.media.title)
+                    is PartyEvent.ControlChanged -> getString(
+                        if (event.hostOnly) Res.string.party_control_host_only else Res.string.party_control_everyone,
+                    )
+                }
+                NuvioToastController.show(message)
             }
         }
 
@@ -1226,6 +1545,14 @@ internal fun MainAppContent(
             !item.isCloudLibraryContinueWatchingItem() &&
                 playbackAvailability.canStream(item.parentMetaType, item.videoId)
 
+        fun openContinueWatchingDownload(item: ContinueWatchingItem) {
+            onDownloadMedia(
+                item.parentMetaType, item.videoId, item.parentMetaId, item.parentMetaType,
+                item.title, item.logo, item.poster, item.background, item.seasonNumber,
+                item.episodeNumber, item.episodeTitle, item.episodeThumbnail, item.pauseDescription, null,
+            )
+        }
+
         val openContinueWatching: (ContinueWatchingItem, Boolean, Boolean) -> Unit = { item, manualSelection, startFromBeginning ->
             resumePromptItem = null
             if (item.isCloudLibraryContinueWatchingItem()) {
@@ -1277,7 +1604,7 @@ internal fun MainAppContent(
                     title = item.title,
                     logo = item.logo,
                     poster = item.poster,
-                    background = item.background,
+                    background = item.playbackBackground(),
                     seasonNumber = item.seasonNumber,
                     episodeNumber = item.episodeNumber,
                     episodeTitle = item.episodeTitle,
@@ -1343,16 +1670,7 @@ internal fun MainAppContent(
             selectedContinueWatchingForActions = item
         }
 
-        // Desktop has no system back, so mouse Back joins Esc in Compose's window back
-        // dispatcher; open dialogs then take it before screen-level handlers.
-        val mouseBackInput = remember { DirectNavigationEventInput() }
-        if (isDesktop) {
-            val navigationEventDispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
-            DisposableEffect(navigationEventDispatcher) {
-                navigationEventDispatcher?.addInput(mouseBackInput)
-                onDispose { navigationEventDispatcher?.removeInput(mouseBackInput) }
-            }
-        }
+        LiveTvCloudSyncPrompts()
 
         AppUpdaterHost(
             controller = appUpdaterController,
@@ -1361,26 +1679,7 @@ internal fun MainAppContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.nuvio.colors.background)
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                if (event.type == PointerEventType.Press) {
-                                    if (!event.changes.any { it.isConsumed }) {
-                                        if (event.button == PointerButton.Back) {
-                                            event.changes.forEach { it.consume() }
-                                            if (isDesktop) {
-                                                mouseBackInput.backCompleted()
-                                            } else {
-                                                navController.popBackStack()
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
+                    .background(MaterialTheme.nuvio.colors.background),
             ) {
             Box(
                 modifier = Modifier
@@ -1398,85 +1697,19 @@ internal fun MainAppContent(
             val drawsUnderVerticalBar = currentRoute.drawsUnderVerticalBar(selectedTab)
             SharedTransitionLayout {
                 CompositionLocalProvider(
+                    LocalOpenMultiview provides ::openMultiviewWith,
+                    LocalOpenNuvioTitle provides ::openNuvioTitleFromPlayer,
                     LocalPosterClickAnchor provides if (posterNavigationEnabled) posterNavigation::prepare else null,
                     LocalUseNativeNavigation provides useNativeNavigation,
                     LocalNativeNavigationBarHidden provides (currentRoute?.hidesNavigationBar == true),
                     LocalVerticalBarPadding provides if (drawsUnderVerticalBar) verticalBarPadding else PaddingValues(),
                 ) {
-                val navigateBack = {
-                    val routeAtRequest = navController.currentRoute
-                    dispatchNavigationBack(
-                        isPlayerRoute = routeAtRequest is PlayerRoute,
-                        playerBack = registeredPlayerSystemBack
-                            ?.takeIf { (route, _) -> route == routeAtRequest }
-                            ?.second,
-                        pop = {
-                            // A top-level tab has nothing to pop, so Back used to do nothing
-                            // there. Treat it as "return to Home" instead.
-                            if (!navController.popBackStack()) {
-                                selectedTab = AppScreenTab.Home
-                            }
-                        },
-                    )
-                }
-
-                PlatformEscapeShortcut(navigateBack)
-
-                ControllerNavigationHost(
-                    currentRoute = currentRoute,
-                    selectedTab = selectedTab,
-                    onBack = {
-                        navigateBack()
-                        true
-                    },
-                    onBumperLeft = {
-                        if (currentRoute is TabsRoute) {
-                            val tabs = AppScreenTab.entries
-                            activateTab(tabs[(selectedTab.ordinal - 1 + tabs.size) % tabs.size])
-                            true
-                        } else {
-                            false
-                        }
-                    },
-                    onBumperRight = {
-                        if (currentRoute is TabsRoute) {
-                            val tabs = AppScreenTab.entries
-                            activateTab(tabs[(selectedTab.ordinal + 1) % tabs.size])
-                            true
-                        } else {
-                            false
-                        }
-                    },
-                    onSearch = {
-                        if (currentRoute is TabsRoute) {
-                            activateTab(AppScreenTab.Search)
-                            searchFocusRequestCount++
-                            true
-                        } else {
-                            false
-                        }
-                    },
-                    onOpenNavigation = {
-                        ControllerFocusEngine.setNavigationZoneExpanded(true)
-                        val tabName = when (selectedTab) {
-                            AppScreenTab.Home -> "home"
-                            AppScreenTab.Search -> "search"
-                            AppScreenTab.Library -> "library"
-                            AppScreenTab.Settings -> "settings"
-                        }
-                        // The navigation rail can be a sidebar or the floating top bar depending on
-                        // the Desktop Navigation setting; try the top bar first, then the sidebar.
-                        ControllerFocusEngine.requestFocus("top_nav_$tabName", triggerScroll = false) ||
-                            ControllerFocusEngine.requestFocus("sidebar_$tabName", triggerScroll = false)
-                    },
-                )
-
                 NavDisplay(
                     backStack = navBackStack,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(if (drawsUnderVerticalBar) PaddingValues() else verticalBarPadding),
-                    onBack = navigateBack,
+                    onBack = { navController.popBackStack() },
                     entryDecorators = listOf(
                         rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
                         routeDisposalDecorator,
@@ -1484,7 +1717,6 @@ internal fun MainAppContent(
                     sharedTransitionScope = this@SharedTransitionLayout,
                     entryProvider = entryProvider<NavKey> {
                 entry<TabsRoute> {
-                    val tabsRouteActiveState = rememberUpdatedState(currentRoute is TabsRoute)
                     MainTabsDestination(
                         selectedTab = selectedTab,
                         initialHomeReady = initialHomeReady,
@@ -1494,18 +1726,19 @@ internal fun MainAppContent(
                         useNativeTabBar = useNativeTabBar,
                         liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                         liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
-                        desktopNavigationLayout = desktopNavigationLayout,
                         requests = remember(
                             homeScrollToTopRequests,
                             searchScrollToTopRequests,
                             libraryScrollToTopRequests,
                             settingsRootActionRequests,
+                            liveTvScrollToTopRequests,
                         ) {
                             AppTabRequests(
                                 homeScrollToTopRequests = homeScrollToTopRequests,
                                 searchScrollToTopRequests = searchScrollToTopRequests,
                                 libraryScrollToTopRequests = libraryScrollToTopRequests,
                                 settingsRootActionRequests = settingsRootActionRequests,
+                                liveTvScrollToTopRequests = liveTvScrollToTopRequests,
                             )
                         },
                         state = remember(
@@ -1513,7 +1746,7 @@ internal fun MainAppContent(
                             appContentGeneration,
                             activeProfileIndex,
                             searchFocusRequestCount,
-                            tabsRouteActiveState,
+                            currentRoute is TabsRoute,
                             libraryDisintegrationRequests.current,
                             continueWatchingDisintegrationRequests.current,
                             requestedSettingsPageName,
@@ -1523,7 +1756,8 @@ internal fun MainAppContent(
                                 homeContentGeneration = appContentGeneration,
                                 profileId = activeProfileIndex,
                                 searchFocusRequestCount = searchFocusRequestCount,
-                                tabsRouteActiveState = tabsRouteActiveState,
+                                rootActionsEnabled = currentRoute is TabsRoute,
+                                animateHomeCollectionGifs = currentRoute is TabsRoute,
                                 libraryDisintegrationRequest = libraryDisintegrationRequests.current,
                                 continueWatchingDisintegrationRequest = continueWatchingDisintegrationRequests.current,
                                 requestedSettingsPageName = requestedSettingsPageName,
@@ -1534,7 +1768,12 @@ internal fun MainAppContent(
                                 onCatalogClick = onCatalogClick,
                                 onPosterClick = navController::openPreview,
                                 onPosterLongClick = { meta ->
-                                    openPosterActions(PosterActionTarget(preview = meta))
+                                    openPosterActions(
+                                        PosterActionTarget(
+                                            preview = meta,
+                                            fromHome = selectedTab == AppScreenTab.Home,
+                                        ),
+                                    )
                                 },
                                 onLibraryPosterClick = { item ->
                                     navController.navigate(
@@ -1587,12 +1826,13 @@ internal fun MainAppContent(
                                     }
                                 },
                                 onDownloadsClick = { navController.navigate(DownloadsRoute(downloadsTitle)) },
+                                onCalendarClick = { navController.navigate(CalendarRoute(calendarTitle)) },
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
                                 onSwitchProfile = onSwitchProfile,
                                 onSettingsPageClick = if (useNativeNavigation && !isTabletLayout) {
-                                    { pageName, title ->
-                                        navController.navigate(SettingsPageRoute(pageName, title))
+                                    { pageName, title, settingTitle ->
+                                        navController.navigate(SettingsPageRoute(pageName, title, settingTitle))
                                     }
                                 } else {
                                     null
@@ -1634,6 +1874,26 @@ internal fun MainAppContent(
                                 },
                                 onCollectionsSettingsClick = { navController.navigate(CollectionsRoute(collectionsTitle)) },
                                 onWatchPartySettingsClick = { navController.navigate(PartyRoute(title = watchPartyTitle)) },
+                                onLiveTvPlay = ::openLiveChannel,
+                                onLiveTvReplay = ::openLiveCatchup,
+                                onLiveTvOnDemandClick = { navController.navigate(LiveTvOnDemandRoute(liveTvOnDemandTitle)) },
+                                onLiveTvRecordingsClick = { navController.navigate(LiveTvRecordingsRoute(liveTvRecordingsTitle)) },
+                                onLiveTvGuideClick = { navController.navigate(LiveTvGuideRoute(liveTvGuideTitle)) },
+                                onLiveTvSportsClick = ::openSportsRoot,
+                                onSportsBack = { activateTab(AppScreenTab.Home) },
+                                sportsActions = sportsActions,
+                                onLiveTvMultiviewClick = { navController.navigate(LiveTvMultiviewRoute()) { launchSingleTop = true } },
+                                onLiveTvManageClick = { navController.navigate(LiveTvManageRoute(liveTvManageTitle)) },
+                                onLiveTvCalendarClick = { navController.navigate(LiveTvCalendarRoute(liveTvCalendarTitle)) },
+                                onLiveTvSettingsClick = {
+                                    if (useNativeNavigation && !isTabletLayout) {
+                                        activateTab(AppScreenTab.Settings)
+                                        navController.navigate(SettingsPageRoute(pageName = "LiveTv", title = liveTvSettingsTitle))
+                                    } else {
+                                        requestedSettingsPageName = "LiveTv"
+                                        activateTab(AppScreenTab.Settings)
+                                    }
+                                },
                                 onFolderClick = { collectionId, folderId ->
                                     val folderTitle = CollectionRepository.collections.value
                                         .firstOrNull { it.id == collectionId }
@@ -1664,19 +1924,13 @@ internal fun MainAppContent(
                         },
                         onTabSelected = ::handleRootTabClick,
                         onProfileSelected = { profile ->
-                            profileSwitchLoading = true
-                            NativeTabBridge.publishTabBarVisible(false)
-                            activateTab(AppScreenTab.Home)
-                            coroutineScope.launch {
-                                try {
+                            if (profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex) {
+                                profileSwitchLoading = true
+                                NativeTabBridge.publishTabBarVisible(false)
+                                activateTab(AppScreenTab.Home)
+                                coroutineScope.launch {
                                     ProfileRepository.switchToProfile(profile.profileIndex)
-                                    warmProfileBoundRepositories()
-                                    withContext(Dispatchers.Default) {
-                                        SyncManager.pullAllForProfile(profile.profileIndex)
-                                    }
-                                    delay(300)
-                                } finally {
-                                    profileSwitchLoading = false
+                                    SyncManager.pullAllForProfile(profile.profileIndex)
                                 }
                             }
                         },
@@ -1691,6 +1945,7 @@ internal fun MainAppContent(
                         onPlayManually = onPlayManually,
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        onDownloadEpisode = onDownloadMedia,
                     )
                 }
                 entry<PersonDetailRoute> { route ->
@@ -1704,19 +1959,7 @@ internal fun MainAppContent(
                 entry<EntityBrowseRoute> { route ->
                     EntityDestination(route = route, navController = navController)
                 }
-                entry<StreamRoute>(
-                    metadata = if (isDesktop) {
-                        NavDisplay.transitionSpec {
-                            fadeIn(animationSpec = tween(160)) togetherWith
-                                fadeOut(animationSpec = tween(160))
-                        } + NavDisplay.popTransitionSpec {
-                            fadeIn(animationSpec = tween(160)) togetherWith
-                                fadeOut(animationSpec = tween(160))
-                        }
-                    } else {
-                        emptyMap()
-                    },
-                ) { route ->
+                entry<StreamRoute> { route ->
                     StreamDestination(
                         route = route,
                         onLandscapeLoadingChanged = { visible ->
@@ -1753,18 +1996,8 @@ internal fun MainAppContent(
                         externalPlayerId = playerSettingsUiState.externalPlayerId,
                         externalPlayerNotConfiguredText = externalPlayerNotConfiguredText,
                         externalPlayerFailedText = externalPlayerFailedText,
-                        onExternalPlayerLaunch = { launch -> lastExternalPlayerLaunch = launch },
-                        launchExternalPlayer = launchExternalPlayer,
+                        launchPreparedExternalPlayer = ::launchPreparedExternalPlayer,
                         openExternalStreamUrl = ::openExternalStreamUrl,
-                        onSystemBackHandlerChanged = { playerRoute, handler ->
-                            if (handler == null) {
-                                if (registeredPlayerSystemBack?.first == playerRoute) {
-                                    registeredPlayerSystemBack = null
-                                }
-                            } else {
-                                registeredPlayerSystemBack = playerRoute to handler
-                            }
-                        },
                         onOpenPartyMedia = ::openPartyMedia,
                     )
                 }
@@ -1804,6 +2037,84 @@ internal fun MainAppContent(
                         ) appUpdaterController::showDebugTestUpdate else null,
                     )
                 }
+                entry<LiveTvGuideRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    LiveTvGuideScreen(
+                        onBack = onBack,
+                        onPlayChannel = ::openLiveChannel,
+                        modifier = Modifier.fillMaxSize(),
+                        onPlayCatchup = ::openLiveCatchup,
+                        onOpenTitle = { type, tmdbId, title -> navController.navigate(DetailRoute(type = type, id = "tmdb:$tmdbId", title = title)) },
+                    )
+                }
+                entry<LiveTvRecordingsRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    RecordingsScreen(
+                        onBack = onBack,
+                        onPlay = ::openRecording,
+                        modifier = Modifier.fillMaxSize(),
+                        onOpenSettings = { navController.navigate(LiveTvRecordingSettingsRoute()) },
+                    )
+                }
+                entry<LiveTvRecordingSettingsRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    com.nuvio.app.features.livetv.ui.LiveTvRecordingSettingsScreen(onBack = onBack)
+                }
+                entry<LiveTvOnDemandRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    OnDemandScreen(onBack = onBack, actions = onDemandActions, modifier = Modifier.fillMaxSize())
+                }
+                entry<LiveTvCalendarRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    CalendarScreen(
+                        onBack = onBack,
+                        onOpenTitle = { type, id, title -> navController.navigate(DetailRoute(type = type, id = id, title = title)) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                entry<LiveTvManageRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    LiveTvManageScreen(onBack = onBack, modifier = Modifier.fillMaxSize())
+                }
+                entry<LiveTvSportsRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    SportsScreen(onBack = onBack, actions = sportsActions, modifier = Modifier.fillMaxSize())
+                }
+                entry<LiveTvMultiviewRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    MultiviewScreen(
+                        onBack = onBack,
+                        session = if (route.sportsMode) sportsMultiviewSession else multiviewSession,
+                        startOnSports = route.sportsMode,
+                        active = currentRoute == route && visiblePlayerEntries == 0,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                entry<LiveTvSportsGameRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    SportsGameScreen(
+                        eventId = route.eventId,
+                        onBack = onBack,
+                        actions = sportsActions,
+                        modifier = Modifier.fillMaxSize(),
+                        active = currentRoute == route && visiblePlayerEntries == 0,
+                    )
+                }
+                entry<LiveTvSportsLeagueRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    SportsLeagueScreen(leagueId = route.leagueId, onBack = onBack, actions = sportsActions, modifier = Modifier.fillMaxSize())
+                }
+                entry<LiveTvOnDemandSeeAllRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    OnDemandSeeAllScreen(
+                        kindKey = route.kind,
+                        categoryUid = route.categoryUid,
+                        title = route.title,
+                        onBack = onBack,
+                        actions = onDemandActions,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 entry<DownloadsRoute> { route ->
                     DownloadsDestination(
                         route = route,
@@ -1811,6 +2122,9 @@ internal fun MainAppContent(
                         useNativeNavigation = useNativeNavigation,
                         onOpenDownload = ::openDownloadedItem,
                     )
+                }
+                entry<CalendarRoute> { route ->
+                    CalendarDestination(route = route, navController = navController)
                 }
                 entry<DownloadShowRoute> { route ->
                     DownloadShowDestination(
@@ -1925,7 +2239,21 @@ internal fun MainAppContent(
                             },
                         isWatched = isWatched,
                         anchor = selectedPosterAnchor,
-                        actions = listOf(
+                        actions = listOfNotNull(
+                            if (posterActionTarget.fromHome &&
+                                preview.id.isNotBlank() &&
+                                (preview.type.equals("movie", ignoreCase = true) ||
+                                    preview.type.isSeriesLikeWatchingContentType())
+                            ) {
+                                PosterZoomOverlayAction(
+                                    icon = Icons.Default.Download,
+                                    label = stringResource(
+                                        if (preview.type.isSeriesLikeWatchingContentType()) Res.string.home_download_episodes
+                                        else Res.string.home_download_movie,
+                                    ),
+                                    onSelected = { openPosterDownload(preview) },
+                                )
+                            } else null,
                             PosterZoomOverlayAction(
                                 icon = if (isSaved) Icons.Default.DeleteOutline else Icons.Default.Add,
                                 label = if (isSaved) {
@@ -2100,6 +2428,18 @@ internal fun MainAppContent(
                                         ),
                                     )
                                 }
+                                if (item.canDownloadFromContinueWatching()) {
+                                    add(
+                                        PosterZoomOverlayAction(
+                                            icon = Icons.Default.Download,
+                                            label = stringResource(
+                                                if (item.parentMetaType.isSeriesLikeWatchingContentType()) Res.string.home_download_episode
+                                                else Res.string.home_download_movie,
+                                            ),
+                                            onSelected = { openContinueWatchingDownload(item) },
+                                        ),
+                                    )
+                                }
                                 if (showManualPlayOption) {
                                     add(
                                         PosterZoomOverlayAction(
@@ -2166,6 +2506,9 @@ internal fun MainAppContent(
                 onStartFromBeginning = selectedContinueWatchingForActions
                     ?.takeIf { !it.isNextUp && canPlayContinueWatching(it) }
                     ?.let { item -> { onContinueWatchingStartFromBeginning(item) } },
+                onDownload = selectedContinueWatchingForActions
+                    ?.takeIf { it.canDownloadFromContinueWatching() }
+                    ?.let { item -> { openContinueWatchingDownload(item) } },
                 onPlayManually = selectedContinueWatchingForActions
                     ?.let { item -> { onContinueWatchingPlayManually(item) } },
                 onMarkWatched = selectedContinueWatchingForActions
@@ -2263,6 +2606,13 @@ internal fun MainAppContent(
                 },
             )
 
+            if (profileSwitchLoading) {
+                LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(1200)
+                    profileSwitchLoading = false
+                }
+            }
+
             NuvioFloatingPrompt(
                 visible = resumePromptItem != null,
                 imageUrl = resumePromptItem?.poster ?: resumePromptItem?.imageUrl,
@@ -2286,8 +2636,6 @@ internal fun MainAppContent(
                     .align(Alignment.TopCenter)
                     .zIndex(20f),
             )
-
-            ControllerMainOverlay(currentRoute = currentRoute)
 
             }
         }

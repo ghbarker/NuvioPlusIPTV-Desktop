@@ -34,12 +34,6 @@ internal object TrailerExtractionPlatform {
         expectSuccess = false
     }
 
-    fun supportsSeparateVideo(candidate: StreamCandidate): Boolean = true
-
-    fun supportsSeparateAudio(candidate: StreamCandidate): Boolean = true
-
-    fun diagnostic(message: String) = Unit
-
     suspend fun performRequest(
         url: String,
         method: String,

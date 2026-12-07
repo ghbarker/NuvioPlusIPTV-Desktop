@@ -37,6 +37,9 @@ import com.nuvio.app.features.player.skip.segmentCategory
 import com.nuvio.app.features.player.skip.shouldAutoSkip
 import com.nuvio.app.features.player.skip.internalSkipAction
 import com.nuvio.app.features.player.skip.intervalsAtSeekPositions
+import com.nuvio.app.features.livetv.player.LiveTvPlayback
+import com.nuvio.app.features.livetv.player.LiveFallback
+import com.nuvio.app.features.livetv.sports.sportsFeedFailures
 import com.nuvio.app.features.servers.ServerPlayback
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.streams.BingeGroupCacheRepository
@@ -87,6 +90,8 @@ private fun rememberNetworkCondition(): NetworkCondition {
 
 @Composable
 internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
+    RememberRecordingCommercials()
+    BindPlayerWatchStats()
     val networkCondition = rememberNetworkCondition()
     val currentFeedback = liveGestureFeedback ?: gestureFeedback
     LaunchedEffect(currentFeedback) {
@@ -122,6 +127,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     }
 
     LaunchedEffect(activePlaybackKey, activeSourceUrl, activeSourceAudioUrl, activeSourceHeaders, activeSourceResponseHeaders) {
+        cancelLiveEndReconnect(resetAttempts = true)
         errorMessage = null
         playerController = null
         playerControllerSourceUrl = null
@@ -133,6 +139,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         liveGestureFeedback = null
         renderedGestureFeedback = null
         lockedOverlayVisible = false
+        adaptiveBackupJob?.cancel()
+        adaptiveBackupJob = null
         credentialRefreshJob?.cancel()
         credentialRefreshJob = null
         credentialRefreshAttemptedSourceUrl = null
@@ -218,6 +226,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             if (activeTorrentInfoHash == infoHash && activeTorrentFileIdx == requestedFileIdx) {
                 activeSourceAudioUrl = null
                 activeSourceHeaders = emptyMap()
+                activeStalkerMediaPolicy = null
                 activeSourceResponseHeaders = emptyMap()
                 p2pResolvedSourceUrl = localUrl
             }
@@ -381,6 +390,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             return@LaunchedEffect
         }
         if (trackPreferenceRestoreApplied && preferredAudioSelectionApplied && preferredSubtitleSelectionApplied) {
+            // Addon subtitles usually arrive after the first selection pass; one of them may rank higher.
+            if (addonSubtitles.isNotEmpty() && !isLoadingAddonSubtitles) refreshTracks()
             return@LaunchedEffect
         }
 
@@ -452,6 +463,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         initialSeekApplied = true
     }
 
+    RememberPlayingChannelQuality()
+    RememberRecordingCommercials()
     BindPlayerUiVisibilityEffects()
     BindPlayerMetadataAndSkipEffects()
     BindPartyEffects()
@@ -483,6 +496,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     DisposableEffect(Unit) {
         PlayerStreamsRepository.pauseSearchForPlayback()
         onDispose {
+            cancelLiveEndReconnect(resetAttempts = true)
             args.launchId?.let { launchId ->
                 PlayerLaunchStore.update(launchId) { currentLaunch(it) }
                 // The player is gone: release the launch payload once the restore window has
@@ -583,6 +597,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
             isLoading = playbackSnapshot.isLoading,
             isEnded = playbackSnapshot.isEnded,
         )
+        if (playbackSnapshot.isPlaying) LiveTvPlayback.onPlaying(activeSourceUrl)
         if (playbackSnapshot.isEnded) {
             flushWatchProgress(TrackingScrobbleAction.STOP)
             previousIsPlaying = false
@@ -911,6 +926,13 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         } else null
     }
 
+    // A highlight from Sports that played to its end: back to the game page.
+    LaunchedEffect(playbackSnapshot.isEnded) {
+        if (playbackSnapshot.isEnded && isLiveTv && LiveTvPlayback.isSportsClip(activeSourceUrl)) {
+            requestBack()
+        }
+    }
+
     LaunchedEffect(playbackSnapshot.isEnded) {
         if (playbackSnapshot.isEnded && nextEpisodeCardDismissed &&
             playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
@@ -1026,7 +1048,15 @@ internal fun PlayerScreenRuntime.removeFailedStreamFromCache() {
  * Each failed URL is refreshed at most once.
  */
 internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String?): Boolean {
+    if (com.nuvio.app.features.livetv.stalker.StalkerPlaybackSupport.isRestriction(message)) {
+        errorMessage = message
+        controlsVisible = !playerControlsLocked
+        return true
+    }
     if (ServerStreams.isServerSourceId(activeProviderAddonId)) return retryServerSourceAfterError(message)
+    if (LiveTvPlayback.owns(activeProviderAddonId)) return retryLiveTvSourceAfterError(message)
+    if (activeProviderAddonId == com.nuvio.app.features.livetv.ondemand.OnDemandPlayback.PROVIDER_ID)
+        return retryOnDemandPortalAfterError(message)
     if (credentialRefreshJob?.isActive == true) return true
     val failedUrl = activeSourceUrl
     if (failedUrl.isBlank()) return false
@@ -1124,6 +1154,121 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
     return true
 }
 
+/**
+ * A live channel that won't play: its TS link, then a backup channel with the same name (see
+ * [LiveTvPlayback.fallbackFor]). Each link is tried once; when nothing is left the error shows,
+ * in plain words.
+ */
+private fun PlayerScreenRuntime.retryOnDemandPortalAfterError(message: String?): Boolean {
+    if (credentialRefreshJob?.isActive == true) return true
+    val failedUrl = activeSourceUrl
+    val position = playbackSnapshot.positionMs.coerceAtLeast(0)
+    credentialRefreshJob = scope.launch {
+        try {
+            val request = com.nuvio.app.features.livetv.ondemand.OnDemandPlayback.fallbackFor(failedUrl)
+            if (request == null) {
+                errorMessage = getString(Res.string.livetv_error_title_unplayable)
+                controlsVisible = !playerControlsLocked
+                return@launch
+            }
+            activeSourceUrl = request.url
+            activeSourceHeaders = sanitizePlaybackHeaders(request.headers)
+            activeStalkerMediaPolicy = request.mediaPolicy
+            activeStreamType = request.streamType
+            activeStreamFilename = sourceFilenameFromUrl(request.url)
+            activeInitialPositionMs = position
+            activeInitialProgressFraction = null
+            errorMessage = null
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { errorMessage = getString(Res.string.livetv_error_renew) }
+    }
+    return true
+}
+
+private fun PlayerScreenRuntime.retryLiveTvSourceAfterError(message: String?): Boolean {
+    adaptiveBackupJob?.cancel()
+    if (credentialRefreshJob?.isActive == true) return true
+    val failedUrl = activeSourceUrl
+    val resumePosition = if (LiveTvPlayback.isPortalReplay(failedUrl)) playbackSnapshot.positionMs.coerceAtLeast(0) else 0L
+    credentialRefreshJob = scope.launch {
+        try {
+            val fallback = LiveTvPlayback.fallbackFor(failedUrl)
+            if (fallback == null) {
+                errorMessage = LiveTvPlayback.describeError(message, failedUrl)
+                controlsVisible = !playerControlsLocked
+                return@launch
+            }
+            applyLiveFallback(fallback, resumePosition)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) {
+            errorMessage = getString(Res.string.livetv_error_renew)
+            controlsVisible = !playerControlsLocked
+        }
+    }
+    return true
+}
+
+/** Exhausting backups while the current feed is still playing must leave the viewer on that feed. */
+internal fun PlayerScreenRuntime.tryAdaptiveLiveBackup(stillNeeded: () -> Boolean) {
+    if (adaptiveBackupJob?.isActive == true) return
+    val fromUrl = activeSourceUrl
+    val fromKey = activeVideoId ?: return
+    fun current() = activeSourceUrl == fromUrl && activeVideoId == fromKey && shouldPlay && errorMessage == null &&
+        isContinuousLivePlayback && credentialRefreshJob?.isActive != true && stillNeeded()
+    if (!current()) return
+    adaptiveBackupJob = scope.launch {
+        val fallback = LiveTvPlayback.backupForStalledChannel(fromUrl, fromKey, ::current) ?: return@launch
+        applyLiveFallback(fallback, 0L)
+    }
+}
+
+/**
+ * A channel that froze twice within 3 minutes (as on the TV): try a backup feed for the same
+ * station; with none left, [onNone] reloads the channel as before.
+ */
+internal fun PlayerScreenRuntime.tryFreezeBackup(onNone: () -> Unit) {
+    if (adaptiveBackupJob?.isActive == true) return
+    val fromUrl = activeSourceUrl
+    val fromKey = activeVideoId ?: return
+    fun current() = activeSourceUrl == fromUrl && activeVideoId == fromKey && shouldPlay && errorMessage == null &&
+        isContinuousLivePlayback && credentialRefreshJob?.isActive != true
+    adaptiveBackupJob = scope.launch {
+        val fallback = try {
+            LiveTvPlayback.backupForStalledChannel(fromUrl, fromKey, ::current, needsAdaptiveBuffer = false)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { null }
+        if (fallback == null) {
+            if (current()) onNone()
+            return@launch
+        }
+        com.nuvio.app.features.livetv.model.LiveTvLoadReport.add(
+            "Live TV: ${fallback.switchedFrom?.name ?: "channel"} kept freezing; switched to ${fallback.channel.name}")
+        applyLiveFallback(fallback, 0L)
+    }
+}
+
+private suspend fun PlayerScreenRuntime.applyLiveFallback(fallback: LiveFallback, resumePosition: Long) {
+    errorMessage = null
+    activeSourceUrl = fallback.request.url
+    activeSourceAudioUrl = null
+    activeSourceHeaders = sanitizePlaybackHeaders(fallback.request.headers)
+    activeStalkerMediaPolicy = fallback.request.mediaPolicy
+    activeStreamType = fallback.request.streamType
+    activeStreamFilename = sourceFilenameFromUrl(fallback.request.url)
+    activeInitialPositionMs = resumePosition
+    activeInitialProgressFraction = null
+    if (fallback.switchedFrom != null) {
+        activeStreamTitle = fallback.channel.name
+        activeProviderName = fallback.channel.sourceName
+        activeVideoId = fallback.channel.key
+    }
+    controlsVisible = true
+    fallback.switchedFrom?.let { from ->
+        sportsFeedFailures.switchedToBackup(profileId, from.key)
+        NuvioToastController.show(getString(Res.string.livetv_switched_to_backup, from.name, fallback.channel.name))
+    }
+}
+
 private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): Boolean {
     if (credentialRefreshJob?.isActive == true) return true
     val failedUrl = activeSourceUrl
@@ -1141,6 +1286,7 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
         externalSubtitles = playback.subtitles
         activeSourceUrl = playback.url
         activeSourceHeaders = playback.headers
+        activeStalkerMediaPolicy = null
         activeInitialPositionMs = savedPositionMs
         activeInitialProgressFraction = null
     }

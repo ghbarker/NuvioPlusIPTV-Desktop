@@ -52,7 +52,7 @@ object SentryInitializer {
             return
         }
 
-        val dsn = SentryConfig.DESKTOP_DSN.trim()
+        val dsn = SentryConfig.DSN.trim()
         if (dsn.isBlank() || active && Sentry.isEnabled()) return
 
         val metadata = currentDesktopSentryMetadata()
@@ -65,8 +65,8 @@ object SentryInitializer {
 
         Sentry.configureScope { sentryScope ->
             sentryScope.setTag("app.package_name", "com.nuvio.media.desktop")
-            sentryScope.setTag("app.version_name", AppVersionConfig.DESKTOP_VERSION_NAME)
-            sentryScope.setTag("app.version_code", AppVersionConfig.DESKTOP_VERSION_CODE.toString())
+            sentryScope.setTag("app.version_name", AppVersionConfig.VERSION_NAME)
+            sentryScope.setTag("app.version_code", AppVersionConfig.VERSION_CODE.toString())
             sentryScope.setTag("desktop.platform", metadata.platform)
             sentryScope.setTag("desktop.architecture", metadata.architecture)
         }

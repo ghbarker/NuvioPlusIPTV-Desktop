@@ -29,8 +29,10 @@ internal fun AppBrandWordmark(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     icon: AppIconOption? = null,
+    /** The "Nuvio + IPTV" wordmark (start-up screen). */
+    iptv: Boolean = false,
 ) {
-    val resource = rememberAppBrandWordmarkResource(icon)
+    val resource = rememberAppBrandWordmarkResource(icon).let { if (iptv) it.iptvWordmark() else it }
     val environment = rememberResourceEnvironment()
     val bitmap by produceState(AppBrandWordmarkCache[resource], resource, environment) {
         value = AppBrandWordmarkCache.load(resource, environment)

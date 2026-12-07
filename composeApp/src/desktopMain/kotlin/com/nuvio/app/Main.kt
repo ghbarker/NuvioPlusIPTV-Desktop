@@ -56,11 +56,21 @@ private const val MacosDarkAquaAppearance = "NSAppearanceNameDarkAqua"
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    if (args.contentEquals(arrayOf("--version"))) {
+        println("Nuvio + IPTV for Windows " + com.nuvio.app.core.build.AppVersionPolicy.displayVersionName)
+        return
+    }
     // On Linux, initialize GTK BEFORE AWT/Compose/Skia to prevent GdkDisplayManager
     // type registration conflict (Skiko partially loads GDK without full GTK init).
     if (System.getProperty("os.name", "").lowercase().contains("linux")) {
         runCatching { NativePlayerBridge.initGtkEarly() }
     }
+    val databaseContext = com.nuvio.app.features.livetv.db.StoreContext(
+        com.nuvio.app.core.storage.DesktopStorage.rootDir.resolve("databases")
+    )
+    com.nuvio.app.features.livetv.data.WindowsLiveTvPreferences.initialize()
+    com.nuvio.app.features.livetv.data.EpgStore.initialize(databaseContext)
+    com.nuvio.app.features.livetv.ondemand.OnDemandStore.initialize(databaseContext)
     applyDesktopRendererPreference()
     SentryInitializer.start()
     configureDesktopQuickJsLibrary()
@@ -71,9 +81,11 @@ fun main(args: Array<String>) {
     preloadNativePlayerBridgeAsync()
     // Load cached profile data synchronously so the profile color is available
     // on the very first Compose frame (matching Android's SharedPreferences behavior).
+    com.nuvio.app.features.sharing.SharingPlatform.initialize()
     ProfileRepository.loadCachedProfiles()
     AppIconRepository.ensureLoaded()
     AutoSyncPreferencesDesktop.initialize()
+    com.nuvio.app.features.livetv.LiveTvStartup.start()
     DiscordPresenceManager.start()
 
     application {
@@ -129,13 +141,15 @@ fun main(args: Array<String>) {
         val closeApplication = {
             P2pStreamingEngine.shutdown()
             DiscordPresenceManager.shutdown()
+            com.nuvio.app.features.vpn.WindowsPlaybackVpn.shutdown()
+            com.nuvio.app.features.notifications.DesktopAlerts.shutdown()
             SentryInitializer.close()
             exitApplication()
         }
 
         SwingWindow(
             onCloseRequest = closeApplication,
-            title = if (smokePlayerUrl == null) "Nuvio" else "Nuvio Player Smoke",
+            title = if (smokePlayerUrl == null) "Nuvio + IPTV" else "Nuvio Player Smoke",
             state = windowState,
             icon = painterResource(appIconState.selected.transparentPreviewResource),
             init = ::configureMacosWindowBeforePeer,

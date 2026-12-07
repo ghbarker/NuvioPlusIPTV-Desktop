@@ -89,9 +89,17 @@ private fun LoadingContent() {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // Live TV fork: "Nuvio + IPTV" in the theme's colours, and what the app does (as on the TV app).
             AppBrandWordmark(
-                contentDescription = stringResource(Res.string.app_brand_name),
+                contentDescription = "Nuvio + IPTV",
+                iptv = true,
                 modifier = Modifier.height(44.dp),
+            )
+            Spacer(modifier = Modifier.height(MaterialTheme.nuvio.spacing.sectionGap))
+            androidx.compose.material3.Text(
+                text = "Live TV  ·  On Demand  ·  Streaming",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.nuvio.colors.textSecondary,
             )
             Spacer(modifier = Modifier.height(MaterialTheme.nuvio.spacing.sectionGap))
             AnimatedVisibility(

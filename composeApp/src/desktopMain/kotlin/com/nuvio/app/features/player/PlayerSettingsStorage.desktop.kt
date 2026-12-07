@@ -689,4 +689,7 @@ internal actual object PlayerSettingsStorage {
         payload.decodeSyncBoolean(nvidiaRtxSuperResolutionEnabledKey)?.let(::saveNvidiaRtxSuperResolutionEnabled)
         payload.decodeSyncBoolean(nvidiaRtxHdrEnabledKey)?.let(::saveNvidiaRtxHdrEnabled)
     }
+
+    actual fun loadAdaptiveVodBufferEnabled(): Boolean = loadBoolean("adaptive_vod_buffer") ?: false
+    actual fun saveAdaptiveVodBufferEnabled(enabled: Boolean) = saveBoolean("adaptive_vod_buffer", enabled)
 }

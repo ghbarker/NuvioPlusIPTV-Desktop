@@ -42,6 +42,8 @@ internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: 
     activeSourceUrl = url
     activeSourceAudioUrl = null
     activeSourceHeaders = sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request)
+    // Never a Stalker portal stream (those go through their own credential path), so no portal policy.
+    activeStalkerMediaPolicy = null
     activeSourceResponseHeaders = sanitizePlaybackResponseHeaders(stream.behaviorHints.proxyHeaders?.response)
     activeStreamType = stream.streamType
     activeSourceIdentityKey = stream.playerSourceIdentityKey() ?: activeSourceIdentityKey
@@ -161,6 +163,8 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     continue
                 }
                 next.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
+                // A Stalker portal copy needs its own sign-in path; it's left for the user to pick.
+                if (next.stalkerStream != null) continue
                 sourceFallbackAttempts++
 
                 val playable = if (next.needsUsenetPreparation) {
