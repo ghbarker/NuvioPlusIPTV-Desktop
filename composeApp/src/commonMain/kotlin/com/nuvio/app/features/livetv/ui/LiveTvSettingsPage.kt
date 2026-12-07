@@ -2,6 +2,10 @@ package com.nuvio.app.features.livetv.ui
 
 import com.nuvio.app.features.livetv.model.LiveSubtitleAppearance
 import com.nuvio.app.features.player.liveSubtitleValueLabel
+import nuvio.composeapp.generated.resources.live_sync_shortcut_off
+import nuvio.composeapp.generated.resources.live_sync_shortcut_on
+import nuvio.composeapp.generated.resources.live_sync_shortcut_opens
+import nuvio.composeapp.generated.resources.live_sync_shortcut_title
 import nuvio.composeapp.generated.resources.livetv_captions_by_default
 import nuvio.composeapp.generated.resources.livetv_captions_by_default_description
 import nuvio.composeapp.generated.resources.livetv_subtitle_position
