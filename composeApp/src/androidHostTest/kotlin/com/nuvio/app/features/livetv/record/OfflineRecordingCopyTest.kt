@@ -67,6 +67,18 @@ class OfflineRecordingCopyTest {
         for ((key, bytes) in source) assertContentEquals(bytes, File(destination, key.substringAfterLast('/')).readBytes())
     }
 
+    @Test fun windowsDeviceNamesAndCaseAliasesAreRejectedBeforeWritingMedia() = runBlocking {
+        for (playlist in listOf(media("NUL.ts"), media("seg.ts", "SEG.ts"))) {
+            put("index.m3u8", playlist)
+            put("seg.ts", "first")
+            put("SEG.ts", "second")
+            put("NUL.ts", "media")
+            val destination = temp.newFolder()
+            assertFailsWith<IOException> { reader.copy("rec123", destination) {} }
+            assertTrue(destination.listFiles().orEmpty().isEmpty())
+        }
+    }
+
     @Test fun partialMediaReadAndOutOfBoundsJoinAreNeverMarkedPlayable() = runBlocking {
         val truncated = OfflineRecordingCopy({ source[it]?.size?.toLong() }) { path, offset, length, out ->
             read(path, offset, if (path.endsWith(".ts")) length - 1 else length, out)

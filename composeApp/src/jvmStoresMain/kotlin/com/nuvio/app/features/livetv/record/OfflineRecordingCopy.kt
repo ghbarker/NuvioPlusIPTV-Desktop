@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.Locale
 
 /** Copies the TV or phone recorder's HLS files into a fresh local staging directory.
  * The caller publishes the directory with its recording metadata only after this returns. */
@@ -42,6 +43,11 @@ internal class OfflineRecordingCopy(
             for (reference in references) {
                 if (reference.endsWith(".m3u8")) pending.add(reference) else assets.add(reference)
             }
+        }
+        // The recording layout must have distinct names on both NTFS and case-sensitive storage.
+        val localNames = HashSet<String>()
+        for (name in playlists.keys + assets) {
+            if (!localNames.add(name.lowercase(Locale.ROOT))) throw IOException("Duplicate recording file name")
         }
 
         val joinedSizes = HashMap<String, Long>()
@@ -113,7 +119,8 @@ internal class OfflineRecordingCopy(
         val refs = LinkedHashSet<String>()
         var playable = false
         fun add(name: String, playlist: Boolean) {
-            if (!SAFE_NAME.matches(name) || name.substringAfterLast('.') !in EXTENSIONS ||
+            if (!SAFE_NAME.matches(name) || RESERVED_FILE_NAMES.matches(name.substringBefore('.')) ||
+                name.substringAfterLast('.') !in EXTENSIONS ||
                 name.endsWith(".m3u8") != playlist || name == "index.m3u8") throw IOException("Unsupported recording file reference")
             refs += name
         }
@@ -140,6 +147,7 @@ internal class OfflineRecordingCopy(
     companion object {
         private const val MAX_MANIFEST_BYTES = 16L * 1024 * 1024
         private val SAFE_NAME = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]{0,239}")
+        private val RESERVED_FILE_NAMES = Regex("con|prn|aux|nul|com[1-9]|lpt[1-9]", RegexOption.IGNORE_CASE)
         private val URI = Regex("""(?:[:,])URI="([^"]+)"""")
         private val EXTENSIONS = setOf("m3u8", "ts", "m4s", "mp4", "aac", "ac3", "vtt", "bin", "key")
         private val URI_TAGS = setOf("#EXT-X-MEDIA", "#EXT-X-MAP", "#EXT-X-KEY")
