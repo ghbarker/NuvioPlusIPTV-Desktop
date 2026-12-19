@@ -31,10 +31,30 @@ class WindowsMediaTest {
         assertFalse(supportedAudio(File("test.mp3.exe").absoluteFile))
     }
 
+    @Test fun flatPreservesAudioAndOtherPresetsCombineWithSilenceSkipping() {
+        assertNull(MusicTone.Flat.filters(false))
+        for (preset in MusicTone.entries) {
+            val filter = assertNotNull(preset.filters(true))
+            assertTrue("silenceremove" in filter)
+            if (preset != MusicTone.Flat) {
+                assertTrue("volume=-4dB" in filter)
+                assertFalse("silenceremove" in assertNotNull(preset.filters(false)))
+            }
+        }
+        assertEquals(4, MusicTone.entries.map { it.filters(false) }.distinct().size)
+    }
+
+    @Test fun sleepTimerDoesNotArmForAnIdleQueue() {
+        assertNull(MediaDesk.current.value)
+        MediaDesk.setSleep(15)
+        assertEquals(0, MediaDesk.sleepMinutes.value)
+        assertFailsWith<IllegalArgumentException> { MediaDesk.setSleep(-1) }
+    }
+
     @Test fun onlyPortableMenuChoicesEnterSharing() {
         val fields = SharingCatalog.fields.filter { it.owner == "native:windows_tv_menu" }
         assertEquals(setOf("music", "videos", "background", "modern", "first_click", "autoplay",
-            "speed", "skip_silence"), fields.map { it.key }.toSet())
+            "speed", "equalizer", "skip_silence"), fields.map { it.key }.toSet())
         for (field in fields) {
             assertTrue(field.profiled)
             assertTrue(field.canCopy)

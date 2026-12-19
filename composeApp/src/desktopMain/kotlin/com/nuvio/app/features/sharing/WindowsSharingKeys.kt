@@ -11,6 +11,7 @@ internal object WindowsSharingKeys {
         add("windows_tv_menu", "b", "music", "videos", "background", "first_click", "modern",
             "autoplay", "skip_silence")
         add("windows_tv_menu", "f", "speed")
+        add("windows_tv_menu", "str", "equalizer")
         add("livetv_dns", "str", "choice")
         add("nuvio_autosync_settings", "b",
             "auto_sync_aggressive_mode",

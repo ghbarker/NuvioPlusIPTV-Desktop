@@ -452,6 +452,7 @@ internal object SharingCatalog {
         SharingField("native:windows_tv_menu", "autoplay", "Play the next local track", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
         SharingField("native:windows_tv_menu", "speed", "Local music playback speed", SharingCategory.HOME, "Windows media", profiled = true, valueType = "f"),
         SharingField("native:windows_tv_menu", "skip_silence", "Skip silence in local music", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
+        SharingField("native:windows_tv_menu", "equalizer", "Local music equalizer", SharingCategory.HOME, "Windows media", profiled = true, valueType = "str"),
     ) else emptyList()
     val byId=fields.associateBy { it.id }
     val byOwner=fields.groupBy { it.owner }

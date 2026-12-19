@@ -62,6 +62,7 @@ fun main(args: Array<String>) {
         return
     }
     DesktopCrashReports.install()
+    com.nuvio.app.core.storage.DesktopJnaBootstrap.configure()
     // On Linux, initialize GTK BEFORE AWT/Compose/Skia to prevent GdkDisplayManager
     // type registration conflict (Skiko partially loads GDK without full GTK init).
     if (System.getProperty("os.name", "").lowercase().contains("linux")) {

@@ -24,6 +24,19 @@ internal fun mediaProfile(account: String, profile: Int): String =
 internal fun supportedAudio(file: File) = file.isAbsolute && !file.path.startsWith("\\\\") &&
     file.extension.lowercase() in setOf("mp3", "flac", "ogg", "m4a", "wav", "aac", "opus", "wma", "aiff")
 
+internal enum class MusicTone(val label: String, private val band: String?) {
+    Flat("Flat", null), Bass("Bass boost", "bass=g=4:f=110"),
+    Vocal("Vocals", "equalizer=f=1800:t=q:w=1:g=4"), Bright("Treble boost", "treble=g=4:f=4500");
+
+    fun filters(skipSilence: Boolean): String? {
+        val chain = listOfNotNull(
+            if (skipSilence) "silenceremove=stop_periods=-1:stop_duration=1:stop_threshold=-55dB" else null,
+            band?.let { "volume=-4dB,$it" },
+        )
+        return if (chain.isEmpty()) null else "lavfi=[${chain.joinToString(",")}]"
+    }
+}
+
 internal object MediaDesk {
     private fun worker(name: String) = Executors.newSingleThreadExecutor { job ->
         Thread(job, name).apply { isDaemon = true }
@@ -36,7 +49,36 @@ internal object MediaDesk {
     val paused = MutableStateFlow(false)
     val online = MutableStateFlow(false)
 
+    private val timer = Executors.newSingleThreadScheduledExecutor { task ->
+        Thread(task, "music-sleep").apply { isDaemon = true }
+    }
+    private var sleepTask: java.util.concurrent.ScheduledFuture<*>? = null
+    val sleepMinutes = MutableStateFlow(0)
+    private var deadline = 0L
+
+    @Synchronized fun setSleep(minutes: Int) {
+        require(minutes in 0..180)
+        sleepTask?.cancel(false)
+        sleepTask = null
+        sleepMinutes.value = 0
+        deadline = 0L
+        if (minutes == 0 || current.value == null) return
+        val end = System.nanoTime() + minutes * 60_000_000_000L
+        deadline = end
+        sleepMinutes.value = minutes
+        sleepTask = timer.scheduleAtFixedRate({
+            synchronized(this) {
+                if (deadline == end) {
+                    val left = end - System.nanoTime()
+                    if (left <= 0L) stop()
+                    else sleepMinutes.value = ((left + 59_999_999_999L) / 60_000_000_000L).toInt()
+                }
+            }
+        }, 1, 1, java.util.concurrent.TimeUnit.MINUTES)
+    }
+
     @Synchronized fun stop() {
+        setSleep(0)
         generation.incrementAndGet()
         if (online.value) runCatching { NativePlayerBridge.closeMediaRoom() }
         online.value = false
@@ -70,7 +112,7 @@ internal object MediaDesk {
     }
 
     @Synchronized fun play(files: List<File>, start: Int, autoplay: Boolean = true, speed: Float = 1f,
-                           skipSilence: Boolean = false, silentTest: Boolean = false) {
+                           skipSilence: Boolean = false, silentTest: Boolean = false, tone: MusicTone = MusicTone.Flat) {
         stop()
         if (start !in files.indices) return
         val id = generation.get()
@@ -90,7 +132,7 @@ internal object MediaDesk {
                             "audio-display" to "no", "sub-auto" to "no", "idle" to "yes",
                             "load-scripts" to "no", "audio-file-auto" to "no")
                         options["speed"] = speed.coerceIn(0.5f, 2f).toString()
-                        if (skipSilence) options["af"] = "lavfi=[silenceremove=stop_periods=-1:stop_duration=1:stop_threshold=-55dB]"
+                        tone.filters(skipSilence)?.let { options["af"] = it }
                         if (silentTest) options["ao"] = "null"
                         options.forEach { (name, value) -> check(api.mpv_set_option_string(player, name, value) >= 0) }
                         check(api.mpv_initialize(player) >= 0)
@@ -116,6 +158,7 @@ internal object MediaDesk {
             }
             synchronized(this) {
                 if (id == generation.get()) {
+                    setSleep(0)
                     if (result.isFailure) status.value = "Could not play the selected audio file."
                     current.value = null
                 }

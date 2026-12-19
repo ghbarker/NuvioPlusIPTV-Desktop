@@ -6,6 +6,9 @@ This build also uses the artwork, horizontal scrolling, download support and mat
 
 ## Windows 1.1.11 preview
 
+- Music adds a sleep timer for a running local queue, Previous and Next controls, and four equalizer presets. Equalizer preferences join profile backup and sharing. Selecting a different track manually starts a new session and cancels the timer.
+- Picture-in-picture reattaches the video surface after a source change. Windows loads its bundled native bindings through a versioned cache.
+
 - The Windows playback overlay follows the current title, timeline, audio tracks, subtitles and episode choices. A Live TV channel change updates the title and hides series and source controls. Commands from a retired session are ignored.
 - In wide TV layout, the Guide reads nearby rows in blocks of 24 and reuses the overlap when scrolling. Weekday labels distinguish earlier and later days. The compact layout keeps its existing loading behavior.
 - Home uses upstream prefetch scheduling and background options in the standard desktop layout. The wide TV layout keeps its pinned banner and Live TV preview. This update also brings over upstream focus, episode order, detail actions and translation changes.

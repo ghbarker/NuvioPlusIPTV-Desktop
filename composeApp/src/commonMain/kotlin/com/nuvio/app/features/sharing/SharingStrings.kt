@@ -97,6 +97,7 @@ internal object SharingStrings {
         "native:windows_tv_menu/autoplay" to Res.string.windows_media_autoplay,
         "native:windows_tv_menu/speed" to Res.string.windows_media_speed,
         "native:windows_tv_menu/skip_silence" to Res.string.windows_media_skip_silence,
+        "native:windows_tv_menu/equalizer" to Res.string.windows_media_equalizer,
         "live/developer_tools" to Res.string.sharing_f_live_developer_tools,
         "native:nuvio_updater/update_channel" to Res.string.sharing_f_native_nuvio_updater_update_channel,
         "native:nuvio_sentry_settings/enabled" to Res.string.sharing_f_native_nuvio_sentry_settings_enabled,

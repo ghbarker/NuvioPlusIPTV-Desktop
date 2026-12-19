@@ -278,9 +278,12 @@ fun LiveTvGuideScreen(
     }
 
     val windowed = LocalTvSurface.current != null
-    var cachedPrograms by remember(channels, generation, gridStart, windowed) { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
-    var guideReadComplete by remember(channels, generation, gridStart) { mutableStateOf(false) }
-    var archivePrograms by remember(channels, generation, gridStart) {
+    val profileGeneration by LiveTvPreferences.activeProfileGenerationFlow.collectAsStateWithLifecycle()
+    // Keep the previous frame during a same-profile Guide refresh. A profile change
+    // must also invalidate in-flight reads, even when channel keys are identical.
+    var cachedPrograms by remember(profileGeneration, windowed) { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
+    var guideReadComplete by remember(profileGeneration, channels, generation, gridStart, windowed) { mutableStateOf(false) }
+    var archivePrograms by remember(profileGeneration, channels, generation, gridStart, windowed) {
         mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap())
     }
     val programs = remember(cachedPrograms, archivePrograms) {
@@ -288,7 +291,7 @@ fun LiveTvGuideScreen(
             archivePrograms.forEach { (key, rows) -> this[key] = mergeGuideArchiveRows(this[key].orEmpty(), rows) }
         }
     }
-    LaunchedEffect(channels, generation, gridStart, gridEnd, windowed) {
+    LaunchedEffect(profileGeneration, channels, generation, gridStart, gridEnd, windowed) {
         if (windowed) {
             // Keep the current rows plus a page on either side. A remote repeat can cross
             // a boundary without dropping focus or re-reading overlapping listings.
@@ -380,7 +383,7 @@ fun LiveTvGuideScreen(
     LaunchedEffect(Unit) { if (!jumpedToNow) { jumpedToNow = true; jumpToNow() } }
 
     val channelsByKey = remember(channels) { channels.associateBy { it.key } }
-    LaunchedEffect(channels, gridStart, gridEnd, generation, now / HOUR_MS) {
+    LaunchedEffect(profileGeneration, channels, gridStart, gridEnd, generation, now / HOUR_MS) {
         snapshotFlow {
             val rows = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
             val offset = (hScroll.value / pxPerMs()).toLong()
@@ -390,6 +393,7 @@ fun LiveTvGuideScreen(
         }.distinctUntilChanged().collectLatest { (keys, window, moving) ->
             if (moving || window.first >= minOf(window.second, LiveTvClock.nowMs())) return@collectLatest
             val visible = keys.mapNotNull { channelsByKey[it] }
+            if (visible.none { it.stalker != null }) return@collectLatest
             // Render the existing cache first. Only missing historical data of on-screen rows uses the portal API.
             val cached = LiveTvRepository.programsIn(keys, window.first, window.second)
             for (channel in visible.filter { it.stalker != null }) {
@@ -415,7 +419,7 @@ fun LiveTvGuideScreen(
 
     Column(modifier = modifier.fillMaxSize().background(tokens.colors.background).statusBarsPadding().liveTvSideInsets()) {
         val tv = LocalTvSurface.current
-        var cursor by remember(channels, generation, gridStart) { mutableStateOf<Pair<LiveChannel, EpgProgram?>?>(null) }
+        var cursor by remember(profileGeneration, channels, generation, gridStart, windowed) { mutableStateOf<Pair<LiveChannel, EpgProgram?>?>(null) }
         val controls: @Composable RowScope.() -> Unit = {
                 GuideRoundButton(
                     icon = if (searching) Icons.Filled.Close else Icons.Filled.Search,
@@ -511,8 +515,11 @@ fun LiveTvGuideScreen(
                     while (t < gridEnd) {
                         val current = now >= t && now < t + SLOT_MS
                         val tick = t
+                        val clockLabel = formatClock(tick)
                         Text(
-                            text = if (windowed) guideTick(t, now, formatClock(t)) else formatClock(t),
+                            text = if (windowed) remember(tick, now / SLOT_MS, clockLabel) {
+                                guideTick(tick, now, clockLabel)
+                            } else clockLabel,
                             style = MaterialTheme.typography.labelMedium,
                             color = if (current) tokens.colors.textPrimary else tokens.colors.textMuted,
                             fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,

@@ -8,4 +8,5 @@
     <string name="windows_media_autoplay">Play the next local track</string>
     <string name="windows_media_speed">Local music playback speed</string>
     <string name="windows_media_skip_silence">Skip silence in local music</string>
+    <string name="windows_media_equalizer">Local music equalizer</string>
 </resources>

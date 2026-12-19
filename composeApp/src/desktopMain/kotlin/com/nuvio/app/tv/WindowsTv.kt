@@ -64,6 +64,15 @@ private class DeskSettings(val id: String, val profile: Int) {
     var autoplay by mutableStateOf(read("autoplay", true))
     var skipSilence by mutableStateOf(read("skip_silence"))
     var speed by mutableStateOf(readSpeed())
+    var tone by mutableStateOf(readTone())
+    private fun readTone(): MusicTone {
+        val saved = store.getString("equalizer_$profile")
+        return MusicTone.entries.firstOrNull { it.name == saved } ?: MusicTone.Flat
+    }
+    fun changeTone(next: MusicTone) {
+        store.putString("equalizer_$profile", next.name)
+        refresh()
+    }
     private fun readSpeed() = store.getFloat("speed_$profile")?.takeIf { it in 0.5f..2f } ?: 1f
     fun refresh() {
         music = read("music")
@@ -74,6 +83,7 @@ private class DeskSettings(val id: String, val profile: Int) {
         autoplay = read("autoplay", true)
         skipSilence = read("skip_silence")
         speed = readSpeed()
+        tone = readTone()
     }
     var queue by mutableStateOf(local.getString("queue").orEmpty().lines().filter(String::isNotBlank)
         .map(::File).filter(::supportedAudio))
@@ -278,7 +288,7 @@ internal object WindowsTv : TvExtensions {
                 Panel.Hook -> Hooks { panel = Panel.Settings }
                 Panel.Music -> Music(settings, { panel = null }, { browse(true) }, {
                     stopPreview()
-                    MediaDesk.play(settings.queue, it, settings.autoplay, settings.speed, settings.skipSilence)
+                    MediaDesk.play(settings.queue, it, settings.autoplay, settings.speed, settings.skipSilence, tone = settings.tone)
                 })
                 null -> Unit
             }
@@ -512,11 +522,25 @@ internal object WindowsTv : TvExtensions {
         if (current != null) {
             Row {
                 Action(if (paused) "Resume" else "Pause") { MediaDesk.paused.value = !paused }
-                Action("Next") { play(s.queue.indexOf(current) + 1) }
+                val index = s.queue.indexOf(current)
+                if (index > 0) Action("Previous") { play(index - 1) }
+                if (index >= 0 && index < s.queue.lastIndex) Action("Next") { play(index + 1) }
                 Action("Stop") { MediaDesk.stop() }
+            }
+            val sleep by MediaDesk.sleepMinutes.collectAsState()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Sleep timer", Modifier.weight(1f))
+                for (minutes in listOf(15, 30, 60)) Action("${minutes}m") { MediaDesk.setSleep(minutes) }
+                if (sleep > 0) Action("Cancel (${sleep}m)") { MediaDesk.setSleep(0) }
             }
         }
         Toggle("Play the next local track", s.autoplay) { s.change("autoplay", it) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Equalizer on next play", Modifier.weight(1f))
+            Action(s.tone.label + "  ›") {
+                s.changeTone(MusicTone.entries[(s.tone.ordinal + 1) % MusicTone.entries.size])
+            }
+        }
         Toggle("Skip silence", s.skipSilence) { s.change("skip_silence", it) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Speed on next play   ·   ${s.speed}×", Modifier.weight(1f))
