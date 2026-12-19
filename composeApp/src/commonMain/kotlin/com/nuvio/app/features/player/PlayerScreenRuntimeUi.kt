@@ -434,6 +434,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         exit = fadeOut(),
     ) {
         PlayerControlsShell(
+            live = isLiveTv,
             title = liveTitleOr(title),
             streamTitle = activeStreamTitle,
             providerName = activeProviderName,

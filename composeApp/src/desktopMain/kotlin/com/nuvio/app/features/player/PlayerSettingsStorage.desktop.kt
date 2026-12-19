@@ -47,6 +47,9 @@ internal actual object PlayerSettingsStorage {
     private const val externalPlayerEnabledKey = "external_player_enabled"
     private const val externalPlayerForwardSubtitlesKey = "external_player_forward_subtitles"
     private const val externalPlayerSendSkipSegmentsKey = "external_player_send_skip_segments"
+    private const val customPlayerPathKey = "desktop_custom_player_path"
+    fun loadCustomPlayerPath(): String? = loadString(customPlayerPathKey)
+    fun saveCustomPlayerPath(path: String?) = saveOptionalString(customPlayerPathKey, path)
     private const val externalPlayerIdKey = "external_player_id"
     private const val preferredAudioLanguageKey = "preferred_audio_language"
     private const val secondaryPreferredAudioLanguageKey = "secondary_preferred_audio_language"

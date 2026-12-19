@@ -585,6 +585,8 @@
     <string name="settings_advanced_sentry_reports_subtitle_desktop">Send crash reports with safe diagnostic context. On by default.</string>
     <string name="settings_advanced_discord_rich_presence">Discord Rich Presence</string>
     <string name="settings_advanced_discord_rich_presence_description">Show what you're browsing or watching on your Discord profile. Off by default.</string>
+    <string name="settings_advanced_controller_input">Controller Input</string>
+    <string name="settings_advanced_controller_input_description">Use a gamepad to navigate and control playback. Turn this off if another app maps your controller to keyboard shortcuts.</string>
     <string name="settings_advanced_controller_sounds">Controller &amp; Keyboard Sounds</string>
     <string name="settings_advanced_controller_sounds_description">Play audio feedback during keyboard and controller navigation.</string>
     <string name="sentry_enable_dialog_title">Turn on crash reports?</string>
@@ -3577,4 +3579,9 @@
     <string name="livetv_sports_only">Sports Hub only</string>
     <string name="livetv_use_for_sports_only">Use only in Sports Hub (hide from Live TV)</string>
     <string name="livetv_show_in_guide">Show in Live TV and Sports Hub</string>
+    <string name="settings_playback_external_player_install">Choose a custom player under External Player App to enable external playback.</string>
+    <string name="settings_playback_external_player_custom">Choose custom player…</string>
+    <string name="settings_playback_external_player_invalid">Choose a video player application or executable file.</string>
+    <string name="settings_playback_external_player_description_desktop">Keep Nuvio open to track watch progress in mpv, IINA and VLC.</string>
+    <string name="settings_playback_external_player_basic">Video only · No watch progress</string>
 </resources>

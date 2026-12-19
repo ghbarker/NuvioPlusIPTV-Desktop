@@ -64,6 +64,10 @@ import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWid
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
+import com.nuvio.app.LocalTvSurface
+import com.nuvio.app.features.livetv.ui.LiveTvSearchOrigin
+import com.nuvio.app.features.livetv.ui.LiveTvSearchSource
+import com.nuvio.app.features.livetv.ui.liveTvSearchSources
 import com.nuvio.app.features.livetv.ui.liveTvSearchSections
 import com.nuvio.app.features.watched.WatchedRepository
 import kotlinx.coroutines.delay
@@ -242,6 +246,16 @@ fun SearchScreen(
         val homeSectionPadding = remember(maxWidth) {
             homeSectionHorizontalPaddingForWidth(maxWidth.value)
         }
+        val tv = LocalTvSurface.current != null
+        val available = liveTvSearchSources(liveTvSettings, LiveTvSearchOrigin.GLOBAL)
+        var scopeName by rememberSaveable { mutableStateOf("") }
+        val selectedSource = if (tv) available.firstOrNull { it.name == scopeName } else null
+        androidx.compose.runtime.LaunchedEffect(query, selectedSource) {
+            if (tv) {
+                if (query.isBlank()) scopeName = ""
+                listState.requestScrollToItem(0)
+            }
+        }
         val headerTitle = when {
             query.isNotBlank() -> stringResource(Res.string.compose_nav_search)
             discoverInFocus -> stringResource(Res.string.compose_search_discover_title)
@@ -250,6 +264,7 @@ fun SearchScreen(
 
         NuvioScreen(
             horizontalPadding = 0.dp,
+            topPadding = if (tv) 0.dp else null,
             listState = listState,
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -261,7 +276,9 @@ fun SearchScreen(
                         .background(MaterialTheme.colorScheme.background)
                         .nuvioConsumePointerEvents(),
                 )
-                androidx.compose.foundation.layout.Column(
+                if (tv) TvSearchInput(query, { query = it }, focusRequester, { isSearchFocused = it },
+                    available, selectedSource) { scopeName = it?.name.orEmpty() }
+                else androidx.compose.foundation.layout.Column(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     NuvioScreenHeader(
@@ -300,9 +317,11 @@ fun SearchScreen(
         }
 
         if (query.isBlank()) {
-            if (isSearchFocused && recentSearches.isNotEmpty()) {
+            if ((tv || isSearchFocused) && recentSearches.isNotEmpty()) {
                 item(key = "recent_searches") {
-                    SearchRecentSection(
+                    if (tv) TvRecentSearches(recentSearches, { query = it }, SearchHistoryRepository::removeSearch,
+                        SearchHistoryRepository::clearSearches)
+                    else SearchRecentSection(
                         recentSearches = recentSearches,
                         onSearchPress = { recentQuery -> query = recentQuery },
                         onRemoveSearch = SearchHistoryRepository::removeSearch,
@@ -336,8 +355,8 @@ fun SearchScreen(
             } else {
                 val normalizedQuery = query.trim()
                 val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
-                liveTvSearchSections(normalizedQuery, liveTvSettings, beforeCatalog = true)
-                when {
+                liveTvSearchSections(normalizedQuery, liveTvSettings, beforeCatalog = true, only = selectedSource)
+                if (selectedSource == null || selectedSource == LiveTvSearchSource.CATALOG) when {
                     isWaitingForSearch -> {
                         items(2) {
                             HomeSkeletonRow(
@@ -403,7 +422,7 @@ fun SearchScreen(
                         }
                     }
                 }
-                liveTvSearchSections(normalizedQuery, liveTvSettings, beforeCatalog = false)
+                liveTvSearchSections(normalizedQuery, liveTvSettings, beforeCatalog = false, only = selectedSource)
             }
         }
     }

@@ -7,15 +7,15 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.livetv.model.LiveTvSettings
 
 /** Adds IPTV sections around the host's existing catalog block, without replacing its search. */
-internal fun LazyListScope.liveTvSearchSections(query: String, settings: LiveTvSettings, beforeCatalog: Boolean) {
+internal fun LazyListScope.liveTvSearchSections(query: String, settings: LiveTvSettings, beforeCatalog: Boolean, only: LiveTvSearchSource? = null) {
     val sources = liveTvSearchSources(settings, LiveTvSearchOrigin.GLOBAL)
     val catalog = sources.indexOf(LiveTvSearchSource.CATALOG).takeIf { it >= 0 } ?: sources.size
     sources.forEachIndexed { index, source ->
-        if ((index < catalog) == beforeCatalog) when (source) {
+        if ((only == null || only == source) && (index < catalog) == beforeCatalog) when (source) {
             LiveTvSearchSource.LIVE -> item(key = "live_tv_search_row") {
-                LiveTvSearchRow(query = query, modifier = Modifier.padding(bottom = 12.dp))
+                LiveTvSearchRow(query = query, standalone = only != null, modifier = Modifier.padding(bottom = 12.dp))
             }
-            LiveTvSearchSource.ON_DEMAND -> item(key = "on_demand_search_rows") { OnDemandSearchRows(query = query) }
+            LiveTvSearchSource.ON_DEMAND -> item(key = "on_demand_search_rows") { OnDemandSearchRows(query = query, standalone = only != null) }
             LiveTvSearchSource.CATALOG -> Unit
         }
     }

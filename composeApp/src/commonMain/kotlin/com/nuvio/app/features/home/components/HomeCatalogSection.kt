@@ -131,8 +131,8 @@ private fun HomeCatalogRowSectionContent(
         val select = LocalHomeSelection.current
         HomePosterCard(
             item = item,
-            modifier = if (select == null) Modifier else Modifier.tvTarget(item.id,
-                first = item == entries.firstOrNull(), last = item == entries.lastOrNull()) { select(item) },
+            modifier = Modifier.tvTarget(item.id,
+                first = item == entries.firstOrNull(), last = item == entries.lastOrNull()) { select?.invoke(item) },
             useLandscapeBackdropMode = posterCardStyle.catalogLandscapeModeEnabled,
             isWatched = WatchingState.isPosterWatched(
                 watchedKeys = watchedKeys,

@@ -9,10 +9,11 @@ internal data class MdbListScrobbleReceipt(
     val action: TrackingScrobbleAction,
     val progress: Float,
     val timestamp: String,
-    val playbackId: Long?
+    val playbackId: Long?,
+    val acceptedAsWatch: Boolean = false,
 ) {
     val isWatched: Boolean
-        get() = action != TrackingScrobbleAction.START && progress >= MdbListProgressProjection.COMPLETION_PERCENT
+        get() = action != TrackingScrobbleAction.START && (acceptedAsWatch || progress >= MdbListProgressProjection.COMPLETION_PERCENT)
 }
 
 internal fun decodeMdbListScrobbleReceipt(

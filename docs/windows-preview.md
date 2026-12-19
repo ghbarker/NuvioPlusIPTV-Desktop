@@ -4,6 +4,22 @@ The Windows application uses Brian's NuvioPlusIPTV-Mobile dev commit 1f0d93bb7b1
 
 This build also uses the artwork, horizontal scrolling, download support and matching JVM and Windows engine files from NuvioDesktop commit 5e5ed53cd98d492dc65bf5a92e371644eb7f1969. Xtream routing follows the Mobile implementation with Windows transport for the native player.
 
+## Windows 1.1.10 preview
+
+Turn on **TV layout in wide windows** in **Menu & features**. Wide windows use the TV layout from 860 × 480 logical pixels. The compact layout remains available.
+
+- **Settings** has a left menu with category shortcuts, profile and account controls, and direct entries for Guide, Sports, On Demand, Calendar, Recordings and Backup. Use the main Live TV entry for the complete settings list. Search is visible on the Settings landing page.
+- **Search** offers All, Live TV, On Demand and Catalogs while a query is active. Only enabled sources appear. Select a recent query to run it again, select its × to forget it, or clear the history.
+- **Library** can narrow saved items by name in rows or in the grid. The search follows the current library filters. Cloud and connected server views keep their own sources.
+- **Playback** uses a clock and a bottom toolbar in the TV layout. Available controls depend on the stream. The second row under More includes speed, aspect ratio, stream information and lock. Legacy controls and the locked screen keep their previous layout.
+- **External players** can use an installed player or a locally selected executable. VLC and mpv provide progress feedback on supported launches. The default remains the built-in player. Automatic handoff stays internal for unavailable players, unsupported request headers, separate audio and protected network playback. An external process does not inherit Nuvio's playback VPN.
+- **Controller Input** in Advanced allows users of keyboard mapping software to disable direct gamepad input. Held inputs are cleared when the app loses focus. Controller scrolling animates a single move and responds to repeated moves. Left and Right can move the text cursor while editing.
+- **Tracking** uses the MDBList v2 scrobble endpoints. A repeated stop acknowledged with HTTP 409 counts as watched.
+
+### Source scope
+
+This preview adapts changes from [NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop/tree/5e5ed53cd98d492dc65bf5a92e371644eb7f1969) including external player discovery and playback monitoring, keyboard and gamepad behavior, cache cleanup on failed writes, plugin callback ordering, maximized window bounds and IntroDB time formatting. The MDBList changes follow NuvioMedia/NuvioTV commits 5192f2433 and 9706bbc25. The IPTV reference was homelessbrian/NuvioPlusIPTV at 7e76e57bb. The Windows shell retains Windows playback, storage and device-specific settings. These are selective ports. History on each branch also contains platform-only changes, translations and work already present through the shared Mobile source.
+
 ## Windows 1.1.9 preview
 
 Windows opens with a TV layout in windows at least 860 × 480 logical pixels. Resize below that size to use the compact layout, or disable **TV layout in wide windows** in **Menu & features**. This layout choice stays on this Windows installation.
@@ -16,7 +32,7 @@ Windows opens with a TV layout in windows at least 860 × 480 logical pixels. Re
 - **Preview first in Guide and Home** defaults on for profiles with no saved preference. Turn it off for direct tuning. A preview can continue into Home or collections. Close it to free the connection. The preview uses Windows Multiview playback and does not mark a Sports game as playing or send playback webhooks.
 - **My Sports** shows the selected matchup above horizontal game rows. Pause on a game to update the matchup. The score visibility option applies to both. The other Sports views retain their existing content.
 - **Quick channels** opens a searchable channel list with current and upcoming programs. In compact mode this is **TV view** on the toolbar. In that mode **Modern navigation shortcuts** adds Home, Sports, Library and Search to the toolbar.
-- The Windows interface still has distinct settings, search, library, details and player screens. Android launcher integration and system remote mappings are specific to Android TV.
+- Android launcher integration and system remote mappings are specific to Android TV. See the newer preview above for Windows layout changes.
 
 ### Music and NuTube
 

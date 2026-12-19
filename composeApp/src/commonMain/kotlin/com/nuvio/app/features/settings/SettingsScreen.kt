@@ -948,9 +948,12 @@ private fun TabletSettingsScreen(
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }
     val activeCategory = settingsCategoryForName(selectedCategory)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topOffset = max(statusBarPadding + 24.dp, 48.dp) + 64.dp
+    val tv = com.nuvio.app.LocalTvSurface.current
+    var guideSection by rememberSaveable { mutableStateOf(TvGuideSection.All) }
+    val topOffset = if (tv != null) 26.dp else max(statusBarPadding + 24.dp, 48.dp) + 64.dp
 
     LaunchedEffect(page) {
+        if (page != SettingsPage.LiveTv) guideSection = TvGuideSection.All
         if (page.opensInlineOnTablet) {
             selectedCategory = page.category.name
         }
@@ -971,7 +974,19 @@ private fun TabletSettingsScreen(
     val saveableStateHolder = rememberSaveableStateHolder()
 
     Row(modifier = Modifier.fillMaxSize()) {
-        Surface(
+        if (tv != null) {
+            TvSettingsRail(page, activeCategory, guideSection, chooseGroup = {
+                if (page != SettingsPage.Sharing || !sharingState.busy) {
+                    selectedCategory = it.name
+                    if (page != SettingsPage.Root) onPageChange(SettingsPage.Root)
+                }
+            }, open = { target, section ->
+                if (page != SettingsPage.Sharing || !sharingState.busy) {
+                    guideSection = section
+                    openInlinePage(target)
+                }
+            }, menu = { tv.options() }, profile = onSwitchProfile, party = watchPartyRow(onWatchPartyClick))
+        } else Surface(
             modifier = Modifier
                 .width(280.dp)
                 .fillMaxSize(),
@@ -1011,7 +1026,9 @@ private fun TabletSettingsScreen(
             }
         }
 
-        saveableStateHolder.SaveableStateProvider(page.name) {
+        val pane = if (tv != null && page == SettingsPage.LiveTv) guideSection else TvGuideSection.All
+        androidx.compose.runtime.CompositionLocalProvider(LocalGuideSection provides pane) {
+        saveableStateHolder.SaveableStateProvider(if (tv == null) page.name else page.name + pane.name + (if (page == SettingsPage.Root) activeCategory.name else "")) {
             var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
             var rootSearchVisible by rememberSaveable { mutableStateOf(false) }
             var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
@@ -1071,7 +1088,7 @@ private fun TabletSettingsScreen(
                     .fillMaxSize()
                     .nestedScroll(rootSearchRevealConnection),
                 contentPadding = PaddingValues(
-                    start = 40.dp,
+                    start = if (tv == null) 40.dp else 24.dp,
                     top = topOffset,
                     end = 40.dp,
                     bottom = 40.dp + bottomOverlayPadding,
@@ -1082,7 +1099,7 @@ private fun TabletSettingsScreen(
                     item {
                         val previousPage = page.previousPage()
                         TabletPageHeader(
-                            title = if(page==SettingsPage.Sharing) sharingState.title() else if (page == SettingsPage.Root) {
+                            title = if (pane != TvGuideSection.All) stringResource(pane.label()) else if(page==SettingsPage.Sharing) sharingState.title() else if (page == SettingsPage.Root) {
                                 if (settingsSearchQuery.isBlank()) {
                                     stringResource(activeCategory.labelRes)
                                 } else {
@@ -1113,7 +1130,7 @@ private fun TabletSettingsScreen(
                                 )
                             },
                             isTablet = true,
-                            showSearchField = rootSearchVisible,
+                            showSearchField = tv != null || rootSearchVisible,
                             animateSearchField = rootSearchRevealAnimating,
                             onQueryChange = { settingsSearchQuery = it },
                             onTargetClick = { openSearchTarget(it) },
@@ -1293,5 +1310,6 @@ private fun TabletSettingsScreen(
             }
             }
         }
+    }
     }
 }

@@ -428,6 +428,17 @@ internal fun settingsSearchEntries(
         pageLabel = appearancePage,
         section = stringResource(Res.string.settings_appearance_section_display),
     )
+    if (com.nuvio.app.isDesktop) {
+        addRow(
+            page = SettingsPage.Advanced,
+            key = "controller-input",
+            title = stringResource(Res.string.settings_advanced_controller_input),
+            description = stringResource(Res.string.settings_advanced_controller_input_description),
+            pageLabel = advancedPage,
+            section = stringResource(Res.string.settings_advanced_section_controller),
+            category = advancedCategory,
+        )
+    }
     addRow(
         page = SettingsPage.Advanced,
         key = "remember-last-profile",

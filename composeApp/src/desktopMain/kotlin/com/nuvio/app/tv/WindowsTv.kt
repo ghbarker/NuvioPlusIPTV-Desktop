@@ -97,6 +97,10 @@ private val tile = Color(0xff1c222e)
 private val accent = Color(0xff87dcfb)
 
 internal object WindowsTv : TvExtensions {
+    override fun canPlayExternally(request: com.nuvio.app.features.player.ExternalPlayerPlaybackRequest, playerId: String?): Boolean =
+        com.nuvio.app.features.player.ExternalPlayerPlatform.buildIntent(request, playerId) is
+            com.nuvio.app.features.player.ExternalPlayerIntentResult.Success
+
     private val layout = DesktopStorage.store("windows_layout")
     override var useTvMode by mutableStateOf(layout.getBoolean("tv") ?: true)
         private set
@@ -186,12 +190,14 @@ internal object WindowsTv : TvExtensions {
                     shell?.playing = false
                     shell?.menu = false
                     shell?.previous = null
+                    shell?.options = {}
                     shell?.stop = {}
                     shell?.fullscreen = {}
                 }
             }
             SideEffect {
                 shell?.playing = channel != null
+                shell?.options = { panel = Panel.Settings }
                 shell?.stop = ::stopPreview
                 shell?.fullscreen = { if (channel != null) tune(channel) }
             }

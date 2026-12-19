@@ -69,6 +69,8 @@ import nuvio.composeapp.generated.resources.livetv_search_ondemand_series
 import nuvio.composeapp.generated.resources.livetv_sports_live_now
 import nuvio.composeapp.generated.resources.livetv_sports_upcoming
 import org.jetbrains.compose.resources.stringResource
+import nuvio.composeapp.generated.resources.livetv_no_results
+import nuvio.composeapp.generated.resources.discover_empty_no_results_title
 
 /** One Live TV search result: a channel, plus the show that matched (or is on now). */
 internal data class LiveSearchHit(
@@ -120,10 +122,12 @@ private fun guideFor(c: LiveChannel, programs: Map<String, List<EpgProgram>>): L
 internal fun LiveTvSearchRow(
     query: String,
     modifier: Modifier = Modifier,
+    standalone: Boolean = false,
 ) {
     val list by LiveTvViewState.list.collectAsStateWithLifecycle()
     val programs by LiveTvRepository.programs.collectAsStateWithLifecycle()
-    var hits by remember { mutableStateOf(emptyList<LiveSearchHit>()) }
+    var hits by remember(query) { mutableStateOf(emptyList<LiveSearchHit>()) }
+    var searched by remember(query) { mutableStateOf(false) }
 
     LaunchedEffect(query) {
         if (query.trim().length < 2) {
@@ -136,8 +140,12 @@ internal fun LiveTvSearchRow(
         if (query.trim().length < 2) return@LaunchedEffect
         delay(300)
         hits = liveTvSearchHits(list.visible, programs, query, LiveTvClock.nowMs())
+        searched = true
     }
-    if (hits.isEmpty() || query.trim().length < 2) return
+    if (hits.isEmpty() || query.trim().length < 2) {
+        if (standalone) SearchStatus(query, searched, true)
+        return
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
@@ -261,10 +269,14 @@ private fun providerSearchItemCurrent(item: VodItem, providers: Map<String, Play
 internal fun OnDemandSearchRows(
     query: String,
     modifier: Modifier = Modifier,
+    standalone: Boolean = false,
 ) {
     val q = query.trim()
-    if (q.length < 2) return
-    val actions = OnDemandSearchBridge.actions ?: return
+    val actions = OnDemandSearchBridge.actions
+    if (q.length < 2 || actions == null) {
+        if (standalone) SearchStatus(q, true, false)
+        return
+    }
     val version by OnDemandRepository.version.collectAsStateWithLifecycle()
     val profile by LiveTvPreferences.activeProfile.collectAsStateWithLifecycle()
     val playlists by LiveTvPreferences.playlists.collectAsStateWithLifecycle()
@@ -301,12 +313,16 @@ internal fun OnDemandSearchRows(
             )
         }
         Column(modifier = modifier.fillMaxWidth()) {
+            var pending = false
+            var hasResults = false
             for (kind in listOf(VodKind.MOVIE, VodKind.SERIES)) {
-                val items by produceState(emptyList<VodItem>(), kind, lifecycle, active) {
-                    value = emptyList()
-                    if (!active || !policy.enabled) return@produceState
-                    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val results by produceState<List<VodItem>?>(null, kind, lifecycle, active) {
+                    if (!active || !policy.enabled) {
                         value = emptyList()
+                        return@produceState
+                    }
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        value = null
                         try {
                             delay(300)
                             val cats = OnDemandRepository.categories(kind)
@@ -321,6 +337,9 @@ internal fun OnDemandSearchRows(
                         catch (_: Exception) { value = emptyList() }
                     }
                 }
+                val items = results.orEmpty()
+                pending = pending || results == null
+                hasResults = hasResults || items.isNotEmpty()
                 if (active && lifecycleState.isAtLeast(Lifecycle.State.STARTED) && items.isNotEmpty()) {
                     Text(
                         text = stringResource(if (kind == VodKind.MOVIE) Res.string.livetv_search_ondemand_movies else Res.string.livetv_search_ondemand_series),
@@ -339,9 +358,23 @@ internal fun OnDemandSearchRows(
                     }
                 }
             }
+            if (standalone && active && !hasResults) SearchStatus(q, !pending, false)
         }
         if (active && lifecycleState.isAtLeast(Lifecycle.State.STARTED)) {
             selected?.let { item -> OnDemandTitleSheet(item, guardedActions) { selected = null } }
         }
     }
+}
+
+
+@Composable
+private fun SearchStatus(query: String, complete: Boolean, live: Boolean) {
+    val message = when {
+        query.trim().length < 2 -> "Type at least two characters"
+        !complete -> "Searching…"
+        live -> stringResource(Res.string.livetv_no_results)
+        else -> stringResource(Res.string.discover_empty_no_results_title)
+    }
+    Text(message, Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
 }

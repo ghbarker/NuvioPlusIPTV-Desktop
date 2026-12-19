@@ -131,7 +131,11 @@ data class PlayerSettingsUiState(
     val iosGamma: Int = 0,
     val nvidiaRtxSuperResolutionEnabled: Boolean = false,
     val nvidiaRtxHdrEnabled: Boolean = false,
-)
+    val externalPlayerApp: ExternalPlayerApp? = null,
+) {
+    internal fun canOpenExternally(headers: Map<String, String>?): Boolean =
+        !isDesktop || externalPlayerApp?.acceptsHeaders(headers) == true
+}
 
 /** How many further sources falling back may try after the auto-selected one fails, by default and at most. */
 const val DEFAULT_SOURCE_FALLBACK_MAX_SOURCES = 3
@@ -165,6 +169,7 @@ object PlayerSettingsRepository {
     private var holdToSpeedEnabled = true
     private var holdToSpeedValue = 2f
     private var touchGesturesEnabled = true
+    private var externalPlayerApp: ExternalPlayerApp? = null
     private var externalPlayerEnabled = false
     private var externalPlayerForwardSubtitles = false
     private var externalPlayerSendSkipSegments = false
@@ -274,6 +279,7 @@ object PlayerSettingsRepository {
         holdToSpeedEnabled = true
         holdToSpeedValue = 2f
         touchGesturesEnabled = true
+        externalPlayerApp = null
         externalPlayerEnabled = false
         externalPlayerForwardSubtitles = false
         externalPlayerSendSkipSegments = false
@@ -392,6 +398,13 @@ object PlayerSettingsRepository {
         externalPlayerSendSkipSegments = PlayerSettingsStorage.loadExternalPlayerSendSkipSegments() ?: false
         externalPlayerId = PlayerSettingsStorage.loadExternalPlayerId()
             ?: ExternalPlayerPlatform.defaultPlayerId()
+        if (isDesktop) {
+            val installed = ExternalPlayerPlatform.availablePlayers()
+            val selected = installed.firstOrNull { it.id == externalPlayerId }
+            if (selected == null) externalPlayerEnabled = false
+            externalPlayerApp = selected ?: installed.firstOrNull()
+            externalPlayerId = externalPlayerApp?.id
+        }
         preferredAudioLanguage =
             normalizeLanguageCode(PlayerSettingsStorage.loadPreferredAudioLanguage())
                 ?: AudioLanguageOption.DEVICE
@@ -645,7 +658,13 @@ object PlayerSettingsRepository {
     fun setExternalPlayerEnabled(enabled: Boolean) {
         ensureLoaded()
         val normalizedEnabled = enabled && AppFeaturePolicy.externalPlayerSupported
-        if (normalizedEnabled && externalPlayerId.isNullOrBlank()) {
+        if (normalizedEnabled && isDesktop) {
+            val installed = ExternalPlayerPlatform.availablePlayers()
+            val player = if (externalPlayerId == null) installed.firstOrNull() else installed.find { it.id == externalPlayerId }
+            externalPlayerApp = player ?: return
+            externalPlayerId = player.id
+            PlayerSettingsStorage.saveExternalPlayerId(player.id)
+        } else if (normalizedEnabled && externalPlayerId.isNullOrBlank()) {
             externalPlayerId = ExternalPlayerPlatform.defaultPlayerId()
                 ?: ExternalPlayerPlatform.availablePlayers().firstOrNull()?.id
             PlayerSettingsStorage.saveExternalPlayerId(externalPlayerId)
@@ -664,6 +683,10 @@ object PlayerSettingsRepository {
     fun setExternalPlayerId(playerId: String?) {
         ensureLoaded()
         val normalized = playerId?.takeIf { it.isNotBlank() }
+        if (isDesktop) {
+            externalPlayerApp = ExternalPlayerPlatform.availablePlayers().find { it.id == normalized }
+            if (externalPlayerApp == null) externalPlayerEnabled = false
+        }
         if (externalPlayerId == normalized) return
         externalPlayerId = normalized
         publish()
@@ -1507,6 +1530,7 @@ object PlayerSettingsRepository {
             externalPlayerForwardSubtitles = externalPlayerForwardSubtitles && AppFeaturePolicy.externalPlayerSupported,
             externalPlayerSendSkipSegments = externalPlayerSendSkipSegments,
             externalPlayerId = externalPlayerId,
+            externalPlayerApp = externalPlayerApp,
             preferredAudioLanguage = preferredAudioLanguage,
             secondaryPreferredAudioLanguage = secondaryPreferredAudioLanguage,
             preferredSubtitleLanguage = preferredSubtitleLanguage,

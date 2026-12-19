@@ -55,6 +55,8 @@ import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.nuvio.app.features.settings.LocalGuideSection
+import com.nuvio.app.features.settings.TvGuideSection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -777,6 +779,8 @@ internal fun LiveTvSettingsBody(
     onlyBackups: Boolean = false,
     onOpenSync: (() -> Unit)? = null,
 ) {
+    val pane = if (onlyRecordings || onlySync || onlyBackups) TvGuideSection.All else LocalGuideSection.current
+    fun shows(section: TvGuideSection) = pane == TvGuideSection.All || pane == section
     val full = !onlyRecordings && !onlySync && !onlyBackups
     val tokens = MaterialTheme.nuvio
     val playlists by LiveTvPreferences.playlists.collectAsStateWithLifecycle()
@@ -845,7 +849,7 @@ internal fun LiveTvSettingsBody(
 
     Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap)) {
         if (full) {
-        SettingsSection(title = stringResource(Res.string.livetv_section_playlists), isTablet = isTablet) {
+        if (shows(TvGuideSection.All)) SettingsSection(title = stringResource(Res.string.livetv_section_playlists), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 playlists.forEachIndexed { i, pl ->
                     if (i > 0) SettingsGroupDivider(isTablet = isTablet)
@@ -892,7 +896,7 @@ internal fun LiveTvSettingsBody(
             }
         }
 
-        SettingsSection(title = stringResource(Res.string.livetv_section_guides), isTablet = isTablet) {
+        if (shows(TvGuideSection.Guide)) SettingsSection(title = stringResource(Res.string.livetv_section_guides), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 epgs.forEachIndexed { i, src ->
                     if (i > 0) SettingsGroupDivider(isTablet = isTablet)
@@ -931,7 +935,7 @@ internal fun LiveTvSettingsBody(
             }
         }
 
-        SettingsSection(title = stringResource(Res.string.livetv_section_general), isTablet = isTablet) {
+        if (shows(TvGuideSection.All)) SettingsSection(title = stringResource(Res.string.livetv_section_general), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.livetv_update_all),
@@ -986,7 +990,7 @@ internal fun LiveTvSettingsBody(
             }
         }
 
-        SettingsSection(title = stringResource(Res.string.livetv_section_channel_display), isTablet = isTablet) {
+        if (shows(TvGuideSection.Guide)) SettingsSection(title = stringResource(Res.string.livetv_section_channel_display), isTablet = isTablet) {
             // Turning one off is ignored when it's the last one on, so a channel always shows something.
             val onCount = listOf(settings.phoneChannelLogos, settings.phoneChannelNames, settings.phoneChannelNumbers).count { it }
             SettingsGroup(isTablet = isTablet) {
@@ -1071,7 +1075,7 @@ internal fun LiveTvSettingsBody(
             }
         }
 
-        SettingsSection(title = stringResource(Res.string.livetv_section_watching), isTablet = isTablet) {
+        if (shows(TvGuideSection.All)) SettingsSection(title = stringResource(Res.string.livetv_section_watching), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 LiveTvSearchOptionsRow(isTablet = isTablet)
                 SettingsGroupDivider(isTablet = isTablet)
@@ -1209,7 +1213,7 @@ internal fun LiveTvSettingsBody(
             }
         }
 
-        SettingsSection(title = stringResource(Res.string.livetv_section_catchup), isTablet = isTablet) {
+        if (shows(TvGuideSection.All)) SettingsSection(title = stringResource(Res.string.livetv_section_catchup), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
                     title = stringResource(Res.string.livetv_catchup_prefer_hls),
@@ -1233,7 +1237,7 @@ internal fun LiveTvSettingsBody(
             }
         }
 
-        SettingsSection(title = stringResource(Res.string.livetv_section_on_demand), isTablet = isTablet) {
+        if (shows(TvGuideSection.Demand)) SettingsSection(title = stringResource(Res.string.livetv_section_on_demand), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 OnDemandOptionsRow(isTablet = isTablet)
                 SettingsGroupDivider(isTablet = isTablet)
@@ -1308,7 +1312,7 @@ internal fun LiveTvSettingsBody(
             }
         }
 
-        SettingsSection(title = stringResource(Res.string.livetv_sports), isTablet = isTablet) {
+        if (shows(TvGuideSection.Sports)) SettingsSection(title = stringResource(Res.string.livetv_sports), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
                     title = stringResource(Res.string.livetv_sports_show),
@@ -1414,7 +1418,7 @@ internal fun LiveTvSettingsBody(
         }
         if (showGameAlerts) GameAlertsSheet(onDismiss = { showGameAlerts = false })
 
-        SettingsSection(title = stringResource(Res.string.livetv_parental), isTablet = isTablet) {
+        if (shows(TvGuideSection.All)) SettingsSection(title = stringResource(Res.string.livetv_parental), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 val pinSet = ParentalControls.enabled(settings)
                 SettingsNavigationRow(
@@ -1456,7 +1460,7 @@ internal fun LiveTvSettingsBody(
             }
         }
 
-        SettingsSection(title = stringResource(Res.string.livetv_ui_calendar), isTablet = isTablet) {
+        if (shows(TvGuideSection.Calendar)) SettingsSection(title = stringResource(Res.string.livetv_ui_calendar), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.livetv_calendar_country),
@@ -1500,7 +1504,7 @@ internal fun LiveTvSettingsBody(
             val picks by CalendarRepository.channelPicks.collectAsStateWithLifecycle()
             val channelCount by LiveTvRepository.channels.collectAsStateWithLifecycle()
             val savedList = remember(picks, channelCount) { CalendarRepository.savedChannels() }
-            SettingsSection(title = stringResource(Res.string.livetv_ui_cal_saved_channels), isTablet = isTablet) {
+            if (shows(TvGuideSection.Calendar)) SettingsSection(title = stringResource(Res.string.livetv_ui_cal_saved_channels), isTablet = isTablet) {
                 SettingsGroup(isTablet = isTablet) {
                     if (savedList.isEmpty()) {
                         SettingsNavigationRow(
@@ -1522,7 +1526,7 @@ internal fun LiveTvSettingsBody(
             }
         }
 
-        SettingsSection(title = stringResource(Res.string.livetv_section_reminders), isTablet = isTablet) {
+        if (shows(TvGuideSection.Calendar)) SettingsSection(title = stringResource(Res.string.livetv_section_reminders), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.livetv_reminders_list),
@@ -1545,7 +1549,7 @@ internal fun LiveTvSettingsBody(
         }
 
         if (!onlySync && !onlyBackups) {
-        SettingsSection(title = stringResource(Res.string.livetv_section_recordings), isTablet = isTablet) {
+        if (shows(TvGuideSection.Recordings)) SettingsSection(title = stringResource(Res.string.livetv_section_recordings), isTablet = isTablet) {
             val retentionDays by LiveTvRecorder.retentionDays.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) { LiveTvRecorder.ensureLoaded() }
             val conversionUnavailable by produceState<String?>(null) {
@@ -1683,7 +1687,7 @@ internal fun LiveTvSettingsBody(
         val sharingPage = com.nuvio.app.features.sharing.SharingPlatform.available && onOpenSync != null
         val cloudState by remember { com.nuvio.app.features.livetv.sync.LiveTvCloudSync.start(); com.nuvio.app.features.livetv.sync.LiveTvCloudSync.state }.collectAsStateWithLifecycle()
         if (full && sharingPage) {
-            SettingsSection(title = stringResource(Res.string.livetv_section_backup), isTablet = isTablet) {
+            if (shows(TvGuideSection.Backup)) SettingsSection(title = stringResource(Res.string.livetv_section_backup), isTablet = isTablet) {
                 SettingsGroup(isTablet = isTablet) {
                     val on = (cloudState.available && cloudState.signedIn && cloudState.enabled) || (!cloudState.available && drive.connected)
                     SettingsNavigationRow(
@@ -1828,13 +1832,13 @@ internal fun LiveTvSettingsBody(
             if (showSync) LiveTvCloudSyncSection(isTablet = isTablet, inSharing = onlySync)
         }
         if (full && (showFile || showSync)) {
-            SettingsSection(title = stringResource(Res.string.livetv_section_backup), isTablet = isTablet) { syncAndBackups() }
+            if (shows(TvGuideSection.Backup)) SettingsSection(title = stringResource(Res.string.livetv_section_backup), isTablet = isTablet) { syncAndBackups() }
         } else if (showFile || showSync) {
             Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap)) { syncAndBackups() }
         }
 
         if (full) {
-        SettingsSection(title = stringResource(Res.string.livetv_section_help), isTablet = isTablet) {
+        if (shows(TvGuideSection.All)) SettingsSection(title = stringResource(Res.string.livetv_section_help), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.livetv_report_title),

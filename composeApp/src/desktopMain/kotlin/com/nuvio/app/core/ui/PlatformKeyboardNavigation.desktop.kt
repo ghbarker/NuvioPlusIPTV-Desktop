@@ -78,14 +78,16 @@ private fun replayEnterAsKeyEvent() {
     val target = resolveComposeInputComponent() ?: return
     target.requestFocusInWindow()
     val timestamp = System.currentTimeMillis()
-    focusManager.redispatchEvent(
-        target,
-        KeyEvent(target, KeyEvent.KEY_PRESSED, timestamp, 0, KeyEvent.VK_ENTER, KeyEvent.CHAR_UNDEFINED),
-    )
-    focusManager.redispatchEvent(
-        target,
-        KeyEvent(target, KeyEvent.KEY_RELEASED, timestamp, 0, KeyEvent.VK_ENTER, KeyEvent.CHAR_UNDEFINED),
-    )
+    javax.swing.SwingUtilities.invokeLater {
+        focusManager.redispatchEvent(
+            target,
+            KeyEvent(target, KeyEvent.KEY_PRESSED, timestamp, 0, KeyEvent.VK_ENTER, KeyEvent.CHAR_UNDEFINED),
+        )
+        focusManager.redispatchEvent(
+            target,
+            KeyEvent(target, KeyEvent.KEY_RELEASED, timestamp, 0, KeyEvent.VK_ENTER, KeyEvent.CHAR_UNDEFINED),
+        )
+    }
 }
 
 /**
@@ -262,6 +264,12 @@ actual fun PlatformKeyboardNavigationHost() {
             val isPlayerActive = ControllerManager.screenContext.value.screenType ==
                 ControllerScreenType.Player
 
+            // Tab into the TV control strip to navigate buttons. Outside it, retain
+            // immediate seek, volume and play shortcuts while watching.
+            if (isPlayerActive && com.nuvio.app.features.player.TvPlayerFocus.active &&
+                (event.keyCode in KeyEvent.VK_LEFT..KeyEvent.VK_DOWN || event.keyCode == KeyEvent.VK_ENTER)
+            ) return@KeyEventDispatcher false
+
             // Inside the player the arrows are playback controls, not focus movement.
             if (isPlayerActive) {
                 if (event.keyCode == KeyEvent.VK_SPACE || event.keyCode == KeyEvent.VK_ENTER) {
@@ -318,6 +326,11 @@ actual fun PlatformKeyboardNavigationHost() {
                 KeyEvent.VK_UP -> ControllerDirection.Up
                 KeyEvent.VK_DOWN -> ControllerDirection.Down
                 else -> return@KeyEventDispatcher false
+            }
+
+            val horizontal = direction == ControllerDirection.Left || direction == ControllerDirection.Right
+            if ((horizontal || event.modifiersEx != 0) && event.component?.inputMethodRequests != null) {
+                return@KeyEventDispatcher false
             }
 
             if (isPlayerActive) {

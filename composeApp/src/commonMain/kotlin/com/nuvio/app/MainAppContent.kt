@@ -966,6 +966,15 @@ internal fun MainAppContent(
             }
         }
 
+        fun useExternalPlayer(launch: PlayerLaunch): Boolean {
+            if (!playerSettingsUiState.externalPlayerEnabled) return false
+            val desktop = tvExtensions ?: return true
+            if (!launch.sourceAudioUrl.isNullOrBlank()) return false
+            val request = launch.toExternalPlayerPlaybackRequest()
+            return playerSettingsUiState.canOpenExternally(request.sourceHeaders) &&
+                desktop.canPlayExternally(request, playerSettingsUiState.externalPlayerId)
+        }
+
         fun openDownloadedItem(item: DownloadItem) {
             val sourceUrl = DownloadsRepository.playableLocalFileUri(item)
             if (sourceUrl == null) {
@@ -1005,7 +1014,7 @@ internal fun MainAppContent(
                 initialPositionMs = resumeEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L,
                 initialProgressFraction = resumeEntry?.progressFraction?.takeIf { it > 0f },
             )
-            if (playerSettingsUiState.externalPlayerEnabled) {
+            if (useExternalPlayer(playerLaunch)) {
                 coroutineScope.launch { openExternalPlayback(playerLaunch) }
                 return
             }
@@ -1033,7 +1042,7 @@ internal fun MainAppContent(
         }
 
         fun openOnDemandLaunch(playerLaunch: PlayerLaunch) {
-            if (playerSettingsUiState.externalPlayerEnabled) {
+            if (useExternalPlayer(playerLaunch)) {
                 coroutineScope.launch { openExternalPlayback(playerLaunch) }
                 return
             }
@@ -1272,7 +1281,7 @@ internal fun MainAppContent(
                         initialPositionMs = if (startFromBeginning) 0L else (resumePositionMs ?: 0L),
                         initialProgressFraction = if (startFromBeginning) null else resumeProgressFraction,
                     )
-                    if (playerSettingsUiState.externalPlayerEnabled) {
+                    if (useExternalPlayer(playerLaunch)) {
                         openExternalPlayback(playerLaunch)
                         true
                     } else {
@@ -1344,7 +1353,7 @@ internal fun MainAppContent(
                         initialPositionMs = targetResumePositionMs,
                         initialProgressFraction = targetResumeProgressFraction,
                     )
-                    if (playerSettingsUiState.externalPlayerEnabled) {
+                    if (useExternalPlayer(playerLaunch)) {
                         coroutineScope.launch { openExternalPlayback(playerLaunch) }
                         return
                     }
@@ -1724,7 +1733,10 @@ internal fun MainAppContent(
                     surface.multiview = { navController.navigate(LiveTvMultiviewRoute()) { launchSingleTop = true } }
                 }
             }
-            CompositionLocalProvider(LocalTvSurface provides tvUi) {
+            CompositionLocalProvider(
+                LocalTvSurface provides tvUi,
+                LocalWindowsTvLayout provides (tvExtensions?.useTvMode == true && maxWidth >= 860.dp && maxHeight >= 480.dp),
+            ) {
             Box(Modifier.fillMaxSize().tvNavigation(tvUi != null)) {
             Box(
                 modifier = Modifier

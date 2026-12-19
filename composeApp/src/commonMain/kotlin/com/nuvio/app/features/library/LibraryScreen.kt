@@ -196,10 +196,21 @@ fun LibraryScreen(
     }
     val providerOrders = rememberLibraryProviderOrders(uiState.sourceMode, orderListKeys, effectiveSortOption)
     val visibleSortOption = if (providerOrders.failed) LibrarySortOption.DEFAULT else effectiveSortOption
-    val sortedSections = remember(uiState.sections, displaySettings, uiState.sourceMode, sourceMode, providerOrders) {
+    val tv = com.nuvio.app.LocalTvSurface.current != null
+    var libraryQuery by rememberSaveable { mutableStateOf("") }
+    val filter = if (tv && sourceMode == LibraryViewMode.Saved) libraryQuery.trim() else ""
+    val matches = remember(uiState.sections, filter) {
+        if (filter.isBlank()) uiState.sections else uiState.sections.map { section ->
+            section.copy(items = section.items.filter { it.name.contains(filter, ignoreCase = true) })
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(filter, sourceMode) {
+        if (tv) listState.requestScrollToItem(0)
+    }
+    val sortedSections = remember(matches, displaySettings, uiState.sourceMode, sourceMode, providerOrders) {
         if (sourceMode == LibraryViewMode.Saved && displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
             sortLibrarySections(
-                sections = uiState.sections,
+                sections = matches,
                 selected = visibleSortOption,
                 sourceMode = uiState.sourceMode,
                 providerOrders = providerOrders.ranks,
@@ -209,7 +220,7 @@ fun LibraryScreen(
         }
     }
     val verticalProjection = remember(
-        uiState.sections,
+        matches,
         uiState.sourceMode,
         libraryGenre,
         libraryYear,
@@ -222,7 +233,7 @@ fun LibraryScreen(
     ) {
         if (sourceMode == LibraryViewMode.Saved && displaySettings.layoutMode == LibraryLayoutMode.VERTICAL) {
             buildLibraryVerticalProjection(
-                sections = uiState.sections,
+                sections = matches,
                 sourceMode = uiState.sourceMode,
                 selectedSectionKey = displaySettings.selectedSectionKey,
                 selectedType = displaySettings.selectedType,
@@ -333,7 +344,7 @@ fun LibraryScreen(
         NuvioScreen(
             modifier = Modifier.fillMaxSize(),
             horizontalPadding = 0.dp,
-            topPadding = if (topChromePadding != null) 0.dp else null,
+            topPadding = if (tv || topChromePadding != null) 0.dp else null,
             listState = listState,
         ) {
             stickyHeader {
@@ -353,8 +364,7 @@ fun LibraryScreen(
                             .fillMaxWidth()
                             .padding(LocalVerticalBarPadding.current),
                     ) {
-                        NuvioScreenHeader(
-                            title = if (sourceMode != LibraryViewMode.Saved) {
+                        val pageTitle = if (sourceMode != LibraryViewMode.Saved) {
                                 stringResource(Res.string.library_title)
                             } else {
                                 when (uiState.sourceMode) {
@@ -363,10 +373,8 @@ fun LibraryScreen(
                                     LibrarySourceMode.SIMKL -> stringResource(Res.string.library_simkl_title)
                                     LibrarySourceMode.MDBLIST -> stringResource(Res.string.library_mdblist_title)
                                 }
-                            },
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            topPadding = topChromePadding,
-                            actions = {
+                            }
+                        val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
                                 if (sourceMode == LibraryViewMode.Saved) {
                                     LibraryListManagementButton()
                                     val targetLayout = if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
@@ -412,8 +420,12 @@ fun LibraryScreen(
                                 if (onDownloadsClick != null) {
                                     LibraryDownloadsButton(onClick = onDownloadsClick)
                                 }
-                            },
-                        )
+                        }
+                        if (tv) {
+                            TvLibraryHeader(pageTitle, if (sourceMode == LibraryViewMode.Saved) libraryQuery else null,
+                                { libraryQuery = it }, actions)
+                        } else NuvioScreenHeader(title = pageTitle, modifier = Modifier.padding(horizontal = 16.dp),
+                            topPadding = topChromePadding, actions = actions)
                         LibrarySourceSwitch(
                             selectedMode = sourceMode,
                             showServers = hasServers,
@@ -508,6 +520,9 @@ fun LibraryScreen(
                         }
                     }
 
+                    filter.isNotEmpty() && matches.all { it.items.isEmpty() } -> {
+                        item { Text("No matching titles", Modifier.padding(24.dp)) }
+                    }
                     uiState.sections.isEmpty() -> {
                         item {
                             HomeEmptyStateCard(
@@ -784,6 +799,10 @@ private fun LibrarySourceSwitch(
     onModeSelected: (LibraryViewMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (com.nuvio.app.LocalTvSurface.current != null) {
+        TvLibrarySources(selectedMode, showServers, onModeSelected, modifier)
+        return
+    }
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1267,7 +1286,7 @@ private fun CloudLibrarySkeletonRow(
     }
 }
 
-private enum class LibraryViewMode {
+internal enum class LibraryViewMode {
     Saved,
     Cloud,
     Servers,

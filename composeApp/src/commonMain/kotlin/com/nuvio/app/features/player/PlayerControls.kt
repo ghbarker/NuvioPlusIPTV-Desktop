@@ -135,6 +135,7 @@ internal fun PlayerControlsShell(
     foldLayout: Boolean = false,
     gestureController: PlayerGestureController? = null,
     onWake: () -> Unit = {},
+    live: Boolean = false,
 ) {
     if (foldLayout) {
         FoldControls(
@@ -178,6 +179,34 @@ internal fun PlayerControlsShell(
             horizontalSafePadding = horizontalSafePadding,
             modifier = modifier,
         )
+        return
+    }
+    if (com.nuvio.app.LocalWindowsTvLayout.current && !useLegacyLayout && !isLocked) {
+        Box(modifier.fillMaxSize().padding(horizontal = horizontalSafePadding)) {
+            if (showPlaybackControls) {
+                TvPlaybackControls(
+                    playbackSnapshot, displayedPositionMs, chapters,
+                    TvTransport(
+                        back = onBack, play = onTogglePlayback, rewind = onSeekBack, forward = onSeekForward,
+                        subtitles = onSubtitleClick, audio = onAudioClick, speed = onSpeedClick, size = onResizeModeClick,
+                        info = onStreamInfoClick, lock = onLockToggle, chapters = onChaptersClick,
+                        episodes = onEpisodesClick, sources = onSourcesClick, next = onNextEpisodeClick,
+                        video = onVideoSettingsClick, intro = onSubmitIntroClick, engine = onSwitchEngineClick,
+                        external = onOpenInExternalPlayer, party = onPartyClick, partyActive = partyActive
+                    ), showRemainingTime, onRuntimeClick, onScrubChange, onScrubFinished, onInteraction, live
+                ) {
+                    if (!hideDetails) PlayerTimelineDetails(title, seasonNumber, episodeNumber,
+                        episodeTitle, releaseInfo, metrics, badges)
+                }
+            }
+            ParentalGuideOverlay(
+                warnings = parentalWarnings,
+                isVisible = showParentalGuide,
+                onAnimationComplete = onParentalGuideAnimationComplete,
+                contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding),
+                modifier = Modifier.align(Alignment.TopStart),
+            )
+        }
         return
     }
     val density = LocalDensity.current
