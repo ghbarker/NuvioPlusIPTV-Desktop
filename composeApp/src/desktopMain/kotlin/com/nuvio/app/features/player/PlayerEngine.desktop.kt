@@ -299,6 +299,7 @@ private fun NativePlayerSurface(
         WindowsLiveBufferPolicy(
             enabled = clearKeys == null && settings.timeshiftEnabled,
             rewindAlways = settings.rewindAlways,
+            disk = com.nuvio.app.features.player.desktop.WindowsRewindDisk.enabled,
             minutes = settings.timeshiftMinutes,
             adaptiveEnabled = clearKeys == null && settings.adaptiveLiveBufferEnabled && !settings.timeshiftEnabled,
         )

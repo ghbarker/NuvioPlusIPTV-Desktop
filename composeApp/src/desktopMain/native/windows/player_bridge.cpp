@@ -897,6 +897,7 @@ public:
     // initialize() starts the UI thread that reads it. Never logged.
     std::string lavfOptions;
     int liveForwardMiB = 0;
+    std::string liveDiskDirectory;
     int liveBackMiB = 0;
     int liveForwardSeconds = 0;
 
@@ -1905,6 +1906,10 @@ private:
             setMpvOptionStringLocked("demuxer-seekable-cache", "yes");
             if (liveForwardMiB > 0) {
                 continuousLive.store(true);
+                if (!liveDiskDirectory.empty()) {
+                    setMpvOptionStringLocked("demuxer-cache-dir", liveDiskDirectory.c_str());
+                    setMpvOptionStringLocked("cache-on-disk", "yes");
+                }
                 setMpvOptionStringLocked("cache", "yes");
                 setMpvOptionStringLocked("cache-pause-initial", "no");
                 setMpvOptionStringLocked("demuxer-donate-buffer", "no");
@@ -2627,7 +2632,8 @@ static jlong createWindowsMpvPlayer(
     jobject eventSink,
     int forwardMiB,
     int backMiB,
-    int forwardSeconds
+    int forwardSeconds,
+    jstring diskDirectory = nullptr
 ) {
     HWND hostHwnd = (HWND)(intptr_t)hostViewPtr;
     std::string sourceUrlText = jstringToUtf8(env, sourceUrl);
@@ -2659,6 +2665,7 @@ static jlong createWindowsMpvPlayer(
     auto player = std::make_shared<WindowsMpvWebPlayer>();
     player->lavfOptions = jstringToUtf8(env, lavfOptions);
     player->liveForwardMiB = forwardMiB;
+    if (diskDirectory) player->liveDiskDirectory = jstringToUtf8(env, diskDirectory);
     player->liveBackMiB = backMiB;
     player->liveForwardSeconds = forwardSeconds;
     try {
@@ -2703,16 +2710,16 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_create(
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_createWindowsLive(
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_createWindowsLiveWithCache(
     JNIEnv *env, jobject, jlong hostViewPtr, jstring sourceUrl, jobjectArray headerLines,
     jstring lavfOptions, jboolean playWhenReady, jlong initialPositionMs, jstring controlsPageUrl,
     jint decoderPriority, jboolean nvidiaRtxSuperResolutionEnabled, jboolean nvidiaRtxHdrEnabled,
-    jobject eventSink, jint forwardMiB, jint backMiB, jint forwardSeconds
+    jobject eventSink, jint forwardMiB, jint backMiB, jint forwardSeconds, jstring diskDirectory
 ) {
     return createWindowsMpvPlayer(
         env, hostViewPtr, sourceUrl, headerLines, lavfOptions, playWhenReady, initialPositionMs,
         controlsPageUrl, decoderPriority, nvidiaRtxSuperResolutionEnabled, nvidiaRtxHdrEnabled,
-        eventSink, forwardMiB, backMiB, forwardSeconds
+        eventSink, forwardMiB, backMiB, forwardSeconds, diskDirectory
     );
 }
 

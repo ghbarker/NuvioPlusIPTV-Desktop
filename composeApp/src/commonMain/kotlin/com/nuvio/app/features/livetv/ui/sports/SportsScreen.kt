@@ -265,7 +265,7 @@ fun SportsScreen(
                 Chip(stringResource(Res.string.livetv_sports_networks), selected = tab == SportsTab.NETWORKS, onClick = { tabIndex = SportsTab.NETWORKS.ordinal })
             }
             if (tvMode) {
-                Text(sportsClock(now), color = tokens.colors.textPrimary)
+                if (LocalTvSurface.current?.sportsClock != false) Text(sportsClock(now), color = tokens.colors.textPrimary)
                 if (loading || matching) NuvioLoadingIndicator(size = NuvioTokens.Space.s16)
                 IconButton(onClick = { searchOpen = !searchOpen; searchQuery = "" }) {
                     Icon(Icons.Filled.Search, "Search", tint = tokens.colors.textPrimary)
@@ -404,7 +404,7 @@ private fun MySportsTab(
     }
     val tvMode = LocalTvSurface.current != null
     var selection by remember { mutableStateOf<String?>(null) }
-    if (tvMode) {
+    if (tvMode && LocalTvSurface.current?.sportsHero != false) {
         val game = remember(page, selection) {
             selection?.let { id -> page.rows.firstNotNullOfOrNull { row -> row.events.firstOrNull { it.id == id } } }
                 ?: page.heroes.firstOrNull() ?: page.rows.firstOrNull()?.events?.firstOrNull()
@@ -664,6 +664,20 @@ private fun AllEventsTab(
             LeaguePickRow(sportLeagues, pick, onPick = { leaguePick = it })
             Spacer(Modifier.height(NuvioTokens.Space.s4))
         }
+        val tvRows = LocalTvSurface.current?.sportsRows == true
+        val row: @Composable (List<SportsEvent>) -> Unit = { games ->
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(games, key = { it.id }) { ev ->
+                    TvSportsGame(ev, follows, now, use24h, settings.hideScores, channelCount(ev, matches),
+                        false, Modifier.width(248.dp).tvTarget(ev.id, ev.id == games.first().id,
+                            ev.id == games.last().id).padding(4.dp),
+                        { onHighlights(ev) }) { SportsAutoplay.selectGame(ev, actions) }
+                }
+            }
+        }
         val empty = all.isEmpty()
         val pickedLeague = pick?.let { id -> sportLeagues.firstOrNull { it.id == id } }
         val dayName = if (day == 0) stringResource(Res.string.livetv_sports_day_today) else if (day == 1) stringResource(Res.string.livetv_sports_day_tomorrow) else if (day == -1) stringResource(Res.string.livetv_sports_day_yesterday) else stringResource(Res.string.livetv_sports_day_on, SportsDates.dayLabel(dayStart + 12 * 3_600_000L))
@@ -697,7 +711,9 @@ private fun AllEventsTab(
                         }
                     }
                 }
-                items(all, key = { "p/" + it.id }) { ev ->
+                if (tvRows && all.isNotEmpty()) {
+                    item(key = "games/${pickedLeague.id}/$day") { row(all) }
+                } else items(all, key = { "p/" + it.id }) { ev ->
                     GameCard(
                         ev, follows, now, use24h, settings.hideScores, channels = channelCount(ev, matches),
                         showLeague = false, onHighlights = { onHighlights(ev) },
@@ -746,7 +762,9 @@ private fun AllEventsTab(
                             onToggle = { toggled = if (g.leagueId in toggled) toggled - g.leagueId else toggled + g.leagueId },
                             onOpenLeague = g.league?.takeIf { g.leagueId != SportsMatcher.OTHER_ID }?.let { l -> { actions.onOpenLeague(l) } },
                         )
-                        if (isOpenNow) {
+                        if (isOpenNow && tvRows) {
+                            androidx.compose.runtime.key(day) { row(g.games) }
+                        } else if (isOpenNow) {
                             Column(
                                 modifier = Modifier.padding(start = NuvioTokens.Space.s8, end = NuvioTokens.Space.s8, bottom = NuvioTokens.Space.s8),
                                 verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),

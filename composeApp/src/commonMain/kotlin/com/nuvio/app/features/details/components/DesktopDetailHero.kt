@@ -284,6 +284,7 @@ fun DesktopDetailHero(
     onWatchedClick: () -> Unit,
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
+    tvHeight: Dp? = null,
     stretchPx: () -> Float = { 0f },
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -294,6 +295,7 @@ fun DesktopDetailHero(
         label = "desktop_detail_hero_controls_alpha",
     )
     var logoLoadError by remember(meta.id, meta.logo) { mutableStateOf(false) }
+    val short = tvHeight != null && tvHeight < 660.dp
     val logoUrl = meta.logo?.takeIf { it.isNotBlank() }
 
     BoxWithConstraints(
@@ -304,7 +306,7 @@ fun DesktopDetailHero(
                 val placeable = measurable.measure(constraints)
                 layout(placeable.width, placeable.height + stretch) { placeable.place(0, stretch) }
             }
-            .heightIn(min = 660.dp)
+            .heightIn(min = tvHeight?.times(.78f)?.coerceIn(360.dp, 760.dp) ?: 660.dp)
             .onSizeChanged { onHeightChanged(it.height) },
     ) {
         val actionHorizontalInset = fullscreenActionHorizontalInsetForWidth(maxWidth.value)
@@ -313,11 +315,12 @@ fun DesktopDetailHero(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .widthIn(max = 760.dp)
+                .widthIn(max = if (tvHeight != null) (maxWidth * .59f).coerceIn(530.dp, 790.dp) else 760.dp)
                 .padding(
                     start = pageHorizontalPadding,
                     end = space.s32,
-                    bottom = space.s40,
+                    top = if (tvHeight != null) 88.dp else 0.dp,
+                    bottom = if (short) space.s16 else space.s40,
                 ),
         ) {
             if (logoUrl != null && !logoLoadError) {
@@ -326,7 +329,7 @@ fun DesktopDetailHero(
                     contentDescription = stringResource(Res.string.detail_logo_content_description, meta.name),
                     modifier = Modifier
                         .widthIn(max = 560.dp)
-                        .height(120.dp),
+                        .height(if (short) 66.dp else 120.dp),
                     alignment = Alignment.CenterStart,
                     contentScale = ContentScale.Fit,
                     onError = { logoLoadError = true },
@@ -341,11 +344,11 @@ fun DesktopDetailHero(
                         letterSpacing = NuvioTokens.LetterSpacing.none,
                     ),
                     color = colorScheme.onBackground,
-                    maxLines = 3,
+                    maxLines = if (short) 2 else 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.height(space.s20))
+            Spacer(modifier = Modifier.height(if (short) space.s8 else space.s20))
             DesktopHeroMetaRow(meta = meta, showOverallRatings = showOverallRatings && !isMdbListActive)
             if (isMdbListActive && meta.externalRatings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(space.s12))
@@ -372,7 +375,7 @@ fun DesktopDetailHero(
                 Spacer(modifier = Modifier.height(space.s16))
                 ExpandableDescription(
                     text = synopsis,
-                    collapsedMaxLines = 4,
+                    collapsedMaxLines = if (short) 2 else 4,
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = NuvioTokens.Type.bodyLg,
                         lineHeight = NuvioTokens.LineHeight.bodyLg,
@@ -381,7 +384,7 @@ fun DesktopDetailHero(
                     color = colorScheme.onSurface,
                 )
             }
-            Spacer(modifier = Modifier.height(space.s28))
+            Spacer(modifier = Modifier.height(if (short) space.s12 else space.s28))
             val shuffleAction = onShuffleClick?.let { onClick ->
                 DetailSecondaryAction(
                     label = stringResource(if (shuffleEnabled) Res.string.shuffle_stop else Res.string.random_episode_title),

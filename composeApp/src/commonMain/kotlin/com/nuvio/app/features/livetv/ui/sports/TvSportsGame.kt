@@ -27,7 +27,9 @@ internal fun TvSportsGame(
     channels: Int?, hero: Boolean, modifier: Modifier, highlights: () -> Unit, open: () -> Unit
 ) {
     val league = SportsCatalog.league(ev.leagueId)
-    val sides = ev.ordered(league?.sport ?: Sport.OTHER)
+    val sport = league?.sport ?: Sport.OTHER
+    val sides = ev.ordered(sport)
+    val showOffense = !hideScores && ev.state == GameState.LIVE
     val title = eventHeadline(ev, league)
     val time = when (ev.state) {
         GameState.LIVE -> "LIVE"
@@ -46,9 +48,9 @@ internal fun TvSportsGame(
                 if (sides.size == 2) {
                     Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(top = if (hero) 0.dp else 20.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        TeamLogo(sides[0].team, if (hero) 72.dp else 48.dp)
+                        TvGameTeam(sides[0], sport, hero, showOffense)
                         Text(score, color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (hero) 23.sp else 16.sp)
-                        TeamLogo(sides[1].team, if (hero) 72.dp else 48.dp)
+                        TvGameTeam(sides[1], sport, hero, showOffense)
                     }
                 } else {
                     Text(title, Modifier.align(Alignment.Center).padding(top = 18.dp), fontSize = 18.sp,
@@ -66,6 +68,10 @@ internal fun TvSportsGame(
                 }
                 Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(line, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!hideScores && sport == Sport.AMERICAN_FOOTBALL && sides.any { !it.record.isNullOrBlank() || it.collegeRank != null }) {
+                    Text(sides.joinToString("   ·   ") { listOfNotNull(it.rankedName, it.record).joinToString(" ") },
+                        color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (hero && ev.state == GameState.PRE && ev.hasTime) {
                 ReminderBell(ev, follows.reminders.any { it.eventId == ev.id })
@@ -77,6 +83,16 @@ internal fun TvSportsGame(
                 fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(line, Modifier.align(Alignment.CenterHorizontally), color = Color.LightGray,
                 fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun TvGameTeam(side: Side, sport: Sport, hero: Boolean, showOffense: Boolean) {
+    Box {
+        TeamLogo(side.team, if (hero) 72.dp else 48.dp)
+        Box(Modifier.align(Alignment.BottomEnd)) {
+            OffenseMarker(side, sport, showOffense, if (hero) 24.dp else 17.dp)
         }
     }
 }

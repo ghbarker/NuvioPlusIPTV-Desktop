@@ -35,7 +35,8 @@ internal actual object LiveTvFiles {
             .build()
     }
 
-    private val playlistHttp by lazy { http.newBuilder().addInterceptor(desktopXtreamInterceptor).build() }
+    private val playlistHttp by lazy { http.newBuilder().addInterceptor(desktopXtreamInterceptor)
+        .addInterceptor(com.nuvio.app.features.vpn.ProviderVpnInterceptor(redirects = true)).build() }
 
     /** Guide files: a busy provider can take minutes to start sending one (playlists keep 90 s). */
     private val guideHttp by lazy { playlistHttp.newBuilder().readTimeout(4, TimeUnit.MINUTES).build() }

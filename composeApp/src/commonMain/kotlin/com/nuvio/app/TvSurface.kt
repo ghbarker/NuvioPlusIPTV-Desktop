@@ -30,6 +30,9 @@ internal val tvRed = Color(0xffed1742)
 
 @Stable
 internal class TvSurface {
+    var sportsRows by mutableStateOf(true)
+    var sportsHero by mutableStateOf(true)
+    var sportsClock by mutableStateOf(true)
     var menu by mutableStateOf(false)
     var previous: FocusRequester? = null
     var slot by mutableStateOf<Rect?>(null)

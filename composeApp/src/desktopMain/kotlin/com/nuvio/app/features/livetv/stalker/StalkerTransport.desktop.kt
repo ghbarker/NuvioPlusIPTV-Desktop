@@ -30,11 +30,16 @@ internal val desktopStalkerClient = OkHttpClient.Builder()
     .retryOnConnectionFailure(false)
     .build()
 
-private val portalHttp = desktopStalkerClient.newBuilder().callTimeout(65, TimeUnit.SECONDS).build()
-private val portalGuideHttp = desktopStalkerClient
+// The media relay handles its own tunnel. Only portal API and guide requests use this client.
+private val portalGuideHttp = desktopStalkerClient.newBuilder()
+    .addInterceptor(com.nuvio.app.features.vpn.ProviderVpnInterceptor()).build()
+private val portalHttp = portalGuideHttp.newBuilder().callTimeout(65, TimeUnit.SECONDS).build()
 
-/** Windows uses one direct HTTP transport. Retire the session on a profile change. */
-private fun desktopStalkerRoute(): String = "DISABLED:windows:${LiveTvPreferences.activeProfileGeneration}"
+private fun desktopStalkerRoute(): String {
+    val ticket = com.nuvio.app.features.vpn.WindowsPlaybackVpn.current()
+    val scope = if (ticket.includeProviderData) "VPN:${ticket.revision}:${ticket.settingsRevision}" else "DISABLED"
+    return "$scope:windows:${LiveTvPreferences.activeProfileGeneration}"
+}
 
 internal actual suspend fun stalkerRouteIdentity(): String = desktopStalkerRoute()
 

@@ -1155,7 +1155,10 @@ fun MetaDetailsScreen(
                     val isSectionEnabled = { key: MetaScreenSectionKey ->
                         metaScreenSettingsUiState.items.any { it.key == key && it.enabled }
                     }
-                    val useDesktopDetailLayout = isDesktop && screenMaxWidth >= 1000.dp
+                    val tvDetail = com.nuvio.app.LocalWindowsTvLayout.current && remember(shuffleProfileId) {
+                        com.nuvio.app.tvExtensions?.fitDetails(shuffleProfileId) != false
+                    }
+                    val useDesktopDetailLayout = isDesktop && (tvDetail || screenMaxWidth >= 1000.dp)
                     val viewportHeight = maxHeight
                     val heroSectionKeys = when {
                         useDesktopDetailLayout -> desktopHeroOwnedMetaSectionKeys
@@ -1393,6 +1396,7 @@ fun MetaDetailsScreen(
                                         contentType = "detail-hero",
                                     ) {
                                         DesktopDetailHero(
+                                            tvHeight = if (tvDetail) viewportHeight else null,
                                             meta = meta,
                                             showOverallRatings = metaScreenSettingsUiState.showOverallRatings,
                                             isMdbListActive = mdbListSettings.isActive,

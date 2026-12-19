@@ -109,6 +109,7 @@ internal actual object LiveTvDns {
 private val xtreamHttpClient by lazy {
     val transport = OkHttpClient.Builder()
         .addInterceptor(desktopXtreamInterceptor)
+        .addInterceptor(com.nuvio.app.features.vpn.ProviderVpnInterceptor())
         .followRedirects(false)
         .followSslRedirects(false)
         .retryOnConnectionFailure(false)

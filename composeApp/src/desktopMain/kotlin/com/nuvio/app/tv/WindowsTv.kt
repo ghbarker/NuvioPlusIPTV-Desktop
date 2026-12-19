@@ -60,6 +60,10 @@ private class DeskSettings(val id: String, val profile: Int) {
     var videos by mutableStateOf(read("videos"))
     var background by mutableStateOf(read("background", true))
     var firstClick by mutableStateOf(read("first_click", true))
+    var sportsRows by mutableStateOf(read("sports_rows", true))
+    var sportsHero by mutableStateOf(read("sports_hero", true))
+    var sportsClock by mutableStateOf(read("sports_clock", true))
+    var tvDetails by mutableStateOf(read("tv_details", true))
     var modern by mutableStateOf(read("modern"))
     var autoplay by mutableStateOf(read("autoplay", true))
     var skipSilence by mutableStateOf(read("skip_silence"))
@@ -79,6 +83,10 @@ private class DeskSettings(val id: String, val profile: Int) {
         videos = read("videos")
         background = read("background", true)
         firstClick = read("first_click", true)
+        sportsRows = read("sports_rows", true)
+        sportsHero = read("sports_hero", true)
+        sportsClock = read("sports_clock", true)
+        tvDetails = read("tv_details", true)
         modern = read("modern")
         autoplay = read("autoplay", true)
         skipSilence = read("skip_silence")
@@ -112,6 +120,11 @@ internal object WindowsTv : TvExtensions {
             com.nuvio.app.features.player.ExternalPlayerIntentResult.Success
 
     private val layout = DesktopStorage.store("windows_layout")
+    override fun fitDetails(profile: Int) =
+        DesktopStorage.store("windows_tv_menu").getBoolean("tv_details_$profile") ?: true
+    override var diskRewind: Boolean
+        get() = com.nuvio.app.features.player.desktop.WindowsRewindDisk.enabled
+        set(value) { com.nuvio.app.features.player.desktop.WindowsRewindDisk.enabled = value }
     override var useTvMode by mutableStateOf(layout.getBoolean("tv") ?: true)
         private set
     fun setLayout(enabled: Boolean) {
@@ -217,6 +230,9 @@ internal object WindowsTv : TvExtensions {
             SideEffect {
                 wideGuide = inWideGuide
                 shell?.playing = channel != null
+                shell?.sportsRows = settings.sportsRows
+                shell?.sportsHero = settings.sportsHero
+                shell?.sportsClock = settings.sportsClock
                 shell?.previewChannel = channel?.key
                 shell?.options = { panel = Panel.Settings }
                 shell?.stop = ::stopPreview
@@ -496,6 +512,11 @@ internal object WindowsTv : TvExtensions {
         Text("Select a channel twice to open full screen. A pinned preview stays with you in collections.")
         if (WindowsTv.useTvMode) {
             val guide by LiveTvPreferences.settings.collectAsState()
+            Text("Sports and Details in wide windows", color = accent)
+            Toggle("Show All Events in horizontal rows", s.sportsRows) { s.change("sports_rows", it) }
+            Toggle("Show featured game in My Sports", s.sportsHero) { s.change("sports_hero", it) }
+            Toggle("Show clock in Sports", s.sportsClock) { s.change("sports_clock", it) }
+            Toggle("Fit Details to the TV window", s.tvDetails) { s.change("tv_details", it) }
             Text("TV Guide in wide windows", color = accent)
             Toggle("Show preview window", guide.showPreview) { on ->
                 LiveTvPreferences.updateSettings { it.copy(showPreview = on) }

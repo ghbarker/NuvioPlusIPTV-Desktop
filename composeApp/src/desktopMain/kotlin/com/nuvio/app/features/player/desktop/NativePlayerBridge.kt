@@ -85,7 +85,7 @@ internal object NativePlayerBridge {
     external fun setPaused(handle: Long, paused: Boolean)
     external fun configureLiveCache(handle: Long, forwardMiB: Int, backMiB: Int, forwardSeconds: Int)
     external fun setLiveTimeline(handle: Long, startMs: Long, endMs: Long)
-    external fun createWindowsLive(
+    external fun createWindowsLiveWithCache(
         hostViewPtr: Long,
         source: String,
         headerLines: Array<String>,
@@ -100,6 +100,7 @@ internal object NativePlayerBridge {
         forwardMiB: Int,
         backMiB: Int,
         forwardSeconds: Int,
+        diskDirectory: String,
     ): Long
     external fun seekTo(handle: Long, positionMs: Long)
     external fun seekBy(handle: Long, offsetMs: Long)

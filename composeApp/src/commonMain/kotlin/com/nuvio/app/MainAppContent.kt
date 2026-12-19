@@ -1737,7 +1737,7 @@ internal fun MainAppContent(
                 LocalTvSurface provides tvUi,
                 LocalWindowsTvLayout provides (tvExtensions?.useTvMode == true && maxWidth >= 860.dp && maxHeight >= 480.dp),
             ) {
-            Box(Modifier.fillMaxSize().tvNavigation(tvUi != null)) {
+            Box(Modifier.fillMaxSize().tvNavigation(tvUi != null || (currentRoute is DetailRoute && LocalWindowsTvLayout.current))) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

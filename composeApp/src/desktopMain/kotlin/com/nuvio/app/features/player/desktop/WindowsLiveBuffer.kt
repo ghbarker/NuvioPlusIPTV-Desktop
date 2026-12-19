@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlin.math.roundToLong
 
 internal data class WindowsLiveBufferPolicy(
@@ -12,6 +13,7 @@ internal data class WindowsLiveBufferPolicy(
     val rewindAlways: Boolean,
     val minutes: Int,
     val adaptiveEnabled: Boolean,
+    val disk: Boolean = false,
 )
 
 internal class WindowsLiveBuffer(private val policy: WindowsLiveBufferPolicy, initiallyPaused: Boolean) {
@@ -78,3 +80,31 @@ internal fun cachedLiveSeekRange(cacheState: String, positionMs: Long, maximumHi
 private fun Double.milliseconds(): Long? =
     takeIf { it.isFinite() && it >= 0 && it <= Long.MAX_VALUE / 2_000.0 }
         ?.let { (it * 1_000).roundToLong() }
+
+/** A device choice. Never inherit disk writes from a different PC via profile sync. */
+internal object WindowsRewindDisk {
+    private const val GiB = 1_073_741_824L
+    private val store by lazy { com.nuvio.app.core.storage.DesktopStorage.store("windows_live_cache") }
+    var enabled: Boolean
+        get() = store.getBoolean("disk") == true
+        set(value) = store.putBoolean("disk", value)
+
+    fun canStart(policy: WindowsLiveBufferPolicy, freeBytes: Long): Boolean =
+        policy.disk && policy.enabled && policy.rewindAlways && freeBytes >= 4 * GiB
+
+    fun directory(policy: WindowsLiveBufferPolicy): java.io.File? {
+        if (!policy.disk || !policy.enabled || !policy.rewindAlways) return null
+        return runCatching {
+            java.io.File(System.getProperty("java.io.tmpdir"), "Nuvio-Live-Rewind").apply { mkdirs() }
+                .takeIf { it.isDirectory && it.canWrite() && canStart(policy, it.usableSpace) }
+        }.getOrNull()
+    }
+
+    // mpv retains discarded packets in its temporary file until the stream closes.
+    fun needsMemory(freeBytes: Long, cacheState: String): Boolean {
+        if (freeBytes < 2 * GiB) return true
+        val state = runCatching { Json.parseToJsonElement(cacheState) as? JsonObject }.getOrNull()
+        val written = (state?.get("file-cache-bytes") as? JsonPrimitive)?.longOrNull ?: return false
+        return written >= 8 * GiB
+    }
+}

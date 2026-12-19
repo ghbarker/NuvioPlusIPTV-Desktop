@@ -14,6 +14,10 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.LocalWindowsTvLayout
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.components.DesktopDetailHero
 import com.nuvio.app.LocalTvSurface
 import com.nuvio.app.TvSurface
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
@@ -51,6 +55,39 @@ class TvPagesTest {
         sendPointerEvent(PointerEventType.Press, point)
         sendPointerEvent(PointerEventType.Release, point)
         render(System.nanoTime()).close()
+    }
+
+    @Test
+    fun resumeActionIsVisibleInSmallestTvWindowWithoutTheBrowsingRail() = runBlocking {
+        withContext(Dispatchers.Main) {
+            var plays = 0
+            var height = 0
+            val meta = MetaDetails("local", "series", "Northbound",
+                description = "A railway crew has one winter to reopen a route through the mountains. ".repeat(4),
+                releaseInfo = "2026", ageRating = "TV-PG", runtime = "47 min",
+                imdbRating = "8.5", genres = listOf("Documentary", "Adventure"))
+            val scene = ImageComposeScene(width = 860, height = 480, density = Density(1f)) {
+                CompositionLocalProvider(LocalWindowsTvLayout provides true) {
+                    com.nuvio.app.core.ui.NuvioTheme(darkTheme = true) {
+                        DesktopDetailHero(
+                            meta = meta, showOverallRatings = true, isMdbListActive = false,
+                            playButtonLabel = "Resume S1 E3", isPrimaryPlayEnabled = true,
+                            isSaved = false, isWatched = false, onHeightChanged = { height = it },
+                            heroTrailerSourceUrl = null, heroTrailerReady = false, heroTrailerMuted = true,
+                            onHeroTrailerMuteToggle = {}, onPlayClick = { plays++ }, onPlayLongClick = null,
+                            onShuffleClick = {}, shuffleEnabled = false, onWatchedClick = {},
+                            onSaveClick = {}, onSaveLongClick = null, tvHeight = 480.dp,
+                        )
+                    }
+                }
+            }
+            try {
+                repeat(5) { scene.render(System.nanoTime()).close() }
+                assertTrue(height in 340..480)
+                scene.click(100f, height - 42f)
+                assertEquals(1, plays)
+            } finally { scene.close() }
+        }
     }
 
     @Test

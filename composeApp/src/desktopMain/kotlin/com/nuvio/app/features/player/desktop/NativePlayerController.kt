@@ -419,6 +419,7 @@ internal class NativePlayerController(
         val createWorker = Thread({
             try {
                 val livePolicy = pending.liveBufferPolicy
+                val diskDirectory = livePolicy?.let(WindowsRewindDisk::directory)
                 val liveBuffer = livePolicy?.let { WindowsLiveBuffer(it, initiallyPaused = !pending.playWhenReady) }
                 runCatching {
                     check(pending.mayOpenSource()) { "VPN settings changed. Reopen the stream." }
@@ -433,11 +434,12 @@ internal class NativePlayerController(
                         )
                     } else {
                         NativePlayerBridge.ensureLoaded()
-                        NativePlayerBridge.createWindowsLive(
+                        NativePlayerBridge.createWindowsLiveWithCache(
                             hostViewPtr, resolvedSource, headers, pending.lavfOptions, pending.playWhenReady,
                             pending.initialPositionMs, NativePlayerBridge.controlsPageUrl, pending.decoderPriority,
                             pending.nvidiaRtxSuperResolutionEnabled, pending.nvidiaRtxHdrEnabled, sink,
                             limits.forwardMiB, limits.backMiB, limits.forwardSeconds,
+                            diskDirectory?.absolutePath.orEmpty(),
                         )
                     }
                     check(created != 0L) { "Native player did not return a handle." }
@@ -459,6 +461,7 @@ internal class NativePlayerController(
                             .onFailure { error -> recordTerminalDisposeFailure(error, "superseded create", created) }
                         return@onSuccess
                     }
+                    if (diskDirectory != null) monitorLiveDisk(created, pending, diskDirectory)
                     SwingUtilities.invokeLater {
                         val shouldConfigure = synchronized(lifecycleLock) {
                             when {
@@ -1209,6 +1212,29 @@ internal class NativePlayerController(
     private fun updateLiveCache(current: Long, buffer: WindowsLiveBuffer, paused: Boolean) {
         buffer.update(paused) { limits ->
             NativePlayerBridge.configureLiveCache(current, limits.forwardMiB, limits.backMiB, limits.forwardSeconds)
+        }
+    }
+
+    private fun monitorLiveDisk(created: Long, source: PendingSource, directory: java.io.File) {
+        val policy = source.liveBufferPolicy ?: return
+        kotlin.concurrent.thread(name = "Live rewind storage", isDaemon = true) {
+            while (handle == created && pendingSource === source && !releaseRequested) {
+                Thread.sleep(2_000)
+                val state = readState("") { current ->
+                    if (current == created) NativePlayerBridge.stringProperty(current, "demuxer-cache-state") else ""
+                }
+                val free = runCatching { directory.usableSpace }.getOrDefault(0L)
+                if (WindowsRewindDisk.needsMemory(free, state)) {
+                    SwingUtilities.invokeLater {
+                        if (handle == created && pendingSource === source && !releaseRequested) {
+                            val paused = readState(true) { NativePlayerBridge.isPaused(it) }
+                            attachSource(source.copy(liveBufferPolicy = policy.copy(disk = false),
+                                playWhenReady = !paused, initialPositionMs = 0L))
+                        }
+                    }
+                    break
+                }
+            }
         }
     }
 

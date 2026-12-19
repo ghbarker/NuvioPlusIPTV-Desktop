@@ -135,7 +135,7 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
             choices.forEach { target ->
                 SettingsNavigationRow(
                     title = scopeLabel(target),
-                    description = if (target == routing.mode) "Selected" else when (target) {
+                    description = if (target == routing.mode && !routing.includeProviderData) "Selected" else when (target) {
                         ProtectionMode.HTTP_ONLY -> "Protect HTTP media requests. HTTPS uses your regular connection."
                         ProtectionMode.HTTP_HTTPS -> "Protect HTTP and HTTPS media requests."
                         else -> "Use your regular connection."
@@ -150,6 +150,20 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
                     },
                 )
             }
+            SettingsNavigationRow(
+                title = "Playback, playlists and guides",
+                description = (if (routing.includeProviderData) "Selected. " else "") +
+                    "Protect both HTTP and HTTPS for playback, playlist and guide updates, Xtream and Stalker. " +
+                    "Background updates can start the VPN. Other apps and account traffic are unaffected.",
+                isTablet = isTablet,
+                enabled = !busy && canEnable,
+                onClick = {
+                    run("Could not save VPN protection.") {
+                        withContext(Dispatchers.IO) { WindowsPlaybackVpn.setMode(ProtectionMode.HTTP_HTTPS, providerData = true) }
+                        choosingScope = false
+                    }
+                },
+            )
             SettingsNavigationRow(
                 title = scopeLabel(ProtectionMode.APP_WIDE),
                 description = "Full app protection is unavailable on Windows.",
@@ -186,7 +200,7 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
         } else if (editing == null) {
             SettingsNavigationRow(
                 title = "Playback protection",
-                description = scopeLabel(routing.mode),
+                description = if (routing.includeProviderData) "Playback, playlists and guides" else scopeLabel(routing.mode),
                 isTablet = isTablet,
                 enabled = !busy,
                 onClick = { choosingScope = true; message = null; diagnostic = null },

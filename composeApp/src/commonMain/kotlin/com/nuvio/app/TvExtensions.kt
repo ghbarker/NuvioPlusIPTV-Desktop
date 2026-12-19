@@ -20,6 +20,10 @@ internal var tvExtensions: TvExtensions? = null
 internal interface TvExtensions {
     fun canPlayExternally(request: com.nuvio.app.features.player.ExternalPlayerPlaybackRequest, playerId: String?): Boolean = false
     val useTvMode: Boolean get() = false
+    fun fitDetails(profile: Int): Boolean = true
+    var diskRewind: Boolean
+        get() = false
+        set(_) {}
     @Composable fun Toolbar(
         account: String, profile: Int, guide: Boolean, tab: AppScreenTab?,
         navigate: (AppScreenTab) -> Unit, openGuide: () -> Unit, play: (LiveChannel) -> Unit

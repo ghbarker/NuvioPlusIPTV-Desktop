@@ -4,6 +4,10 @@
     <string name="windows_media_videos">Show NuTube</string>
     <string name="windows_media_background">Keep music playing while browsing</string>
     <string name="windows_media_first_click">Preview first in Guide and Home</string>
+    <string name="windows_media_sports_rows">Show All Events in horizontal rows</string>
+    <string name="windows_media_sports_hero">Show featured game in My Sports</string>
+    <string name="windows_media_sports_clock">Show clock in Sports</string>
+    <string name="windows_media_tv_details">Fit Details to the TV window</string>
     <string name="windows_media_modern">Modern navigation shortcuts</string>
     <string name="windows_media_autoplay">Play the next local track</string>
     <string name="windows_media_speed">Local music playback speed</string>

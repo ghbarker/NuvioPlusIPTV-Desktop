@@ -34,11 +34,12 @@ internal object WindowsPlaybackVpn {
         internal val account: String?,
         internal val revision: Long,
         internal val settingsRevision: Long,
+        val includeProviderData: Boolean = false,
     ) {
         val enabled get() = mode.isPlaybackScoped
     }
 
-    private data class Setting(val mode: ProtectionMode, val revision: Long = 0)
+    private data class Setting(val mode: ProtectionMode, val revision: Long = 0, val providerData: Boolean = false)
     private class Slot(val ticket: Ticket) {
         val ready = CompletableDeferred<WindowsVpnSession>()
         var refs = 0
@@ -54,7 +55,7 @@ internal object WindowsPlaybackVpn {
     private val preferences = DesktopStorage.store("windows_vpn_playback")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
-    private val selectedMode = MutableStateFlow(Setting(readMode()))
+    private val selectedMode = MutableStateFlow(readMode())
     private var slot: Slot? = null
 
     val changes = combine(selectedMode, WindowsVpnProfiles.revision, LiveTvPreferences.activeProfile, AuthRepository.state) { _, _, _, _ ->
@@ -81,15 +82,17 @@ internal object WindowsPlaybackVpn {
             AuthRepository.state.value.userId,
             profileRevision,
             setting.revision,
+            setting.providerData,
         )
     }
 
-    fun setMode(mode: ProtectionMode) {
+    fun setMode(mode: ProtectionMode, providerData: Boolean = false) {
+        require(!providerData || mode == ProtectionMode.HTTP_HTTPS)
         require(mode == ProtectionMode.OFF || mode.isPlaybackScoped)
         synchronized(lock) {
-            if (selectedMode.value.mode == mode) return
-            preferences.putString("scope", mode.name)
-            selectedMode.value = Setting(mode, selectedMode.value.revision + 1)
+            if (selectedMode.value.mode == mode && selectedMode.value.providerData == providerData) return
+            preferences.putString("scope", if (providerData) "HTTP_HTTPS_IPTV" else mode.name)
+            selectedMode.value = Setting(mode, selectedMode.value.revision + 1, providerData)
             slot?.let(::retire)
         }
         if (mode.isPlaybackScoped) {
@@ -154,9 +157,11 @@ internal object WindowsPlaybackVpn {
 
     fun shutdown() { synchronized(lock) { slot?.let(::retire) } }
 
-    private fun readMode(): ProtectionMode = runCatching {
-        preferences.getString("scope")?.let(ProtectionMode::valueOf)
-    }.getOrNull()?.takeIf { it.isPlaybackScoped } ?: ProtectionMode.OFF
+    private fun readMode(): Setting {
+        val value = preferences.getString("scope")
+        if (value == "HTTP_HTTPS_IPTV") return Setting(ProtectionMode.HTTP_HTTPS, providerData = true)
+        return Setting(ProtectionMode.entries.firstOrNull { it.name == value && it.isPlaybackScoped } ?: ProtectionMode.OFF)
+    }
 
     private fun localPath(source: String): Path? = runCatching {
         val value = if (source.startsWith("file:", true)) Path.of(URI(source)) else Path.of(source)

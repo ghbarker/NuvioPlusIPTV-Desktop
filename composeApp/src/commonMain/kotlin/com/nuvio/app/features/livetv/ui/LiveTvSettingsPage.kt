@@ -187,6 +187,8 @@ import nuvio.composeapp.generated.resources.livetv_rewind_anytime_description
 import nuvio.composeapp.generated.resources.livetv_rewind_minutes
 import nuvio.composeapp.generated.resources.livetv_rewind_minutes_description
 import nuvio.composeapp.generated.resources.livetv_windows_pause_rewind_description
+import nuvio.composeapp.generated.resources.livetv_windows_disk_rewind
+import nuvio.composeapp.generated.resources.livetv_windows_disk_rewind_description
 import nuvio.composeapp.generated.resources.livetv_windows_rewind_minutes_description
 import nuvio.composeapp.generated.resources.livetv_catchup_cache_local
 import nuvio.composeapp.generated.resources.livetv_catchup_cache_local_description
@@ -1151,6 +1153,24 @@ internal fun LiveTvSettingsBody(
                         isTablet = isTablet,
                         onCheckedChange = { on -> update { it.copy(rewindAlways = on) } },
                     )
+                    if (isWindows) {
+                        val desktop = com.nuvio.app.tvExtensions
+                        val disk = androidx.compose.runtime.remember(desktop) {
+                            androidx.compose.runtime.mutableStateOf(desktop?.diskRewind == true)
+                        }
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsSwitchRow(
+                            title = stringResource(Res.string.livetv_windows_disk_rewind),
+                            description = stringResource(Res.string.livetv_windows_disk_rewind_description),
+                            checked = disk.value,
+                            enabled = desktop != null && settings.timeshiftEnabled && settings.rewindAlways,
+                            isTablet = isTablet,
+                            onCheckedChange = { on ->
+                                desktop?.diskRewind = on
+                                disk.value = desktop?.diskRewind == true
+                            },
+                        )
+                    }
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.livetv_rewind_minutes),
