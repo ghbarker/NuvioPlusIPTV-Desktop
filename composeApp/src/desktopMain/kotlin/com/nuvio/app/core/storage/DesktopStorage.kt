@@ -144,6 +144,7 @@ internal object DesktopStorage {
         }
 
         fun remove(key: String) { updateRaw { it.remove(key) } }
+        fun clear() { updateRaw { it.clear() } }
 
         fun removeAll(keys: Iterable<String>) { updateRaw { raw -> keys.forEach(raw::remove) } }
 

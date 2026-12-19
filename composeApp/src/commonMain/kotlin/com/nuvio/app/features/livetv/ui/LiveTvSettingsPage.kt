@@ -166,6 +166,9 @@ import nuvio.composeapp.generated.resources.livetv_stalker_language
 import nuvio.composeapp.generated.resources.livetv_stalker_optional_login
 import nuvio.composeapp.generated.resources.livetv_stalker_device_binding
 import nuvio.composeapp.generated.resources.livetv_rec_delete_after
+import nuvio.composeapp.generated.resources.windows_recording_retention
+import nuvio.composeapp.generated.resources.windows_recording_detection
+import nuvio.composeapp.generated.resources.windows_recording_optimization
 import nuvio.composeapp.generated.resources.livetv_rec_delete_after_description
 import nuvio.composeapp.generated.resources.livetv_rec_delete_never
 import nuvio.composeapp.generated.resources.livetv_rec_delete_days
@@ -1161,14 +1164,16 @@ internal fun LiveTvSettingsBody(
                         onClick = { dialog = LiveDialog.RewindMinutes },
                     )
                     SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.livetv_catchup_cache_local),
-                        description = stringResource(Res.string.livetv_catchup_cache_local_description),
-                        checked = settings.catchupCache,
-                        isTablet = isTablet,
-                        onCheckedChange = { on -> update { it.copy(catchupCache = on) } },
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
+                    if (!com.nuvio.app.isDesktop) {
+                        SettingsSwitchRow(
+                            title = stringResource(Res.string.livetv_catchup_cache_local),
+                            description = stringResource(Res.string.livetv_catchup_cache_local_description),
+                            checked = settings.catchupCache,
+                            isTablet = isTablet,
+                            onCheckedChange = { on -> update { it.copy(catchupCache = on) } },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                    }
                 }
                 SettingsNavigationRow(
                     title = stringResource(Res.string.livetv_stream_format),
@@ -1558,7 +1563,7 @@ internal fun LiveTvSettingsBody(
             SettingsGroup(isTablet = isTablet) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.livetv_rec_optimization),
-                    description = conversionUnavailable ?: stringResource(Res.string.livetv_rec_optimization_description),
+                    description = conversionUnavailable ?: stringResource(if (isWindows) Res.string.windows_recording_optimization else Res.string.livetv_rec_optimization_description),
                     isTablet = isTablet,
                     trailingContent = { ValueLabel(if (settings.recordingOptimization == "HEVC") "HEVC" else stringResource(Res.string.livetv_rec_optimization_off)) },
                     onClick = { dialog = LiveDialog.RecordOptimization },
@@ -1581,7 +1586,7 @@ internal fun LiveTvSettingsBody(
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.livetv_recording_commercial_detect_title),
-                        description = stringResource(Res.string.livetv_recording_commercial_detect_description),
+                        description = stringResource(if (isWindows) Res.string.windows_recording_detection else Res.string.livetv_recording_commercial_detect_description),
                         checked = settings.detectCommercials, isTablet = isTablet,
                         onCheckedChange = { on -> update { it.copy(detectCommercials = on) } },
                     )
@@ -1589,7 +1594,7 @@ internal fun LiveTvSettingsBody(
                 }
                 SettingsNavigationRow(
                     title = stringResource(Res.string.livetv_rec_delete_after),
-                    description = stringResource(Res.string.livetv_rec_delete_after_description),
+                    description = stringResource(if (isWindows) Res.string.windows_recording_retention else Res.string.livetv_rec_delete_after_description),
                     isTablet = isTablet,
                     trailingContent = { ValueLabel(if (retentionDays == 0) stringResource(Res.string.livetv_rec_delete_never) else stringResource(Res.string.livetv_rec_delete_days, retentionDays)) },
                     onClick = { dialog = LiveDialog.RecordRetentionDays },
@@ -2187,7 +2192,7 @@ internal fun LiveTvSettingsBody(
             val days by LiveTvRecorder.retentionDays.collectAsStateWithLifecycle()
             ChoiceDialog(
                 title = stringResource(Res.string.livetv_rec_delete_after),
-                message = stringResource(Res.string.livetv_rec_delete_after_description),
+                message = stringResource(if (isWindows) Res.string.windows_recording_retention else Res.string.livetv_rec_delete_after_description),
                 options = LiveTvKeys.RECORDING_RETENTION_DAYS.sorted().map {
                     it to if (it == 0) stringResource(Res.string.livetv_rec_delete_never) else stringResource(Res.string.livetv_rec_delete_days, it)
                 },

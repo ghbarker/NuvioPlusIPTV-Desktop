@@ -16,9 +16,15 @@ Turn on **TV layout in wide windows** in **Menu & features**. Wide windows use t
 - **Controller Input** in Advanced allows users of keyboard mapping software to disable direct gamepad input. Held inputs are cleared when the app loses focus. Controller scrolling animates a single move and responds to repeated moves. Left and Right can move the text cursor while editing.
 - **Tracking** uses the MDBList v2 scrobble endpoints. A repeated stop acknowledged with HTTP 409 counts as watched.
 
+### Built-in Usenet on Windows x64
+
+The Windows build includes the engine published by NuvioMedia for release `usenet-desktop-7aa1cabcf859a259`. Gradle verifies the Windows binary against the checksum from NuvioDesktop commit `841a190fb` and includes the notices from `native/usenet/licenses`. The engine starts on demand or with the prewarm preference. The app keeps provider and indexer settings local to the profile, protected by Windows DPAPI. Transferring a setup to a different PC requires configuring these sources again.
+
+The separate engine cannot inherit the playback VPN. While that option is on, Nuvio does not start the engine or offer new built-in Usenet searches. Enabling playback protection stops the running engine. Provider setup tests and tuning use the PC network. A system VPN is a separate setting.
+
 ### Source scope
 
-This preview adapts changes from [NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop/tree/5e5ed53cd98d492dc65bf5a92e371644eb7f1969) including external player discovery and playback monitoring, keyboard and gamepad behavior, cache cleanup on failed writes, plugin callback ordering, maximized window bounds and IntroDB time formatting. The MDBList changes follow NuvioMedia/NuvioTV commits 5192f2433 and 9706bbc25. The IPTV reference was homelessbrian/NuvioPlusIPTV at 7e76e57bb. The Windows shell retains Windows playback, storage and device-specific settings. These are selective ports. History on each branch also contains platform-only changes, translations and work already present through the shared Mobile source.
+This preview adapts changes from [NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop/tree/5e5ed53cd98d492dc65bf5a92e371644eb7f1969) including external player discovery and playback monitoring, keyboard and gamepad behavior, cache cleanup on failed writes, plugin callback ordering, maximized window bounds and IntroDB time formatting. The MDBList changes follow NuvioMedia/NuvioTV commits 5192f2433 and 9706bbc25. The IPTV reference was homelessbrian/NuvioPlusIPTV at 7e76e57bb. The Windows shell retains Windows playback, storage and device-specific settings. Android-only catch-up caching is hidden on Windows. The Windows app does not currently enable P2P, Home trailer playback or Google Drive backup in this local build. These are selective ports. History on each branch also contains platform-only changes, translations and work already present through the shared Mobile source.
 
 ## Windows 1.1.9 preview
 

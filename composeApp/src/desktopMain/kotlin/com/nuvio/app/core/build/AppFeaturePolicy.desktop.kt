@@ -11,7 +11,7 @@ actual object AppFeaturePolicy {
     actual val personalMediaAddonCopyEnabled: Boolean = false
     actual val p2pEnabled: Boolean = false
     actual val externalPlayerSupported: Boolean = true
-    actual val usenetEnabled: Boolean = false
+    actual val usenetEnabled: Boolean get() = com.nuvio.app.features.usenet.DesktopUsenetEngineBinary.isAvailable
     actual val trailerPlaybackMode: TrailerPlaybackMode = TrailerPlaybackMode.EXTERNAL
     actual val youTubeTrailerPlaybackEnabled: Boolean = false
     actual val heroTrailerPlaybackSupported: Boolean = false

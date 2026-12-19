@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+import nuvio.composeapp.generated.resources.windows_calendar_plans
 import androidx.compose.ui.unit.dp
 
 /** Runs inside the existing Calendar entry sheet; never owns provider or metadata work. */
@@ -43,7 +44,7 @@ internal fun CalendarPhonePlansContent(entry: CalendarEntry, ownerProfile: Int, 
         it.content == entry.contentId && (it.kind == CalendarPhonePlanKind.SERIES || it.season == entry.season && it.episode == entry.episode)
     }
     NuvioBottomSheetDivider()
-    Text(stringResource(Res.string.livetv_calendar_phone_plans_title), style = MaterialTheme.typography.labelLarge,
+    Text(stringResource(if (com.nuvio.app.isWindows) Res.string.windows_calendar_plans else Res.string.livetv_calendar_phone_plans_title), style = MaterialTheme.typography.labelLarge,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
     Text(stringResource(Res.string.livetv_calendar_phone_plans_description), style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))

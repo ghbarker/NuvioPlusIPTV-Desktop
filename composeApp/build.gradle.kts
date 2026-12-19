@@ -454,6 +454,38 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
     dependsOn(checkDuplicateStrings)
 }
 
+abstract class DownloadUsenetEngineTask : DefaultTask() {
+    @get:Input
+    abstract val url: Property<String>
+
+    @get:Input
+    abstract val sha256: Property<String>
+
+    @get:OutputFile
+    abstract val outputFile: RegularFileProperty
+
+    @TaskAction
+    fun download() {
+        val binary = outputFile.get().asFile
+        binary.parentFile.mkdirs()
+        val partial = File(binary.path + ".part")
+        val source = URI(url.get())
+        try {
+            source.toURL().openConnection().apply {
+                connectTimeout = 30_000
+                readTimeout = 60_000
+            }.getInputStream().use { input -> partial.outputStream().use { input.copyTo(it) } }
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(partial.readBytes()).joinToString("") { "%02x".format(it) }
+            check(digest == sha256.get()) { "Checksum mismatch for $source" }
+            partial.setExecutable(true, false)
+            Files.move(partial.toPath(), binary.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            partial.delete()
+        }
+    }
+}
+
 abstract class DownloadAudioSyncRuntimeTask : DefaultTask() {
     @get:Input
     abstract val version: Property<String>
@@ -1038,7 +1070,17 @@ if (windowsDesktopEnabled) {
         indexFile.set(windowsPlayerRuntimeOutput.map { it.file("runtime-files.txt") })
     }
 
+    // NuvioMedia/NuvioDesktop 841a190fb, pinned Windows x64 build and notices.
+    val downloadUsenetEngine = tasks.register<DownloadUsenetEngineTask>("downloadUsenetEngine") {
+        val release = "usenet-desktop-7aa1cabcf859a259"
+        url.set("https://github.com/NuvioMedia/nuvio-usenet-engine/releases/download/$release/nuvio-usenet-windows-x64.exe")
+        sha256.set("5e475c328efb57213430f89d19da590d105f40e0a8ad0f45dd4abb2c2c19a1f6")
+        outputFile.set(layout.buildDirectory.file("usenet-engine/$release/windows-x64/nuvio-usenet.exe"))
+    }
+
     tasks.named<Jar>("desktopJar") {
+        from(downloadUsenetEngine) { into("native/windows") }
+        from(rootProject.layout.projectDirectory.dir("native/usenet/licenses")) { into("licenses/usenet") }
         dependsOn(buildWindowsPlayerBridge, generateWindowsPlayerRuntimeIndex)
         from(windowsPlayerBridgeOutput) { into("native/windows") }
         from(windowsPlayerRuntimeOutput) { into("native/windows") }

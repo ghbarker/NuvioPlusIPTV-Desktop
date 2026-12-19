@@ -150,6 +150,7 @@ import nuvio.composeapp.generated.resources.usenet_read_ahead_description
 import nuvio.composeapp.generated.resources.usenet_search_user_agent
 import nuvio.composeapp.generated.resources.usenet_user_agent_default
 import org.jetbrains.compose.resources.stringResource
+import nuvio.composeapp.generated.resources.windows_usenet_scope
 
 private val MIN_RESOLUTIONS = listOf(0, 480, 720, 1080, 2160)
 private val MAX_SIZES_GB = listOf(0, 2, 5, 10, 20, 40, 80)
@@ -200,6 +201,7 @@ internal fun LazyListScope.usenetSettingsContent(
                     description = when {
                         uiState.error -> stringResource(Res.string.usenet_sources_save_error)
                         sources.enabled && !sources.ready -> stringResource(Res.string.usenet_sources_needed)
+                        com.nuvio.app.isWindows -> stringResource(Res.string.windows_usenet_scope)
                         else -> stringResource(Res.string.usenet_builtin_description)
                     },
                     checked = sources.enabled,

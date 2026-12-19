@@ -92,6 +92,7 @@ internal object WindowsPlaybackVpn {
             selectedMode.value = Setting(mode, selectedMode.value.revision + 1)
             slot?.let(::retire)
         }
+        if (mode.isPlaybackScoped) com.nuvio.app.features.usenet.UsenetPlatform.stopForPlaybackVpn()
     }
 
     fun requireCurrent(ticket: Ticket) {

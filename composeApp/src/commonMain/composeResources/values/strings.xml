@@ -3584,4 +3584,9 @@
     <string name="settings_playback_external_player_invalid">Choose a video player application or executable file.</string>
     <string name="settings_playback_external_player_description_desktop">Keep Nuvio open to track watch progress in mpv, IINA and VLC.</string>
     <string name="settings_playback_external_player_basic">Video only · No watch progress</string>
+    <string name="windows_usenet_scope">Search with your own indexers and providers. Setup tests use the PC network. Built-in Usenet search and playback are unavailable while the playback VPN is on.</string>
+    <string name="windows_recording_optimization">Compress eligible recordings to HEVC when playback and recording are idle. The original stays until the smaller copy has been checked.</string>
+    <string name="windows_recording_retention">Only on this PC, after you choose a limit. Protected, unfinished, partially watched and shared recordings are kept.</string>
+    <string name="windows_recording_detection">Look for commercial breaks in new recordings while the app is open and idle. The original video stays unchanged.</string>
+    <string name="windows_calendar_plans">Plans on this PC</string>
 </resources>
