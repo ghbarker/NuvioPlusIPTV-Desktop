@@ -738,7 +738,17 @@ private fun EpisodeHorizontalRow(
     onEpisodeClick: ((MetaVideo) -> Unit)?,
     onEpisodeLongPress: ((MetaVideo) -> Unit)?,
 ) {
-    val rowMetrics = rememberEpisodeHorizontalCardMetrics(maxWidthDp)
+    val standard = rememberEpisodeHorizontalCardMetrics(maxWidthDp)
+    val profile = com.nuvio.app.features.livetv.data.LiveTvPreferences.activeProfile.value
+    val tvShelf = com.nuvio.app.LocalWindowsTvLayout.current &&
+        remember(profile) { com.nuvio.app.tvExtensions?.fitDetails(profile) == true }
+    // Fit complete cards after margins and gaps, without shrinking text or thumbnails.
+    val rowMetrics = if (tvShelf) {
+        val count = (maxWidthDp / 318f).toInt().coerceIn(2, 6)
+        val cardWidth = (maxWidthDp.dp - standard.rowHorizontalPadding * 2 -
+            standard.itemSpacing * (count - 1)) / count
+        standard.copy(cardWidth = cardWidth.coerceIn(294.dp, 460.dp))
+    } else standard
     val listState = rememberLazyListState()
     var hasPositioned by remember(episodes) { mutableStateOf(false) }
 

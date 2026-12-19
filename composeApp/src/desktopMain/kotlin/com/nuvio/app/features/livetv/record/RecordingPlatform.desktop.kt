@@ -27,7 +27,7 @@ import okhttp3.Request
 internal actual object RecordingPlatform {
     private val root get() = DesktopStorage.rootDir.resolve("livetv/recordings").toFile()
     private val http by lazy {
-        OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS).build()
+        OkHttpClient.Builder().addInterceptor(com.nuvio.app.features.vpn.appWebVpn()).connectTimeout(20, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS).build()
     }
     actual val available: Boolean = true
     actual fun composeUnicode(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFC)

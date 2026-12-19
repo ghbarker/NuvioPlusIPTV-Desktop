@@ -99,7 +99,12 @@ internal fun SportsNetworksTab(actions: SportsActions) {
     val groups = remember(tiles) { tiles.groupBy { it.network.sport } }
 
     BoxWithConstraints {
-        val columns = if (maxWidth >= 600.dp) 2 else 1
+        val columns = when {
+            com.nuvio.app.LocalWindowsTvLayout.current && maxWidth >= 1480.dp -> 4
+            com.nuvio.app.LocalWindowsTvLayout.current && maxWidth >= 1040.dp -> 3
+            maxWidth >= 600.dp -> 2
+            else -> 1
+        }
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, top = NuvioTokens.Space.s4, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s24)),

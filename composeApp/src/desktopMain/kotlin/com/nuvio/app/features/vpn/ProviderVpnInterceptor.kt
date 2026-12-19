@@ -42,10 +42,12 @@ internal class ProviderVpnInterceptor(
                 val response = call.execute()
                 try {
                     checkRoute()
-                    val target = if (redirects && request.method == "GET" && response.isRedirect)
+                    val target = if (redirects && request.method in setOf("GET", "HEAD") && response.isRedirect)
                         response.header("Location")?.let(request.url::resolve) else null
                     if (target != null) {
                         response.close()
+                        if (request.url.isHttps && !target.isHttps && WindowsPlaybackVpn.current().includeAppWeb)
+                            throw IOException("Unsafe redirect from HTTPS.")
                         if (target.username.isNotEmpty() || target.password.isNotEmpty())
                             throw IOException("Invalid provider redirect.")
                         request = request.newBuilder().url(target).apply {
@@ -101,9 +103,15 @@ internal class ProviderRoute(
 
 private val providerBase by lazy { OkHttpClient.Builder().retryOnConnectionFailure(false).build() }
 
-private fun openProviderRoute(): ProviderRoute? {
+internal fun appWebVpn(redirects: Boolean = true) = ProviderVpnInterceptor(redirects) {
+    openRoute(onlyAppWeb = true)
+}
+
+private fun openProviderRoute() = openRoute(onlyAppWeb = false)
+
+private fun openRoute(onlyAppWeb: Boolean): ProviderRoute? {
     val ticket = WindowsPlaybackVpn.current()
-    if (!ticket.includeProviderData) return null
+    if (!ticket.includeProviderData || (onlyAppWeb && !ticket.includeAppWeb)) return null
     try {
         val lease = runBlocking { WindowsPlaybackVpn.acquire(ticket) }
         try {

@@ -40,7 +40,7 @@ private const val ImageDiskCacheBytes = 512L * 1024 * 1024
 internal actual val platformProvidesImageLoader: Boolean = false
 
 private val DesktopImageOkHttpClient: OkHttpClient by lazy {
-    OkHttpClient.Builder()
+    OkHttpClient.Builder().addInterceptor(com.nuvio.app.features.vpn.appWebVpn())
         .dispatcher(
             Dispatcher().apply {
                 maxRequests = 64

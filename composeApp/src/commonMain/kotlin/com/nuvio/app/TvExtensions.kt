@@ -21,6 +21,7 @@ internal interface TvExtensions {
     fun canPlayExternally(request: com.nuvio.app.features.player.ExternalPlayerPlaybackRequest, playerId: String?): Boolean = false
     val useTvMode: Boolean get() = false
     fun fitDetails(profile: Int): Boolean = true
+    fun splitSports(profile: Int): Boolean = true
     var diskRewind: Boolean
         get() = false
         set(_) {}

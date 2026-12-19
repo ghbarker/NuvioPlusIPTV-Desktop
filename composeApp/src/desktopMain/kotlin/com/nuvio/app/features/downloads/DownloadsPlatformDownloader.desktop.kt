@@ -15,16 +15,13 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import java.time.Duration
 import kotlin.io.path.createDirectories
 
-private val desktopDownloadHttpClient: HttpClient = HttpClient.newBuilder()
-    .connectTimeout(Duration.ofSeconds(60))
-    .followRedirects(HttpClient.Redirect.NORMAL)
-    .build()
+private val desktopDownloadHttpClient by lazy {
+    com.nuvio.app.features.addons.desktopHttpClient.newBuilder()
+        .retryOnConnectionFailure(false)
+        .build()
+}
 
 internal actual object DownloadsPlatformDownloader {
     private val downloadsDir: File
@@ -143,19 +140,19 @@ internal actual object DownloadsPlatformDownloader {
         var resumeFromBytes = tempFile.partialLength()
         var response = sendDownloadRequest(request, resumeFromBytes.takeIf { it > 0L })
 
-        if (resumeFromBytes > 0L && (response.statusCode() == 416 ||
-                response.statusCode() == 206 && response.contentRange()?.start != resumeFromBytes)
+        if (resumeFromBytes > 0L && (response.code == 416 ||
+                response.code == 206 && response.contentRange()?.start != resumeFromBytes)
         ) {
-            response.body().close()
+            response.close()
             resumeFromBytes = 0L
             response = sendDownloadRequest(request, null)
         }
 
-        val statusCode = response.statusCode()
+        val statusCode = response.code
         val freshRangeEndExclusive = if (statusCode == 206 && resumeFromBytes == 0L) {
             val range = response.contentRange()
             if (range == null || range.start != 0L || range.total == null) {
-                response.body().close()
+                response.close()
                 error("Download server returned an unusable byte range for a full request")
             }
             range.end + 1L
@@ -163,7 +160,7 @@ internal actual object DownloadsPlatformDownloader {
             null
         }
         if (statusCode !in 200..299) {
-            response.body().close()
+            response.close()
             if (statusCode == 408 || statusCode == 429 || statusCode in 500..599) {
                 throw IOException("Download failed with HTTP $statusCode")
             }
@@ -180,14 +177,14 @@ internal actual object DownloadsPlatformDownloader {
         val totalBytes = resolveTotalBytes(
             startingBytes = startingBytes,
             isPartialResume = isPartialResume,
-            contentRangeHeader = response.headers().firstValue("Content-Range").orElse(null),
-            contentLength = response.headers().firstValue("Content-Length").orElse(null)?.toLongOrNull(),
+            contentRangeHeader = response.header("Content-Range"),
+            contentLength = response.header("Content-Length")?.toLongOrNull(),
         )
         var downloadedBytes = startingBytes
         onProgress(downloadedBytes, totalBytes)
         var lastProgressAtNanos = System.nanoTime()
 
-        response.body().use { input ->
+        checkNotNull(response.body).byteStream().use { input ->
             FileOutputStream(tempFile, appendToTemp).use { output ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 while (true) {
@@ -220,11 +217,8 @@ internal actual object DownloadsPlatformDownloader {
     private fun sendDownloadRequest(
         request: DownloadPlatformRequest,
         rangeStart: Long?,
-    ): HttpResponse<java.io.InputStream> {
-        val builder = HttpRequest.newBuilder()
-            .uri(URI(request.sourceUrl))
-            .timeout(Duration.ofSeconds(60))
-            .GET()
+    ): okhttp3.Response {
+        val builder = okhttp3.Request.Builder().url(request.sourceUrl)
         request.sourceHeaders.forEach { (key, value) ->
             if (key.isNotBlank() && value.isNotBlank()) {
                 builder.header(key, value)
@@ -233,7 +227,7 @@ internal actual object DownloadsPlatformDownloader {
         if (rangeStart != null && rangeStart > 0L) {
             builder.header("Range", "bytes=$rangeStart-")
         }
-        return desktopDownloadHttpClient.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream())
+        return desktopDownloadHttpClient.newCall(builder.build()).execute()
     }
 }
 
@@ -294,8 +288,8 @@ private data class ContentRange(val start: Long, val end: Long, val total: Long?
 
 private val ContentRangePattern = Regex("""bytes (\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE)
 
-private fun HttpResponse<*>.contentRange(): ContentRange? {
-    val header = headers().firstValue("Content-Range").orElse(null)?.trim() ?: return null
+private fun okhttp3.Response.contentRange(): ContentRange? {
+    val header = header("Content-Range")?.trim() ?: return null
     val (firstByte, lastByte, totalBytes) = ContentRangePattern.matchEntire(header)?.destructured ?: return null
     val start = firstByte.toLongOrNull() ?: return null
     val end = lastByte.toLongOrNull() ?: return null

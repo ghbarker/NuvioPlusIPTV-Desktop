@@ -1,0 +1,155 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c92d9ea6..cfa1cf16 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -14,3 +14,5 @@ project(openvpn)
+
+-find_package(PkgConfig REQUIRED)
++if (ENABLE_LZ4 OR ENABLE_LZO OR ENABLE_PKCS11 OR BUILD_TESTING)
++    find_package(PkgConfig REQUIRED)
++endif ()
+ include(CheckSymbolExists)
+@@ -110,3 +112,3 @@ if (MSVC)
+         )
+-    if (${CMAKE_GENERATOR_PLATFORM} STREQUAL "x64" OR ${CMAKE_GENERATOR_PLATFORM} STREQUAL "x86")
++    if ("${CMAKE_GENERATOR_PLATFORM}" STREQUAL "x64" OR "${CMAKE_GENERATOR_PLATFORM}" STREQUAL "x86")
+         add_link_options("$<$<CONFIG:Release>:/CETCOMPAT>")
+@@ -305,6 +307,3 @@ function(check_mbed_configuration)
+     endif ()
+-    if (NOT (MBED_LIBRARY_PATH STREQUAL ""))
+-        set(CMAKE_REQUIRED_LINK_OPTIONS "-L${MBED_LIBRARY_PATH}")
+-    endif ()
+-    set(CMAKE_REQUIRED_LIBRARIES "mbedtls;mbedx509;mbedcrypto")
++    unset(HAVE_PSA_CRYPTO_H CACHE)
+     check_include_files(psa/crypto.h HAVE_PSA_CRYPTO_H)
+@@ -325,3 +324,9 @@ function(add_library_deps target)
+
+-        target_link_libraries(${target} PRIVATE -lmbedtls -lmbedx509 -lmbedcrypto)
++        target_link_libraries(${target} PRIVATE mbedtls.lib mbedx509.lib mbedcrypto.lib
++            ws2_32.lib crypt32.lib fwpuclnt.lib iphlpapi.lib wininet.lib setupapi.lib
++            rpcrt4.lib wtsapi32.lib ncrypt.lib bcrypt.lib)
++        target_include_directories(${target} PRIVATE "${MBED_INCLUDE_PATH}/../3rdparty/everest/include"
++            "${MBED_INCLUDE_PATH}/../3rdparty/p256-m")
++        target_link_libraries(${target} PRIVATE "${MBED_LIBRARY_PATH}/../3rdparty/everest/everest.lib"
++            "${MBED_LIBRARY_PATH}/../3rdparty/p256-m/p256m.lib")
+     elseif (${WOLFSSL})
+@@ -450,2 +455,3 @@ set(SOURCE_FILES
+     src/openvpn/crypto_mbedtls.c
++    src/openvpn/crypto_mbedtls_legacy.c
+     src/openvpn/crypto_mbedtls.h
+diff --git a/src/openvpn/forward.c b/src/openvpn/forward.c
+index c1330b4a..debbdd09 100644
+--- a/src/openvpn/forward.c
++++ b/src/openvpn/forward.c
+@@ -47,2 +47,71 @@
+
++/* Point-to-point packet transport for the Windows user-mode client. The parent
++ * supplies two inherited anonymous pipe handles. No listening socket or TAP. */
++static HANDLE nv_in, nv_out;
++static bool nv_ready;
++
++static HANDLE nv_pipe(const char *key)
++{
++    const char *s = getenv(key);
++    HANDLE h = s ? (HANDLE)(uintptr_t)_strtoui64(s, NULL, 10) : NULL;
++    if (!h || GetFileType(h) != FILE_TYPE_PIPE)
++    {
++        msg(M_FATAL, "Missing private packet pipe");
++    }
++    return h;
++}
++
++static void nv_write(const void *data, DWORD size)
++{
++    DWORD n = 0;
++    if (!WriteFile(nv_out, data, size, &n, NULL) || n != size)
++    {
++        exit(1);
++    }
++}
++
++void nv_poll(struct context *c)
++{
++    if (!nv_in)
++    {
++        nv_in = nv_pipe("NUVIO_PACKET_IN");
++        nv_out = nv_pipe("NUVIO_PACKET_OUT");
++    }
++    DWORD avail;
++    if (!PeekNamedPipe(nv_in, NULL, 0, NULL, &avail, NULL)) exit(1);
++    if (!c->c2.tls_multi || c->c2.tls_multi->multi_state < CAS_CONNECT_DONE)
++    {
++        if (nv_ready) exit(1);
++        return;
++    }
++    if (!nv_ready)
++    {
++        const struct tuntap_options *opts = &c->options.tuntap_options;
++        if (!c->c1.tuntap || !c->c1.tuntap->local || opts->dns_len <= 0 || opts->dns_len > N_DHCP_ADDR)
++        {
++            msg(M_FATAL, "Missing tunnel address or resolver");
++        }
++        DWORD config[] = { c->c1.tuntap->local, c->c2.frame.tun_mtu, opts->dns_len };
++        nv_write(config, sizeof(config));
++        nv_write(opts->dns, opts->dns_len * sizeof(in_addr_t));
++        nv_ready = true;
++    }
++    if (c->c2.timeval.tv_sec || c->c2.timeval.tv_usec > 2000)
++    {
++        c->c2.timeval.tv_sec = 0;
++        c->c2.timeval.tv_usec = 2000;
++    }
++    if (avail < 4 || c->c2.to_link.len ||
++        (c->c2.fragment && fragment_outgoing_defined(c->c2.fragment))) return;
++    DWORD length, n;
++    if (!ReadFile(nv_in, &length, 4, &n, NULL) || n != 4 || length < 20 || length > 9000) exit(1);
++    c->c2.buf = c->c2.buffers->read_tun_buf;
++    if (!buf_init(&c->c2.buf, c->c2.frame.buf.headroom)) exit(1);
++    uint8_t *dest = buf_write_alloc(&c->c2.buf, (int)length);
++    if (!dest || !ReadFile(nv_in, dest, length, &n, NULL) || n != length) exit(1);
++    process_incoming_tun(c, c->c2.link_sockets[0]);
++    if (avail > length + 4) c->c2.timeval.tv_usec = 0;
++}
++
++
+ counter_type link_read_bytes_global;  /* GLOBAL */
+@@ -1210,2 +1279,9 @@ process_incoming_link_part2(struct context *c, struct link_socket_info *lsi,
+
++        if (nv_ready && c->c2.buf.len > 0)
++        {
++            DWORD length = BLEN(&c->c2.buf);
++            nv_write(&length, sizeof(length));
++            nv_write(BPTR(&c->c2.buf), length);
++        }
++        c->c2.buf.len = 0;
+         buffer_turnover(orig_buf, &c->c2.to_tun, &c->c2.buf, &c->c2.buffers->read_link_buf);
+diff --git a/src/openvpn/openvpn.c b/src/openvpn/openvpn.c
+index 93cb7c1e..7f3ba501 100644
+--- a/src/openvpn/openvpn.c
++++ b/src/openvpn/openvpn.c
+@@ -39,2 +39,4 @@
+
++void nv_poll(struct context *c);
++
+ static bool
+@@ -77,2 +79,3 @@ tunnel_point_to_point(struct context *c)
+         P2P_CHECK_SIG();
++        nv_poll(c);
+
+@@ -243,2 +246,8 @@ openvpn_main(int argc, char *argv[])
+             options_postprocess(&c.options, c.es);
++            if (!c.options.client || strcmp(c.options.dev, "null") || !c.options.disable_dco ||
++                !c.options.route_noexec || c.options.tuntap_options.ip_win32_type != IPW32_SET_MANUAL)
++            {
++                msg(M_FATAL, "This client requires an isolated interface");
++            }
++            if (getenv("NUVIO_VALIDATE_ONLY")) return 0;
+
+diff --git a/src/openvpn/ssl_mbedtls.h b/src/openvpn/ssl_mbedtls.h
+index 6b678b24..0deaf091 100644
+--- a/src/openvpn/ssl_mbedtls.h
++++ b/src/openvpn/ssl_mbedtls.h
+@@ -103,2 +103,3 @@ struct tls_key_cache
+ {
++    unsigned char unused;
+ };

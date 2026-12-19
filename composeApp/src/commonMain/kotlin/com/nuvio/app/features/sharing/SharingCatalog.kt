@@ -448,6 +448,7 @@ internal object SharingCatalog {
         SharingField("native:windows_tv_menu", "videos", "Show NuTube", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
         SharingField("native:windows_tv_menu", "background", "Keep music playing while browsing", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
         SharingField("native:windows_tv_menu", "first_click", "Preview first in Guide and Home", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
+        SharingField("native:windows_tv_menu", "sports_split", "Show Sports in two panes", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
         SharingField("native:windows_tv_menu", "sports_rows", "Show All Events in horizontal rows", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
         SharingField("native:windows_tv_menu", "sports_hero", "Show featured game in My Sports", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
         SharingField("native:windows_tv_menu", "sports_clock", "Show clock in Sports", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),

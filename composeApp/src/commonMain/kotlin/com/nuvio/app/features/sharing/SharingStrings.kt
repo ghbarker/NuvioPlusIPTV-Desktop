@@ -93,6 +93,7 @@ internal object SharingStrings {
         "native:windows_tv_menu/videos" to Res.string.windows_media_videos,
         "native:windows_tv_menu/background" to Res.string.windows_media_background,
         "native:windows_tv_menu/first_click" to Res.string.windows_media_first_click,
+        "native:windows_tv_menu/sports_split" to Res.string.windows_media_sports_split,
         "native:windows_tv_menu/sports_rows" to Res.string.windows_media_sports_rows,
         "native:windows_tv_menu/sports_hero" to Res.string.windows_media_sports_hero,
         "native:windows_tv_menu/sports_clock" to Res.string.windows_media_sports_clock,

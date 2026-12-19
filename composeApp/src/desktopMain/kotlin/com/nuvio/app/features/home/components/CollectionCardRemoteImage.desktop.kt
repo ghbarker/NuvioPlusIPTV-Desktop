@@ -23,7 +23,7 @@ import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioDesktopImageScaling
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.http.isSuccess
@@ -57,11 +57,14 @@ private const val MAX_FRAME_DIMENSION = 512
 private const val MAX_DISK_CACHE_FILES = 200
 
 private val desktopGifHttpClient by lazy {
-    HttpClient(CIO) {
-        followRedirects = true
+    HttpClient(OkHttp) {
         engine {
-            requestTimeout = 15_000
+            preconfigured = okhttp3.OkHttpClient.Builder()
+                .addInterceptor(com.nuvio.app.features.vpn.appWebVpn(redirects = false))
+                .followRedirects(false).followSslRedirects(false).build()
         }
+        followRedirects = true
+        install(io.ktor.client.plugins.HttpTimeout) { requestTimeoutMillis = 15_000 }
     }
 }
 

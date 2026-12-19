@@ -118,7 +118,7 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
         },
         message = when {
             choosingScope -> "The selected VPN profile starts automatically for supported streams in the built-in player."
-            editing == null -> "Profiles can be shared through Setup Sync. Playback protection is set on this device."
+            editing == null -> "OpenVPN 2 is selected automatically for supported UDP fragment profiles. Protection is set on this device."
             else -> null
         },
     ) {
@@ -152,7 +152,7 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
             }
             SettingsNavigationRow(
                 title = "Playback, playlists and guides",
-                description = (if (routing.includeProviderData) "Selected. " else "") +
+                description = (if (routing.includeProviderData && !routing.includeAppWeb) "Selected. " else "") +
                     "Protect both HTTP and HTTPS for playback, playlist and guide updates, Xtream and Stalker. " +
                     "Background updates can start the VPN. Other apps and account traffic are unaffected.",
                 isTablet = isTablet,
@@ -165,11 +165,20 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
                 },
             )
             SettingsNavigationRow(
-                title = scopeLabel(ProtectionMode.APP_WIDE),
-                description = "Full app protection is unavailable on Windows.",
+                title = "Playback and app web requests",
+                description = (if (routing.includeAppWeb) "Selected. " else "") +
+                    "Adds catalog, artwork, add-ons, account, sync and downloads to playlist and playback protection. " +
+                    "External apps, network shares, local automations and embedded browsers are outside this scope.",
                 isTablet = isTablet,
-                enabled = false,
-                onClick = {},
+                enabled = !busy && canEnable,
+                onClick = {
+                    run("Could not save VPN protection.") {
+                        withContext(Dispatchers.IO) {
+                            WindowsPlaybackVpn.setMode(ProtectionMode.HTTP_HTTPS, providerData = true, appWeb = true)
+                        }
+                        choosingScope = false
+                    }
+                },
             )
             DialogButtons { DialogButton("Back", { choosingScope = false }, enabled = !busy) }
         } else if (editingLogin && editing != null) {
@@ -200,7 +209,7 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
         } else if (editing == null) {
             SettingsNavigationRow(
                 title = "Playback protection",
-                description = if (routing.includeProviderData) "Playback, playlists and guides" else scopeLabel(routing.mode),
+                description = if (routing.includeAppWeb) "Playback and app web requests" else if (routing.includeProviderData) "Playback, playlists and guides" else scopeLabel(routing.mode),
                 isTablet = isTablet,
                 enabled = !busy,
                 onClick = { choosingScope = true; message = null; diagnostic = null },

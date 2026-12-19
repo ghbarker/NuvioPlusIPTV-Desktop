@@ -37,9 +37,8 @@ internal object WindowsVpnRuntime {
             WindowsVpnSession.validate(binary, configuration)
         } else {
             val profile = WindowsOpenVpnProfile.parse(configuration)
-            if (profile.engine == com.nuvio.vpn.core.OpenVpnEnginePolicy.Engine.OPENVPN3) {
-                WindowsVpnSession.validate(binary, profile.configuration, profile)
-            }
+            profile.requireSupported()
+            WindowsVpnSession.validate(binary, profile.configuration, profile)
         }
     }
 
@@ -224,7 +223,7 @@ internal class WindowsVpnSession private constructor(
         }
 
         private fun JsonObjectBuilder.putOpenVpnOptions(profile: WindowsOpenVpnProfile, includeCredentials: Boolean) {
-            put("protocol", "openvpn")
+            put("protocol", if (profile.engine == com.nuvio.vpn.core.OpenVpnEnginePolicy.Engine.OPENVPN3) "openvpn" else "openvpn2")
             put("clientCertOptional", profile.clientCertOptional)
             put("allowLegacyCbc", profile.allowLegacyCbc)
             if (includeCredentials) {

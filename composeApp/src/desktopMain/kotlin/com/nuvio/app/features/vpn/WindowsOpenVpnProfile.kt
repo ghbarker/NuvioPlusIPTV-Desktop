@@ -29,7 +29,10 @@ internal class WindowsOpenVpnProfile private constructor(
     }
 
     fun requireSupported() {
-        if (engine != OpenVpnEnginePolicy.Engine.OPENVPN3) {
+        if (engine != OpenVpnEnginePolicy.Engine.OPENVPN3 &&
+            WindowsVpnRuntime.bundledExecutable(ProfileImport.Protocol.OPENVPN)?.resolveSibling("nuvio-openvpn2.exe")
+                ?.let { java.nio.file.Files.isRegularFile(it, java.nio.file.LinkOption.NOFOLLOW_LINKS) && it.toRealPath() == it } != true
+        ) {
             throw IOException("This OpenVPN profile requires the OpenVPN 2 compatibility engine.")
         }
     }

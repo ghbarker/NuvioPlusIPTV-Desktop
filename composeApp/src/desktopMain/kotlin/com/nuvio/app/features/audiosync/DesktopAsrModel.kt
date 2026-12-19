@@ -140,6 +140,14 @@ internal object DesktopAsrModel {
     private fun fetch(url: String, directory: File, asset: AsrModelFiles.Asset, onBytes: (Long) -> Unit): String? {
         var connection: HttpURLConnection? = null
         return try {
+            if (com.nuvio.app.features.vpn.WindowsPlaybackVpn.current().includeAppWeb) {
+                val request = okhttp3.Request.Builder().url(url).build()
+                com.nuvio.app.features.addons.desktopHttpClient.newCall(request).execute().use { response ->
+                    if (response.code != 200) return "HTTP ${response.code}"
+                    checkNotNull(response.body).byteStream().use { saveVerified(it, directory, asset, onBytes) }
+                }
+                return null
+            }
             var location = URL(url)
             var redirects = 0
             while (true) {

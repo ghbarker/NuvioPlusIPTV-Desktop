@@ -4,6 +4,13 @@ The Windows application uses Brian's NuvioPlusIPTV-Mobile dev commit 1f0d93bb7b1
 
 This build also uses the artwork, horizontal scrolling, download support and matching JVM and Windows engine files from NuvioDesktop commit 5e5ed53cd98d492dc65bf5a92e371644eb7f1969. Xtream routing follows the Mobile implementation with Windows transport for the native player.
 
+## Windows 1.1.13 preview
+
+- **Sports** keeps the preview, score and game controls beside channel choices and match information when there is room. On a league's Table tab, games can sit beside the standings. Narrow windows fall back to a single list. League Networks uses up to four columns.
+- **Menu & features** lets each profile switch off Show Sports in two panes. The choice is part of Windows media backup and sharing. Fit Details to the TV window also sizes the episode shelf to fit complete cards.
+- **VPN profiles** selects OpenVPN 2 for supported UDP profiles with a fragment directive. Other OpenVPN profiles continue to use OpenVPN 3. Changing engines is never a fallback for an unsuccessful login. The compatibility process uses a private packet pipe and needs a tunnel IPv4 address and DNS. See [Windows compatibility build](../vpn-android/openvpn2/windows/README.md).
+- **Playback protection** adds Playback and app web requests. In addition to IPTV and built-in playback it covers the shared API, add-ons, artwork, downloads and sync web clients. Change the setting before starting a transfer. The choice stays on this PC. Network shares, webhooks, embedded browsers and separate programs have their own connections. Use a system VPN if you need every connection to be protected.
+
 ## Windows 1.1.12 preview
 
 - **Sports** shows All Events in horizontal game rows grouped by league in TV layout. Keep using the sport, day and league selectors, standings and league visibility controls. Select a game for its details. The last card keeps focus when pressing Right. Live cards show possession for football, cricket and baseball where the feed supplies it. Football banners show records and ranks when available. Hide scores suppresses possession and records.
@@ -97,7 +104,7 @@ Prepare the optional [Windows recording tools](windows-recording-tools.md) to in
 
     .\gradlew.bat :composeApp:packageMsi -Pnuvio.windows=true -Pnuvio.webview2.dir=C:/path/to/WebView2SDK -Pnuvio.windows.libmpv.runtimeDir=C:/path/to/libmpv -Pnuvio.windows.recordingToolsDir=C:/path/to/recording-tools
 
-Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.11 upgrades earlier Windows packages in the same installer family. The application displays the Windows package version. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
+Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.13 upgrades earlier Windows packages in the same installer family. The application displays the Windows package version. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
 
 ## Windows behavior
 
@@ -116,4 +123,4 @@ Use `:composeApp:createDistributable` for the app image. Both outputs are under 
 
 ## Remaining platform work
 
-Full app protection and Windows support for profiles that require OpenVPN 2 remain pending. The playback relay supports HLS, MPEG-TS, and progressive sources. Protected mode blocks DASH, remote subtitle URLs, and external player handoff. Builds with `-Pnuvio.windows.experimentalPlayReady=true` can exercise the experimental WebView2 path for authorized PlayReady sources with VPN off. The DNS resolver setting applies to Windows playlist, guide, Xtream, and Stalker requests. Native libmpv playback uses Windows DNS. Windows uses a temporary player file for optional disk rewind. Android uses a different rolling buffer. Live cloud sync verification requires the release service configuration and a signed-in session. Provider and network storage verification needs representative services and an SMB share.
+The app web option does not route every process or socket. The playback relay supports HLS, MPEG-TS, and progressive sources. Protected mode blocks DASH, remote subtitle URLs, and external player handoff. Builds with `-Pnuvio.windows.experimentalPlayReady=true` can exercise the experimental WebView2 path for authorized PlayReady sources with VPN off. The DNS resolver setting applies to Windows playlist, guide, Xtream, and Stalker requests. Native libmpv playback uses Windows DNS. Windows uses a temporary player file for optional disk rewind. Android uses a different rolling buffer. Live cloud sync verification requires the release service configuration and a signed-in session. Provider and network storage verification needs representative services and an SMB share.

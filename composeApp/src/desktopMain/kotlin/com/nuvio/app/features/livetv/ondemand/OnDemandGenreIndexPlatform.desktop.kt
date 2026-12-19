@@ -10,7 +10,7 @@ import okhttp3.OkHttpClient
 internal actual object OnDemandGenreIndexPlatform {
     @Volatile private var worker: OnDemandGenreIndexWorker? = null
     private val client by lazy {
-        OkHttpClient.Builder()
+        OkHttpClient.Builder().addInterceptor(com.nuvio.app.features.vpn.appWebVpn())
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .followSslRedirects(false)

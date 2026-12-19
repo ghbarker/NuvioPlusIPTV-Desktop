@@ -6,14 +6,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.security.MessageDigest
-import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 
 actual object AppUpdaterPlatform {
@@ -75,17 +71,17 @@ actual object AppUpdaterPlatform {
         val context = currentCoroutineContext()
         runInterruptible(Dispatchers.IO) {
             val expected = requireNotNull(UpdateChecksum.fromDigest(expectedSha256)) { "Missing Windows checksum." }
-            val request = HttpRequest.newBuilder(installerUri(assetUrl, assetName))
-                .timeout(Duration.ofMinutes(20)).header("User-Agent", releaseSource.userAgent).GET().build()
+            val request = okhttp3.Request.Builder().url(installerUri(assetUrl, assetName).toString())
+                .header("User-Agent", releaseSource.userAgent).build()
             val dir = Files.createDirectories(DesktopStorage.cacheDir.resolve("windows-updates"))
             val file = Files.createTempFile(dir, "NuvioPlusIPTV-", ".msi")
             try {
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30))
-                    .followRedirects(HttpClient.Redirect.NORMAL).build().use { client ->
-                    val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
-                    response.body().use { input ->
-                        check(response.statusCode() == 200) { "Installer download failed (HTTP ${response.statusCode()})." }
-                        val total = response.headers().firstValueAsLong("Content-Length").orElse(-1).takeIf { it > 0 }
+                val client = com.nuvio.app.features.addons.desktopHttpClient.newBuilder()
+                    .callTimeout(20, java.util.concurrent.TimeUnit.MINUTES).build()
+                client.newCall(request).execute().use { response ->
+                    checkNotNull(response.body).byteStream().use { input ->
+                        check(response.code == 200) { "Installer download failed (HTTP ${response.code})." }
+                        val total = response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0 }
                         Files.newOutputStream(file).use { output ->
                             val buffer = ByteArray(128 * 1024)
                             var bytes = 0L

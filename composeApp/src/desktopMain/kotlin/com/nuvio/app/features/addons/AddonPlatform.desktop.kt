@@ -43,7 +43,7 @@ internal actual object AddonStorage {
     }
 }
 
-internal val desktopHttpClient = OkHttpClient.Builder()
+internal val desktopHttpClient = OkHttpClient.Builder().addInterceptor(com.nuvio.app.features.vpn.appWebVpn())
     .dns(DesktopIPv4FirstDns())
     .connectTimeout(60, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
@@ -110,6 +110,10 @@ actual suspend fun httpRequestRaw(
         desktopHttpClient
     } else {
         desktopHttpClient.newBuilder()
+            .apply {
+                interceptors().removeAll { it is com.nuvio.app.features.vpn.ProviderVpnInterceptor }
+                addInterceptor(com.nuvio.app.features.vpn.appWebVpn(redirects = false))
+            }
             .followRedirects(false)
             .followSslRedirects(false)
             .build()

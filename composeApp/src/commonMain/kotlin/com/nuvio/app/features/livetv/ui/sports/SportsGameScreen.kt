@@ -698,17 +698,11 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
         rules.permits(previewChannel) && mayPreview(previewChannel)
     } else false
     val canShowPreview = previewChannel != null && previewPermitted
-    LaunchedEffect(canShowPreview) {
-        if (canShowPreview) listState.scrollToItem(if (strip.size >= 2) 3 else 2)
-        else if (previewKey != null) previewKey = null
+    val tvPanes = com.nuvio.app.LocalWindowsTvLayout.current && remember(profileId) {
+        com.nuvio.app.tvExtensions?.splitSports(profileId) == true
     }
-
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s24)),
-        verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10),
-    ) {
+    val scoreState = rememberLazyListState()
+    val scoreboard: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         // ---- the day's games in this league
         if (strip.size >= 2) {
             item(key = "strip") { GamesStrip(strip, ev.id, use24h, hide, onPickGame) }
@@ -794,7 +788,9 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
                 }
             }
         }
-        if (canShowPreview && previewChannel != null) {
+    }
+    val preview: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+        if (canShowPreview) {
             stickyHeader(key = "preview") {
                 SportsChannelPreview(
                     eventId = ev.id,
@@ -807,6 +803,8 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
                 )
             }
         }
+    }
+    val coverage: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         // ---- a finished game: replays and highlights first
         if (ev.state == GameState.POST) {
             val againCount = replays.size + catchups.size + (if (ownRecording != null) 1 else 0)
@@ -977,6 +975,38 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
             }
             if (tab === timeline) mobileMatchTimelineItems(incidents)
             else item(key = "tab:" + tab.title) { tab.content() }
+        }
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = tvPanes && maxWidth >= 1024.dp && maxHeight >= 440.dp
+        LaunchedEffect(canShowPreview, wide) {
+            if (!canShowPreview) {
+                if (previewKey != null) previewKey = null
+            } else if (wide) {
+                scoreState.scrollToItem(0)
+            } else {
+                listState.scrollToItem(if (strip.size >= 2) 3 else 2)
+            }
+        }
+        val padding = PaddingValues(start = 16.dp, end = 16.dp, bottom = nuvioSafeBottomPadding(24.dp))
+        val spacing = Arrangement.spacedBy(10.dp)
+        Row(Modifier.fillMaxSize()) {
+            if (wide) {
+                LazyColumn(state = scoreState, modifier = Modifier.weight(.46f),
+                    contentPadding = padding, verticalArrangement = spacing) {
+                    preview()
+                    scoreboard()
+                }
+            }
+            // Keep probes on the list that actually contains the channel rows.
+            LazyColumn(state = listState, modifier = Modifier.weight(.54f),
+                contentPadding = padding, verticalArrangement = spacing) {
+                if (!wide) {
+                    scoreboard()
+                    preview()
+                }
+                coverage()
+            }
         }
     }
 

@@ -5,7 +5,7 @@ import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamItem
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -291,7 +291,12 @@ internal actual object UsenetPlatform {
 }
 
 internal actual fun createUsenetHttpClient(socketTimeoutMillis: Long, requestTimeoutMillis: Long): HttpClient =
-    HttpClient(CIO) {
+    HttpClient(OkHttp) {
+        engine {
+            preconfigured = okhttp3.OkHttpClient.Builder()
+                .addInterceptor(com.nuvio.app.features.vpn.appWebVpn(redirects = false))
+                .followRedirects(false).followSslRedirects(false).build()
+        }
         expectSuccess = false
         install(HttpTimeout) {
             connectTimeoutMillis = 10_000

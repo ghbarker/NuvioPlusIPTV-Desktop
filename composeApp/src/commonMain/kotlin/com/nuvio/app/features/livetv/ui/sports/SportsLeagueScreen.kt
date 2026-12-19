@@ -169,20 +169,29 @@ fun SportsLeagueScreen(
                 }
             }
         }
-        if (!tableSelected) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
-                verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
-            ) {
-                if (games.isEmpty()) item { Text(stringResource(Res.string.livetv_sports_no_games_ahead), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted, modifier = Modifier.padding(vertical = NuvioTokens.Space.s16)) }
-                items(games, key = { it.id }) { ev -> GameCard(ev, follows, now, use24h, settings.hideScores, channels = null) { SportsAutoplay.selectGame(ev, actions) } }
-            }
-        } else {
-            when {
-                table == null && loading -> NuvioLoadingIndicator(modifier = Modifier.padding(NuvioTokens.Space.s24).align(Alignment.CenterHorizontally))
-                table == null -> Text(stringResource(Res.string.livetv_sports_no_table), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted, modifier = Modifier.padding(NuvioTokens.Space.s16))
-                else -> TableView(table, StandingsView.entries.first { it.name == view }, conference, follows.teams.map { it.teamId }.toSet(), onTeam = { teamSheet = repo.teamFor(leagueId, it) })
+        val wideLayout = com.nuvio.app.LocalWindowsTvLayout.current
+        val activeProfile = com.nuvio.app.features.livetv.data.LiveTvPreferences.activeProfile.value
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val sideBySide = wideLayout && tableSelected && table != null && maxWidth >= 1080.dp &&
+                remember(activeProfile) { com.nuvio.app.tvExtensions?.splitSports(activeProfile) == true }
+            Row(Modifier.fillMaxSize()) {
+                if (!tableSelected || sideBySide) {
+                    LazyColumn(
+                        modifier = Modifier.weight(.40f),
+                        contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
+                        verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+                    ) {
+                        if (games.isEmpty()) item { Text(stringResource(Res.string.livetv_sports_no_games_ahead), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted, modifier = Modifier.padding(vertical = NuvioTokens.Space.s16)) }
+                        items(games, key = { it.id }) { ev -> GameCard(ev, follows, now, use24h, settings.hideScores, channels = null) { SportsAutoplay.selectGame(ev, actions) } }
+                    }
+                }
+                if (tableSelected) Column(Modifier.weight(.60f)) {
+                    when {
+                        table == null && loading -> NuvioLoadingIndicator(modifier = Modifier.padding(NuvioTokens.Space.s24).align(Alignment.CenterHorizontally))
+                        table == null -> Text(stringResource(Res.string.livetv_sports_no_table), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted, modifier = Modifier.padding(NuvioTokens.Space.s16))
+                        else -> TableView(table, StandingsView.entries.first { it.name == view }, conference, follows.teams.map { it.teamId }.toSet(), onTeam = { teamSheet = repo.teamFor(leagueId, it) })
+                    }
+                }
             }
         }
     }

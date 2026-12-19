@@ -17,7 +17,7 @@ internal actual object LiveTvDriveHttp {
     private val store = DesktopStorage.store("livetv_drive_sync")
 
     private val http: OkHttpClient by lazy {
-        OkHttpClient.Builder()
+        OkHttpClient.Builder().addInterceptor(com.nuvio.app.features.vpn.appWebVpn())
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .build()

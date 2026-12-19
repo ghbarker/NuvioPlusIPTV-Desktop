@@ -332,7 +332,7 @@ val supabaseProps = Properties().apply {
     if (propsFile.exists()) propsFile.inputStream().use { load(it) }
 }
 val windowsDesktopEnabled = providers.gradleProperty("nuvio.windows").orNull == "true"
-val windowsVersion = "1.1.12"
+val windowsVersion = "1.1.13"
 val appVersionConfigFile = rootProject.file("iosApp/Configuration/Version.xcconfig")
 val releaseAppVersionName = providers.gradleProperty("nuvio.app.versionName").orNull
     ?: readXcconfigValue(appVersionConfigFile, "MARKETING_VERSION")
@@ -1106,7 +1106,7 @@ if (windowsDesktopEnabled) {
         val vpnTools = windowsWireGuardDir.orNull
         from(vpnTools?.let(::listOf).orEmpty()) {
             into("common/vpn-tools")
-            include("nuvio-wireguard.exe", "nuvio-openvpn3-win.dll", "licenses/**")
+            include("nuvio-wireguard.exe", "nuvio-openvpn3-win.dll", "nuvio-openvpn2.exe", "licenses/**")
         }
         into(recordingResources)
         if (vpnTools != null) {
@@ -1114,6 +1114,11 @@ if (windowsDesktopEnabled) {
                 check(vpnTools.resolve("nuvio-wireguard.exe").isFile &&
                     vpnTools.resolve("licenses/sources.txt").isFile) {
                     "The Windows VPN executable or its license notices are missing."
+                }
+                if (vpnTools.resolve("nuvio-openvpn2.exe").exists()) {
+                    check(listOf("COPYING", "COPYRIGHT.GPL", "source.tar.gz", "README.md").all {
+                        vpnTools.resolve("licenses/openvpn2/$it").length() > 0
+                    }) { "Missing OpenVPN 2 notices or corresponding source." }
                 }
                 if (vpnTools.resolve("nuvio-openvpn3-win.dll").exists()) {
                     check(listOf("OpenVPN-LICENSE.md", "OpenVPN-MPL-2.0.txt", "sources.txt").all {

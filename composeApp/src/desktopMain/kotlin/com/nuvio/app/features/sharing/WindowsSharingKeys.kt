@@ -8,7 +8,7 @@ internal object WindowsSharingKeys {
             for (name in names) put("native:$store" to name, WindowsSharingKey(store, name, type))
         }
 
-        add("windows_tv_menu", "b", "music", "videos", "background", "first_click", "sports_rows", "sports_hero", "sports_clock", "tv_details", "modern",
+        add("windows_tv_menu", "b", "music", "videos", "background", "first_click", "sports_split", "sports_rows", "sports_hero", "sports_clock", "tv_details", "modern",
             "autoplay", "skip_silence")
         add("windows_tv_menu", "f", "speed")
         add("windows_tv_menu", "str", "equalizer")

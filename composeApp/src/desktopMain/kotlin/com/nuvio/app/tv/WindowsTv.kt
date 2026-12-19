@@ -60,6 +60,7 @@ private class DeskSettings(val id: String, val profile: Int) {
     var videos by mutableStateOf(read("videos"))
     var background by mutableStateOf(read("background", true))
     var firstClick by mutableStateOf(read("first_click", true))
+    var sportsSplit by mutableStateOf(read("sports_split", true))
     var sportsRows by mutableStateOf(read("sports_rows", true))
     var sportsHero by mutableStateOf(read("sports_hero", true))
     var sportsClock by mutableStateOf(read("sports_clock", true))
@@ -83,6 +84,7 @@ private class DeskSettings(val id: String, val profile: Int) {
         videos = read("videos")
         background = read("background", true)
         firstClick = read("first_click", true)
+        sportsSplit = read("sports_split", true)
         sportsRows = read("sports_rows", true)
         sportsHero = read("sports_hero", true)
         sportsClock = read("sports_clock", true)
@@ -120,6 +122,8 @@ internal object WindowsTv : TvExtensions {
             com.nuvio.app.features.player.ExternalPlayerIntentResult.Success
 
     private val layout = DesktopStorage.store("windows_layout")
+    override fun splitSports(profile: Int) =
+        DesktopStorage.store("windows_tv_menu").getBoolean("sports_split_$profile") ?: true
     override fun fitDetails(profile: Int) =
         DesktopStorage.store("windows_tv_menu").getBoolean("tv_details_$profile") ?: true
     override var diskRewind: Boolean
@@ -513,6 +517,7 @@ internal object WindowsTv : TvExtensions {
         if (WindowsTv.useTvMode) {
             val guide by LiveTvPreferences.settings.collectAsState()
             Text("Sports and Details in wide windows", color = accent)
+            Toggle("Show Sports in two panes", s.sportsSplit) { s.change("sports_split", it) }
             Toggle("Show All Events in horizontal rows", s.sportsRows) { s.change("sports_rows", it) }
             Toggle("Show featured game in My Sports", s.sportsHero) { s.change("sports_hero", it) }
             Toggle("Show clock in Sports", s.sportsClock) { s.change("sports_clock", it) }

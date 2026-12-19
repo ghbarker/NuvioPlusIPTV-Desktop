@@ -61,7 +61,7 @@ internal object TrailerExtractionPlatform {
         }
     }
 
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = OkHttpClient.Builder().addInterceptor(com.nuvio.app.features.vpn.appWebVpn())
         .connectTimeout(TRAILER_REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .readTimeout(TRAILER_REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .writeTimeout(TRAILER_REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -70,7 +70,7 @@ internal object TrailerExtractionPlatform {
         .dns(playerAlignedDns)
         .build()
 
-    private val probeClient = OkHttpClient.Builder()
+    private val probeClient = OkHttpClient.Builder().addInterceptor(com.nuvio.app.features.vpn.appWebVpn())
         .connectTimeout(2, TimeUnit.SECONDS)
         .readTimeout(2, TimeUnit.SECONDS)
         .followRedirects(true)

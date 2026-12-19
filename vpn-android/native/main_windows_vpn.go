@@ -67,7 +67,7 @@ func runWindowsTunnel(input io.Reader, output io.Writer) int {
 			return 1
 		}
 		return runWindowsWireGuard(request, reader, encoder)
-	case "openvpn":
+	case "openvpn", "openvpn2":
 		return runWindowsOpenVPN(request, reader, encoder)
 	default:
 		tunnelStatus(encoder, "invalid_input")
@@ -126,6 +126,9 @@ func runWindowsOpenVPN(request windowsTunnelRequest, reader *bufio.Reader, encod
 		tunnelStatus(encoder, "engine_unavailable")
 		return 1
 	}
+	if request.Protocol == "openvpn2" {
+		return runCompatibility(request, reader, encoder, filepath.Join(filepath.Dir(executable), "nuvio-openvpn2.exe"))
+	}
 	backend, err := loadOpenVPNLibrary(filepath.Join(filepath.Dir(executable), "nuvio-openvpn3-win.dll"))
 	if err != nil {
 		tunnelStatus(encoder, "engine_unavailable")
@@ -166,6 +169,10 @@ func runWindowsOpenVPN(request windowsTunnelRequest, reader *bufio.Reader, encod
 		tunnelStatus(encoder, "startup_failed")
 		return 1
 	}
+	return serveWindowsOpenVPN(reader, encoder, session, tunnel, options)
+}
+
+func serveWindowsOpenVPN(reader *bufio.Reader, encoder *json.Encoder, session *openVPNPacketBridge, tunnel *httpTunnel, options openVPNOptions) int {
 	// The DLL has copied the profile and credentials synchronously. Do not keep another
 	// byte buffer containing them for the duration of playback.
 	clear(options.profile)

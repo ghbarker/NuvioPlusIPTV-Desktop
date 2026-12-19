@@ -35,11 +35,12 @@ internal object WindowsPlaybackVpn {
         internal val revision: Long,
         internal val settingsRevision: Long,
         val includeProviderData: Boolean = false,
+        val includeAppWeb: Boolean = false,
     ) {
         val enabled get() = mode.isPlaybackScoped
     }
 
-    private data class Setting(val mode: ProtectionMode, val revision: Long = 0, val providerData: Boolean = false)
+    private data class Setting(val mode: ProtectionMode, val revision: Long = 0, val providerData: Boolean = false, val appWeb: Boolean = false)
     private class Slot(val ticket: Ticket) {
         val ready = CompletableDeferred<WindowsVpnSession>()
         var refs = 0
@@ -83,16 +84,18 @@ internal object WindowsPlaybackVpn {
             profileRevision,
             setting.revision,
             setting.providerData,
+            setting.appWeb,
         )
     }
 
-    fun setMode(mode: ProtectionMode, providerData: Boolean = false) {
+    fun setMode(mode: ProtectionMode, providerData: Boolean = false, appWeb: Boolean = false) {
+        require(!appWeb || providerData)
         require(!providerData || mode == ProtectionMode.HTTP_HTTPS)
         require(mode == ProtectionMode.OFF || mode.isPlaybackScoped)
         synchronized(lock) {
-            if (selectedMode.value.mode == mode && selectedMode.value.providerData == providerData) return
-            preferences.putString("scope", if (providerData) "HTTP_HTTPS_IPTV" else mode.name)
-            selectedMode.value = Setting(mode, selectedMode.value.revision + 1, providerData)
+            if (selectedMode.value.mode == mode && selectedMode.value.providerData == providerData && selectedMode.value.appWeb == appWeb) return
+            preferences.putString("scope", if (appWeb) "HTTP_HTTPS_WEB" else if (providerData) "HTTP_HTTPS_IPTV" else mode.name)
+            selectedMode.value = Setting(mode, selectedMode.value.revision + 1, providerData, appWeb)
             slot?.let(::retire)
         }
         if (mode.isPlaybackScoped) {
@@ -159,6 +162,7 @@ internal object WindowsPlaybackVpn {
 
     private fun readMode(): Setting {
         val value = preferences.getString("scope")
+        if (value == "HTTP_HTTPS_WEB") return Setting(ProtectionMode.HTTP_HTTPS, providerData = true, appWeb = true)
         if (value == "HTTP_HTTPS_IPTV") return Setting(ProtectionMode.HTTP_HTTPS, providerData = true)
         return Setting(ProtectionMode.entries.firstOrNull { it.name == value && it.isPlaybackScoped } ?: ProtectionMode.OFF)
     }
