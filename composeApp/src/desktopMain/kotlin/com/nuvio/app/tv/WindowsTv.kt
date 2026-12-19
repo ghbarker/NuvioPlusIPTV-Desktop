@@ -1,0 +1,539 @@
+/*
+ * Copyright (C) 2026 ghbarker
+ * Originally developed for Nuvio + IPTV
+ * https://github.com/ghbarker/NuvioPlusIPTV-Desktop
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+package com.nuvio.app.tv
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import com.nuvio.app.features.livetv.model.EpgProgram
+import com.nuvio.app.features.livetv.model.LiveTvClock
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.nuvio.app.*
+import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.features.livetv.data.LiveTvPreferences
+import com.nuvio.app.features.livetv.data.LiveTvRepository
+import com.nuvio.app.features.livetv.model.LiveChannel
+import com.nuvio.app.features.livetv.parental.ParentalControls
+import com.nuvio.app.features.livetv.ui.*
+import com.nuvio.app.features.livetv.ui.sports.SportsChannelPreview
+import com.nuvio.app.features.livetv.ui.sports.stopSportsChannelPreview
+import java.io.File
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import javax.swing.JFileChooser
+import javax.swing.filechooser.FileNameExtensionFilter
+import kotlinx.coroutines.*
+
+private class DeskSettings(val id: String, val profile: Int) {
+    private val local = DesktopStorage.store("windows-menu-$id")
+    private val store = DesktopStorage.store("windows_tv_menu")
+    private fun read(key: String, fallback: Boolean = false) = store.getBoolean("${key}_$profile") ?: fallback
+    var music by mutableStateOf(read("music"))
+    var videos by mutableStateOf(read("videos"))
+    var background by mutableStateOf(read("background", true))
+    var firstClick by mutableStateOf(read("first_click"))
+    var modern by mutableStateOf(read("modern"))
+    var autoplay by mutableStateOf(read("autoplay", true))
+    var skipSilence by mutableStateOf(read("skip_silence"))
+    var speed by mutableStateOf(readSpeed())
+    private fun readSpeed() = store.getFloat("speed_$profile")?.takeIf { it in 0.5f..2f } ?: 1f
+    fun refresh() {
+        music = read("music")
+        videos = read("videos")
+        background = read("background", true)
+        firstClick = read("first_click")
+        modern = read("modern")
+        autoplay = read("autoplay", true)
+        skipSilence = read("skip_silence")
+        speed = readSpeed()
+    }
+    var queue by mutableStateOf(local.getString("queue").orEmpty().lines().filter(String::isNotBlank)
+        .map(::File).filter(::supportedAudio))
+    fun change(key: String, value: Boolean) {
+        store.putBoolean("${key}_$profile", value)
+        refresh()
+    }
+    fun changeSpeed(value: Float) {
+        store.putFloat("speed_$profile", value)
+        refresh()
+    }
+    fun replaceQueue(files: List<File>) {
+        queue = files.filter(::supportedAudio).distinct().take(2000)
+        local.putString("queue", queue.joinToString("\n") { it.absolutePath })
+    }
+}
+
+private enum class Panel { Settings, Hook, Music }
+private val ink = Color(0xff10131a)
+private val tile = Color(0xff1c222e)
+private val accent = Color(0xff87dcfb)
+
+internal object WindowsTv : TvExtensions {
+    private var pinned by mutableStateOf<LiveChannel?>(null)
+    private var owner: DeskSettings? = null
+    private var ownerProfile = -1
+
+    override fun session(): PlaybackObserver? {
+        stopPreview()
+        MediaDesk.stop()
+        return PlaybackHooks.load().takeIf { it.options.enabled }?.let(::WindowsPlaybackObserver)
+    }
+    override fun stopPreview() { pinned = null }
+    private fun permitted(channel: LiveChannel): Boolean =
+        ownerProfile == LiveTvPreferences.activeProfile.value && !ParentalControls.isLocked(channel) &&
+            LiveTvViewState.list.value.visible.any { it.key == channel.key && it.url == channel.url }
+
+    override fun preview(channel: LiveChannel): Boolean {
+        if (owner?.firstClick != true || pinned?.key == channel.key || !permitted(channel)) return false
+        MediaDesk.stop()
+        pinned = channel
+        return true
+    }
+
+    @Composable override fun Toolbar(
+        account: String, profile: Int, guide: Boolean, tab: AppScreenTab?,
+        navigate: (AppScreenTab) -> Unit, openGuide: () -> Unit, play: (LiveChannel) -> Unit
+    ) {
+        key(account, profile) {
+            val settings = remember { DeskSettings(mediaProfile(account, profile), profile) }
+            LaunchedEffect(settings) {
+                com.nuvio.app.features.sharing.SharingPlatform.changes.collect {
+                    settings.refresh()
+                }
+            }
+            DisposableEffect(settings) {
+                owner = settings
+                ownerProfile = profile
+                onDispose {
+                    owner = null
+                    ownerProfile = -1
+                    stopPreview()
+                    MediaDesk.stop()
+                }
+            }
+            val scope = rememberCoroutineScope()
+            LaunchedEffect(settings.music, settings.videos) {
+                if (!settings.music && MediaDesk.current.value != null) MediaDesk.stop()
+            }
+            var panel by remember { mutableStateOf<Panel?>(null) }
+            var expanded by remember(tab, guide) { mutableStateOf(false) }
+            val current by MediaDesk.current.collectAsState()
+            val online by MediaDesk.online.collectAsState()
+            val error by MediaDesk.status.collectAsState()
+            val paused by MediaDesk.paused.collectAsState()
+            val lineup by LiveTvViewState.list.collectAsState()
+            val channel = pinned?.takeIf { permitted(it) }
+            LaunchedEffect(channel, lineup, tab) {
+                if (channel == null || tab == AppScreenTab.Sports || tab == AppScreenTab.Settings) stopPreview()
+            }
+            fun browse(music: Boolean) {
+                stopPreview()
+                expanded = false
+                panel = null
+                MediaDesk.browse(settings.id, music, settings.background)
+            }
+            fun tune(selected: LiveChannel) {
+                if (!permitted(selected)) return
+                if (selected.key == channel?.key) {
+                    scope.launch {
+                        stopSportsChannelPreview()
+                        if (permitted(selected)) play(selected)
+                    }
+                } else {
+                    MediaDesk.stop()
+                    pinned = selected
+                }
+            }
+            Box(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().height(48.dp).background(ink).padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (tab != AppScreenTab.Sports) {
+                            Action(if (expanded) "Back to browsing" else "TV view") { expanded = !expanded }
+                        }
+                        if (!guide) Action("Guide") { expanded = false; openGuide() }
+                        if (tab != null && settings.modern) {
+                            for (page in listOf(AppScreenTab.Home, AppScreenTab.Sports, AppScreenTab.Library, AppScreenTab.Search)) {
+                                Action(page.name) { expanded = false; navigate(page) }
+                            }
+                        }
+                        if (tab == AppScreenTab.Home && settings.firstClick && !expanded) {
+                            HomeChannels(profile, lineup, channel, ::tune)
+                        }
+                        if (settings.music) Action("Music") { panel = Panel.Music }
+                        if (settings.videos) Action("NuTube") { browse(false) }
+                        if (current != null) {
+                            Text(current?.nameWithoutExtension.orEmpty(), Modifier.widthIn(max = 220.dp),
+                                color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Action(if (paused) "Resume" else "Pause") { MediaDesk.paused.value = !paused }
+                        }
+                        if (current != null || online) Action("Stop") { MediaDesk.stop() }
+                        if (error.isNotBlank()) Action(error + "  ×") { MediaDesk.stop() }
+                    }
+                    Action("Menu & features") { panel = Panel.Settings }
+                    Clock()
+                }
+                if (expanded || channel != null) {
+                    BoxWithConstraints(Modifier.fillMaxSize().padding(top = 48.dp)) {
+                        val wide = maxWidth >= 820.dp
+                        val width = if (expanded && wide) (maxWidth * 0.47f).coerceAtMost(600.dp) else 370.dp
+                        if (expanded) {
+                            ChannelBrowser(lineup, channel, if (wide && channel != null) width else 0.dp,
+                                onClose = { expanded = false }, onTune = {
+                                    tune(it)
+                                    if (!wide) expanded = false
+                                })
+                        }
+                        if (channel != null && (!expanded || wide)) {
+                            Surface(Modifier.align(if (expanded) Alignment.TopEnd else Alignment.BottomEnd)
+                                .width(width).padding(10.dp), shape = RoundedCornerShape(14.dp), color = tile,
+                                contentColor = Color.White, shadowElevation = 6.dp) {
+                                Column(Modifier.padding(10.dp).verticalScroll(rememberScrollState())) {
+                                    SportsChannelPreview(null, channel, true, ::permitted,
+                                        onFullscreen = { if (permitted(channel)) play(channel) },
+                                        onClose = ::stopPreview)
+                                    if (expanded) Programme(channel, lineup)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            when (panel) {
+                Panel.Settings -> Menu(settings, { panel = null }, { panel = Panel.Hook })
+                Panel.Hook -> Hooks { panel = Panel.Settings }
+                Panel.Music -> Music(settings, { panel = null }, { browse(true) }, {
+                    stopPreview()
+                    MediaDesk.play(settings.queue, it, settings.autoplay, settings.speed, settings.skipSilence)
+                })
+                null -> Unit
+            }
+        }
+    }
+}
+
+@Composable private fun HomeChannels(
+    profile: Int, lineup: LiveTvListState, current: LiveChannel?, tune: (LiveChannel) -> Unit
+) {
+    val config by LiveTvPreferences.settings.collectAsState()
+    if (!config.homeRowEnabled || profile in config.homeRowHiddenProfiles) return
+    val channels = remember(lineup, config.homeRowSource, config.homeRowLimit) {
+        val recent = lineup.sections.firstOrNull {
+            it.group.id == com.nuvio.app.features.livetv.model.ChannelGroup.RECENT
+        }?.channels.orEmpty()
+        val chosen = when (config.homeRowSource) {
+            "favorites" -> lineup.favorites.ifEmpty { recent }
+            "recent" -> recent
+            else -> lineup.sections.firstOrNull { it.group.id == config.homeRowSource }?.channels.orEmpty()
+        }
+        val allowed = lineup.visible.mapTo(HashSet()) { it.key }
+        chosen.filter { it.key in allowed }.take(config.homeRowLimit.takeIf { it > 0 } ?: Int.MAX_VALUE)
+    }
+    if (channels.isNotEmpty()) {
+        var open by remember { mutableStateOf(false) }
+        Box {
+            Action(config.homeRowTitle.ifBlank { "Live TV" } + "  ▾") { open = true }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                channels.take(50).forEach { item ->
+                    DropdownMenuItem(text = {
+                        Text(if (item.key == current?.key) item.name + "  ·  Full screen" else item.name)
+                    }, onClick = { open = false; tune(item) })
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun Clock() {
+    val clock by produceState("") {
+        val format = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+        while (true) {
+            val now = LocalTime.now()
+            value = now.format(format)
+            delay((60 - now.second) * 1000L)
+        }
+    }
+    Text(clock, color = Color.White, style = MaterialTheme.typography.labelLarge)
+}
+
+@Composable private fun Action(label: String, click: () -> Unit) {
+    TextButton(onClick = click) { Text(label, color = accent, maxLines = 1) }
+}
+
+@Composable private fun Programme(channel: LiveChannel, lineup: LiveTvListState) {
+    val listings by produceState<com.nuvio.app.features.livetv.data.NowNext?>(null, channel.key) {
+        while (true) {
+            value = withContext(Dispatchers.IO) { LiveTvRepository.nowNext(listOf(channel.key))[channel.key] }
+            delay(30_000)
+        }
+    }
+    val now = listings?.now
+    Text(now?.title ?: channel.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    now?.description?.let { Text(it, maxLines = 5, overflow = TextOverflow.Ellipsis) }
+    listings?.next?.let { Text("Up next   ·   " + it.title, color = accent) }
+    Action(if (channel.key in lineup.favoriteKeys) "Remove favorite" else "Add favorite") {
+        LiveTvPreferences.toggleFavorite(channel.key)
+    }
+}
+
+@Composable private fun ChannelBrowser(
+    lineup: LiveTvListState, current: LiveChannel?, inset: androidx.compose.ui.unit.Dp,
+    onClose: () -> Unit, onTune: (LiveChannel) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    var group by remember { mutableStateOf<String?>(null) }
+    val rows = remember(lineup, group, query) {
+        val selected = lineup.sections.firstOrNull { it.group.id == group }?.channels ?: lineup.visible
+        lineup.guideRows(selected).let { if (query.isBlank()) it else LiveTvViewState.search(it, query) }
+    }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Column(Modifier.fillMaxSize().background(ink).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+        .onPreviewKeyEvent {
+            if (it.key == Key.Escape && it.type == KeyEventType.KeyDown) { onClose(); true } else false
+        }.padding(start = 20.dp, end = inset + 20.dp, bottom = 12.dp)) {
+        Text("Live TV", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        OutlinedTextField(query, { query = it }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            label = { Text("Find a channel") })
+        LazyRow(Modifier.fillMaxWidth()) {
+            item { Action("All") { group = null } }
+            items(lineup.sections) { section ->
+                Action((if (section.group.id == group) "✓  " else "") + section.group.title) {
+                    group = section.group.id
+                }
+            }
+        }
+        val minute by produceState(LiveTvClock.nowMs()) {
+            while (true) {
+                delay(30_000)
+                value = LiveTvClock.nowMs()
+            }
+        }
+        if (rows.isEmpty()) Text(if (!lineup.hasSources) "Add a playlist in Live TV to get started."
+            else "No matching channels", color = Color.White)
+        val list = rememberLazyListState()
+        LaunchedEffect(group, query) { list.scrollToItem(0) }
+        var schedule by remember(rows) { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
+        LaunchedEffect(rows, minute) {
+            snapshotFlow { list.firstVisibleItemIndex / 12 }.distinctUntilChanged().collectLatest { batch ->
+                delay(80)
+                val keys = rows.subList((batch * 12 - 8).coerceIn(0, rows.size),
+                    (batch * 12 + 44).coerceAtMost(rows.size)).map { it.key }
+                schedule = if (keys.isEmpty()) emptyMap() else try {
+                    LiveTvRepository.programsIn(keys, minute, minute + 8 * 3600000L)
+                } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyMap() }
+            }
+        }
+        val full = inset.value == 0f
+        if (rows.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp)) {
+            Text("Channel", Modifier.weight(1f), color = accent)
+            Text("On now", Modifier.weight(1.35f), color = accent)
+            if (full) Text("Up next", Modifier.weight(1.2f), color = accent)
+            Spacer(Modifier.width(90.dp))
+        }
+        LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            items(rows) { channel ->
+                val active = current?.key == channel.key
+                val shows = schedule[channel.key].orEmpty()
+                val now = shows.firstOrNull { minute >= it.startMs && minute < it.stopMs }
+                val next = shows.firstOrNull { it.startMs > minute }
+                var focused by remember(channel.key) { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth().background(if (active) Color(0xff123e58) else tile, RoundedCornerShape(9.dp))
+                    .border(2.dp, if (focused) accent else Color.Transparent, RoundedCornerShape(9.dp))
+                    .onFocusChanged { focused = it.isFocused }
+                    .clickable { onTune(channel) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 6.dp)) {
+                        Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                        Text(channel.sourceName, color = Color.LightGray, style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Column(Modifier.weight(1.35f).padding(end = 10.dp)) {
+                        Text(now?.title ?: "No listing", color = if (now != null) Color.White else Color.LightGray,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (now != null) {
+                            Spacer(Modifier.height(6.dp))
+                            val progress = (minute - now.startMs).toFloat() / (now.stopMs - now.startMs)
+                            LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, color = accent,
+                                modifier = Modifier.fillMaxWidth().height(3.dp))
+                        }
+                    }
+                    if (full) Text(next?.title ?: "—", Modifier.weight(1.2f).padding(end = 6.dp),
+                        color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (active) "Full screen" else "Preview", Modifier.width(90.dp),
+                        color = accent, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun PanelWindow(title: String, dismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.width(530.dp).padding(12.dp).heightIn(max = 650.dp), shape = RoundedCornerShape(18.dp),
+            color = tile, contentColor = Color.White) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    Action("Done", dismiss)
+                }
+                body()
+            }
+        }
+    }
+}
+
+@Composable private fun Toggle(label: String, value: Boolean, set: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { set(!value) }, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        Switch(value, set)
+    }
+}
+
+@Composable private fun Menu(s: DeskSettings, close: () -> Unit, hook: () -> Unit) {
+    PanelWindow("Menu & features", close) {
+        Text("This profile", color = accent)
+        Toggle("Modern navigation shortcuts", s.modern) { s.change("modern", it) }
+        Toggle("Preview first in Guide and Home", s.firstClick) { s.change("first_click", it) }
+        Text("Select a channel twice to open full screen. A pinned preview stays with you in collections.")
+        Toggle("Music", s.music) { s.change("music", it); if (!it) MediaDesk.stop() }
+        if (s.music) Toggle("Keep music playing while browsing", s.background) {
+            s.change("background", it)
+            if (!it) MediaDesk.stop()
+        }
+        Toggle("NuTube", s.videos) { s.change("videos", it); if (!it) MediaDesk.stop() }
+        Text("Music and NuTube use YouTube in separate WebView2 windows over your Windows connection. Website sign-in and availability depend on Google.",
+            style = MaterialTheme.typography.bodySmall)
+        HorizontalDivider()
+        Text("This PC   ·   All profiles", color = accent)
+        Action("Home Assistant playback webhooks", hook)
+    }
+}
+
+@Composable private fun Music(s: DeskSettings, close: () -> Unit, browse: () -> Unit, play: (Int) -> Unit) {
+    PanelWindow("Music", {
+        if (!s.background && MediaDesk.current.value != null) MediaDesk.paused.value = true
+        close()
+    }) {
+        Button(onClick = browse) { Text("Open YouTube Music") }
+        Row {
+            Action("Add local files") {
+                val picker = JFileChooser().apply {
+                    isMultiSelectionEnabled = true
+                    fileFilter = FileNameExtensionFilter("Music", "mp3", "wav", "flac", "aac", "ogg", "opus", "m4a", "wma", "aiff")
+                }
+                if (picker.showOpenDialog(null) == JFileChooser.APPROVE_OPTION)
+                    s.replaceQueue(s.queue + picker.selectedFiles)
+            }
+            if (s.queue.isNotEmpty()) {
+                Action("Shuffle") { s.replaceQueue(s.queue.shuffled()); play(0) }
+                Action("Clear") { MediaDesk.stop(); s.replaceQueue(emptyList()) }
+            }
+        }
+        val current by MediaDesk.current.collectAsState()
+        val paused by MediaDesk.paused.collectAsState()
+        if (current != null) {
+            Row {
+                Action(if (paused) "Resume" else "Pause") { MediaDesk.paused.value = !paused }
+                Action("Next") { play(s.queue.indexOf(current) + 1) }
+                Action("Stop") { MediaDesk.stop() }
+            }
+        }
+        Toggle("Play the next local track", s.autoplay) { s.change("autoplay", it) }
+        Toggle("Skip silence", s.skipSilence) { s.change("skip_silence", it) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Speed on next play   ·   ${s.speed}×", Modifier.weight(1f))
+            Action("Slower") { s.changeSpeed((s.speed - 0.25f).coerceAtLeast(0.5f)) }
+            Action("Faster") { s.changeSpeed((s.speed + 0.25f).coerceAtMost(2f)) }
+        }
+        Text("Local queue   ·   ${s.queue.size} tracks", color = accent)
+        LazyColumn(Modifier.heightIn(max = 275.dp).fillMaxWidth()) {
+            itemsIndexed(s.queue) { index, file ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(file.nameWithoutExtension, Modifier.weight(1f).clickable { play(index) }.padding(10.dp),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current == file) accent else Color.White)
+                    Action("Remove") {
+                        if (current == file) MediaDesk.stop()
+                        s.replaceQueue(s.queue - file)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun Hooks(close: () -> Unit) {
+    var config by remember { mutableStateOf(PlaybackHooks.load()) }
+    var url by remember { mutableStateOf(config.url) }
+    val o = config.options
+    var message by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    fun save(value: HookConfig) {
+        message = try {
+            PlaybackHooks.save(value)
+            config = PlaybackHooks.load()
+            url = config.url
+            if (url.isBlank()) "Disconnected." else "Saved on this PC."
+        } catch (_: Exception) { "Could not save. Check the URL and file permissions." }
+    }
+    fun update(value: WebhookOptions) = save(HookConfig(config.url, value))
+    PanelWindow("Playback webhooks", close) {
+        Text("Shares titles, channels, chapters and viewing progress with your receiver over the Windows network. Use HTTPS or a trusted local address.")
+        OutlinedTextField(url, { url = it; message = "" }, modifier = Modifier.fillMaxWidth(),
+            visualTransformation = PasswordVisualTransformation(), singleLine = true, label = { Text("Webhook URL") })
+        Row {
+            Action("Save URL") {
+                if (validWebhook(url.trim())) save(HookConfig(url.trim(), o))
+                else message = "Enter HTTPS or a private LAN URL."
+            }
+            if (config.url.isNotEmpty()) Action("Disconnect") { save(HookConfig("", WebhookOptions())) }
+        }
+        if (message.isNotBlank()) Text(message, color = accent)
+        if (config.url.isNotBlank() && config.url == url) {
+            Button(enabled = !busy, onClick = {
+                val target = config
+                busy = true
+                scope.launch {
+                    val ok = PlaybackHooks.test(target)
+                    if (target.url == config.url) message = if (ok) "Test accepted." else "Test failed. Check the receiver."
+                    busy = false
+                }
+            }) { Text("Test webhook") }
+            Toggle("Send playback events", o.enabled) { update(o.copy(enabled = it)) }
+            Toggle("Movies", o.movies) { update(o.copy(movies = it)) }
+            Toggle("Episodes", o.episodes) { update(o.copy(episodes = it)) }
+            Toggle("Live TV", o.live) { update(o.copy(live = it)) }
+            Toggle("Chapters", o.chapters) { update(o.copy(chapters = it)) }
+            Toggle("Credits", o.credits) { update(o.copy(credits = it)) }
+            Toggle("Continuous episodes", o.continuous) { update(o.copy(continuous = it)) }
+        }
+    }
+}

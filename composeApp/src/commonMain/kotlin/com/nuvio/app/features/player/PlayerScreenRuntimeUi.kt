@@ -55,6 +55,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     dockPartyPanel: Boolean,
 ) {
     val runtime = this
+    val observer = remember(runtime) { com.nuvio.app.tvExtensions?.session() }
+    DisposableEffect(observer) { onDispose { observer?.close() } }
     val isInPip = rememberIsInPictureInPicture()
     val displayedPositionMs = scrubbingPositionMs ?: playbackSnapshot.positionMs
     val isEpisode = activeSeasonNumber != null && activeEpisodeNumber != null
@@ -283,6 +285,13 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     },
                     onSnapshot = { snapshot ->
                         if (!active.value || liveGeneration != livePlaybackGeneration || !updatePlaybackSnapshot(snapshot, playbackKey)) return@PlatformPlayerSurface
+                        observer?.sample(
+                            snapshot, activeVideoId ?: parentMetaId, liveTitleOr(title), activeEpisodeTitle,
+                            activeSeasonNumber, activeEpisodeNumber, isContinuousLivePlayback, isSeries,
+                            !isLiveTv && parentMetaType == "movie", shouldPlay,
+                            nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null,
+                            chapters, skipIntervals
+                        )
                         refreshAudioTracksIfChanged()
                         if (!snapshot.isLoading) initialLoadCompleted = true
                         if (snapshot.isPlaying && !snapshot.isLoading) UsenetPlayback.onFirstFrame(activeSourceUrl)

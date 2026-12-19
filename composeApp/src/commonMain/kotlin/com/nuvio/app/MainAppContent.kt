@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -1013,6 +1014,7 @@ internal fun MainAppContent(
         }
 
         fun openLiveChannel(channel: LiveChannel, nowTitle: String?) {
+            tvExtensions?.stopPreview()
             pendingLiveTvLaunch.start(
                 prepare = { LiveTvPlayback.prepare(channel, activePlaybackProfileId, nowTitle) },
                 onPrepared = { result ->
@@ -1708,9 +1710,12 @@ internal fun MainAppContent(
                     .fillMaxSize()
                     .background(MaterialTheme.nuvio.colors.background),
             ) {
+            val showTvTools = tvExtensions != null && (currentRoute is TabsRoute ||
+                currentRoute is LiveTvGuideRoute || currentRoute is FolderDetailRoute || currentRoute is CollectionsRoute)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(top = if (showTvTools) 48.dp else 0.dp)
                     .then(
                         if (selectedPosterActionTarget != null || selectedContinueWatchingZoomAnchor != null) {
                             Modifier.hazeSource(state = posterOverlayHazeState)
@@ -1903,7 +1908,9 @@ internal fun MainAppContent(
                                 },
                                 onCollectionsSettingsClick = { navController.navigate(CollectionsRoute(collectionsTitle)) },
                                 onWatchPartySettingsClick = { navController.navigate(PartyRoute(title = watchPartyTitle)) },
-                                onLiveTvPlay = ::openLiveChannel,
+                                onLiveTvPlay = { channel, nowTitle ->
+                                    if (tvExtensions?.preview(channel) != true) openLiveChannel(channel, nowTitle)
+                                },
                                 onLiveTvReplay = ::openLiveCatchup,
                                 onLiveTvOnDemandClick = { navController.navigate(LiveTvOnDemandRoute(liveTvOnDemandTitle)) },
                                 onLiveTvRecordingsClick = { navController.navigate(LiveTvRecordingsRoute(liveTvRecordingsTitle)) },
@@ -2075,7 +2082,9 @@ internal fun MainAppContent(
                     val onBack = rememberGuardedPopBackStack(navController, route)
                     LiveTvGuideScreen(
                         onBack = onBack,
-                        onPlayChannel = ::openLiveChannel,
+                        onPlayChannel = { channel, nowTitle ->
+                            if (tvExtensions?.preview(channel) != true) openLiveChannel(channel, nowTitle)
+                        },
                         modifier = Modifier.fillMaxSize(),
                         onPlayCatchup = ::openLiveCatchup,
                         onOpenTitle = { type, tmdbId, title -> navController.navigate(DetailRoute(type = type, id = "tmdb:$tmdbId", title = title)) },
@@ -2250,6 +2259,15 @@ internal fun MainAppContent(
                 )
                 }
             }
+            }
+            if (showTvTools) {
+                tvExtensions?.Toolbar(
+                    (authState as? AuthState.Authenticated)?.userId.orEmpty(),
+                    activePlaybackProfileId, currentRoute is LiveTvGuideRoute,
+                    selectedTab.takeIf { currentRoute is TabsRoute }, ::handleRootTabClick,
+                    { navController.navigate(LiveTvGuideRoute(liveTvGuideTitle)) },
+                    { channel -> openLiveChannel(channel, null) }
+                )
             }
 
             selectedPosterActionTarget?.let { posterActionTarget ->

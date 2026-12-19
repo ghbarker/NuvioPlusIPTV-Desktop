@@ -633,6 +633,9 @@ kotlin {
             kotlin.srcDir(generatedRuntimeConfigDir)
         }
         if (windowsDesktopEnabled) {
+            named("desktopTest") {
+                dependencies { implementation("com.squareup.okhttp3:mockwebserver:5.3.2") }
+            }
             named("desktopMain") {
                 kotlin.srcDir(fullCommonSourceDir)
                 kotlin.srcDir("src/jvmStoresMain/kotlin")
@@ -993,6 +996,7 @@ if (windowsDesktopEnabled) {
         enabled = windowsDesktopEnabled
         inputs.file(windowsPlayerBridgeSource)
         inputs.file(windowsPlayerBridgeSource.asFile.resolveSibling("protected_web_player.inc"))
+        inputs.file(windowsPlayerBridgeSource.asFile.resolveSibling("media_room.inc"))
         if (windowsWebView2IncludeDir.exists()) {
             inputs.dir(windowsWebView2IncludeDir)
         }
@@ -1122,7 +1126,7 @@ if (windowsDesktopEnabled) {
                 appResourcesRootDir.set(recordingResources)
                 targetFormats(TargetFormat.Msi)
                 packageName = "Nuvio Plus IPTV"
-                packageVersion = "1.1.7"
+                packageVersion = "1.1.8"
                 vendor = "Nuvio Plus IPTV"
                 modules("java.instrument", "java.management", "java.net.http", "java.sql", "jdk.accessibility",
                     "jdk.httpserver", "jdk.management", "jdk.net", "jdk.security.auth", "jdk.unsupported")

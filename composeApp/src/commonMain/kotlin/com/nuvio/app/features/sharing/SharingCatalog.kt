@@ -443,7 +443,16 @@ internal object SharingCatalog {
         SharingField("native:nuvio_player_settings","still_watching_enabled","Are you still watching?",SharingCategory.PLAYBACK,"Player preferences",true,false,null,emptyList(),false,"player_settings",null,false),
         SharingField("native:nuvio_player_settings","still_watching_episode_threshold","Ask after (episodes)",SharingCategory.PLAYBACK,"Player preferences",true,false,null,emptyList(),false,"player_settings",null,false),
         SharingField("native:nuvio_home_catalog_settings","catalog_settings_payload","Follow addon order",SharingCategory.HOME,"Home & discovery",true,false,null,listOf("followAddonsOrder"),false,"home_catalog_settings",null,false),
-    )
+    ) + if (com.nuvio.app.isWindows) listOf(
+        SharingField("native:windows_tv_menu", "music", "Show Music", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
+        SharingField("native:windows_tv_menu", "videos", "Show NuTube", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
+        SharingField("native:windows_tv_menu", "background", "Keep music playing while browsing", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
+        SharingField("native:windows_tv_menu", "first_click", "Preview first in Guide and Home", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
+        SharingField("native:windows_tv_menu", "modern", "Modern navigation shortcuts", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
+        SharingField("native:windows_tv_menu", "autoplay", "Play the next local track", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
+        SharingField("native:windows_tv_menu", "speed", "Local music playback speed", SharingCategory.HOME, "Windows media", profiled = true, valueType = "f"),
+        SharingField("native:windows_tv_menu", "skip_silence", "Skip silence in local music", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
+    ) else emptyList()
     val byId=fields.associateBy { it.id }
     val byOwner=fields.groupBy { it.owner }
 }

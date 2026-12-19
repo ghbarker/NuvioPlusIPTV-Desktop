@@ -71,6 +71,7 @@ fun main(args: Array<String>) {
         com.nuvio.app.core.storage.DesktopStorage.rootDir.resolve("databases")
     )
     com.nuvio.app.features.livetv.data.WindowsLiveTvPreferences.initialize()
+    if (System.getProperty("os.name").startsWith("Windows")) tvExtensions = com.nuvio.app.tv.WindowsTv
     com.nuvio.app.features.livetv.data.EpgStore.initialize(databaseContext)
     com.nuvio.app.features.livetv.ondemand.OnDemandStore.initialize(databaseContext)
     applyDesktopRendererPreference()

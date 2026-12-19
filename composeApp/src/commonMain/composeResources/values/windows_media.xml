@@ -1,0 +1,11 @@
+<resources>
+    <string name="windows_media_section">Windows media</string>
+    <string name="windows_media_music">Show Music</string>
+    <string name="windows_media_videos">Show NuTube</string>
+    <string name="windows_media_background">Keep music playing while browsing</string>
+    <string name="windows_media_first_click">Preview first in Guide and Home</string>
+    <string name="windows_media_modern">Modern navigation shortcuts</string>
+    <string name="windows_media_autoplay">Play the next local track</string>
+    <string name="windows_media_speed">Local music playback speed</string>
+    <string name="windows_media_skip_silence">Skip silence in local music</string>
+</resources>

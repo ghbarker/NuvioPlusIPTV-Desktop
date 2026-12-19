@@ -1,0 +1,37 @@
+/*
+ * Copyright (C) 2026 ghbarker
+ * Originally developed for Nuvio + IPTV
+ * https://github.com/ghbarker/NuvioPlusIPTV-Desktop
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+package com.nuvio.app
+
+import androidx.compose.runtime.Composable
+import com.nuvio.app.features.livetv.model.LiveChannel
+import com.nuvio.app.features.player.PlayerChapter
+import com.nuvio.app.features.player.PlayerPlaybackSnapshot
+import com.nuvio.app.features.player.skip.SkipInterval
+
+/** Installed by the Windows launcher before composition. Other hosts keep their own shell. */
+internal var tvExtensions: TvExtensions? = null
+
+internal interface TvExtensions {
+    @Composable fun Toolbar(
+        account: String, profile: Int, guide: Boolean, tab: AppScreenTab?,
+        navigate: (AppScreenTab) -> Unit, openGuide: () -> Unit, play: (LiveChannel) -> Unit
+    )
+    fun session(): PlaybackObserver?
+    fun preview(channel: LiveChannel): Boolean
+    fun stopPreview()
+}
+
+internal interface PlaybackObserver {
+    fun sample(
+        snapshot: PlayerPlaybackSnapshot, key: String, title: String, episodeTitle: String?,
+        season: Int?, episode: Int?, live: Boolean, episodeMedia: Boolean, movie: Boolean,
+        wantsPlay: Boolean, autoplay: Boolean, chapters: List<PlayerChapter>, intervals: List<SkipInterval>
+    )
+    fun close()
+}

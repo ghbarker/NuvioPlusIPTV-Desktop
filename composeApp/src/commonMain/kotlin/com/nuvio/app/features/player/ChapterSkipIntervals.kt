@@ -74,6 +74,8 @@ internal object ChapterSkipIntervals {
         }
     }
 
+    internal fun isCreditsTitle(title: String?): Boolean = classifyTitle(title) == ChapterType.ENDING
+
     private fun classifyTitle(title: String?): ChapterType? {
         if (title.isNullOrBlank()) return null
         if (POST_CREDITS_PATTERN.containsMatchIn(title)) return ChapterType.POST_CREDITS

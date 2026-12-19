@@ -88,7 +88,7 @@ internal suspend fun stopSportsChannelPreview() {
 
 @Composable
 internal fun SportsChannelPreview(
-    eventId: String,
+    eventId: String?, // null for Guide and Home. These never identify a Sports event.
     channel: LiveChannel,
     active: Boolean,
     mayPlayChannel: (LiveChannel) -> Boolean,
@@ -127,7 +127,7 @@ internal fun SportsChannelPreview(
             beforePrepare = { selected ->
                 if (!permitted(selected)) false else {
                     session.ownsPreview = true
-                    SportsChannelChecks.pauseForPreview(eventId, selected.key)
+                    if (eventId != null) SportsChannelChecks.pauseForPreview(eventId, selected.key)
                     permitted(selected)
                 }
             },
@@ -171,7 +171,7 @@ internal fun SportsChannelPreview(
                                 player.play(channel)
                                 player.setMuted(false)
                                 player.state.collect {
-                                    if (!session.ownsPreview || session.exit.isCompleted) return@collect
+                                    if (eventId == null || !session.ownsPreview || session.exit.isCompleted) return@collect
                                     val format = player.state.value
                                     val ready = format.hasRenderedVideoFrame && format.isPlaying && !format.isLoading &&
                                         format.error == null
@@ -185,7 +185,7 @@ internal fun SportsChannelPreview(
                             }
                             try {
                                 session.exit.await().also { exit ->
-                                    if (exit == PreviewExit.FULLSCREEN) SportsChannelChecks.stopAndJoin(eventId)
+                                    if (eventId != null && exit == PreviewExit.FULLSCREEN) SportsChannelChecks.stopAndJoin(eventId)
                                 }
                             } finally {
                                 playback.cancel()
@@ -194,7 +194,7 @@ internal fun SportsChannelPreview(
                     } finally {
                         withContext(NonCancellable) {
                             player.releaseAndJoin()
-                            if (session.ownsPreview) SportsChannelChecks.clearPreview(eventId, channel.key)
+                            if (eventId != null && session.ownsPreview) SportsChannelChecks.clearPreview(eventId, channel.key)
                         }
                     }
                 }

@@ -3333,3 +3333,4 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleAppeara
 }
 
 #include "protected_web_player.inc"
+#include "media_room.inc"

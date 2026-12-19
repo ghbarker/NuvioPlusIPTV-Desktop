@@ -4,6 +4,30 @@ The Windows application uses Brian's NuvioPlusIPTV-Mobile dev commit 1f0d93bb7b1
 
 This build also uses the artwork, horizontal scrolling, download support and matching JVM and Windows engine files from NuvioDesktop commit 5e5ed53cd98d492dc65bf5a92e371644eb7f1969. Xtream routing follows the Mobile implementation with Windows transport for the native player.
 
+## Windows 1.1.8 preview
+
+Open **Menu & features** on the top bar. Music, NuTube and preview on first selection start off. The separate **TV view** button works even with all three off.
+
+### TV view and preview
+
+- Search by channel, select a group and compare current and upcoming shows. The guide reads a small window of listings as you scroll. Select a channel to start a preview, then choose **Full screen** or select the same channel again.
+- A preview can stay open over Home and collection folders. Select **Close** to free the connection. The preview uses the existing Windows Multiview playback path. It does not mark a Sports event as playing or send a playback webhook.
+- Turn on **Preview first in Guide and Home** for two-step tuning in the normal Guide and Live TV screen. The Home shortcut offers favorites or recent channels when available. **Modern navigation shortcuts** adds Home, Sports, Library and Search to the top bar.
+- The Windows layout supports mouse, keyboard and resizable windows. Android TV's exact launcher, remote mappings, focus animations and full Modern home layout remain platform-specific.
+
+### Music and NuTube
+
+- **Music** opens a local queue and a link to the dedicated YouTube Music window. Choose **Add local files**, then select a track. The queue supports pause, resume, next, shuffle, removal, playback speed, silence skipping and optional autoplay. Speed and silence changes apply on the next play.
+- **NuTube** opens YouTube in a dedicated Windows WebView2 window. Each account and profile gets separate directories for Music and NuTube. Website sessions stay on this PC. A playback-only VPN does not cover these windows or the webhook receiver. Use the Windows network settings for those connections.
+- Both websites control their own sign-in, playback and availability. These windows do not reproduce Android's native media engine, media downloads, Party Mode or the NuTube Continue Watching row. Closing an online window ends that player.
+- Eight menu and audio preferences are available in **Profiles & Sync** under **Windows media**. Local file paths, web sessions and webhook credentials stay outside the transferable settings. Use a matching account and profile for restore. Windows-specific keys require a receiving build that understands them.
+
+### Home Assistant
+
+Go to **Menu & features → Home Assistant playback webhooks**, enter the receiver URL, save it and choose **Test webhook**. Enable **Send playback events** after checking that the automation received the test. Replacing the URL resets consent. Disconnect removes the destination. The Windows user account protects it with DPAPI. Use HTTPS or HTTP on a trusted private network. Anyone using this installation can use the settings, which apply across profiles.
+
+Movies and episodes are selected by default. Live TV is optional. Supported transitions include playback start, pause, resume, stop, finish, chapter change, credits and continuous episode changes. Buffering does not trigger a pause. Credits require a recognized chapter or marker. The payload can reveal titles, viewing positions, episode details and channel names. Delivery is best effort with no redirect, retry or disk queue. External players and separate media windows do not send events.
+
 ## Windows 1.1.7 preview
 
 - Open an enabled live playlist’s actions and choose **Use only in Sports Hub (hide from Live TV)**. Sports can still match and check its channels. Choose **Show in Live TV and Sports Hub** to reverse it. Existing playlists keep their visibility.
@@ -25,7 +49,7 @@ Prepare the optional [Windows recording tools](windows-recording-tools.md) to in
 
     .\gradlew.bat :composeApp:packageMsi -Pnuvio.windows=true -Pnuvio.webview2.dir=C:/path/to/WebView2SDK -Pnuvio.windows.libmpv.runtimeDir=C:/path/to/libmpv -Pnuvio.windows.recordingToolsDir=C:/path/to/recording-tools
 
-Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.7 upgrades earlier Windows packages in the same installer family. The application displays the version of the dev build it is based on. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
+Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.8 upgrades earlier Windows packages in the same installer family. The application displays the version of the dev build it is based on. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
 
 ## Windows behavior
 

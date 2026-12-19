@@ -8,6 +8,9 @@ internal object WindowsSharingKeys {
             for (name in names) put("native:$store" to name, WindowsSharingKey(store, name, type))
         }
 
+        add("windows_tv_menu", "b", "music", "videos", "background", "first_click", "modern",
+            "autoplay", "skip_silence")
+        add("windows_tv_menu", "f", "speed")
         add("livetv_dns", "str", "choice")
         add("nuvio_autosync_settings", "b",
             "auto_sync_aggressive_mode",

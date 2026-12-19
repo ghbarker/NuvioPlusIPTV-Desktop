@@ -61,6 +61,7 @@ internal object SharingStrings {
         "Episodes" to Res.string.sharing_sec_episodes,
         "Guide & catch-up" to Res.string.sharing_sec_guide_catch_up,
         "Home & detail pages" to Res.string.sharing_sec_home_detail_pages,
+        "Windows media" to Res.string.windows_media_section,
         "Home & discovery" to Res.string.sharing_sec_home_discovery,
         "Home, menu & Calendar" to Res.string.sharing_sec_home_menu_calendar,
         "Live TV playback" to Res.string.sharing_sec_live_tv_playback,
@@ -88,6 +89,14 @@ internal object SharingStrings {
         "Manage the PIN in Parental controls. Its existing protected sync stays in charge." to Res.string.sharing_dev_manage_the_pin_in_parental_controls_its_existing,
     )
     private val labels: Map<String, StringResource> by lazy { mapOf(
+        "native:windows_tv_menu/music" to Res.string.windows_media_music,
+        "native:windows_tv_menu/videos" to Res.string.windows_media_videos,
+        "native:windows_tv_menu/background" to Res.string.windows_media_background,
+        "native:windows_tv_menu/first_click" to Res.string.windows_media_first_click,
+        "native:windows_tv_menu/modern" to Res.string.windows_media_modern,
+        "native:windows_tv_menu/autoplay" to Res.string.windows_media_autoplay,
+        "native:windows_tv_menu/speed" to Res.string.windows_media_speed,
+        "native:windows_tv_menu/skip_silence" to Res.string.windows_media_skip_silence,
         "live/developer_tools" to Res.string.sharing_f_live_developer_tools,
         "native:nuvio_updater/update_channel" to Res.string.sharing_f_native_nuvio_updater_update_channel,
         "native:nuvio_sentry_settings/enabled" to Res.string.sharing_f_native_nuvio_sentry_settings_enabled,
