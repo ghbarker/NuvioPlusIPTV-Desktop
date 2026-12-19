@@ -437,8 +437,20 @@ fun LiveTvGuideScreen(
                 GuideRoundButton(icon = Icons.Filled.Schedule, description = stringResource(Res.string.livetv_guide_now), onClick = ::jumpToNow)
         }
         if (tv != null) {
-            val chosen = cursor?.first ?: channels.getOrNull(listState.firstVisibleItemIndex)
-            val listing = cursor?.second ?: programs[chosen?.key]?.firstOrNull { it.isLive(now) }
+            // Wheel scrolling can dispose the hovered row without focusing its replacement.
+            // Only keep a selection while its station is on screen.
+            val highlightedKey = cursor?.first?.key
+            val selectedVisible by remember(listState, highlightedKey) {
+                androidx.compose.runtime.derivedStateOf {
+                    highlightedKey != null && listState.layoutInfo.visibleItemsInfo.any { it.key == highlightedKey }
+                }
+            }
+            val visibleSelection = cursor.takeIf { selectedVisible }
+            LaunchedEffect(highlightedKey, selectedVisible) {
+                if (highlightedKey != null && !selectedVisible && cursor?.first?.key == highlightedKey) cursor = null
+            }
+            val chosen = visibleSelection?.first ?: channels.getOrNull(listState.firstVisibleItemIndex)
+            val listing = visibleSelection?.second ?: programs[chosen?.key]?.firstOrNull { it.isLive(now) }
             TvGuideHeader(chosen, listing, now, onBack, {
                 if (chosen != null && listing != null) detail = chosen to listing
             }, controls)
