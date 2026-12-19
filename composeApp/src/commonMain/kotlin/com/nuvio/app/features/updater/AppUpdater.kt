@@ -263,6 +263,17 @@ class AppUpdaterController internal constructor(
             return
         }
 
+        if (com.nuvio.app.isWindows) {
+            // Re-read the downloaded MSI off the UI thread before handing it to Windows Installer.
+            scope.launch {
+                val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    AppUpdaterPlatform.installDownloadedUpdate(updatePath)
+                }
+                val error = result.exceptionOrNull()
+                _uiState.update { it.copy(showDialog = error != null, errorMessage = error?.message) }
+            }
+            return
+        }
         AppUpdaterPlatform.installDownloadedUpdate(updatePath).onSuccess {
             _uiState.update { state -> state.copy(showInstallPermissionDialog = false) }
         }.onFailure { error ->

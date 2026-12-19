@@ -3589,4 +3589,5 @@
     <string name="windows_recording_retention">Only on this PC, after you choose a limit. Protected, unfinished, partially watched and shared recordings are kept.</string>
     <string name="windows_recording_detection">Look for commercial breaks in new recordings while the app is open and idle. The original video stays unchanged.</string>
     <string name="windows_calendar_plans">Plans on this PC</string>
+    <string name="settings_homescreen_background_mode_description">Choose how the hero artwork blends into the Home background.</string>
 </resources>

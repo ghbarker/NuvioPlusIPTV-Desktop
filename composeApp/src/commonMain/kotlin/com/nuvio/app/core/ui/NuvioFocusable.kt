@@ -40,17 +40,27 @@ fun Modifier.nuvioFocusBorder(
 } else {
     composed {
         var focused by remember { mutableStateOf(false) }
-        val navigating = rememberIsControllerNavigationActive()
-        val tokens = MaterialTheme.nuvio
         this
             .onFocusChanged { focused = it.isFocused }
-            .then(
-                if (focused && navigating) Modifier.border(
-                    width = borderWidth,
-                    color = tokens.colors.focusRing,
-                    shape = shape,
-                ) else Modifier,
-            )
+            .nuvioFocusBorder(shape, focused, borderWidth)
+    }
+}
+
+fun Modifier.nuvioFocusBorder(
+    shape: Shape,
+    focused: Boolean,
+    borderWidth: Dp = 3.dp,
+): Modifier = if (!isDesktop) {
+    this
+} else {
+    composed {
+        val navigating = rememberIsControllerNavigationActive()
+        val palette = MaterialTheme.themePalette
+        if (focused && navigating) {
+            border(width = borderWidth, brush = palette.focusRingBrush(), shape = shape)
+        } else {
+            this
+        }
     }
 }
 

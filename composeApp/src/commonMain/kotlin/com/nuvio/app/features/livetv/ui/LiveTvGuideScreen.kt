@@ -11,6 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.border
 import com.nuvio.app.tvTarget
 import com.nuvio.app.LocalTvSurface
+import com.nuvio.app.features.livetv.sports.SportsDates
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.graphicsLayer
@@ -276,7 +277,8 @@ fun LiveTvGuideScreen(
         }.orEmpty()
     }
 
-    var cachedPrograms by remember { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
+    val windowed = LocalTvSurface.current != null
+    var cachedPrograms by remember(channels, generation, gridStart, windowed) { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
     var guideReadComplete by remember(channels, generation, gridStart) { mutableStateOf(false) }
     var archivePrograms by remember(channels, generation, gridStart) {
         mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap())
@@ -286,7 +288,23 @@ fun LiveTvGuideScreen(
             archivePrograms.forEach { (key, rows) -> this[key] = mergeGuideArchiveRows(this[key].orEmpty(), rows) }
         }
     }
-    LaunchedEffect(channels, generation, gridStart) {
+    LaunchedEffect(channels, generation, gridStart, gridEnd, windowed) {
+        if (windowed) {
+            // Keep the current rows plus a page on either side. A remote repeat can cross
+            // a boundary without dropping focus or re-reading overlapping listings.
+            var cache = emptyMap<String, List<EpgProgram>>()
+            snapshotFlow {
+                guidePage(listState.firstVisibleItemIndex, listState.layoutInfo.visibleItemsInfo.size, channels.size)
+            }.collect { range ->
+                val keys = range.map { channels[it].key }
+                val missing = keys.filterNot(cache::containsKey)
+                val loaded = if (missing.isEmpty()) emptyMap() else LiveTvRepository.programsIn(missing, gridStart, gridEnd)
+                cache = keys.associateWith { cache[it] ?: loaded[it].orEmpty() }
+                cachedPrograms = cache
+                guideReadComplete = true
+            }
+            return@LaunchedEffect
+        }
         val keys = channels.map { it.key }
         // The visible group in chunks, so a big group fills in as it's read.
         val out = HashMap<String, List<EpgProgram>>()
@@ -362,7 +380,7 @@ fun LiveTvGuideScreen(
     LaunchedEffect(Unit) { if (!jumpedToNow) { jumpedToNow = true; jumpToNow() } }
 
     val channelsByKey = remember(channels) { channels.associateBy { it.key } }
-    LaunchedEffect(channels, gridStart, generation, now / HOUR_MS) {
+    LaunchedEffect(channels, gridStart, gridEnd, generation, now / HOUR_MS) {
         snapshotFlow {
             val rows = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
             val offset = (hScroll.value / pxPerMs()).toLong()
@@ -397,7 +415,7 @@ fun LiveTvGuideScreen(
 
     Column(modifier = modifier.fillMaxSize().background(tokens.colors.background).statusBarsPadding().liveTvSideInsets()) {
         val tv = LocalTvSurface.current
-        var cursor by remember(channels, programs) { mutableStateOf<Pair<LiveChannel, EpgProgram?>?>(null) }
+        var cursor by remember(channels, generation, gridStart) { mutableStateOf<Pair<LiveChannel, EpgProgram?>?>(null) }
         val controls: @Composable RowScope.() -> Unit = {
                 GuideRoundButton(
                     icon = if (searching) Icons.Filled.Close else Icons.Filled.Search,
@@ -494,7 +512,7 @@ fun LiveTvGuideScreen(
                         val current = now >= t && now < t + SLOT_MS
                         val tick = t
                         Text(
-                            text = formatClock(t),
+                            text = if (windowed) guideTick(t, now, formatClock(t)) else formatClock(t),
                             style = MaterialTheme.typography.labelMedium,
                             color = if (current) tokens.colors.textPrimary else tokens.colors.textMuted,
                             fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
@@ -534,7 +552,7 @@ fun LiveTvGuideScreen(
             }
             items(channels, key = { it.key }) { channel ->
                 val provider = programs[channel.key].orEmpty()
-                val event = scheduledPrograms[channel.key]?.takeIf { guideReadComplete && it.stopMs > now }
+                val event = scheduledPrograms[channel.key]?.takeIf { guideReadComplete && (!windowed || channel.key in cachedPrograms) && it.stopMs > now }
                 val display = remember(channel, provider, event) { EventGuidePrograms.merge(channel, provider, event) }
                 GuideRow(
                     stationWidth = stationWidth,
@@ -1149,3 +1167,15 @@ private fun pastGaps(programs: List<EpgProgram>, fromMs: Long, toMs: Long): List
     if (t < toMs) addGap(t, toMs)
     return out
 }
+
+// Align to blocks so a single channel move typically needs no database work.
+internal fun guidePage(first: Int, visible: Int, total: Int): IntRange {
+    if (total <= 0) return IntRange.EMPTY
+    val page = 24
+    val base = first.coerceIn(0, total - 1) / page * page
+    return maxOf(0, base - page) until minOf(total, base + 2 * page + maxOf(0, visible - page))
+}
+
+internal fun guideTick(time: Long, now: Long, clock: String): String =
+    if (SportsDates.dayKey(time) == SportsDates.dayKey(now)) clock
+    else SportsDates.weekdayLabel(time) + " " + clock

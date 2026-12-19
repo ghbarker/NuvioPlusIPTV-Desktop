@@ -4,6 +4,14 @@ The Windows application uses Brian's NuvioPlusIPTV-Mobile dev commit 1f0d93bb7b1
 
 This build also uses the artwork, horizontal scrolling, download support and matching JVM and Windows engine files from NuvioDesktop commit 5e5ed53cd98d492dc65bf5a92e371644eb7f1969. Xtream routing follows the Mobile implementation with Windows transport for the native player.
 
+## Windows 1.1.11 preview
+
+- The Windows playback overlay follows the current title, timeline, audio tracks, subtitles and episode choices. A Live TV channel change updates the title and hides series and source controls. Commands from a retired session are ignored.
+- In wide TV layout, the Guide reads nearby rows in blocks of 24 and reuses the overlap when scrolling. Weekday labels distinguish earlier and later days. The compact layout keeps its existing loading behavior.
+- Home uses upstream prefetch scheduling and background options in the standard desktop layout. The wide TV layout keeps its pinned banner and Live TV preview. This update also brings over upstream focus, episode order, detail actions and translation changes.
+- Windows checks stable releases from the public Desktop fork. Updates require a version-matched MSI with a published SHA-256 digest. The app checks the download again before starting Windows Installer at your request.
+- P2P is optional and requires consent. It uses the computer’s network connection, which exposes your IP address to peers. Playback protection disables P2P playback and downloads.
+
 ## Windows 1.1.10 preview
 
 Turn on **TV layout in wide windows** in **Menu & features**. Wide windows use the TV layout from 860 × 480 logical pixels. The compact layout remains available.
@@ -76,7 +84,7 @@ Prepare the optional [Windows recording tools](windows-recording-tools.md) to in
 
     .\gradlew.bat :composeApp:packageMsi -Pnuvio.windows=true -Pnuvio.webview2.dir=C:/path/to/WebView2SDK -Pnuvio.windows.libmpv.runtimeDir=C:/path/to/libmpv -Pnuvio.windows.recordingToolsDir=C:/path/to/recording-tools
 
-Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.8 upgrades earlier Windows packages in the same installer family. The application displays the version of the dev build it is based on. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
+Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.11 upgrades earlier Windows packages in the same installer family. The application displays the Windows package version. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
 
 ## Windows behavior
 

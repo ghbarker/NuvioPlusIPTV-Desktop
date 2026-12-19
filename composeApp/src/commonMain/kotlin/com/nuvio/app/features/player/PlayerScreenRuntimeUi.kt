@@ -232,6 +232,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 DisposableEffect(Unit) {
                     onDispose { active.value = false }
                 }
+                val windows = com.nuvio.app.isWindows
+                val desktopState = if (windows) desktopPlayerState() else remember { PlayerControlsState() }
+                fun currentSession() = active.value && playbackKey == activePlaybackKey && liveGeneration == livePlaybackGeneration
                 PlatformPlayerSurface(
                     sourceUrl = playerSurfaceSourceUrl,
                     sourceAudioUrl = activeSourceAudioUrl,
@@ -261,15 +264,25 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     resizeMode = if (partyPanelInset > 0.dp) PlayerResizeMode.Fit else resizeMode,
                     playbackEngine = if (playingSavedPlaylistDocument) AndroidPlaybackEngine.ExoPlayer
                         else playbackEngineOverride ?: resolvedAutoEngine,
+                    playerControlsState = desktopState,
                     onPlayerControlsAction = { action ->
-                        if (action == PlayerControlsAction.Back && active.value &&
-                            playbackKey == activePlaybackKey && liveGeneration == livePlaybackGeneration
-                        ) {
-                            requestBack()
-                            true
-                        } else {
-                            false
+                        when {
+                            !currentSession() -> true
+                            windows -> handlePlayerControlsAction(action)
+                            action == PlayerControlsAction.Back -> { requestBack(); true }
+                            else -> false
                         }
+                    },
+                    onPlayerControlsEvent = { type, value ->
+                        !currentSession() || (windows && handlePlayerControlsEvent(type, value))
+                    },
+                    onPlayerControlsScrubChange = { position ->
+                        if (windows && currentSession()) handlePlayerControlsScrubChange(position)
+                        windows
+                    },
+                    onPlayerControlsScrubFinished = { position ->
+                        if (windows && currentSession()) handlePlayerControlsScrubFinished(position)
+                        windows
                     },
                     onInitialPositionHandled = { key, handled ->
                         if (active.value && playbackKey == activePlaybackKey && liveGeneration == livePlaybackGeneration && key == currentInitialPositionRequestKey()) {

@@ -55,7 +55,7 @@ internal object AppUpdaterRepository {
     }
 
     suspend fun getLatestChannelUpdate(channel: UpdateChannel): Result<AppUpdate> =
-        if (UpdateConfig.IS_TEST_BUILD) getLatestTestUpdate() else getLatestGitHubUpdate(channel)
+        if (!com.nuvio.app.isWindows && UpdateConfig.IS_TEST_BUILD) getLatestTestUpdate() else getLatestGitHubUpdate(channel)
 
     /** The test app asks the private test service (tester key) instead of GitHub. */
     private suspend fun getLatestTestUpdate(): Result<AppUpdate> = runCatching {
@@ -98,12 +98,15 @@ internal object AppUpdaterRepository {
     }
 
     private suspend fun getLatestGitHubUpdate(channel: UpdateChannel): Result<AppUpdate> = runCatching {
+        val windows = com.nuvio.app.isWindows
+        val source = AppUpdaterPlatform.releaseSource
+        val repository = if (windows) "${source.owner}/${source.repo}" else "homelessbrian/NuvioPlusIPTV-Mobile"
         val response = httpRequestRaw(
             method = "GET",
-            url = "https://api.github.com/repos/homelessbrian/NuvioPlusIPTV-Mobile/${releasePath(channel)}",
+            url = "https://api.github.com/repos/$repository/${releasePath(channel)}",
             headers = mapOf(
                 "Accept" to "application/vnd.github+json",
-                "User-Agent" to "NuvioMobile",
+                "User-Agent" to if (windows) source.userAgent else "NuvioMobile",
             ),
             body = "",
         )
@@ -112,7 +115,7 @@ internal object AppUpdaterRepository {
         if (response.status !in 200..299) {
             error(getString(Res.string.updates_github_api_error, response.status))
         }
-        selectUpdate(response.body, channel, AppUpdaterPlatform.getSupportedAbis())
+        selectUpdate(response.body, channel, AppUpdaterPlatform.getSupportedAbis(), windows)
             ?: throw NoChannelReleaseException()
     }
 
@@ -125,15 +128,23 @@ internal object AppUpdaterRepository {
         responseBody: String,
         channel: UpdateChannel,
         supportedAbis: List<String>,
+        windows: Boolean = false,
     ): AppUpdate? {
         val releases = when (channel) {
             UpdateChannel.STABLE -> listOf(json.decodeFromString<GitHubReleaseDto>(responseBody))
             UpdateChannel.BETA, UpdateChannel.ALL_RELEASES -> json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
         }
         return ReleaseSelector.eligibleReleases(releases, channel).firstNotNullOfOrNull { release ->
-            val asset = chooseBestApkAsset(release.assets, supportedAbis) ?: return@firstNotNullOfOrNull null
             val tag = release.tagName?.takeIf { VersionUtils.parse(it) != null }
                 ?: release.name.orEmpty()
+            val asset = if (windows) {
+                release.assets.firstOrNull {
+                    it.name.matches(Regex("""Nuvio[- .]?Plus[- .]?IPTV[- .]v?${Regex.escape(tag.removePrefix("v"))}(-Windows-x64)?\.msi""", RegexOption.IGNORE_CASE)) &&
+                        it.browserDownloadUrl.endsWith("/$tag/${it.name}") &&
+                        UpdateChecksum.fromDigest(it.digest) != null
+                }
+            } else chooseBestApkAsset(release.assets, supportedAbis)
+            if (asset == null) return@firstNotNullOfOrNull null
             AppUpdate(
                 tag = tag,
                 title = release.name?.takeIf { it.isNotBlank() } ?: tag,

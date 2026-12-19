@@ -46,7 +46,8 @@ internal fun PlaybackP2pSettings(
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_p2p_title),
-                    description = stringResource(Res.string.settings_p2p_subtitle),
+                    description = stringResource(Res.string.settings_p2p_subtitle) +
+                        if (com.nuvio.app.isWindows) " P2P uses your PC connection. Turning on the playback VPN stops P2P playback and downloads." else "",
                     checked = p2pSettings.p2pEnabled,
                     isTablet = isTablet,
                     onCheckedChange = { enabled ->

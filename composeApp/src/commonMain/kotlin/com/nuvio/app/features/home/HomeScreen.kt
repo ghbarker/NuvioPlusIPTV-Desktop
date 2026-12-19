@@ -1,10 +1,9 @@
 package com.nuvio.app.features.home
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -44,6 +43,7 @@ import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.heroStretchOverscroll
 import com.nuvio.app.core.ui.rememberHeroStretchState
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.core.ui.verticalBarWidth
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.core.ui.collectMappedAsState
 import com.nuvio.app.features.addons.AddonRepository
@@ -64,8 +64,11 @@ import com.nuvio.app.features.details.seriesPrimaryAction
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeContinueWatchingSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
+import com.nuvio.app.features.home.components.HomeBackdrop
+import com.nuvio.app.features.home.components.rememberHomeBackdrop
 import com.nuvio.app.features.home.components.HomeHeroReservedSpace
 import com.nuvio.app.features.home.components.HomeHeroSection
+import com.nuvio.app.features.home.components.HomeHeroTransition
 import com.nuvio.app.features.home.components.HomeSkeletonHero
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.home.components.ContinueWatchingLayout
@@ -133,6 +136,9 @@ import com.nuvio.app.features.home.components.rememberContinueWatchingLayout
 import kotlinx.coroutines.CancellationException
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+
+@Composable
+internal expect fun ProvideHomePrefetch(content: @Composable () -> Unit)
 
 @Composable
 fun HomeScreen(
@@ -1173,20 +1179,29 @@ fun HomeScreen(
                 TvHomeHero(featured ?: homeUiState.heroItems.firstOrNull(),
                     Modifier.fillMaxWidth().height(tvHeroHeight), onPosterClick)
             }
+        val sidebarWidth = if (tv == null && isDesktop && showHeroSlot) verticalBarWidth() else 0.dp
+        val backdrop = if (tv == null && isDesktop && showHeroSlot && homeUiState.heroItems.isNotEmpty()) {
+            rememberHomeBackdrop(homeUiState.heroItems, posterCardStyle.homeBackgroundMode)
+        } else {
+            null
+        }
         NuvioScreen(
-            modifier = Modifier.fillMaxSize().then(if (tv == null) heroStretchModifier else Modifier),
+            modifier = Modifier
+                .fillMaxSize()
+                .nuvioHorizontalScrollBleed(PaddingValues(start = sidebarWidth))
+                .then(if (tv == null) heroStretchModifier else Modifier),
             horizontalPadding = 0.dp,
+            startPadding = sidebarWidth,
             topPadding = effectiveTopPadding,
             listState = homeListState,
+            backdrop = { if (backdrop != null) HomeBackdrop(backdrop, homeListState) },
         ) {
             if (showHeroSlot && tv == null) {
                 item(key = "home_hero", contentType = "hero") {
                     val homeHeroState = rememberHomeHeroState(homeUiState.heroItems)
-                    Crossfade(
-                        targetState = showHeroSkeleton,
+                    HomeHeroTransition(
+                        loading = showHeroSkeleton,
                         modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
-                        animationSpec = tween(320),
-                        label = "HomeHeroLoading",
                     ) { isLoading ->
                         when {
                             isLoading -> HomeSkeletonHero(
@@ -1198,6 +1213,7 @@ fun HomeScreen(
 
                             homeUiState.heroItems.isNotEmpty() -> HomeHeroSection(
                                 items = homeHeroState.items,
+                                backdrop = backdrop,
                                 modifier = Modifier,
                                 viewportHeight = viewport,
                                 mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,

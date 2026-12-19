@@ -1,6 +1,7 @@
 package com.nuvio.app.features.p2p
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 import com.nuvio.app.core.i18n.localizedP2pUnknownTorrentError
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.engine.NuvioEngine
@@ -81,7 +82,12 @@ actual object P2pStreamingEngine {
     }
 
     actual suspend fun startStream(request: P2pStreamRequest): String = withContext(Dispatchers.IO) {
-        startMutex.withLock { startStreamLocked(request) }
+        val ticket = directTicket()
+        startMutex.withLock {
+            requireDirect(ticket)
+            requireConsent()
+            startStreamLocked(request).also { requireDirect(ticket) }
+        }
     }
 
     actual suspend fun clearCache(): P2pCacheClearResult = withContext(Dispatchers.IO) {
@@ -114,6 +120,7 @@ actual object P2pStreamingEngine {
     }
 
     actual suspend fun openDownloadStream(request: P2pStreamRequest): P2pDownloadStream {
+        val ticket = directTicket()
         val torrentHash = canonicalP2pInfoHash(request.infoHash)
         var opened: P2pDownloadStream? = null
         try {
@@ -122,18 +129,21 @@ actual object P2pStreamingEngine {
                 withContext(Dispatchers.IO) {
                     startMutex.withLock {
                         cleanupJob?.join()
+                        requireDirect(ticket)
+                        requireConsent()
                         if (currentTorrentId != torrentHash) {
                             val stream = ensureEngine().prepareDownloadStream(request, knownTorrentIds, DEFAULT_TRACKERS)
                             downloadStreamIds += stream.id
                             opened = stream
+                            requireDirect(ticket)
                         }
                     }
                 }
                 opened?.let { return it }
             }
-        } catch (cancellation: CancellationException) {
+        } catch (failure: Throwable) {
             opened?.let { closeDownloadStream(it.id) }
-            throw cancellation
+            throw failure
         }
     }
 
@@ -165,6 +175,42 @@ actual object P2pStreamingEngine {
 
     actual fun shutdown() {
         scheduleStop(shutdownEngine = true)
+    }
+
+    // The native peer engine cannot inherit the HTTP media relay. Invalidate pending
+    // requests too, even if protection is toggled back off before the engine opens.
+    private fun directTicket() = WindowsPlaybackVpn.current().also { requireDirect(it) }
+
+    private fun requireDirect(ticket: WindowsPlaybackVpn.Ticket) {
+        if (ticket.enabled || !WindowsPlaybackVpn.isCurrent(ticket)) {
+            throw P2pStreamingException("P2P cannot use the Windows playback VPN.")
+        }
+    }
+
+    private fun requireConsent() {
+        P2pSettingsRepository.ensureLoaded()
+        if (!P2pSettingsRepository.uiState.value.p2pEnabled) {
+            throw P2pStreamingException("Enable P2P in Playback settings first.")
+        }
+    }
+
+    internal fun stopForPlaybackVpn() {
+        val detached = detachActiveStream()
+        val previous = cleanupJob
+        cleanupJob = scope.launch {
+            previous?.join()
+            cleanupDetachedStream(detached)
+        }
+        scope.launch {
+            startMutex.withLock {
+                cleanupJob?.join()
+                stopStreamNow()
+                val active = engine
+                downloadStreamIds.toList().forEach { stopPreparedStream(active, it) }
+                downloadStreamIds.clear()
+                closeEngine(active)
+            }
+        }
     }
 
     private suspend fun startStreamLocked(request: P2pStreamRequest): String {
@@ -353,6 +399,7 @@ actual object P2pStreamingEngine {
     }
 
     private suspend fun ensureEngine(): NuvioEngine {
+        val ticket = directTicket()
         P2pSettingsRepository.ensureLoaded()
         val settings = P2pSettingsRepository.uiState.value
         val configurationKey = EngineConfigurationKey(
@@ -380,6 +427,7 @@ actual object P2pStreamingEngine {
             log.e(error) { "Nuvio Engine native library unavailable" }
             throw P2pStreamingException("The torrent engine library could not be loaded")
         }
+        requireDirect(ticket)
         return activeRuntime.create(
             buildNuvioEngineConfig(
                 stateDirectory = stateDirectory,
@@ -392,6 +440,7 @@ actual object P2pStreamingEngine {
         ).also { created ->
             engine = created
             engineConfigurationKey = configurationKey
+            requireDirect(ticket)
             observeEngineEvents(created)
             log.i { "Using Nuvio Engine ${activeRuntime.version} (${activeRuntime.protocolBackendVersion})" }
         }

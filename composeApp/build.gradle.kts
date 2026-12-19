@@ -332,7 +332,7 @@ val supabaseProps = Properties().apply {
     if (propsFile.exists()) propsFile.inputStream().use { load(it) }
 }
 val windowsDesktopEnabled = providers.gradleProperty("nuvio.windows").orNull == "true"
-val windowsVersion = "1.1.10"
+val windowsVersion = "1.1.11"
 val appVersionConfigFile = rootProject.file("iosApp/Configuration/Version.xcconfig")
 val releaseAppVersionName = providers.gradleProperty("nuvio.app.versionName").orNull
     ?: readXcconfigValue(appVersionConfigFile, "MARKETING_VERSION")
