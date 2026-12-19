@@ -121,6 +121,7 @@ internal object WindowsTv : TvExtensions {
     private var pinned by mutableStateOf<LiveChannel?>(null)
     private var owner: DeskSettings? = null
     private var ownerProfile = -1
+    private var wideGuide = false
 
     override fun session(): PlaybackObserver? {
         stopPreview()
@@ -133,6 +134,7 @@ internal object WindowsTv : TvExtensions {
             LiveTvViewState.list.value.visible.any { it.key == channel.key && it.url == channel.url }
 
     override fun preview(channel: LiveChannel): Boolean {
+        if (wideGuide && !LiveTvPreferences.settings.value.showPreview) return false
         if (!com.nuvio.app.features.livetv.multiview.isMultiviewSupported || owner?.firstClick != true || pinned?.key == channel.key || !permitted(channel)) return false
         MediaDesk.stop()
         pinned = channel
@@ -198,6 +200,8 @@ internal object WindowsTv : TvExtensions {
             DisposableEffect(shell) {
                 onDispose {
                     shell?.playing = false
+                    shell?.previewChannel = null
+                    wideGuide = false
                     shell?.menu = false
                     shell?.previous = null
                     shell?.options = {}
@@ -205,8 +209,15 @@ internal object WindowsTv : TvExtensions {
                     shell?.fullscreen = {}
                 }
             }
+            val guideSettings by LiveTvPreferences.settings.collectAsState()
+            val inWideGuide = guide && shell != null
+            LaunchedEffect(inWideGuide, guideSettings.showPreview) {
+                if (inWideGuide && !guideSettings.showPreview) stopPreview()
+            }
             SideEffect {
+                wideGuide = inWideGuide
                 shell?.playing = channel != null
+                shell?.previewChannel = channel?.key
                 shell?.options = { panel = Panel.Settings }
                 shell?.stop = ::stopPreview
                 shell?.fullscreen = { if (channel != null) tune(channel) }
@@ -483,6 +494,30 @@ internal object WindowsTv : TvExtensions {
         Toggle("Modern navigation shortcuts", s.modern) { s.change("modern", it) }
         Toggle("Preview first in Guide and Home", s.firstClick) { s.change("first_click", it) }
         Text("Select a channel twice to open full screen. A pinned preview stays with you in collections.")
+        if (WindowsTv.useTvMode) {
+            val guide by LiveTvPreferences.settings.collectAsState()
+            Text("TV Guide in wide windows", color = accent)
+            Toggle("Show preview window", guide.showPreview) { on ->
+                LiveTvPreferences.updateSettings { it.copy(showPreview = on) }
+            }
+            Toggle("Show info panel", guide.showProgramDetails) { on ->
+                LiveTvPreferences.updateSettings { it.copy(showProgramDetails = on) }
+            }
+            if (guide.showProgramDetails) {
+                Toggle("Show channel logo in info panel", guide.showChannelLogos) { on ->
+                    LiveTvPreferences.updateSettings { it.copy(showChannelLogos = on) }
+                }
+                Toggle("Show playlist name in info panel", guide.showPlaylistInInfo) { on ->
+                    LiveTvPreferences.updateSettings { it.copy(showPlaylistInInfo = on) }
+                }
+            }
+            Toggle("Show times under program titles", guide.showProgramTimes) { on ->
+                LiveTvPreferences.updateSettings { it.copy(showProgramTimes = on) }
+            }
+            Toggle("Outline the playing channel", guide.markPlayingChannel) { on ->
+                LiveTvPreferences.updateSettings { it.copy(markPlayingChannel = on) }
+            }
+        }
         Toggle("Music", s.music) { s.change("music", it); if (!it) MediaDesk.stop() }
         if (s.music) Toggle("Keep music playing while browsing", s.background) {
             s.change("background", it)

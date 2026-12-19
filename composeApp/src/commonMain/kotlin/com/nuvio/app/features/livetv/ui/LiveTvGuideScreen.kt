@@ -563,6 +563,7 @@ fun LiveTvGuideScreen(
                 val display = remember(channel, provider, event) { EventGuidePrograms.merge(channel, provider, event) }
                 GuideRow(
                     stationWidth = stationWidth,
+                    showTimes = !windowed || settings.showProgramTimes,
                     channel = channel,
                     isFavorite = channel.key in state.favoriteKeys,
                     programs = display,
@@ -624,6 +625,7 @@ private fun NowLine(gridStart: Long, now: Long, pxPerMs: () -> Float, height: Dp
 @Composable
 private fun GuideRow(
     stationWidth: Dp,
+    showTimes: Boolean,
     channel: LiveChannel,
     isFavorite: Boolean,
     programs: List<EpgProgram>,
@@ -726,7 +728,7 @@ private fun GuideRow(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            if (w > 50.dp) {
+                            if (w > 50.dp && (showTimes || fromSchedule)) {
                                 Text(
                                     text = when {
                                         fromSchedule -> stringResource(Res.string.livetv_guide_event_schedule)
@@ -765,8 +767,11 @@ private fun GuideChannelTile(channel: LiveChannel, isFavorite: Boolean, onPlay: 
     val showNumber = settings.phoneChannelNumbers
     val shape = RoundedCornerShape(NuvioTokens.Radius.lg)
     Box(modifier = modifier) {
-        if (LocalTvSurface.current != null) {
-            Row(Modifier.fillMaxSize().clip(shape).clickable(onClick = onPlay).padding(4.dp),
+        val tv = LocalTvSurface.current
+        if (tv != null) {
+            val outline = if (settings.markPlayingChannel && tv.previewChannel == channel.key)
+                Modifier.border(2.dp, com.nuvio.app.tvRed, shape) else Modifier
+            Row(Modifier.fillMaxSize().then(outline).clip(shape).clickable(onClick = onPlay).padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (showNumber) Text(channel.number.toString(), style = MaterialTheme.typography.labelSmall,
                     color = tokens.colors.textMuted, maxLines = 1)

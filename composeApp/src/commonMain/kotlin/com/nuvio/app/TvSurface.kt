@@ -35,6 +35,7 @@ internal class TvSurface {
     var slot by mutableStateOf<Rect?>(null)
     var slotOwner: Any? = null
     var playing by mutableStateOf(false)
+    var previewChannel by mutableStateOf<String?>(null)
     var options: () -> Unit = {}
     var profile: () -> Unit = {}
     var recordings: () -> Unit = {}

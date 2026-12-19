@@ -21,14 +21,16 @@ import androidx.compose.ui.unit.*
 import coil3.compose.AsyncImage
 import com.nuvio.app.*
 import com.nuvio.app.features.livetv.model.*
+import com.nuvio.app.features.livetv.data.LiveTvPreferences
 
 @Composable
 internal fun TvGuideHeader(
     channel: LiveChannel?, program: EpgProgram?, now: Long, back: () -> Unit,
     details: () -> Unit, controls: @Composable RowScope.() -> Unit
 ) {
+    val settings by LiveTvPreferences.settings.collectAsState()
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        val height = (maxWidth * .18f).coerceIn(134.dp, 222.dp).coerceAtMost(maxHeight * .34f)
+        val height = if (!settings.showPreview && !settings.showProgramDetails) 48.dp else (maxWidth * .18f).coerceIn(134.dp, 222.dp).coerceAtMost(maxHeight * .34f)
         Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -39,13 +41,16 @@ internal fun TvGuideHeader(
                     Text(formatClock(now), fontSize = 15.sp, color = Color.LightGray)
                 }
                 Spacer(Modifier.height(10.dp))
-                if (channel != null) Row(Modifier.fillMaxWidth().tvTarget(channel.key, first = true)
+                if (settings.showProgramDetails && channel != null) Row(Modifier.fillMaxWidth().tvTarget(channel.key, first = true)
                     .clickable(enabled = program != null, onClick = details).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (!channel.logo.isNullOrBlank()) AsyncImage(channel.logo, null, Modifier.size((height * .45f))
+                    if (settings.showChannelLogos && !channel.logo.isNullOrBlank()) AsyncImage(channel.logo, null, Modifier.size((height * .45f))
                         .background(Color.White.copy(alpha = .09f), RoundedCornerShape(12.dp)).padding(8.dp))
                     Column {
-                        Text(channel.name, fontSize = 14.sp, lineHeight = 18.sp, color = Color.LightGray, maxLines = 1)
+                        val label = if (settings.showPlaylistInInfo && channel.sourceName.isNotBlank()) {
+                            "${channel.name}  ·  ${channel.sourceName}"
+                        } else channel.name
+                        Text(label, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, lineHeight = 18.sp, color = Color.LightGray, maxLines = 1)
                         Text(program?.title ?: "No listings", fontSize = 23.sp, lineHeight = 28.sp,
                             fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (program != null) {
@@ -63,7 +68,7 @@ internal fun TvGuideHeader(
                     }
                 }
             }
-            TvPreviewSlot(Modifier.width(height * 16f / 9f).fillMaxHeight())
+            if (settings.showPreview) TvPreviewSlot(Modifier.width(height * 16f / 9f).fillMaxHeight())
         }
     }
 }

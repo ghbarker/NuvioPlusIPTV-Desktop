@@ -6,6 +6,8 @@ This build also uses the artwork, horizontal scrolling, download support and mat
 
 ## Windows 1.1.11 preview
 
+- Under **Menu & features → TV Guide in wide windows**, choose whether to show the preview, the info panel, its logo and playlist name, program times and an outline for the playing channel. Turn off both top panels to fit more rows. With the preview disabled, selecting a channel opens playback directly.
+
 - Music adds a sleep timer for a running local queue, Previous and Next controls, and four equalizer presets. Equalizer preferences join profile backup and sharing. Selecting a different track manually starts a new session and cancels the timer.
 - Picture-in-picture reattaches the video surface after a source change. Windows loads its bundled native bindings through a versioned cache.
 
