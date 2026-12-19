@@ -180,12 +180,7 @@ internal fun PlayerScreenRuntime.desktopPlayerState(): PlayerControlsState {
         selectedFilter = null,
     )
     val sourceItems = buildPlayerControlSourceItems()
-    // Timeline updates arrive several times per second. Keep episode sorting and
-    // watch-history grouping off that path until one of the inputs changes.
-    val episodeItems = remember(
-        playerMetaVideos, parentMetaId, parentMetaType, activeSeasonNumber, activeEpisodeNumber,
-        watchedUiState, watchProgressUiState,
-    ) { buildPlayerControlEpisodeItems() }
+    val episodeItems = buildPlayerControlEpisodeItems()
     val episodeSeasons = buildPlayerControlSeasonItems(episodeItems)
     val episodeStreamFilters = buildPlayerControlEpisodeStreamFilters(
         allLabel = allFilterLabel,
@@ -1485,14 +1480,16 @@ private fun formatPlayerControlsCueTimestamp(timeMs: Long): String {
     return "${minutes}:${seconds.toString().padStart(2, '0')}"
 }
 
+@Composable
 private fun PlayerScreenRuntime.buildPlayerControlEpisodeItems(): List<PlayerControlEpisodeItem> {
     if (playerMetaVideos.isEmpty()) return emptyList()
     val items = mutableListOf<PlayerControlEpisodeItem>()
     // byVideoId is a computed property that regroups every progress entry, so read it once.
-    val progressByVideoId = watchProgressUiState.byVideoId
+    val progressByVideoId = remember(watchProgressUiState) { watchProgressUiState.byVideoId }
     // Addons can send a season's episodes out of order, so list them in viewing order. Each item
     // keeps its index in playerMetaVideos, which "selectEpisode" uses to find the episode.
-    for ((index, video) in playerMetaVideos.numberedEpisodesInViewingOrder()) {
+    val ordered = remember(playerMetaVideos) { playerMetaVideos.numberedEpisodesInViewingOrder() }
+    for ((index, video) in ordered) {
         val episodeVideoId = buildPlaybackVideoId(
             parentMetaId = parentMetaId,
             seasonNumber = video.season,
