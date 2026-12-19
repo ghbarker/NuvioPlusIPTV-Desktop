@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -95,6 +96,7 @@ internal fun SportsChannelPreview(
     onFullscreen: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
 ) {
     if (!isMultiviewSupported) return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -214,11 +216,16 @@ internal fun SportsChannelPreview(
         Column(modifier = modifier.fillMaxWidth()) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height((maxWidth * (9f / 16f)).coerceAtMost(320.dp))
+                    modifier = (if (embedded) Modifier.fillMaxSize().clickable { session.exit.complete(PreviewExit.FULLSCREEN) }
+                        else Modifier.fillMaxWidth().height((maxWidth * (9f / 16f)).coerceAtMost(320.dp)))
                         .background(Color.Black),
                     contentAlignment = Alignment.Center,
                 ) {
                     PlatformMultiviewSurface(player, Modifier.fillMaxSize())
+                    if (embedded) TextButton(modifier = Modifier.align(Alignment.TopEnd).background(Color.Black.copy(alpha = .55f)),
+                        onClick = { session.exit.complete(PreviewExit.CLOSE) }) {
+                        Text(stringResource(Res.string.action_close), color = Color.White)
+                    }
                     if (state.error != null) {
                         Text(
                             text = state.error.orEmpty(),
@@ -231,7 +238,7 @@ internal fun SportsChannelPreview(
                     }
                 }
             }
-            Row(
+            if (!embedded) Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),

@@ -4,6 +4,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import com.nuvio.app.tvTarget
+import com.nuvio.app.features.home.LocalHomeSelection
+import com.nuvio.app.features.home.MetaPreview
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -362,7 +365,13 @@ private fun HomeContinueWatchingSectionContent(
             val item = entry.item
             val onClick = if (entry.exiting) null else onItemClick?.let { { it(item) } }
             val onLongClick = if (entry.exiting) null else onItemLongPress?.let { { it(item) } }
+            val select = LocalHomeSelection.current
             DisintegratingContainer(
+                modifier = if (select == null) Modifier else Modifier.tvTarget(entry.key,
+                    first = entry.key == displayEntries.firstOrNull()?.key, last = entry.key == displayEntries.lastOrNull()?.key) {
+                    if (!entry.exiting) select(MetaPreview(item.parentMetaId, item.parentMetaType, item.title,
+                        poster = item.poster, banner = item.background, logo = item.logo, description = item.subtitle))
+                },
                 disintegrating = entry.exiting,
                 onDisintegrated = { disintegration.onDisintegrated(entry.key) },
             ) {

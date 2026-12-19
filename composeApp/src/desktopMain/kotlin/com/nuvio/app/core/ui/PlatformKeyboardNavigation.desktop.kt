@@ -271,6 +271,16 @@ actual fun PlatformKeyboardNavigationHost() {
                 }
             }
 
+            // The TV rail and row boundaries need the real key event. A second
+            // move by the desktop spatial engine would skip the focused card.
+            if (!isPlayerActive && com.nuvio.app.tv.TvKeyboard.active &&
+                !event.isControlDown && !event.isAltDown && !event.isMetaDown &&
+                (event.keyCode in KeyEvent.VK_LEFT..KeyEvent.VK_DOWN || event.keyCode == KeyEvent.VK_ENTER)
+            ) {
+                ControllerManager.notifyNavigationInput()
+                return@KeyEventDispatcher false
+            }
+
             // Keyboard equivalents of the controller hint-bar actions. They mirror the gamepad
             // handlers (Y=Search, LB/RB=Tabs, Menu=Navigation, X=Options) and are ignored inside
             // the player, where those keys belong to playback.

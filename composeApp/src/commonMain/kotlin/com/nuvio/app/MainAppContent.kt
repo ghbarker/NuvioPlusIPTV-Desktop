@@ -1705,17 +1705,32 @@ internal fun MainAppContent(
             controller = appUpdaterController,
             modifier = Modifier.fillMaxSize(),
         ) {
-            Box(
+            androidx.compose.foundation.layout.BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.nuvio.colors.background),
             ) {
+            val surface = remember(activePlaybackProfileId, authState) { TvSurface() }
             val showTvTools = tvExtensions != null && (currentRoute is TabsRoute ||
                 currentRoute is LiveTvGuideRoute || currentRoute is FolderDetailRoute || currentRoute is CollectionsRoute)
+            val tvUi = surface.takeIf { showTvTools && tvExtensions?.useTvMode == true &&
+                maxWidth >= 860.dp && maxHeight >= 480.dp }
+            if (tvUi != null) {
+                androidx.compose.runtime.SideEffect {
+                    surface.profile = onSwitchProfile
+                    surface.recordings = { navController.navigate(LiveTvRecordingsRoute(liveTvRecordingsTitle)) }
+                    surface.onDemand = { navController.navigate(LiveTvOnDemandRoute(liveTvOnDemandTitle)) }
+                    surface.calendar = { navController.navigate(LiveTvCalendarRoute(liveTvCalendarTitle)) }
+                    surface.multiview = { navController.navigate(LiveTvMultiviewRoute()) { launchSingleTop = true } }
+                }
+            }
+            CompositionLocalProvider(LocalTvSurface provides tvUi) {
+            Box(Modifier.fillMaxSize().tvNavigation(tvUi != null)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = if (showTvTools) 48.dp else 0.dp)
+                    .padding(start = if (tvUi != null) 64.dp else 0.dp,
+                        top = if (showTvTools && tvUi == null) 48.dp else 0.dp)
                     .then(
                         if (selectedPosterActionTarget != null || selectedContinueWatchingZoomAnchor != null) {
                             Modifier.hazeSource(state = posterOverlayHazeState)
@@ -2264,10 +2279,20 @@ internal fun MainAppContent(
                 tvExtensions?.Toolbar(
                     (authState as? AuthState.Authenticated)?.userId.orEmpty(),
                     activePlaybackProfileId, currentRoute is LiveTvGuideRoute,
-                    selectedTab.takeIf { currentRoute is TabsRoute }, ::handleRootTabClick,
+                    selectedTab.takeIf { currentRoute is TabsRoute }, { target ->
+                        if (navBackStack.any { it is TabsRoute }) {
+                            while (navBackStack.size > 1 && navBackStack.lastOrNull() !is TabsRoute) {
+                                navBackStack.removeAt(navBackStack.lastIndex)
+                            }
+                        }
+                        handleRootTabClick(target)
+                    },
                     { navController.navigate(LiveTvGuideRoute(liveTvGuideTitle)) },
                     { channel -> openLiveChannel(channel, null) }
                 )
+            }
+
+            }
             }
 
             selectedPosterActionTarget?.let { posterActionTarget ->

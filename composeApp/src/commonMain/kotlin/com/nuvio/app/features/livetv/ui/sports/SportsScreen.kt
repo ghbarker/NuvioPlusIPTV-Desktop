@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.ChevronRight
+import com.nuvio.app.LocalTvSurface
+import com.nuvio.app.tvTarget
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.rememberCoroutineScope
 import com.nuvio.app.features.livetv.sports.SportsAutoplay
 import com.nuvio.app.features.livetv.sports.SportsCatalog
@@ -226,7 +230,9 @@ fun SportsScreen(
     }
 
     Column(modifier = modifier.fillMaxSize().background(tokens.colors.background).statusBarsPadding().liveTvSideInsets()) {
-        SportsHubHeader(
+        val tvMode = LocalTvSurface.current != null
+        var searchOpen by rememberSaveable { mutableStateOf(false) }
+        if (!tvMode) SportsHubHeader(
             title = stringResource(Res.string.livetv_sports),
             time = sportsClock(now),
             onBack = onBack,
@@ -258,6 +264,22 @@ fun SportsScreen(
                 Chip(stringResource(Res.string.livetv_sports_following), selected = tab == SportsTab.FOLLOWING, onClick = { tabIndex = SportsTab.FOLLOWING.ordinal })
                 Chip(stringResource(Res.string.livetv_sports_networks), selected = tab == SportsTab.NETWORKS, onClick = { tabIndex = SportsTab.NETWORKS.ordinal })
             }
+            if (tvMode) {
+                Text(sportsClock(now), color = tokens.colors.textPrimary)
+                if (loading || matching) NuvioLoadingIndicator(size = NuvioTokens.Space.s16)
+                IconButton(onClick = { searchOpen = !searchOpen; searchQuery = "" }) {
+                    Icon(Icons.Filled.Search, "Search", tint = tokens.colors.textPrimary)
+                }
+                if (isMultiviewSupported) IconButton(onClick = actions.onOpenMultiview) {
+                    Icon(Icons.Filled.GridView, "Multiview", tint = tokens.colors.textPrimary)
+                }
+                IconButton(onClick = { repo.refreshNow() }) {
+                    Icon(Icons.Filled.Refresh, "Refresh", tint = tokens.colors.textPrimary)
+                }
+                IconButton(onClick = { showSettings = true }) {
+                    Icon(Icons.Filled.Tune, "Sports settings", tint = tokens.colors.textPrimary)
+                }
+            }
             IconButton(onClick = { repo.updateSettings { it.copy(hideScores = !it.hideScores) } }) {
                 Icon(
                     imageVector = if (settings.hideScores) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
@@ -272,7 +294,7 @@ fun SportsScreen(
             Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.danger, modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         val withSearch = tab == SportsTab.MINE || tab == SportsTab.ALL
-        if (withSearch) {
+        if (withSearch && (!tvMode || searchOpen || searchQuery.isNotBlank())) {
             SportsSearchBar(searchQuery, { searchQuery = it }, Modifier.padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s4))
         }
         if (withSearch && searchQuery.isNotBlank()) {
@@ -380,12 +402,23 @@ private fun MySportsTab(
         EmptyNote(stringResource(Res.string.livetv_sports_nothing_followed), stringResource(Res.string.livetv_sports_pick_teams), onPick)
         return
     }
+    val tvMode = LocalTvSurface.current != null
+    var selection by remember { mutableStateOf<String?>(null) }
+    if (tvMode) {
+        val game = remember(page, selection) {
+            selection?.let { id -> page.rows.firstNotNullOfOrNull { row -> row.events.firstOrNull { it.id == id } } }
+                ?: page.heroes.firstOrNull() ?: page.rows.firstOrNull()?.events?.firstOrNull()
+        }
+        if (game != null) TvSportsGame(game, follows, now, use24h, settings.hideScores, channelCount(game, matches),
+            true, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).height(150.dp)
+                .tvTarget(game.id, first = true), { onHighlights(game) }) { actions.onOpenGame(game) }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = NuvioTokens.Space.s8, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s18),
     ) {
-        if (page.heroes.isNotEmpty()) {
+        if (!tvMode && page.heroes.isNotEmpty()) {
             item(key = "hero") {
                 FeaturedGames(
                     page.heroes, matches, follows, now, use24h, settings.hideScores,
@@ -408,7 +441,11 @@ private fun MySportsTab(
                     horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10),
                 ) {
                     items(row.events, key = { it.id }) { ev ->
-                        RowCard(
+                        if (tvMode) TvSportsGame(ev, follows, now, use24h, settings.hideScores, channelCount(ev, matches),
+                            false, Modifier.width(248.dp).tvTarget(ev.id, row.events.first().id == ev.id,
+                                row.events.last().id == ev.id) { selection = ev.id }.padding(4.dp),
+                            { onHighlights(ev) }) { SportsAutoplay.selectGame(ev, actions) }
+                        else RowCard(
                             ev, follows, now, use24h, settings.hideScores,
                             channels = channelCount(ev, matches),
                             onHighlights = { onHighlights(ev) },

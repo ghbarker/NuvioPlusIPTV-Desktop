@@ -23,6 +23,8 @@ import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.LocalHomeSelection
+import com.nuvio.app.tvTarget
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watching.application.WatchingState
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -126,8 +128,11 @@ private fun HomeCatalogRowSectionContent(
     ) { item ->
         val itemOnClick = remember(onPosterClick, item) { onPosterClick?.let { cb -> { cb(item) } } }
         val itemOnLongClick = remember(onPosterLongClick, item) { onPosterLongClick?.let { cb -> { cb(item) } } }
+        val select = LocalHomeSelection.current
         HomePosterCard(
             item = item,
+            modifier = if (select == null) Modifier else Modifier.tvTarget(item.id,
+                first = item == entries.firstOrNull(), last = item == entries.lastOrNull()) { select(item) },
             useLandscapeBackdropMode = posterCardStyle.catalogLandscapeModeEnabled,
             isWatched = WatchingState.isPosterWatched(
                 watchedKeys = watchedKeys,

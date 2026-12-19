@@ -77,6 +77,7 @@ import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.posterGridColumnCountForViewport
 import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
 import com.nuvio.app.isDesktop
+import com.nuvio.app.tvTarget
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.shimmer
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
@@ -1312,6 +1313,8 @@ private fun LazyListScope.librarySections(
                 onDisintegrated = { onDisintegrated(entry.globalKey) },
             ) {
                 HomePosterCard(
+                    modifier = Modifier.tvTarget(entry.globalKey, first = entry == section.previewEntries.firstOrNull(),
+                        last = entry == section.previewEntries.lastOrNull()),
                     item = posterItem,
                     isWatched = WatchingState.isPosterWatched(
                         watchedKeys = watchedKeys,

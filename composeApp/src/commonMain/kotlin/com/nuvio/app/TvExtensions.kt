@@ -18,6 +18,7 @@ import com.nuvio.app.features.player.skip.SkipInterval
 internal var tvExtensions: TvExtensions? = null
 
 internal interface TvExtensions {
+    val useTvMode: Boolean get() = false
     @Composable fun Toolbar(
         account: String, profile: Int, guide: Boolean, tab: AppScreenTab?,
         navigate: (AppScreenTab) -> Unit, openGuide: () -> Unit, play: (LiveChannel) -> Unit

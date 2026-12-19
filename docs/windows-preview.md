@@ -4,16 +4,19 @@ The Windows application uses Brian's NuvioPlusIPTV-Mobile dev commit 1f0d93bb7b1
 
 This build also uses the artwork, horizontal scrolling, download support and matching JVM and Windows engine files from NuvioDesktop commit 5e5ed53cd98d492dc65bf5a92e371644eb7f1969. Xtream routing follows the Mobile implementation with Windows transport for the native player.
 
-## Windows 1.1.8 preview
+## Windows 1.1.9 preview
 
-Open **Menu & features** on the top bar. Music, NuTube and preview on first selection start off. The separate **TV view** button works even with all three off.
+Windows opens with a TV layout in windows at least 860 × 480 logical pixels. Resize below that size to use the compact layout, or disable **TV layout in wide windows** in **Menu & features**. This layout choice stays on this Windows installation.
 
-### TV view and preview
+### Navigation and playback
 
-- Search by channel, select a group and compare current and upcoming shows. The guide reads a small window of listings as you scroll. Select a channel to start a preview, then choose **Full screen** or select the same channel again.
-- A preview can stay open over Home and collection folders. Select **Close** to free the connection. The preview uses the existing Windows Multiview playback path. It does not mark a Sports event as playing or send a playback webhook.
-- Turn on **Preview first in Guide and Home** for two-step tuning in the normal Guide and Live TV screen. The Home shortcut offers favorites or recent channels when available. **Modern navigation shortcuts** adds Home, Sports, Library and Search to the top bar.
-- The Windows layout supports mouse, keyboard and resizable windows. Android TV's exact launcher, remote mappings, focus animations and full Modern home layout remain platform-specific.
+- Open the menu at the top of the left rail to see the icon labels. Press Left from the first poster or My Sports card to open the menu. Right or Escape returns to the card. Right at the end of the row keeps that card selected.
+- Home uses a fixed feature area. Pause on a catalog or Continue Watching card to update the title and artwork. The feature area respects the Home banner preference. Live video can occupy the right side while browsing.
+- In **TV Guide**, select a channel for a live preview. Click the video or choose the same channel again for full screen. Select a program for details, recording and replay options. Move between programs to update the description. The grid keeps the title readable when the start of a program has scrolled away.
+- **Preview first in Guide and Home** defaults on for profiles with no saved preference. Turn it off for direct tuning. A preview can continue into Home or collections. Close it to free the connection. The preview uses Windows Multiview playback and does not mark a Sports game as playing or send playback webhooks.
+- **My Sports** shows the selected matchup above horizontal game rows. Pause on a game to update the matchup. The score visibility option applies to both. The other Sports views retain their existing content.
+- **Quick channels** opens a searchable channel list with current and upcoming programs. In compact mode this is **TV view** on the toolbar. In that mode **Modern navigation shortcuts** adds Home, Sports, Library and Search to the toolbar.
+- The Windows interface still has distinct settings, search, library, details and player screens. Android launcher integration and system remote mappings are specific to Android TV.
 
 ### Music and NuTube
 

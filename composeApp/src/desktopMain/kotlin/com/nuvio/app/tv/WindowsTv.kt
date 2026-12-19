@@ -21,6 +21,10 @@ import com.nuvio.app.features.livetv.model.EpgProgram
 import com.nuvio.app.features.livetv.model.LiveTvClock
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -55,7 +59,7 @@ private class DeskSettings(val id: String, val profile: Int) {
     var music by mutableStateOf(read("music"))
     var videos by mutableStateOf(read("videos"))
     var background by mutableStateOf(read("background", true))
-    var firstClick by mutableStateOf(read("first_click"))
+    var firstClick by mutableStateOf(read("first_click", true))
     var modern by mutableStateOf(read("modern"))
     var autoplay by mutableStateOf(read("autoplay", true))
     var skipSilence by mutableStateOf(read("skip_silence"))
@@ -65,7 +69,7 @@ private class DeskSettings(val id: String, val profile: Int) {
         music = read("music")
         videos = read("videos")
         background = read("background", true)
-        firstClick = read("first_click")
+        firstClick = read("first_click", true)
         modern = read("modern")
         autoplay = read("autoplay", true)
         skipSilence = read("skip_silence")
@@ -93,6 +97,13 @@ private val tile = Color(0xff1c222e)
 private val accent = Color(0xff87dcfb)
 
 internal object WindowsTv : TvExtensions {
+    private val layout = DesktopStorage.store("windows_layout")
+    override var useTvMode by mutableStateOf(layout.getBoolean("tv") ?: true)
+        private set
+    fun setLayout(enabled: Boolean) {
+        useTvMode = enabled
+        layout.putBoolean("tv", enabled)
+    }
     private var pinned by mutableStateOf<LiveChannel?>(null)
     private var owner: DeskSettings? = null
     private var ownerProfile = -1
@@ -108,7 +119,7 @@ internal object WindowsTv : TvExtensions {
             LiveTvViewState.list.value.visible.any { it.key == channel.key && it.url == channel.url }
 
     override fun preview(channel: LiveChannel): Boolean {
-        if (owner?.firstClick != true || pinned?.key == channel.key || !permitted(channel)) return false
+        if (!com.nuvio.app.features.livetv.multiview.isMultiviewSupported || owner?.firstClick != true || pinned?.key == channel.key || !permitted(channel)) return false
         MediaDesk.stop()
         pinned = channel
         return true
@@ -168,8 +179,24 @@ internal object WindowsTv : TvExtensions {
                     pinned = selected
                 }
             }
-            Box(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(48.dp).background(ink).padding(horizontal = 12.dp),
+            val shell = LocalTvSurface.current
+            var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+            DisposableEffect(shell) {
+                onDispose {
+                    shell?.playing = false
+                    shell?.menu = false
+                    shell?.previous = null
+                    shell?.stop = {}
+                    shell?.fullscreen = {}
+                }
+            }
+            SideEffect {
+                shell?.playing = channel != null
+                shell?.stop = ::stopPreview
+                shell?.fullscreen = { if (channel != null) tune(channel) }
+            }
+            Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
+                if (shell == null) Row(Modifier.fillMaxWidth().height(48.dp).background(ink).padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -199,7 +226,8 @@ internal object WindowsTv : TvExtensions {
                     Clock()
                 }
                 if (expanded || channel != null) {
-                    BoxWithConstraints(Modifier.fillMaxSize().padding(top = 48.dp)) {
+                    BoxWithConstraints(Modifier.fillMaxSize().padding(top = if (shell == null) 48.dp else 0.dp,
+                        start = if (shell != null && expanded) 64.dp else 0.dp)) {
                         val wide = maxWidth >= 820.dp
                         val width = if (expanded && wide) (maxWidth * 0.47f).coerceAtMost(600.dp) else 370.dp
                         if (expanded) {
@@ -210,18 +238,33 @@ internal object WindowsTv : TvExtensions {
                                 })
                         }
                         if (channel != null && (!expanded || wide)) {
-                            Surface(Modifier.align(if (expanded) Alignment.TopEnd else Alignment.BottomEnd)
-                                .width(width).padding(10.dp), shape = RoundedCornerShape(14.dp), color = tile,
+                            val slot = shell?.slot?.takeIf { !expanded && it.width > 1 && it.height > 1 }
+                            val placement = if (slot == null) {
+                                Modifier.align(if (expanded) Alignment.TopEnd else Alignment.BottomEnd)
+                                    .width(width).padding(10.dp)
+                            } else with(LocalDensity.current) {
+                                Modifier.offset { IntOffset((slot.left - origin.x).toInt(), (slot.top - origin.y).toInt()) }
+                                    .size(slot.width.toDp(), slot.height.toDp())
+                            }
+                            Surface(placement, shape = RoundedCornerShape(14.dp), color = tile,
                                 contentColor = Color.White, shadowElevation = 6.dp) {
-                                Column(Modifier.padding(10.dp).verticalScroll(rememberScrollState())) {
+                                Column(if (slot == null) Modifier.padding(10.dp).verticalScroll(rememberScrollState()) else Modifier.fillMaxSize()) {
                                     SportsChannelPreview(null, channel, true, ::permitted,
                                         onFullscreen = { if (permitted(channel)) play(channel) },
-                                        onClose = ::stopPreview)
+                                        onClose = ::stopPreview, embedded = slot != null)
                                     if (expanded) Programme(channel, lineup)
                                 }
                             }
                         }
                     }
+                }
+                if (shell != null) {
+                    TvRail(shell, tab, guide, navigate, { if (!guide) openGuide() },
+                        { expanded = !expanded }, { panel = Panel.Settings },
+                        if (settings.music) ({ panel = Panel.Music }) else null,
+                        if (settings.videos) ({ browse(false) }) else null,
+                        if (current != null) ({ MediaDesk.paused.value = !paused }) else null, paused,
+                        if (current != null || online) ({ MediaDesk.stop() }) else null)
                 }
             }
             when (panel) {
@@ -420,6 +463,7 @@ internal object WindowsTv : TvExtensions {
 @Composable private fun Menu(s: DeskSettings, close: () -> Unit, hook: () -> Unit) {
     PanelWindow("Menu & features", close) {
         Text("This profile", color = accent)
+        Toggle("TV layout in wide windows", WindowsTv.useTvMode) { WindowsTv.setLayout(it) }
         Toggle("Modern navigation shortcuts", s.modern) { s.change("modern", it) }
         Toggle("Preview first in Guide and Home", s.firstClick) { s.change("first_click", it) }
         Text("Select a channel twice to open full screen. A pinned preview stays with you in collections.")

@@ -26,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.AppScreenTab
+import androidx.compose.foundation.layout.*
 import com.nuvio.app.isDesktop
 import androidx.lifecycle.repeatOnLifecycle
 import com.nuvio.app.core.auth.AuthRepository
@@ -1161,13 +1162,24 @@ fun HomeScreen(
             topChromePadding
         }
 
+        val tv = com.nuvio.app.LocalTvSurface.current
+        var featured by remember(tv) { mutableStateOf<MetaPreview?>(null) }
+        val selectPoster: (MetaPreview) -> Unit = remember(tv) { { featured = it } }
+        val viewport = maxHeight
+        val tvHeroHeight = viewport * .47f
+        androidx.compose.runtime.CompositionLocalProvider(LocalHomeSelection provides (if (tv != null) selectPoster else null)) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            if (tv != null && (showHeroSlot || tv.playing)) {
+                TvHomeHero(featured ?: homeUiState.heroItems.firstOrNull(),
+                    Modifier.fillMaxWidth().height(tvHeroHeight), onPosterClick)
+            }
         NuvioScreen(
-            modifier = Modifier.fillMaxSize().then(heroStretchModifier),
+            modifier = Modifier.fillMaxSize().then(if (tv == null) heroStretchModifier else Modifier),
             horizontalPadding = 0.dp,
             topPadding = effectiveTopPadding,
             listState = homeListState,
         ) {
-            if (showHeroSlot) {
+            if (showHeroSlot && tv == null) {
                 item(key = "home_hero", contentType = "hero") {
                     val homeHeroState = rememberHomeHeroState(homeUiState.heroItems)
                     Crossfade(
@@ -1179,7 +1191,7 @@ fun HomeScreen(
                         when {
                             isLoading -> HomeSkeletonHero(
                                 modifier = Modifier,
-                                viewportHeight = maxHeight,
+                                viewportHeight = viewport,
                                 mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                 sectionPadding = if (isDesktop) homeSectionPadding else null,
                             )
@@ -1187,7 +1199,7 @@ fun HomeScreen(
                             homeUiState.heroItems.isNotEmpty() -> HomeHeroSection(
                                 items = homeHeroState.items,
                                 modifier = Modifier,
-                                viewportHeight = maxHeight,
+                                viewportHeight = viewport,
                                 mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                 sectionPadding = if (isDesktop) homeSectionPadding else null,
                                 listState = homeListState,
@@ -1199,7 +1211,7 @@ fun HomeScreen(
 
                             else -> HomeHeroReservedSpace(
                                 modifier = Modifier,
-                                viewportHeight = maxHeight,
+                                viewportHeight = viewport,
                                 mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                             )
                         }
@@ -1416,6 +1428,8 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+        }
         }
     }
 }

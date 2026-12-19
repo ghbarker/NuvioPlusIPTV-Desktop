@@ -42,6 +42,7 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.isDesktop
+import com.nuvio.app.tvTarget
 
 internal fun posterGridColumnCountForWidth(screenWidth: Dp): Int =
     com.nuvio.app.core.ui.posterGridColumnCountForWidth(screenWidth)
@@ -68,7 +69,8 @@ internal fun PosterGridRow(
                 item = item,
                 cornerRadiusDp = posterCardStyle.cornerRadiusDp,
                 hideLabels = posterCardStyle.hideLabelsEnabled,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).tvTarget(item.id, first = item == items.firstOrNull(),
+                    last = item == items.lastOrNull()),
                 isWatched = WatchingState.isPosterWatched(
                     watchedKeys = watchedKeys,
                     item = item,
