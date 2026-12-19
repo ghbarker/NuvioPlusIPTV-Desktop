@@ -6,6 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,7 +35,13 @@ actual fun HeroTrailerPlayerSurface(
     onEnded: () -> Unit,
     onError: () -> Unit,
 ) {
-    key(sourceUrl, sourceAudioUrl, startPositionMillis) {
+    // Inline previews use their own mpv surface. Do not play directly while protection is on.
+    val ticket by WindowsPlaybackVpn.changes.collectAsState()
+    if (ticket.enabled || !WindowsPlaybackVpn.isCurrent(ticket)) {
+        LaunchedEffect(ticket, sourceUrl) { onError() }
+        return
+    }
+    key(ticket, sourceUrl, sourceAudioUrl, startPositionMillis) {
         WindowsMpvTrailerPlayerSession(
             sourceUrl = sourceUrl,
             sourceAudioUrl = sourceAudioUrl,

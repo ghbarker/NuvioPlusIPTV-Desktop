@@ -331,6 +331,8 @@ val supabaseProps = Properties().apply {
     val propsFile = rootProject.file("local.properties")
     if (propsFile.exists()) propsFile.inputStream().use { load(it) }
 }
+val windowsDesktopEnabled = providers.gradleProperty("nuvio.windows").orNull == "true"
+val windowsVersion = "1.1.10"
 val appVersionConfigFile = rootProject.file("iosApp/Configuration/Version.xcconfig")
 val releaseAppVersionName = providers.gradleProperty("nuvio.app.versionName").orNull
     ?: readXcconfigValue(appVersionConfigFile, "MARKETING_VERSION")
@@ -420,7 +422,7 @@ fun runtimeConfigBoolean(key: String, default: Boolean): Boolean =
 val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generateRuntimeConfigs") {
     outputDir.set(generatedRuntimeConfigDir)
     localPropertiesFile.set(rootProject.layout.projectDirectory.file("local.properties"))
-    appVersionName.set(releaseAppVersionName)
+    appVersionName.set(if (windowsDesktopEnabled) windowsVersion else releaseAppVersionName)
     appVersionCode.set(releaseAppVersionCode)
     supabaseUrl.set(runtimeConfigValue("NUVIO_SUPABASE_URL"))
     supabaseAnonKey.set(runtimeConfigValue("NUVIO_SUPABASE_ANON_KEY"))
@@ -532,7 +534,6 @@ val downloadAudioSyncRuntime = tasks.register<DownloadAudioSyncRuntimeTask>("dow
     outputFile.set(sherpaOnnxAar)
 }
 
-val windowsDesktopEnabled = providers.gradleProperty("nuvio.windows").orNull == "true"
 if (windowsDesktopEnabled) {
     check(System.getProperty("os.name").startsWith("Windows", ignoreCase = true) &&
         System.getProperty("os.arch") == "amd64") { "Nuvio + IPTV Windows builds require an x64 Windows host." }
@@ -1168,7 +1169,7 @@ if (windowsDesktopEnabled) {
                 appResourcesRootDir.set(recordingResources)
                 targetFormats(TargetFormat.Msi)
                 packageName = "Nuvio Plus IPTV"
-                packageVersion = "1.1.10"
+                packageVersion = windowsVersion
                 vendor = "Nuvio Plus IPTV"
                 modules("java.instrument", "java.management", "java.net.http", "java.sql", "jdk.accessibility",
                     "jdk.httpserver", "jdk.management", "jdk.net", "jdk.security.auth", "jdk.unsupported")

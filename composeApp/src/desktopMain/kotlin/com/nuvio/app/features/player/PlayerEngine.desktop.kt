@@ -158,12 +158,15 @@ actual fun PlatformPlayerSurface(
     val hasAlternateHosts = remember(sourceUrl, privateSource, streamType) {
         !privateSource && com.nuvio.app.features.vpn.usesXtreamRelay(sourceUrl, streamType)
     }
-    val needsPreparation = privateSource || hasAlternateHosts || (vpnTicket.enabled && !WindowsPlaybackVpn.isLocalMedia(sourceUrl))
+    val separateAudio = sourceAudioUrl?.takeUnless { it.isBlank() || it == sourceUrl }
+    val needsPreparation = privateSource || hasAlternateHosts ||
+        (vpnTicket.enabled && (!WindowsPlaybackVpn.isLocalMedia(sourceUrl) || separateAudio != null))
     val reportLiveStartup = continuousLive && DesktopHostOs.current == DesktopHostOs.WINDOWS
-    val prepared = remember(sourceUrl, sourceHeaders, stalkerMediaPolicy, streamType, sourceAvailable, vpnTicket) {
+    val prepared = remember(sourceUrl, separateAudio, sourceHeaders, stalkerMediaPolicy, streamType, sourceAvailable, vpnTicket) {
         mutableStateOf<WindowsPreparedMedia?>(null)
     }
     val latestOnError = rememberUpdatedState(onError)
+    val preparedAudio = remember(prepared) { mutableStateOf<WindowsPreparedMedia?>(null) }
     LaunchedEffect(sourceUrl, rejectingSource, protectionError) {
         if (rejectingSource) latestOnError.value(protectionError)
     }
@@ -172,15 +175,21 @@ actual fun PlatformPlayerSurface(
         val relayStartedAt = TimeSource.Monotonic.markNow().takeIf { reportLiveStartup }
         val relayType = if (vpnTicket.enabled) "VPN" else if (hasAlternateHosts) "Xtream" else "portal"
         var owned: WindowsPreparedMedia? = null
+        var audio: WindowsPreparedMedia? = null
         try {
             if (privateSource) checkNotNull(stalkerMediaPolicy)
             withContext(Dispatchers.IO) {
                 owned = prepareWindowsMedia(vpnTicket, sourceUrl, sourceHeaders, streamType, stalkerMediaPolicy)
+                if (separateAudio != null) {
+                    // A separately hosted trailer track must never fall back to a direct connection.
+                    audio = prepareWindowsMedia(vpnTicket, separateAudio, emptyMap(), null, null)
+                }
             }
             WindowsPlaybackVpn.requireCurrent(vpnTicket)
             relayStartedAt?.let {
                 LiveTvLoadReport.add("Live TV playback: Windows $relayType route ready in ${it.elapsedNow().liveStartupSeconds()} s")
             }
+            preparedAudio.value = audio
             prepared.value = owned
             WindowsPlaybackVpn.awaitChange(vpnTicket)
         } catch (cancelled: CancellationException) {
@@ -197,7 +206,10 @@ actual fun PlatformPlayerSurface(
             }
         } finally {
             prepared.value = null
-            withContext(NonCancellable + Dispatchers.IO) { owned?.close() }
+            preparedAudio.value = null
+            withContext(NonCancellable + Dispatchers.IO) {
+                try { audio?.close() } finally { owned?.close() }
+            }
         }
     }
     if (DesktopHostOs.current == DesktopHostOs.MACOS ||
@@ -206,6 +218,7 @@ actual fun PlatformPlayerSurface(
     ) {
         NativePlayerSurface(
             sourceUrl = if (needsPreparation) prepared.value?.url.orEmpty() else sourceUrl,
+            sourceAudioUrl = if (needsPreparation) preparedAudio.value?.url else separateAudio,
             sourceAvailable = sourceAvailable && !rejectingSource && !waitingForLicense &&
                 (!needsPreparation || prepared.value != null) && WindowsPlaybackVpn.isCurrent(vpnTicket),
             sourceHeaders = if (needsPreparation) prepared.value?.headers.orEmpty() else sourceHeaders,
@@ -254,6 +267,7 @@ actual fun PlatformPlayerSurface(
 @Composable
 private fun NativePlayerSurface(
     sourceUrl: String,
+    sourceAudioUrl: String?,
     sourceAvailable: Boolean,
     sourceHeaders: Map<String, String>,
     vpnTicket: WindowsPlaybackVpn.Ticket,
@@ -381,7 +395,7 @@ private fun NativePlayerSurface(
         )
     }
 
-    DisposableEffect(controller, sourceAvailable, sourceUrl, playbackHeaders, clearKeys, vpnTicket) {
+    DisposableEffect(controller, sourceAvailable, sourceUrl, sourceAudioUrl, playbackHeaders, clearKeys, vpnTicket) {
         onDispose {
             liveStartup.finish("stopped before video advanced")
             controller.dispose()
@@ -405,6 +419,7 @@ private fun NativePlayerSurface(
         controller,
         sourceAvailable,
         sourceUrl,
+        sourceAudioUrl,
         vpnTicket,
         playbackHeaders,
         clearKeys,
@@ -424,6 +439,7 @@ private fun NativePlayerSurface(
         val attempt = if (continuousLive && DesktopHostOs.current == DesktopHostOs.WINDOWS) liveStartup.start() else null
         controller.attach(
             sourceUrl = sourceUrl,
+            sourceAudioUrl = sourceAudioUrl,
             sourceHeaders = playbackHeaders,
             mayOpenSource = { WindowsPlaybackVpn.isCurrent(vpnTicket) },
             lavfOptions = clearKeys?.let(::clearKeyLavfOptions).orEmpty(),

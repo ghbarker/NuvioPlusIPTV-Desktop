@@ -2934,6 +2934,7 @@ const renderChrome = () => {
   setActionButtonLabel("chapters", state.chaptersLabel || "Chapters");
   setTextContent(streamInfoLabel, state.streamInfoLabel || "Stream info");
   setActionButtonLabel("streamInfo", state.streamInfoLabel || "Stream info");
+  updateTvChrome();
   renderChapterMarks();
   if (!hasChapters && activeModal === "chapters") closePlayerModal(false);
   syncActionFocusState();
@@ -2972,6 +2973,58 @@ const renderChrome = () => {
   renderPartyChrome();
   syncChromeAutoHideTimer(showOpening);
 };
+
+const tvViewport = window.matchMedia("(min-width: 860px) and (min-height: 480px)");
+const tvClock = document.getElementById("tvClock");
+const tvMore = document.getElementById("tvMore");
+const tvTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const tvActions = tvMore.closest(".action-pill");
+const tvExtras = ["resize", "speed", "chapters", "streamInfo"].map(command =>
+  tvActions.querySelector('[data-command="' + command + '"]'));
+let tvExpanded = false;
+let tvMinute = -1;
+let tvClockTimeout = 0;
+const updateTvClock = () => {
+  const now = Date.now();
+  const minute = Math.floor(now / 60000);
+  if (tvMinute !== minute) {
+    tvMinute = minute;
+    setTextContent(tvClock, tvTime.format(new Date(now)));
+  }
+  if (!tvClockTimeout) {
+    tvClockTimeout = window.setTimeout(() => {
+      tvClockTimeout = 0;
+      if (state.controlsVisible && root.classList.contains("tv-layout")) updateTvClock();
+    }, 60020 - now % 60000);
+  }
+};
+const setTvExpanded = expanded => {
+  tvExpanded = expanded;
+  root.classList.toggle("tv-expanded", expanded);
+  setAttr(tvMore, "aria-expanded", String(expanded));
+};
+const updateTvChrome = () => {
+  const enabled = Boolean(state.windowsTvMode && tvViewport.matches && !state.isInPip);
+  if (enabled !== root.classList.contains("tv-layout")) {
+    root.classList.toggle("tv-layout", enabled);
+    // The keyboard order always follows the visible order, including after a resize.
+    if (enabled) {
+      tvActions.append(tvMore, ...tvExtras);
+    } else {
+      const subtitles = tvActions.querySelector('[data-command="subtitles"]');
+      tvActions.insertBefore(tvExtras[0], subtitles);
+      tvActions.insertBefore(tvExtras[1], subtitles);
+    }
+  }
+  if (tvExpanded && (!enabled || (!state.controlsVisible && !activeModal))) setTvExpanded(false);
+  if (!enabled) return;
+  root.classList.toggle("tv-no-seek", Boolean(state.live && !Number(state.durationMs)));
+  if (state.controlsVisible) updateTvClock();
+};
+tvViewport.addEventListener("change", () => {
+  updateTvChrome();
+  syncActionFocusState();
+});
 
 const render = (modalOpened = false) => {
   applyTheme();
@@ -3320,6 +3373,11 @@ document.querySelectorAll("[data-command]").forEach(button => {
     }
     noteChromeActivity(true);
     const command = button.dataset.command;
+    if (command === "tvMore") {
+      setTvExpanded(!tvExpanded);
+      setFocusedActionButton(tvExpanded ? tvExtras[0] : tvMore);
+      return;
+    }
     if (command === "toggle") {
       if (event.detail !== 0 && suppressNextPointerToggleClick) {
         suppressNextPointerToggleClick = false;
@@ -4300,6 +4358,21 @@ document.addEventListener("keydown", event => {
     closePlayerModal(true);
     focusShortcutRoot();
     return;
+  }
+  if (!activeModal && root.classList.contains("tv-layout") && state.controlsVisible) {
+    if (event.key === "Escape" && tvExpanded) {
+      event.preventDefault();
+      setTvExpanded(false);
+      setFocusedActionButton(tvMore);
+      noteChromeActivity(true);
+      return;
+    }
+    if (tvActions.contains(document.activeElement) && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      moveActionFocus(event.key === "ArrowLeft" ? -1 : 1);
+      noteChromeActivity(true);
+      return;
+    }
   }
   if (event.key === "Escape") {
     clearSpaceHoldTimerAndStopSpeedBoost();

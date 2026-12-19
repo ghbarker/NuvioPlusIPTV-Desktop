@@ -3951,3 +3951,40 @@ svg {
   align-items: center;
   gap: 6px;
 }
+
+/* Wide Windows playback. Keep the compact player and PiP controls independent. */
+.player:not(.tv-layout) :is(.tv-clock, .tv-skip, #tvMore),
+.player.tv-layout.tv-no-seek .tv-skip,
+.player.tv-layout:not(.tv-expanded) :is(#chaptersButton, #streamInfoButton, .action[data-command="speed"], .action[data-command="resize"]) {
+  display: none;
+}
+.player.tv-layout .tv-clock {
+  align-self: center;
+  font-size: clamp(17px, 1.6vw, 28px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  margin-inline-end: 12px;
+}
+.player.tv-layout .header-actions {align-items: center;}
+.player.tv-layout #backButton {position: absolute; left: 0; top: 0;}
+.player.tv-layout .action-row {gap: 12px; align-items: flex-end;}
+.player.tv-layout .action-pill {flex-wrap: wrap; gap: clamp(7px, .8vw, 15px);}
+.player.tv-layout .action {
+  width: clamp(44px, 3.8vw, 64px);
+  min-width: 44px;
+  height: clamp(44px, 3.8vw, 64px);
+  min-height: 44px;
+}
+.player.tv-layout .action:not(.playback-action) {background: rgba(60,60,65,.75);}
+.player.tv-layout .action:not(.playback-action):hover {background: rgba(106,106,116,.9);}
+.player.tv-layout .action:is(:focus-visible,.focused) {
+  outline: 3px solid var(--theme-accent);
+  outline-offset: 2px;
+}
+.player.tv-layout .action.playback-action:is(:focus-visible,.focused) {outline-color: white;}
+.player.tv-layout.tv-expanded #tvMore {background: var(--theme-accent);color: var(--theme-on-accent);}
+.player.tv-layout .playback-status {align-self: flex-end; min-height: 44px;}
+@media (max-width: 1120px) {
+  .player.tv-layout .volume-slider {width: 82px;}
+  .player.tv-layout .playback-status {gap: 10px;}
+}

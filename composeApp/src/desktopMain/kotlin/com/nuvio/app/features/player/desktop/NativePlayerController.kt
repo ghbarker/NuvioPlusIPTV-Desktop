@@ -188,6 +188,7 @@ internal class NativePlayerController(
 
     fun attach(
         sourceUrl: String,
+        sourceAudioUrl: String? = null,
         sourceHeaders: Map<String, String>,
         mayOpenSource: () -> Boolean = { true },
         // libmpv `demuxer-lavf-o` value (ClearKey keys), empty for clear streams.
@@ -211,6 +212,7 @@ internal class NativePlayerController(
         attachSource(
             PendingSource(
                 sourceUrl = sourceUrl,
+                sourceAudioUrl = sourceAudioUrl,
                 mayOpenSource = mayOpenSource,
                 headerLines = sentHeaders.toHeaderLines(),
                 lavfOptions = lavfOptions,
@@ -407,14 +409,7 @@ internal class NativePlayerController(
                 if (!releaseRequested && pendingSource === pending) pending.onError(error.message)
                 return
             }
-        val resolvedSource = if (pending.sourceUrl.startsWith("file:", ignoreCase = true)) {
-            runCatching { java.io.File(java.net.URI(pending.sourceUrl)).absolutePath }.getOrElse {
-                val stripped = pending.sourceUrl.replaceFirst(Regex("^file:/{1,3}", RegexOption.IGNORE_CASE), "")
-                runCatching { java.net.URLDecoder.decode(stripped, "UTF-8") }.getOrDefault(stripped)
-            }
-        } else {
-            pending.sourceUrl
-        }
+        val resolvedSource = mpvPlaybackSource(pending.sourceUrl, pending.sourceAudioUrl)
 
         // Native create blocks until the player's own UI thread finishes initialising, and that
         // thread creates child windows of the AWT host, which needs the EDT to keep pumping
@@ -1278,6 +1273,8 @@ internal class NativePlayerController(
         val pending = pendingSource ?: return
         attach(
             sourceUrl = pending.sourceUrl,
+            sourceAudioUrl = pending.sourceAudioUrl,
+            mayOpenSource = pending.mayOpenSource,
             sourceHeaders = pending.requestedHeaders,
             lavfOptions = pending.lavfOptions,
             playWhenReady = pending.playWhenReady,
@@ -1606,6 +1603,7 @@ private fun Int.toHexByte(): String {
 
 private data class PendingSource(
     val sourceUrl: String,
+    val sourceAudioUrl: String?,
     val mayOpenSource: () -> Boolean,
     val headerLines: List<String>,
     val requestedHeaders: Map<String, String>,
@@ -1952,6 +1950,8 @@ private fun PlayerControlsState.toControlsJson(
         appendJsonField("unlockLabel", unlockLabel)
         append(',')
         appendJsonField("isInPip", DesktopPlayerPictureInPicture.isEnabled)
+        append(',')
+        appendJsonField("windowsTvMode", com.nuvio.app.isWindows && com.nuvio.app.tv.WindowsTv.useTvMode)
         append(',')
         appendJsonField("controlsVisible", controlsVisible)
         append(',')

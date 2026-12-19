@@ -20,6 +20,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import coil3.compose.AsyncImage
 import com.nuvio.app.*
+import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.features.home.components.HomeHeroTrailerMuteButton
+import com.nuvio.app.features.home.components.HomeHeroTrailerSources
+import com.nuvio.app.features.home.components.HomePosterHoverTrailer
+import com.nuvio.app.features.trailer.TrailerPlaybackSource
+import kotlinx.coroutines.delay
 
 internal val LocalHomeSelection = staticCompositionLocalOf<((MetaPreview) -> Unit)?> { null }
 
@@ -33,6 +41,12 @@ internal fun TvHomeHero(item: MetaPreview?, modifier: Modifier, open: ((MetaPrev
         } else if (item != null) {
             AsyncImage(item.banner ?: item.landscapePoster ?: item.poster, null,
                 Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.73f), contentScale = ContentScale.Crop)
+            if (AppFeaturePolicy.heroTrailerPlaybackSupported && LocalScreenActive.current &&
+                rememberPosterCardStyleUiState().homeHeroTrailerEnabled) {
+                key(item.type, item.id) {
+                    TvHeroTrailer(item, Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.73f))
+                }
+            }
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
                 0f to black, .29f to black, .71f to Color.Transparent
             )).background(Brush.verticalGradient(.55f to Color.Transparent, 1f to black)))
@@ -56,5 +70,28 @@ internal fun TvHomeHero(item: MetaPreview?, modifier: Modifier, open: ((MetaPrev
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TvHeroTrailer(item: MetaPreview, modifier: Modifier) {
+    var source by remember { mutableStateOf<TrailerPlaybackSource?>(null) }
+    var muted by remember { mutableStateOf(true) }
+    // The selection key cancels both the delay and lookup when browsing quickly.
+    LaunchedEffect(Unit) {
+        delay(800)
+        source = try {
+            HomeHeroTrailerSources.resolve(item)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+    val current = source ?: return
+    Box(modifier) {
+        HomePosterHoverTrailer(current, !muted, 0, Modifier.fillMaxSize()) { source = null }
+        HomeHeroTrailerMuteButton(muted, { muted = !muted },
+            Modifier.align(Alignment.TopEnd).padding(16.dp))
     }
 }

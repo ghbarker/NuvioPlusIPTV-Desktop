@@ -128,7 +128,10 @@ internal fun HomePosterHoverPreview(
     }
 
     val posterCardStyle = rememberPosterCardStyleUiState()
-    val trailerPlaybackEnabled = AppFeaturePolicy.trailerPlaybackMode == TrailerPlaybackMode.IN_APP &&
+    val tv = com.nuvio.app.LocalTvSurface.current
+    val trailerPlaybackEnabled = tv?.playing != true &&
+        (tv == null || !posterCardStyle.homeHeroTrailerEnabled) &&
+        AppFeaturePolicy.trailerPlaybackMode == TrailerPlaybackMode.IN_APP &&
         posterCardStyle.hoverPreviewTrailerEnabled
     if (!posterCardStyle.hoverPreviewEnabled) {
         content(modifier)

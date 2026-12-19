@@ -12,12 +12,12 @@ actual object AppFeaturePolicy {
     actual val p2pEnabled: Boolean = false
     actual val externalPlayerSupported: Boolean = true
     actual val usenetEnabled: Boolean get() = com.nuvio.app.features.usenet.DesktopUsenetEngineBinary.isAvailable
-    actual val trailerPlaybackMode: TrailerPlaybackMode = TrailerPlaybackMode.EXTERNAL
-    actual val youTubeTrailerPlaybackEnabled: Boolean = false
-    actual val heroTrailerPlaybackSupported: Boolean = false
+    actual val trailerPlaybackMode: TrailerPlaybackMode = TrailerPlaybackMode.IN_APP
+    actual val youTubeTrailerPlaybackEnabled: Boolean = true
+    actual val heroTrailerPlaybackSupported: Boolean = true
     actual val inAppUpdaterEnabled: Boolean = false
     actual val imdbRatingLogoEnabled: Boolean = true
     actual val mediaPlaybackForegroundServiceEnabled: Boolean = false
     actual val downloadForegroundServiceEnabled: Boolean = false
-    actual val customServerConnectionsEnabled: Boolean = false
+    actual val customServerConnectionsEnabled: Boolean = true
 }
