@@ -6,7 +6,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.datasource.DataSource
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
+import com.nuvio.app.features.livetv.model.LiveTvLoadReport
 import com.nuvio.app.features.livetv.sports.probe.LiveChannelProbeLease
 import com.nuvio.app.features.player.LiveTimeshiftState
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
@@ -21,6 +23,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_pause_buffer_channel_stopped
+import org.jetbrains.compose.resources.getString
 
 /** Owns only this full-screen built-in Live TV source. Unsupported media keeps native controls.
  * No file or provider request is made until a local option actually admits a capture. */
@@ -70,7 +75,7 @@ internal class AndroidLiveTimeshift(
     private fun eligible(item: MediaItem): Boolean {
         val source = LiveTvPlayback.bufferChannel(sourceUrl) ?: return false
         val mime = item.localConfiguration?.mimeType
-        val hls = mime == MimeTypes.APPLICATION_M3U8 || sourceUrl.substringBefore('?').endsWith(".m3u8", true)
+        val hls = isLiveHls(sourceUrl, mime)
         return sameSource() && !separateAudio && source.drm == null && item.localConfiguration?.drmConfiguration == null &&
             sourceUrl.substringBefore(':').lowercase() in setOf("http", "https") && (continuous || catchup) &&
             mime != MimeTypes.APPLICATION_MPD && !sourceUrl.substringBefore('?').endsWith(".mpd", true) &&
@@ -193,6 +198,21 @@ internal class AndroidLiveTimeshift(
         }
     }
     fun discard() { blocked = true; stopCapture(restore = false) }
+    /**
+     * Play reached the end of the pause buffer after its channel stopped sending: go back to
+     * live and say why. False when this end isn't that (the caller handles it as before).
+     */
+    fun playedToEnd(): Boolean {
+        val current = capture ?: return false
+        if (!local || !continuous || !current.stoppedSending) return false
+        desiredPlay = true
+        stopCapture(restore = true)
+        LiveTvLoadReport.add("Pause buffer: the channel stopped sending; back to live")
+        scope.launch {
+            runCatching { NuvioToastController.show(getString(Res.string.livetv_pause_buffer_channel_stopped)) }
+        }
+        return true
+    }
     fun recoverLocalFailure(): Boolean {
         if (capture == null) return false
         failed = true
@@ -243,7 +263,7 @@ internal class AndroidLiveTimeshift(
         val version = ++generation
         val item = original ?: return
         val mime = item.localConfiguration?.mimeType
-        val hls = mime == MimeTypes.APPLICATION_M3U8 || sourceUrl.substringBefore('?').endsWith(".m3u8", true)
+        val hls = isLiveHls(sourceUrl, mime)
         val fast = setLive != null && continuous && !catchup && options().rewind && !hls &&
             !sourceUrl.contains("m3u8", true) && !sourceUrl.substringBefore('?').contains("/hls/", true) &&
             (mime == MimeTypes.VIDEO_MP2T || (mime == null && (sourceUrl.substringBefore('?').endsWith(".ts", true) ||
@@ -352,3 +372,13 @@ internal class AndroidLiveTimeshift(
         CoroutineScope(Dispatchers.IO).launch { current.closeConnections() }
     }
 }
+
+/**
+ * Whether a live or replay link is HLS (as on the TV): a MIME type given with it wins; otherwise
+ * the link's clues, including links with no ".m3u8" ending (".../hls/...", "output_format=hls").
+ */
+internal fun isLiveHls(url: String, mimeType: String? = null): Boolean =
+    if (mimeType != null) mimeType == MimeTypes.APPLICATION_M3U8
+    else url.contains("m3u8", ignoreCase = true) ||
+        url.substringBefore('?').contains("/hls/", ignoreCase = true) ||
+        url.substringAfter('?', "").lowercase().split('&').any { it == "output_format=hls" || it == "output_format=m3u8" }

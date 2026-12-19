@@ -50,7 +50,9 @@ internal object SportsChannelChecks {
     private var openingPlayback = 0
     private val queueState = lazy {
         SportsProbeQueue(scope, LiveChannelProbeEvidence.history, LiveTvClock::nowMs, { owner, channel -> authorized(owner, channel) },
-            ::blocked, { preview?.channelKey }, ::check)
+            ::blocked, { preview?.channelKey }, { owner, channel -> check(owner, channel, longer = true) }) { owner, channel ->
+            check(owner, channel)
+        }
     }
     private val queue by queueState
     val results get() = queue.results
@@ -141,7 +143,7 @@ internal object SportsChannelChecks {
     fun mayPreview(eventId: String, profileId: Int, channel: LiveChannel): Boolean = openingPlayback == 0 && permits(
         SportsProbePage(eventId, profileId), channel,
         if (channel.sourceId == SportsAddonSource.SOURCE_ID) null
-        else LiveTvRepository.displayChannels.value.firstOrNull { it.key == channel.key },
+        else LiveTvRepository.sportsDisplayChannels.value.firstOrNull { it.key == channel.key },
         strict = true,
     )
 
@@ -162,7 +164,7 @@ internal object SportsChannelChecks {
 
     private fun authorized(owner: SportsProbePage, candidate: LiveChannel, strict: Boolean = false): Boolean {
         if (page != owner || owner.automatic != SportsRepository.settings.value.autoCheckChannels) return false
-        val catalog = LiveTvRepository.displayChannels.value
+        val catalog = LiveTvRepository.sportsDisplayChannels.value
         val fresh = sources?.takeIf { it.catalog === catalog }?.selected?.get(candidate.key)
         return permits(owner, candidate, fresh, strict)
     }
@@ -218,17 +220,17 @@ internal object SportsChannelChecks {
         }
     }
 
-    private suspend fun check(owner: SportsProbePage, channel: LiveChannel): SportsProbeResult {
+    private suspend fun check(owner: SportsProbePage, channel: LiveChannel, longer: Boolean = false): SportsProbeResult {
         val legacyAddon = channel.sourceId == SportsAddonSource.SOURCE_ID || com.nuvio.app.features.livetv.data.AddonChannels.isRef(channel.url)
         // Existing addon JSON resolution uses a blocking upstream helper. Do not make normal
         // playback wait for that legacy request: acquire strict ownership before media only.
-        if (legacyAddon) return checkOwned(owner, channel, leased = false)
+        if (legacyAddon) return checkOwned(owner, channel, leased = false, longer = longer)
         return LiveChannelProbeLease.check(LiveChannelProbeOwner.Sports(owner.eventId, owner.profileId),
-            { authorized(owner, channel, strict = true) && !blocked() }) { checkOwned(owner, channel, leased = true) }
+            { authorized(owner, channel, strict = true) && !blocked() }) { checkOwned(owner, channel, leased = true, longer = longer) }
             ?: SportsProbeResult(SportsProbeStatus.DEFERRED)
     }
 
-    private suspend fun checkOwned(owner: SportsProbePage, channel: LiveChannel, leased: Boolean): SportsProbeResult {
+    private suspend fun checkOwned(owner: SportsProbePage, channel: LiveChannel, leased: Boolean, longer: Boolean = false): SportsProbeResult {
         if (!authorized(owner, channel, strict = true) || blocked()) return SportsProbeResult(SportsProbeStatus.DEFERRED)
         if (channel.drm != null) return SportsProbeResult(SportsProbeStatus.PROTECTED)
         val started = TimeSource.Monotonic.markNow()
@@ -236,7 +238,11 @@ internal object SportsChannelChecks {
         // time; normal playback waits for it, so the check does too.
         val addon = channel.sourceId == com.nuvio.app.features.livetv.sports.SportsAddonSource.SOURCE_ID ||
             com.nuvio.app.features.livetv.data.AddonChannels.isRef(channel.url)
-        val budget = if (addon) SPORTS_ADDON_PROBE_TIMEOUT_MS else SPORTS_PROBE_TIMEOUT_MS
+        val budget = when {
+            addon -> SPORTS_ADDON_PROBE_TIMEOUT_MS
+            longer -> SPORTS_PROBE_TIMEOUT_RECHECK_MS
+            else -> SPORTS_PROBE_TIMEOUT_MS
+        }
         val request = withTimeoutOrNull(budget) { LiveTvPlayback.requestFor(channel, probeMimeType = false) }
             ?: return SportsProbeResult(SportsProbeStatus.DEFERRED)
         currentCoroutineContext().ensureActive()
@@ -271,7 +277,7 @@ internal object SportsChannelChecks {
 
     private fun indexSources(owner: SportsProbePage) {
         sourceIndexJob?.cancel()
-        val current = LiveTvRepository.displayChannels.value
+        val current = LiveTvRepository.sportsDisplayChannels.value
         val wanted = sourceKeys
         sourceIndexJob = scope.launch {
             val selected = withContext(Dispatchers.Default) {
@@ -283,7 +289,7 @@ internal object SportsChannelChecks {
                     }
                 }
             }
-            if (owner == page && current === LiveTvRepository.displayChannels.value && wanted == sourceKeys) {
+            if (owner == page && current === LiveTvRepository.sportsDisplayChannels.value && wanted == sourceKeys) {
                 sources = Sources(current, selected)
                 queue.refresh()
             }
@@ -310,7 +316,7 @@ internal object SportsChannelChecks {
             watch(SportsRepository.matches.map { it[owner.eventId] }.distinctUntilChanged())
             watch(SportsRepository.events.map { games -> games.firstOrNull { it.id == owner.eventId }?.state }.distinctUntilChanged())
             launch {
-                LiveTvRepository.displayChannels.collect {
+                LiveTvRepository.sportsDisplayChannels.collect {
                     queue.refresh()
                     indexSources(owner)
                 }

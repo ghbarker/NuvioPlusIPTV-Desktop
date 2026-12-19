@@ -39,7 +39,7 @@ class SportsPagePreparationTest {
 
     private fun match(id: String, from: Long = now - hour, until: Long = now + hour) = ChannelMatch(
         LiveChannel(id, "test", "Test", id, null, null, null, "test", "Test", 1, "https://example.invalid/test"),
-        100, "Test", EpgProgram(from, until, id), null, false,
+        100, MatchReason.Legacy("Test"), EpgProgram(from, until, id), null, false,
     )
 
     private fun inputs(events: List<SportsEvent>, sport: String? = null, filter: Boolean = false,

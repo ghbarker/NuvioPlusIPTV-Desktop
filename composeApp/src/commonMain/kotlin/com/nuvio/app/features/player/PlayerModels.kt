@@ -103,6 +103,9 @@ object PlayerLaunchStore {
         return entry.launch
     }
 
+    /** Live TV fork: what kind of content a launch plays, without claiming it (null when it's gone). */
+    fun contentTypeOf(launchId: Long): String? = launches[launchId]?.launch?.contentType
+
     fun update(launchId: Long, transform: (PlayerLaunch) -> PlayerLaunch) {
         val entry = launches[launchId] ?: return
         launches[launchId] = entry.copy(launch = transform(entry.launch))

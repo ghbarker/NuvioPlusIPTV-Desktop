@@ -1,5 +1,8 @@
 package com.nuvio.app.features.usenet
 
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.flow.Flow
@@ -12,6 +15,7 @@ internal actual object UsenetPlatform {
     private val unchanged = MutableStateFlow(0).asStateFlow()
 
     actual val isSupported: Boolean = false
+    actual val providerToolsSupported: Boolean = false
 
     actual fun loadSources(profileId: Int): UsenetSourceConfiguration = UsenetSourceConfiguration()
 
@@ -101,5 +105,12 @@ internal actual object UsenetPlatform {
     actual fun clockTime(epochMs: Long): String = ""
 }
 
-internal actual fun isValidRankingPattern(value: String): Boolean =
-    runCatching { Regex(value, RegexOption.IGNORE_CASE) }.isSuccess
+internal actual fun createUsenetHttpClient(socketTimeoutMillis: Long, requestTimeoutMillis: Long): HttpClient =
+    HttpClient(CIO) {
+        expectSuccess = false
+        install(HttpTimeout) {
+            connectTimeoutMillis = 10_000
+            this.socketTimeoutMillis = socketTimeoutMillis
+            this.requestTimeoutMillis = requestTimeoutMillis
+        }
+    }

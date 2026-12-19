@@ -22,9 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.AppScreenTab
 import com.nuvio.app.isDesktop
+import androidx.lifecycle.repeatOnLifecycle
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NetworkCondition
@@ -143,7 +146,7 @@ fun HomeScreen(
     onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
-    onFirstCatalogRendered: (() -> Unit)? = null,
+    onInitialContentRendered: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.Default) {
@@ -422,6 +425,9 @@ fun HomeScreen(
             hasLoadedRemoteWatchedItems = watchedUiState.hasLoadedRemoteItems,
         )
     }
+    val projectedAt = remember(activeProfileId, effectiveWatchProgressSource, cwCacheGeneration, cachedProjectionGeneration) {
+        WatchProgressClock.nowEpochMs()
+    }
     val cachedNextUpItems = remember(
         cachedNextUpReleases,
         cachedProjectionGeneration,
@@ -552,7 +558,9 @@ fun HomeScreen(
         libraryPremiereClockMs,
         continueWatchingPreferences.dismissedNextUpKeys,
         continueWatchingPreferences.showUnairedNextUp,
+        continueWatchingPreferences.showPremieresInCw,
     ) {
+        if (!continueWatchingPreferences.showPremieresInCw) return@remember emptyMap()
         libraryPremiereItems(
             series = libraryPremiereSeries,
             nowMs = libraryPremiereClockMs,
@@ -592,7 +600,7 @@ fun HomeScreen(
             sortMode = continueWatchingPreferences.sortMode,
             todayIsoDate = CurrentDateProvider.todayIsoDate(),
             cloudLibraryUiState = cloudLibraryUiState,
-        ).let { items ->
+        ).withoutShownPremieres().let { items ->
             items.withCustomPosterUrls(cwPosterPattern)
         }
     }
@@ -610,6 +618,7 @@ fun HomeScreen(
         }
     }
     val allContinueWatchingItems = remember(
+        projectedAt,
         baseContinueWatchingItems,
         calendarState.entries,
         calendarSettings.calendarNewEpisodeCards,
@@ -628,6 +637,21 @@ fun HomeScreen(
         ).withCustomPosterUrls(cwPosterPattern)
         baseContinueWatchingItems + extra
     }
+    // Use the same projection as returning to Home. A release can arrive while Home stays
+    // visible, including an episode that is hidden until it airs.
+    val nextRelease = remember(allContinueWatchingItems, cachedNextUpReleases, projectedAt) {
+        nextHomeEpisodeReleaseMs(allContinueWatchingItems, cachedNextUpReleases, projectedAt)
+    }
+    if (nextRelease != null) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        ScreenActivityEffect(lifecycle, nextRelease, activeProfileId, effectiveWatchProgressSource, cwCacheGeneration) { active ->
+            if (!active) return@ScreenActivityEffect
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                delay(nextRelease - WatchProgressClock.nowEpochMs())
+                cachedProjectionGeneration += 1
+            }
+        }
+    }
     val shuffleCandidates = remember(completedSeriesCandidates, continueWatchingPreferences.dismissedNextUpKeys) {
         completedSeriesCandidates.filter { candidate ->
             nextUpDismissKey(candidate.content.id, candidate.seasonNumber, candidate.episodeNumber) !in
@@ -642,6 +666,7 @@ fun HomeScreen(
         rawShuffledContinueWatchingItems.withCustomPosterUrls(cwPosterPattern)
     }
     val (continueWatchingItems, upcomingItems) = remember(
+        projectedAt,
         shuffledContinueWatchingItems,
         continueWatchingPreferences.sortMode,
     ) {
@@ -947,13 +972,6 @@ fun HomeScreen(
     val addonManifestsLoading = addonSignals.manifestsLoading
     val addonManifestErrorMessage = addonSignals.manifestErrorMessage
     val isResolvingHeroSources = addonManifestsLoading || homeUiState.isLoading
-    var firstCatalogReported by remember { mutableStateOf(false) }
-
-    LaunchedEffect(homeUiState.sections.firstOrNull()?.key, onFirstCatalogRendered) {
-        if (firstCatalogReported || homeUiState.sections.isEmpty()) return@LaunchedEffect
-        firstCatalogReported = true
-        onFirstCatalogRendered?.invoke()
-    }
 
     val visibleCollections = remember(collections) {
         collections.filter { it.folders.isNotEmpty() }
@@ -1021,6 +1039,15 @@ fun HomeScreen(
         addonManifestsLoading = addonManifestsLoading,
         homeCatalogLoading = homeUiState.isLoading,
     )
+    val showNoSources = !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows
+    val initialContentReady = hasRenderableHomeRows || (showNoSources && !isInitialHomeContentLoading)
+    var initialContentReported by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialContentReady, onInitialContentRendered) {
+        if (initialContentReported || !initialContentReady) return@LaunchedEffect
+        initialContentReported = true
+        onInitialContentRendered?.invoke()
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
@@ -1206,7 +1233,7 @@ fun HomeScreen(
                     }
                 }
 
-                !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows -> {
+                showNoSources -> {
                     homeContinueWatchingSections(
                         preferences = continueWatchingPreferences,
                         continueWatchingItems = continueWatchingItems,
@@ -1564,6 +1591,17 @@ internal fun isHomeNextUpSeedSourceLoaded(
 ): Boolean = hasLoadedRemoteProgress && (
     providerOwnsCompletedHistory || (hasLoadedWatchedItems && hasLoadedRemoteWatchedItems)
 )
+
+internal fun nextHomeEpisodeReleaseMs(
+    items: List<ContinueWatchingItem>,
+    cached: List<CachedNextUpRelease>,
+    afterMs: Long,
+): Long? {
+    val visible = items.asSequence().filter { it.isNextUp && !it.isPremiere }
+        .mapNotNull { parseReleaseDateToEpochMs(it.released) }
+    val saved = cached.asSequence().mapNotNull { it.epochMs() }
+    return (visible + saved).filter { it > afterMs }.minOrNull()
+}
 
 internal fun cachedNextUpHasAired(
     cached: CachedNextUpItem,

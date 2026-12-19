@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.features.sharing.SharingBackup
 import com.nuvio.app.features.livetv.data.LiveTvBackup
 import com.nuvio.app.features.livetv.data.LiveTvKeys
 import com.nuvio.app.features.livetv.data.LiveTvPreferencesStore
@@ -46,7 +47,11 @@ class UsenetBackupCompatibilityTest {
         val exported = exportBackupFileText(phone, deviceId = "synthetic-phone", deviceName = "Phone", nowMs = 1L)
         val exportedData = parseBackupFile(exported).getOrThrow().data
         assertEquals(incoming[key], exportedData[key], "The typed opaque Usenet payload stays byte-for-byte intact")
-        assertEquals(JsonObject(incoming + cleanupDefault),
+        val deviceDefaults = mapOf(
+            LiveTvKeys.onDemandArtworkSource to entry("TMDB"),
+            SharingBackup.KEY to SharingBackup.encode(JsonObject(emptyMap())),
+        )
+        assertEquals(JsonObject(incoming + cleanupDefault + deviceDefaults),
             JsonObject(exportedData - "device_settings_v1"))
         // Explicit backups include untouched phone defaults; compare their JSON values rather
         // than the order in which the nested device-settings string happened to be serialized.

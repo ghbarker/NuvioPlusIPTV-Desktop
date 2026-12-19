@@ -11,6 +11,10 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.nuvio.app.features.settings.AppIconPlatform
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_rec_notification_fallback
+import nuvio.composeapp.generated.resources.livetv_rec_notification_title
+import org.jetbrains.compose.resources.getString
 
 /**
  * Keeps recordings going while the app is in the background: a foreground service (Android shows
@@ -59,8 +63,8 @@ class LiveTvRecordingService : Service() {
             setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         val notification: Notification = NotificationCompat.Builder(this, RecordingPlatform.CHANNEL_ID)
-            .setContentTitle("Recording Live TV")
-            .setContentText(LiveTvRecorder.recordings.value.filter { it.isRecording }.joinToString(", ") { it.title }.ifBlank { "Recording" })
+            .setContentTitle(LiveTvRecorder.text("Recording Live TV") { getString(Res.string.livetv_rec_notification_title) })
+            .setContentText(LiveTvRecorder.recordings.value.filter { it.isRecording }.joinToString(", ") { it.title }.ifBlank { LiveTvRecorder.text("Recording") { getString(Res.string.livetv_rec_notification_fallback) } })
             .setSmallIcon(com.nuvio.app.R.drawable.ic_notification_small)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -68,7 +72,17 @@ class LiveTvRecordingService : Service() {
             .setContentIntent(android.app.PendingIntent.getActivity(this, 0, launchIntent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE))
             .build()
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // Android 14+: no daily time limit, so long or back-to-back recordings aren't cut off
+                // (Android 15 stops data-sync services after 6 hours a day). Data sync if refused.
+                try {
+                    startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                } catch (e: Exception) {
+                    if (e is SecurityException || e is IllegalArgumentException) {
+                        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                    } else throw e
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
@@ -102,6 +116,17 @@ class LiveTvRecordingService : Service() {
         wakeLock = null
         wifiLock = null
         super.onDestroy()
+    }
+
+    /**
+     * Android 15+ reached the daily limit for this kind of service (only if it had to run as data
+     * sync). The service must stop within seconds or Android closes the app; recordings already
+     * going keep running while the app is open, and the next one starts the service again.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        running = false
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelf()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

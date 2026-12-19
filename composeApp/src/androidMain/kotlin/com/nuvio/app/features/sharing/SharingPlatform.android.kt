@@ -102,6 +102,13 @@ internal actual object SharingPlatform {
         val profiles=ProfileRepository.state.value.profiles.map { it.profileIndex }.ifEmpty { listOf(1) }.toSet()
         val existing=entries.filter { e -> e.profile in profiles && (!e.field.profiled || e.shared || e.identity!=null && ProfileRepository.state.value.profiles.any {it.profileIndex==e.profile && it.id==e.identity}) }
         if(existing.isEmpty()) return
+        // Only reload the open profile when something it uses actually changed (not on every sync).
+        val active=ProfileRepository.activeProfileId
+        val touched=existing.map {it.field}.distinct()
+        val untracked=touched.any {it.owner!="live" && !it.owner.startsWith("native:")}
+        fun activeValues()=read(active,touched.filter {it.owner.startsWith("native:")})+LiveTvPreferences.sharingRead(active,touched.filter {it.owner=="live"})
+        val activeBefore=activeValues()
+        val rulesBefore=SharingPolicy.current.encode()
         var rules=SharingPolicy.current
         val prior=rules
         val pinned=if(backup) emptyList() else existing.filter {it.field.profiled && it.scope==SharingScope.ALL_PROFILES}
@@ -129,7 +136,7 @@ internal actual object SharingPlatform {
                 if((p[wire] as? com.nuvio.app.features.livetv.data.PrefValue.Str)?.value==expected) p.remove(wire)
             }
         }
-        if(refresh) SharingController.reloadActive()
+        if(refresh && (untracked || SharingPolicy.current.encode()!=rulesBefore || activeValues()!=activeBefore)) SharingController.reloadActive()
     }
     private fun refresh(owner:String) {
         val file=owner.removePrefix("native:")

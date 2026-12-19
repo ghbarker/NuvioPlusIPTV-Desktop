@@ -5,19 +5,38 @@ import com.nuvio.app.features.livetv.record.NetworkUploads
 import com.nuvio.app.features.livetv.record.OfflineRecordingKey
 import com.nuvio.app.features.livetv.record.OfflineRecordingState
 import com.nuvio.app.features.livetv.record.OfflineRecordings
+import com.nuvio.app.features.livetv.record.RecordingOptimizationState
+import com.nuvio.app.features.livetv.record.hevcSkipReasonResource
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import com.nuvio.app.features.livetv.record.RecordingOptimization
+import com.nuvio.app.features.livetv.record.RecordingRename
 import com.nuvio.app.features.livetv.record.RecordingMoves
 import androidx.compose.material.icons.filled.Bookmark
 import nuvio.composeapp.generated.resources.livetv_rec_keep_forever
 import nuvio.composeapp.generated.resources.livetv_rec_kept_forever
 import nuvio.composeapp.generated.resources.livetv_rec_keep_error
+import nuvio.composeapp.generated.resources.livetv_rec_rename_changed
+import nuvio.composeapp.generated.resources.livetv_rec_rename_copying
+import nuvio.composeapp.generated.resources.livetv_rec_rename_folder_changed
 import nuvio.composeapp.generated.resources.livetv_rec_optimization_progress
 import nuvio.composeapp.generated.resources.livetv_rec_optimization_cancel
 import nuvio.composeapp.generated.resources.livetv_rec_optimization_retry
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Checkbox
+import com.nuvio.app.features.livetv.record.SeriesBackupCopy
+import nuvio.composeapp.generated.resources.livetv_series_backup_title
+import nuvio.composeapp.generated.resources.livetv_series_backup_automatic
+import nuvio.composeapp.generated.resources.livetv_series_backup_automatic_count
+import nuvio.composeapp.generated.resources.livetv_series_backup_off
+import nuvio.composeapp.generated.resources.livetv_series_backup_none
+import nuvio.composeapp.generated.resources.livetv_series_backup_help
+import nuvio.composeapp.generated.resources.livetv_series_backup_detail
+import nuvio.composeapp.generated.resources.livetv_series_backup_detail_off
+import nuvio.composeapp.generated.resources.livetv_series_backup_no_catchup
+import nuvio.composeapp.generated.resources.livetv_series_backup_none_found
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -129,7 +148,9 @@ import nuvio.composeapp.generated.resources.livetv_rec_pad_default
 import nuvio.composeapp.generated.resources.livetv_rec_pad_hint
 import nuvio.composeapp.generated.resources.livetv_rec_pad_line_after
 import nuvio.composeapp.generated.resources.livetv_rec_pad_line_before
+import nuvio.composeapp.generated.resources.livetv_ui_hours_short
 import nuvio.composeapp.generated.resources.livetv_ui_minutes
+import nuvio.composeapp.generated.resources.livetv_ui_minutes_short
 import nuvio.composeapp.generated.resources.livetv_ui_none
 import org.jetbrains.compose.resources.pluralStringResource
 import nuvio.composeapp.generated.resources.action_cancel
@@ -150,6 +171,7 @@ import nuvio.composeapp.generated.resources.livetv_rec_repeat_stop
 import nuvio.composeapp.generated.resources.livetv_rec_repeat_pick
 import nuvio.composeapp.generated.resources.livetv_rec_repeat_weekends
 import nuvio.composeapp.generated.resources.livetv_rec_repeat_weekdays
+import nuvio.composeapp.generated.resources.livetv_rec_notification_fallback
 import nuvio.composeapp.generated.resources.livetv_rec_repeat_every_day
 import nuvio.composeapp.generated.resources.livetv_rec_repeat_once
 import nuvio.composeapp.generated.resources.livetv_rec_repeat
@@ -370,7 +392,7 @@ internal fun RecordingsScreen(
                 modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16).padding(bottom = NuvioTokens.Space.s8),
                 verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             ) {
-                recordingNow.forEach { r -> RecordingRow(r, now, onClick = { play(r) }, onLongClick = { sheet = r }) }
+                recordingNow.forEach { r -> RecordingRow(r, now, title = recordingDisplayTitle(r.title) + (r.episode?.let { "  ·  $it" } ?: ""), onClick = { play(r) }, onLongClick = { sheet = r }) }
             }
         }
         Row(
@@ -408,10 +430,11 @@ internal fun RecordingsScreen(
                     val source = entryFor(r).source
                     val offlineStatus = offlineStatusText(source, downloads)
                     val optimization = optimizations[r.id].takeUnless { fromTv }
+                    val optimizationText = optimization?.let { optimizationDisplayText(it) }
                     val spot = spots[r.id]
                     val minLeft = spot?.takeIf { it.inProgress }?.let { stringResource(Res.string.livetv_rec_min_left, it.minutesLeft) }
                     RecordingPosterCard(
-                        title = r.title + (r.episode?.let { " · $it" } ?: ""),
+                        title = recordingDisplayTitle(r.title) + (r.episode?.let { " · $it" } ?: ""),
                         progress = spot?.takeIf { it.inProgress }?.fraction,
                         watched = spot?.watched == true,
                         posterTitle = r.title,
@@ -419,7 +442,7 @@ internal fun RecordingsScreen(
                         channelLogo = r.channelLogo,
                         line = offlineStatus ?: if (failed) (r.problem ?: stringResource(Res.string.livetv_rec_failed_short)) else if (fromTv && netAway) stringResource(Res.string.livetv_ui_rec_net_unreachable)
                         else if (optimization?.phase == "CONVERTING") stringResource(Res.string.livetv_rec_optimization_progress, optimization.progress)
-                        else if (optimization?.message != null) optimization.message
+                        else if (optimizationText != null) optimizationText
                         else if (uploads.copyingId == r.id) stringResource(Res.string.livetv_ui_rec_copying, (uploads.progress * 100).toInt())
                         else if (r.id in waitingForNetwork) stringResource(Res.string.livetv_ui_rec_waiting_net) else listOfNotNull(
                             stringResource(Res.string.livetv_ui_rec_network).takeIf { fromTv },
@@ -470,7 +493,7 @@ internal fun RecordingsScreen(
                         else -> ""
                     }
                     RecordingPosterCard(
-                        title = r.title,
+                        title = recordingDisplayTitle(r.title),
                         posterTitle = r.title.takeUnless { r.matchKeyword },
                         channelName = r.channel.name,
                         channelLogo = r.channel.logo,
@@ -482,11 +505,11 @@ internal fun RecordingsScreen(
                 }
                 gridItems(repeats, key = { "m:" + it.id }) { r ->
                     RecordingPosterCard(
-                        title = r.title,
+                        title = recordingDisplayTitle(r.title),
                         posterTitle = r.title,
                         channelName = r.channel.name,
                         channelLogo = r.channel.logo,
-                        line = RecordingRules.daysLabel(r.days) + " · " + minuteLabel(r.minuteOfDay),
+                        line = daysLabelText(r.days) + " · " + minuteLabel(r.minuteOfDay),
                         lineIsError = false,
                         onClick = { sheet = r },
                         onLongClick = { sheet = r },
@@ -560,6 +583,11 @@ internal fun RecordingsScreen(
         )
     }
 }
+
+/** Display text for a stored optimization state: resolves a stored skip-reason code, else the stored message. */
+@Composable
+private fun optimizationDisplayText(state: RecordingOptimizationState): String? =
+    state.reasonCode?.let { hevcSkipReasonResource(it) }?.let { stringResource(it) } ?: state.message
 
 @Composable
 private fun SectionTitle(text: String) {
@@ -888,6 +916,20 @@ private fun RecordingPosterCard(
 private fun minuteLabel(minuteOfDay: Int): String =
     (minuteOfDay / 60).toString().padStart(2, '0') + ":" + (minuteOfDay % 60).toString().padStart(2, '0')
 
+/** A repeat's days in the current language ("Every day", "Weekdays", "Weekends" or "Mon, Wed"). */
+@Composable
+private fun daysLabelText(days: Set<Int>): String = when (RecordingRules.daysKind(days)) {
+    RecordingRules.RepeatDaysKind.EVERY_DAY -> stringResource(Res.string.livetv_rec_repeat_every_day)
+    RecordingRules.RepeatDaysKind.WEEKDAYS -> stringResource(Res.string.livetv_rec_repeat_weekdays)
+    RecordingRules.RepeatDaysKind.WEEKENDS -> stringResource(Res.string.livetv_rec_repeat_weekends)
+    RecordingRules.RepeatDaysKind.CUSTOM -> RecordingRules.daysLabel(days)
+}
+
+/** A recording's title in the current language: untitled recordings were stored as "Recording". */
+@Composable
+private fun recordingDisplayTitle(title: String): String =
+    if (title == "Recording") stringResource(Res.string.livetv_rec_notification_fallback) else title
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RepeatSheet(r: RepeatRule, onDismiss: () -> Unit) {
@@ -898,7 +940,7 @@ private fun RepeatSheet(r: RepeatRule, onDismiss: () -> Unit) {
     NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12), verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
             Text(r.title, style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold)
-            Text(r.channel.name + "  ·  " + RecordingRules.daysLabel(r.days) + "  ·  " + minuteLabel(r.minuteOfDay), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+            Text(r.channel.name + "  ·  " + daysLabelText(r.days) + "  ·  " + minuteLabel(r.minuteOfDay), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
         }
         NuvioBottomSheetDivider()
         NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_rec_repeat_stop), icon = Icons.Filled.Delete, onClick = { LiveTvRecordingScheduler.removeRepeat(r.id); close() })
@@ -927,10 +969,13 @@ private fun RecordingSheet(
     val scope = rememberCoroutineScope()
     var savingKeep by remember(rec.id) { mutableStateOf(false) }
     val keepError = stringResource(Res.string.livetv_rec_keep_error)
+    val renameChanged = stringResource(Res.string.livetv_rec_rename_changed)
+    val renameCopying = stringResource(Res.string.livetv_rec_rename_copying)
+    val renameFolderChanged = stringResource(Res.string.livetv_rec_rename_folder_changed)
     fun close(then: () -> Unit = {}) { scope.launch { dismissNuvioBottomSheet(sheetState) { onDismiss(); then() } } }
     NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12)) {
-            Text(rec.title, style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(recordingDisplayTitle(rec.title), style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(rec.channelName, formatLocalDateTime(rec.startedAtMs), rec.endedAtMs?.let { formatClock(it) }, RecordingRules.sizeLabel(rec.sizeBytes).takeIf { rec.sizeBytes > 0 }).joinToString("  ·  "),
                 style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted,
@@ -1000,7 +1045,7 @@ private fun RecordingSheet(
                             scope.launch {
                                 val problem = LiveTvRecorder.setKeepForever(rec, !rec.keepForever)
                                 savingKeep = false
-                                if (problem == null) close() else NuvioToastController.show("$keepError: $problem")
+                                if (problem == null) close() else NuvioToastController.show("$keepError: ${RecordingRename.displayProblem(problem, renameChanged, renameCopying, renameFolderChanged)}")
                             }
                         }
                     },
@@ -1012,7 +1057,7 @@ private fun RecordingSheet(
             }
             val optimization by RecordingOptimization.state.collectAsStateWithLifecycle()
             val conversion = optimization[rec.id]
-            conversion?.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted, modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s8)) }
+            conversion?.let { optimizationDisplayText(it) }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted, modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s8)) }
             if (conversion?.pending == true) {
                 NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_rec_optimization_cancel), icon = Icons.Filled.Stop, onClick = { RecordingOptimization.cancel(rec.id); close() })
             } else if (conversion?.phase == "FAILED" && LiveTvPreferences.currentSettings().recordingOptimization == "HEVC") {
@@ -1093,7 +1138,7 @@ private fun SeriesSheet(r: SeriesRule, onDismiss: () -> Unit, onFixMatch: () -> 
     val scope = rememberCoroutineScope()
     fun close(then: () -> Unit = {}) { scope.launch { dismissNuvioBottomSheet(sheetState) { onDismiss(); then() } } }
     NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12), verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
+        Column(modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12), verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
             Text(r.title, style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold)
             Text(r.channel.name, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
             if (r.matchKeyword) {
@@ -1119,6 +1164,7 @@ private fun SeriesSheet(r: SeriesRule, onDismiss: () -> Unit, onFixMatch: () -> 
             Text(stringResource(Res.string.livetv_rec_pad_after), style = MaterialTheme.typography.labelMedium, color = tokens.colors.textSecondary)
             PadChips(POST_PAD_CHOICES, postMin, settings.recordPostMinutes) { m -> postMin = m; LiveTvRecordingScheduler.setPadding(r.id, preMin, m) }
             Text(stringResource(Res.string.livetv_rec_pad_hint), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+            if (!r.matchKeyword) SeriesBackupSection(r)
         }
         NuvioBottomSheetDivider()
         if (!r.matchKeyword && !isSportsRecording(r.title, r.channel.name)) {
@@ -1233,7 +1279,7 @@ internal fun ManualRecordingDialog(channel: LiveChannel, scheduleOnly: Boolean, 
         if (pickingDays) Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             // Monday first, Sunday last.
             listOf(2, 3, 4, 5, 6, 7, 1).forEach { d ->
-                Chip(label = RecordingRules.DAY_NAMES[d - 1], selected = d in repeatDays, onClick = {
+                Chip(label = RecordingRules.dayName(d), selected = d in repeatDays, onClick = {
                     repeatDays = if (d in repeatDays) repeatDays - d else repeatDays + d
                 })
             }
@@ -1242,7 +1288,7 @@ internal fun ManualRecordingDialog(channel: LiveChannel, scheduleOnly: Boolean, 
             NuvioInputField(value = time, onValueChange = { time = it }, placeholder = stringResource(Res.string.livetv_rec_start_time_hint))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
-            DURATIONS_MIN.forEach { m -> Chip(label = if (m % 60 == 0) "${m / 60} h" else "$m min", selected = m == minutes, onClick = { minutes = m }) }
+            DURATIONS_MIN.forEach { m -> Chip(label = if (m % 60 == 0) pluralStringResource(Res.plurals.livetv_ui_hours_short, m / 60, m / 60) else pluralStringResource(Res.plurals.livetv_ui_minutes_short, m, m), selected = m == minutes, onClick = { minutes = m }) }
         }
         startMs?.let { Text(formatLocalDateTime(it) + " – " + formatClock(it + minutes * 60_000L), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted) }
         DialogButtons {
@@ -1314,4 +1360,86 @@ internal object RecordingsLaunch {
     fun openShow(key: String) { showKey = key }
 
     fun takeShow(): String? = showKey.also { showKey = null }
+}
+
+/**
+ * A series' backup channels: the same channel in your other playlists, used when catch-up fails on
+ * the series' own channel. One row (what's used now); tapping it shows the choices.
+ */
+@Composable
+private fun SeriesBackupSection(r: SeriesRule) {
+    val tokens = MaterialTheme.nuvio
+    val rules by LiveTvRecordingScheduler.series.collectAsStateWithLifecycle()
+    val rule = rules.firstOrNull { it.id == r.id } ?: r
+    var copies by remember(r.id) { mutableStateOf<List<SeriesBackupCopy>?>(null) }
+    // Again after each tick, so the list shows what's used now.
+    LaunchedEffect(rule) { copies = runCatching { LiveTvRecordingScheduler.backupCopies(rule) }.getOrDefault(emptyList()) }
+    var open by remember(r.id) { mutableStateOf(false) }
+    val usable = copies.orEmpty().filter { it.usable && !it.skipped }
+    val state = when {
+        rule.backupsOff -> stringResource(Res.string.livetv_series_backup_off)
+        copies == null -> stringResource(Res.string.livetv_series_backup_automatic)
+        usable.isEmpty() -> stringResource(Res.string.livetv_series_backup_none)
+        else -> stringResource(Res.string.livetv_series_backup_automatic_count, usable.size)
+    }
+    val line = when {
+        rule.backupsOff -> stringResource(Res.string.livetv_series_backup_detail_off)
+        usable.isNotEmpty() -> stringResource(Res.string.livetv_series_backup_detail, usable.first().playlistName)
+        else -> null
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(tokens.colors.surfaceCard)
+            .clickable { open = !open }
+            .padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s12),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(Res.string.livetv_series_backup_title), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textPrimary)
+            line?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted) }
+        }
+        Text(state + if (open) "  ˅" else "  ›", style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
+    }
+    if (!open) return
+    Text(
+        stringResource(Res.string.livetv_series_backup_help, rule.title, LiveTvPreferences.currentPlaylists().firstOrNull { it.id == rule.channel.sourceId }?.name ?: rule.channel.name),
+        style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
+        Chip(label = stringResource(Res.string.livetv_series_backup_automatic), selected = !rule.backupsOff, onClick = { LiveTvRecordingScheduler.setBackupsOff(rule.id, false) })
+        Chip(label = stringResource(Res.string.livetv_series_backup_off), selected = rule.backupsOff, onClick = { LiveTvRecordingScheduler.setBackupsOff(rule.id, true) })
+    }
+    val list = copies
+    if (list != null && list.isEmpty()) {
+        Text(stringResource(Res.string.livetv_series_backup_none_found), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+    }
+    var n = 0
+    list.orEmpty().forEach { c ->
+        val key = com.nuvio.app.features.livetv.model.ChannelPlacement.baseKeyOf(c.channel.key)
+        val used = c.usable && !rule.backupsOff && !c.skipped
+        val number = if (c.usable) ++n else 0
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(enabled = c.usable) { LiveTvRecordingScheduler.setBackupUsed(rule.id, key, !used) }
+                .padding(vertical = NuvioTokens.Space.s4),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)
+        ) {
+            Checkbox(checked = used, enabled = c.usable, onCheckedChange = { LiveTvRecordingScheduler.setBackupUsed(rule.id, key, it) })
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    if (c.usable) "$number. ${c.channel.name}" else c.channel.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (c.usable) tokens.colors.textPrimary else tokens.colors.textMuted
+                )
+                Text(
+                    if (c.usable) c.playlistName else stringResource(Res.string.livetv_series_backup_no_catchup, c.playlistName),
+                    style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted
+                )
+            }
+        }
+    }
 }

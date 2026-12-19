@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.record
 
+import com.nuvio.app.core.i18n.localizedShortWeekdayName
 import com.nuvio.app.features.livetv.data.optBoolean
 import com.nuvio.app.features.livetv.data.optInt
 import com.nuvio.app.features.livetv.data.optJSONArray
@@ -21,6 +22,43 @@ import kotlinx.serialization.json.put
 
 /** Where a recording is up to. */
 enum class RecordingStatus { RECORDING, DONE, FAILED }
+
+/**
+ * Why a recording failed, stored next to [LiveTvRecording.problem] so deciding whether a later
+ * try can help never depends on the (translated) wording. Old records have no code; callers fall
+ * back to matching the stored English words.
+ */
+enum class RecordingProblemCode(val code: String) {
+    /** No room left to save to: a later try can't fix it by itself. */
+    STORAGE("storage"),
+    /** No connection at all: the provider wasn't reached. */
+    OFFLINE("offline");
+
+    companion object {
+        fun fromCode(code: String?): RecordingProblemCode? = entries.firstOrNull { it.code == code }
+
+        private val STORAGE_WORDS = listOf("not enough storage space", "no space left", "enospc")
+        private val OFFLINE_WORDS = listOf("unable to resolve host", "unknownhost", "failed to connect",
+            "network is unreachable", "connectexception", "no address associated",
+            "software caused connection abort", "couldn't find the provider", "couldn't connect")
+
+        /** Best-effort code from stored English words (old records without a code). */
+        fun matchesStorage(text: String?): Boolean {
+            val t = text?.lowercase() ?: return false
+            return STORAGE_WORDS.any { it in t }
+        }
+
+        /** Best-effort code from stored English words (old records without a code). */
+        fun matchesOffline(text: String?): Boolean {
+            val t = text?.lowercase() ?: return false
+            return OFFLINE_WORDS.any { it in t }
+        }
+
+        /** Code from a raw failure message (exception text, still English at production time). */
+        fun fromText(text: String?): RecordingProblemCode? =
+            if (matchesStorage(text)) STORAGE else if (matchesOffline(text)) OFFLINE else null
+    }
+}
 
 /**
  * One recording: what it is (show, channel, times) and how it went. Saved as `info.json` in the
@@ -48,6 +86,8 @@ data class LiveTvRecording(
     val sizeBytes: Long = 0L,
     /** Why it failed or stopped early, in plain words. */
     val problem: String? = null,
+    /** Why it failed, as a code ([RecordingProblemCode]); null on old records. */
+    val problemCode: RecordingProblemCode? = null,
     /** The folder it's in (absolute path). */
     val dir: String,
     /** Recorded by a series rule (its id): "keep the last N" applies. */
@@ -77,6 +117,7 @@ data class LiveTvRecording(
         put("endedAtMs", endedAtMs ?: 0L); put("status", status.name)
         put("durationSec", durationSec); put("sizeBytes", sizeBytes)
         put("problem", problem ?: "")
+        put("problemCode", problemCode?.code ?: "")
         put("seriesId", seriesId ?: "")
         put("fromCatchup", fromCatchup)
         put("fileName", fileName)
@@ -112,6 +153,7 @@ data class LiveTvRecording(
                 durationSec = (o["durationSec"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0,
                 sizeBytes = o.optLong("sizeBytes"),
                 problem = o.optString("problem").ifBlank { null },
+                problemCode = RecordingProblemCode.fromCode(o.optString("problemCode").ifBlank { null }),
                 dir = dir,
                 seriesId = o.optString("seriesId").ifBlank { null },
                 fromCatchup = o.optBoolean("fromCatchup", false),
@@ -207,6 +249,8 @@ data class RecordingSchedule(
     /** Private phone Calendar ownership; never a portable TV plan or a general series rule. */
     val calendarPlanOwner: String? = null,
     val calendarPlanTag: String? = null,
+    /** Channels this airing's catch-up already failed on (the series' channel, then backups tried). */
+    val tried: List<String> = emptyList(),
 ) {
     val pre: Long get() = if (preMs >= 0) preMs else RecordingRules.PRE_MS
     val post: Long get() = if (postMs >= 0) postMs else RecordingRules.POST_MS
@@ -223,6 +267,7 @@ data class RecordingSchedule(
         guideStartMs?.let { put("guideStartMs", it) }
         calendarPlanOwner?.let { put("calendarPlanOwner", it) }
         calendarPlanTag?.let { put("calendarPlanTag", it) }
+        if (tried.isNotEmpty()) put("tried", buildJsonArray { tried.forEach { add(it) } })
     }
 
     companion object {
@@ -246,6 +291,7 @@ data class RecordingSchedule(
             guideStartMs = if (o.containsKey("guideStartMs")) o.optLong("guideStartMs") else null,
             calendarPlanOwner = o.optString("calendarPlanOwner").takeIf { it.isNotBlank() && it.length <= 256 },
             calendarPlanTag = o.optString("calendarPlanTag").takeIf { it.isNotBlank() && it.length <= 512 },
+            tried = o.optJSONArray("tried")?.strings()?.filter { it.isNotBlank() }.orEmpty(),
         )
     }
 }
@@ -270,6 +316,10 @@ data class SeriesRule(
     val matchKeyword: Boolean = false,
     /** Stored guide start times of individual keyword airings the user canceled. */
     val skippedStarts: List<Long> = emptyList(),
+    /** Backup channels turned off for this series (catch-up isn't tried from other playlists). */
+    val backupsOff: Boolean = false,
+    /** Copies in other playlists (channel keys) unticked in Backup channels. */
+    val backupSkip: List<String> = emptyList(),
 ) {
     val norm: String get() = RecordingRules.normalizeTitle(title)
     val hasOwnTimes: Boolean get() = preMin >= 0 || postMin >= 0
@@ -281,6 +331,8 @@ data class SeriesRule(
         put("preMin", preMin); put("postMin", postMin)
         if (matchKeyword) put("matchKeyword", true)
         if (skippedStarts.isNotEmpty()) put("skippedStarts", buildJsonArray { skippedStarts.forEach { add(it) } })
+        if (backupsOff) put("backupsOff", true)
+        if (backupSkip.isNotEmpty()) put("backupSkip", buildJsonArray { backupSkip.forEach { add(it) } })
     }
 
     companion object {
@@ -294,9 +346,22 @@ data class SeriesRule(
             o.optBoolean("matchKeyword"),
             o.optJSONArray("skippedStarts")?.mapNotNull { (it as? JsonPrimitive)?.content?.toLongOrNull() }
                 ?.filter { it > 0L }.orEmpty(),
+            o.optBoolean("backupsOff"),
+            o.optJSONArray("backupSkip")?.strings()?.filter { it.isNotBlank() }.orEmpty(),
         )
     }
 }
+
+/** A copy of a series' channel in another playlist (Backup channels). */
+data class SeriesBackupCopy(
+    val channel: LiveChannel,
+    val playlistName: String,
+    val catchupDays: Int,
+    /** Has catch-up, so it can be used. */
+    val usable: Boolean,
+    /** Unticked in Backup channels. */
+    val skipped: Boolean,
+)
 
 /**
  * A recording set by hand that repeats: the same time on the chosen days of the week ([days]:
@@ -455,15 +520,26 @@ object RecordingRules {
     /** Sunday = 1 … Saturday = 7, for a day counted from 1970-01-01 (a Thursday). */
     fun weekday(epochDay: Long): Int = (((epochDay + 4) % 7 + 7) % 7).toInt() + 1
 
-    /** "Every day", "Weekdays", "Weekends" or "Mon, Wed, Fri" (Monday first). */
-    fun daysLabel(days: Set<Int>): String = when {
-        days.size == 7 -> "Every day"
-        days == setOf(2, 3, 4, 5, 6) -> "Weekdays"
-        days == setOf(1, 7) -> "Weekends"
-        else -> listOf(2, 3, 4, 5, 6, 7, 1).filter { it in days }.joinToString(", ") { DAY_NAMES[it - 1] }
+    /** Which shape a repeat's day set has: compared by day set, never by the label's words. */
+    enum class RepeatDaysKind { EVERY_DAY, WEEKDAYS, WEEKENDS, CUSTOM }
+
+    fun daysKind(days: Set<Int>): RepeatDaysKind = when {
+        days.size == 7 -> RepeatDaysKind.EVERY_DAY
+        days == setOf(2, 3, 4, 5, 6) -> RepeatDaysKind.WEEKDAYS
+        days == setOf(1, 7) -> RepeatDaysKind.WEEKENDS
+        else -> RepeatDaysKind.CUSTOM
     }
 
-    val DAY_NAMES = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+    /** "Every day", "Weekdays", "Weekends" or "Mon, Wed, Fri" (Monday first). The three words stay English here: display sites resolve them with daysKind() and the repeat keys instead. */
+    fun daysLabel(days: Set<Int>): String = when (daysKind(days)) {
+        RepeatDaysKind.EVERY_DAY -> "Every day"
+        RepeatDaysKind.WEEKDAYS -> "Weekdays"
+        RepeatDaysKind.WEEKENDS -> "Weekends"
+        RepeatDaysKind.CUSTOM -> listOf(2, 3, 4, 5, 6, 7, 1).filter { it in days }.joinToString(", ") { dayName(it) }
+    }
+
+    /** Short weekday name, Sunday = 1 … Saturday = 7, in the phone's language. */
+    fun dayName(day: Int): String = localizedShortWeekdayName((day + 5) % 7)
 
     private val SE = Regex("""\bS(?:eason)?\s*0*(\d{1,3})\s*[\-.:,x]?\s*E(?:p(?:isode)?)?\s*0*(\d{1,4})\b""", RegexOption.IGNORE_CASE)
     private val SXE = Regex("""\b0*(\d{1,2})\s*x\s*0*(\d{1,4})\b""")

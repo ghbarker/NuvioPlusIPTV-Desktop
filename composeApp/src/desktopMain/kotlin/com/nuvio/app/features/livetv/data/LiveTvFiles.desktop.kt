@@ -35,10 +35,10 @@ internal actual object LiveTvFiles {
             .build()
     }
 
-    private val playlistHttp by lazy { http }
+    private val playlistHttp by lazy { http.newBuilder().addInterceptor(desktopXtreamInterceptor).build() }
 
     /** Guide files: a busy provider can take minutes to start sending one (playlists keep 90 s). */
-    private val guideHttp by lazy { http.newBuilder().readTimeout(4, TimeUnit.MINUTES).build() }
+    private val guideHttp by lazy { playlistHttp.newBuilder().readTimeout(4, TimeUnit.MINUTES).build() }
 
     private fun dir(dir: String): File {
         val base = DesktopStorage.rootDir.toFile()

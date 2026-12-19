@@ -8,42 +8,45 @@ headings as changes land on dev. Typing in the box uses the box instead and leav
 -->
 
 ## Live TV
-- Sync: your own groups, favorites and hidden lists are never wiped because one device's copy is missing them, and a first sync combines both sides instead of one replacing the other
-- Sync: channels in your own groups no longer vanish on devices still on the released app
-- Add-on channel lists (like PenguPlay's "Channels - TV") no longer break when the add-on changes: if its address or the list's id changed, the app finds the list again in your installed add-ons, saves it and carries on, keeping your favorites and hidden groups. No more "didn't answer" / "no longer offers" pop-ups that only went away by removing and re-adding the list
-- The guide no longer goes blank after an update when the provider's guide file was only half filled in: if a new guide download suddenly covers less than half the channels, the guide you had is kept (a guide that really got smaller is used after three downloads in a row)
+- Find in Nuvio picks the right movie when two have the same name: the listing's description now counts, not just which one is more famous
+- Show details in the guide have a Fix match button to pick the right show or movie yourself; Find in Nuvio then opens it (the same pick as Recordings' Fix match, synced with the TV)
+- Xtream logins can have backup servers: if the main address is down, the next one is used automatically
+- Xtream playlists can use a tidier channel list from an M3U link (playlist menu › Channel lineup), while still playing through Xtream
+- Changing channels now gets priority over background work, so tuning feels quicker
+- Rewind starts once the spot you picked is actually ready to play
+- Restarting an add-on channel gets a fresh link from the add-on
+- A channel only remembers a switch to TS once it actually starts playing
+- Backups list: copies of the same channel are found even when playlists name them differently (local channels' call letters, SportsNet versions, US package prefixes, NHL team channels); channels opened from a custom group find their backups too
 
 ## Recordings
-- Recordings now remember where you got to (resume, a Watched tick, "min left", a progress bar), and it follows the recording to your other phones and TVs on the same account; Mark as watched / unwatched in a recording's menu
-- Network Folder: an optional Away address for the same NAS (for example through Tailscale when you're not home), with a Home / Away switch under the folder in Live TV settings. Your current address becomes Home (by bArKEr)
+
 
 ## Faster and lighter
+- Big guides use much less memory (repeated guide text is stored once)
+
 
 ## Sports
-- Game page: fight cards show weight classes in full ("Middleweight", not "Midd")
-- Sports scores now load with the app's VPN on (Full app mode): Sports talks to ESPN and our scores service outside the VPN (streams stay inside), and if ESPN still won't answer, scores come from the shared copy instead of an empty page with "HTTP 403". When both fail, the message now says why each one failed
-- Sports scores should no longer fail for everyone in some countries with "Couldn't reach the scores service (HTTP 403…)": the app stopped pretending to be a web browser when asking ESPN, which ESPN had started refusing
-- While watching a game: no more score alerts for the game you're already watching (other games' alerts still come); goal pop-ups only in sports where a score is a big moment (soccer, hockey, American football, baseball, rugby, lacrosse), not every basket
-- Sports uses less data in the background: while nobody is looking at scores, the app checks the score list every 5 minutes instead of every minute. Anything you're watching or following stays as fast as before: the Sports page, a game, the match centre and your teams' games
-- Game Autoplay (Settings › Live TV › Sports, under Best channel first), same as on the TV: tapping a live game can play it straight away, or check 1–5 streams first and play the best one that works; Off (the default) opens the game as before. With Check streams first, the game page's Watch button checks too. A mode picked on the phone or the TV follows you to your other devices
-- Pick your teams: follow a whole league too (the Follow chip under the leagues), as on the TV; followed leagues get a ★ and their own row on My Sports
-- Leagues no longer vanish from Sports when the league list briefly fails to load
+- New Sports setting "Include Hidden Groups" (off by default): turn it on and channels in groups you hid from Live TV can also be found for games. Hidden channels and hidden playlists still stay out. It takes effect at the next channel search.
+- A finished game's Replays & highlights now also offer the full game from your channels' catch-up and your own recording of it; people without Nuvio Live Sports get a button that opens Add-ons
+- Edit League List: press and hold a league to move it up or down, so Sports lists your leagues in your order (the order syncs with your TV)
+- Team names written with dots, like "N.E.C." or "A.C. Milan", now match their usual spelling, so those games find their channels and show up when you search by name
+- Sports rows (My Sports): games already played sit off to the left, and each row opens with the game on now or next in the first spot. Before, a row could open on games that had finished since the row was last loaded.
+- Unfollowing a league (like WWE) no longer comes back after syncing: what you follow in Sports now syncs one item at a time, so another device's older list or an unrelated Sports change can't bring back something you removed
 
 ## Other
-- VPN (OpenVPN): the status no longer gets stuck on "Waiting for a verified VPN connection" during long sessions while everything plays; it now sorts itself out without turning protection off and on
-- When add-ons don't answer (for example with the VPN on) and only On Demand copies come back, the source list now says so at the top, tries the add-ons again once by itself, and then points to Refresh
-- VPN (WireGuard): when the VPN server never answers, the VPN page explains that a WireGuard file works on only one device at a time; the Setup Sync note on that page says the same
-- French: Library, Downloads and a few other screens no longer crash the app when opened (some French text was in the app twice)
-- New Settings › Profiles & Sync page on Android (by bArKEr): pick, setting by setting, whether it's the same for all profiles or just this one, and whether it syncs to your other devices; copy only chosen settings to other profiles. Setup Sync's switches now live there too (Live TV › Setup Sync links to it), and each opens to show the single settings inside. Every name on the page can now be translated
-- Calendar: one Calendar now. Nuvio's Calendar button (in the Library) opens the same Calendar as Live TV's, with Nuvio's look: Agenda (date down the left, that day's shows, movies and games beside it), Week, and Month (each day shows a picture of what's out, today in an accent circle, "+2" for more). Upcoming / Airing today / Recently aired / Following and the filters all stay
-- Calendar follows the same shows as Nuvio's own Calendar (your Trakt, Simkl and MDBList lists too; shows put on hold or dropped are left out); shows TVmaze doesn't know (anime and more) get their dates from your add-ons; premieres use Nuvio's badges
-- Calendar's Following tab shows every show followed for you as well as your bells, each marked with why (Watching, Library, Your lists)
-- Updated to Nuvio Mobile 1.1.0-beta.5 (everything new in Nuvio's own updates beta.4 and beta.5 comes along)
-- On Demand Tidy View: only shows its own rows and folders now (the playlist groups no longer appear underneath); if there's nothing to tidy, a "Turn off Tidy View" button shows instead
-- On Demand Tidy View: switching Movies/Series while in a genre stays in that genre instead of going back to the main page; inside a genre the Movies/Series buttons only show when it has both, and never in a director (movies only)
-- On Demand: the page title stays on one line
-- Movie and series pages: Download in the ⋯ menu next to Play (a movie opens its downloadable sources, a series the episode picker)
-- Favorites: a favorite channel stays in Favorites (and the Home Favorites row) when you hide its group; hidden channels and parental-locked groups still keep it out
-- Downloads are now shared by every profile on the phone, like on the TV. Each profile still won't see On Demand downloads from playlists or groups it hides or has PIN-locked, and keeps its own Continue Watching. Switching profiles no longer reloads the downloads list. On first open, each profile's existing downloads are merged into one list; if two profiles saved the same title, one copy is kept and the extra file is deleted
-- Settings search now finds Live TV settings too (playlists, guide, channels, playback, On Demand, Sports, Calendar, recordings, backup): tap a result and it scrolls to that setting and highlights it; Back returns to your search (by bArKEr)
-- Profiles & Sync is now one page in Settings (under Account) with Profiles, Sync, Backups and each setting's choices; sections open in place and a setting's choices open in a dialog. Live TV settings keeps a "Sync & backups" row that opens it, and Settings search finds these options there
+- Much more of Live TV, Sports, Recordings and their menus now shows in the phone's language instead of English
+- Profiles & Sync › Choices for each setting: groups follow the Settings menu order, settings are listed A–Z under clearer headings, and a new "All settings in this group" row changes a whole group at once
+
+- Updated to Nuvio Mobile 1.1.0-beta.8: animated start-up logo (then the Nuvio + IPTV screen as before), torrent streams can be downloaded, media-server downloads use the original file, library badge on posters, Catalogs and Collections moved to Settings › Content & Discovery (the "Add a row" button for Live TV, Sports and On Demand rows moved there with the catalog list), better right-to-left subtitles, resume without a flash of the first frame, clearer messages when a profile can't be created, setting changes that failed to sync are sent again
+- Profiles & Sync › Choices for each setting has a row for the new "Show library badge" poster setting
+- Catch-up: watching a show that's still on from its start no longer stops at the point you started it; it carries on with the rest, then switches to live once it catches up
+- Live TV guides: a guide download that gets cut off partway no longer replaces fuller listings that were already saved
+- Seek previews: black preview pictures on movies and episodes are tried again on a nearby frame (old black ones are made again)
+- On Demand Tidy View: Directors show how many of their films you have, initials when there's no photo, and the best-known directors come first
+- Sports: a game plays on the channel that worked for it last time (per profile, last 64 games), from a game card, Watch, or the player
+- Sports: no scoring alert for a game you just started watching, even if it was already on its way
+- Live TV pause buffer: channels whose links don't end in ".m3u8" (for example ".../hls/..." or "output_format=hls") are now recognised as HLS
+- Fixed the test build not building after the translations and Nuvio update (no changes to what you see)
+- bArKEr's fixes: episodes with only a date stay "upcoming" until midnight where you are (no "New Episode" the night before). Sync change: the "sync this" switches in Profiles & Sync now apply to your whole account, and a replaced OpenVPN profile now reaches your other devices (test with two devices).
+- Seek thumbnails now work for downloads saved in a folder you picked, and for downloads whose names have special characters (like # or brackets). Test: play such a download and move through it.
+- Opening the app: the animated Nuvio intro now stays on its last frame (with the loading spinner) until the app is ready, then fades straight into it. The old "Nuvio + IPTV" loading screen no longer shows up after the animation. Test: open the app from closed.

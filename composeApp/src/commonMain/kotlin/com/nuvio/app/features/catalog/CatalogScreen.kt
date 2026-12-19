@@ -65,14 +65,13 @@ import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
 import com.nuvio.app.core.ui.landscapePosterWidth
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.desktopPosterHoverScale
+import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.posterGridColumnCountForViewport
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.SkeletonPoster
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
-import com.nuvio.app.core.ui.posterCardClickable
-import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.home.MetaPreview
@@ -342,6 +341,8 @@ fun CatalogScreen(
                             item = item,
                             fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                         )
+                        val isInLibrary = target !is CatalogTarget.Library &&
+                            LocalLibraryMembershipLookup.current.contains(item.id, item.type)
                         val itemOnClick = remember(onPosterClick, item) { onPosterClick?.let { cb -> { cb(item) } } }
                         val itemOnLongClick = remember(onPosterLongClick, item) { onPosterLongClick?.let { cb -> { cb(item) } } }
                         if (isDesktop) {
@@ -349,6 +350,7 @@ fun CatalogScreen(
                                 item = item,
                                 useLandscapeBackdropMode = posterCardStyle.catalogLandscapeModeEnabled,
                                 isWatched = isWatched,
+                                isInLibrary = isInLibrary,
                                 onClick = itemOnClick,
                                 onLongClick = itemOnLongClick,
                             )
@@ -358,6 +360,7 @@ fun CatalogScreen(
                                 cornerRadiusDp = posterCardStyle.cornerRadiusDp,
                                 hideLabels = posterCardStyle.hideLabelsEnabled,
                                 isWatched = isWatched,
+                                isInLibrary = isInLibrary,
                                 onClick = itemOnClick,
                                 onLongClick = itemOnLongClick,
                             )
@@ -450,6 +453,7 @@ private fun CatalogPosterTile(
     cornerRadiusDp: Int,
     hideLabels: Boolean,
     isWatched: Boolean,
+    isInLibrary: Boolean,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -510,7 +514,10 @@ private fun CatalogPosterTile(
                         desktopAnimation = rememberAnimatedArtworkAnimation(),
                     )
                 }
-                NuvioPosterWatchedOverlay(isWatched = isWatched)
+                NuvioPosterWatchedOverlay(
+                    isWatched = isWatched,
+                    isInLibrary = isInLibrary,
+                )
             }
             if (!hideLabels) {
                 Text(

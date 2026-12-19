@@ -80,6 +80,7 @@ actual fun PlatformPlayerSurface(
     modifier: Modifier,
     playWhenReady: Boolean,
     initialPositionMs: Long?,
+    initialProgressFraction: Float?,
     initialPositionRequestKey: String?,
     resizeMode: PlayerResizeMode,
     playbackEngine: com.nuvio.app.features.player.AndroidPlaybackEngine?,
@@ -154,7 +155,10 @@ actual fun PlatformPlayerSurface(
     val protectionError = (protection as? DesktopPlaybackProtection.Rejected)?.message
     val rejectingSource = sourceAvailable && protectionError != null
     val waitingForLicense = protection is DesktopPlaybackProtection.LicenseServer
-    val needsPreparation = privateSource || (vpnTicket.enabled && !WindowsPlaybackVpn.isLocalMedia(sourceUrl))
+    val hasAlternateHosts = remember(sourceUrl, privateSource, streamType) {
+        !privateSource && com.nuvio.app.features.vpn.usesXtreamRelay(sourceUrl, streamType)
+    }
+    val needsPreparation = privateSource || hasAlternateHosts || (vpnTicket.enabled && !WindowsPlaybackVpn.isLocalMedia(sourceUrl))
     val reportLiveStartup = continuousLive && DesktopHostOs.current == DesktopHostOs.WINDOWS
     val prepared = remember(sourceUrl, sourceHeaders, stalkerMediaPolicy, streamType, sourceAvailable, vpnTicket) {
         mutableStateOf<WindowsPreparedMedia?>(null)
@@ -166,7 +170,7 @@ actual fun PlatformPlayerSurface(
     LaunchedEffect(prepared, rejectingSource, waitingForLicense) {
         if (!needsPreparation || !sourceAvailable || rejectingSource || waitingForLicense) return@LaunchedEffect
         val relayStartedAt = TimeSource.Monotonic.markNow().takeIf { reportLiveStartup }
-        val relayType = if (vpnTicket.enabled) "VPN" else "portal"
+        val relayType = if (vpnTicket.enabled) "VPN" else if (hasAlternateHosts) "Xtream" else "portal"
         var owned: WindowsPreparedMedia? = null
         try {
             if (privateSource) checkNotNull(stalkerMediaPolicy)
@@ -187,6 +191,7 @@ actual fun PlatformPlayerSurface(
                     LiveTvLoadReport.add("Live TV playback: Windows $relayType route failed after ${it.elapsedNow().liveStartupSeconds()} s")
                 }
                 val message = if (vpnTicket.enabled) failure.message ?: "The protected Windows stream could not be opened."
+                else if (hasAlternateHosts) "The Xtream stream could not be opened."
                 else "The protected Stalker stream could not be opened. Choose the stream again."
                 latestOnError.value(message)
             }
@@ -212,6 +217,7 @@ actual fun PlatformPlayerSurface(
             playWhenReady = playWhenReady,
             resizeMode = resizeMode,
             initialPositionMs = initialPositionMs ?: 0L,
+            initialProgressFraction = initialProgressFraction?.takeIf { !continuousLive && (initialPositionMs ?: 0L) <= 0L && it > 0f && it < 1f },
             initialPositionRequestKey = initialPositionRequestKey,
             playerControlsState = playerControlsState,
             onPlayerControlsAction = onPlayerControlsAction,
@@ -258,6 +264,7 @@ private fun NativePlayerSurface(
     playWhenReady: Boolean,
     resizeMode: PlayerResizeMode,
     initialPositionMs: Long,
+    initialProgressFraction: Float?,
     initialPositionRequestKey: String?,
     playerControlsState: PlayerControlsState,
     onPlayerControlsAction: (PlayerControlsAction) -> Boolean,
@@ -434,7 +441,7 @@ private fun NativePlayerSurface(
             },
         )
         initialPositionRequestKey?.let { key ->
-            latestOnInitialPositionHandled.value(key, initialPositionMs > 0L)
+            latestOnInitialPositionHandled.value(key, initialPositionMs > 0L || initialProgressFraction != null)
         }
         onControllerReady(readyController)
     }
@@ -502,7 +509,8 @@ private fun NativePlayerSurface(
         }
     }
 
-    LaunchedEffect(controller) {
+    val pendingFraction = remember(controller, sourceUrl, initialPositionRequestKey) { mutableStateOf(initialProgressFraction) }
+    LaunchedEffect(controller, pendingFraction) {
         while (true) {
             if (!controller.isReleasing) {
                 val attempt = liveStartup.attempt
@@ -510,6 +518,12 @@ private fun NativePlayerSurface(
                     controller.snapshot() to controller.isPausedForMediaControls()
                 }
                 if (attempt != null && liveStartup.attempt === attempt) liveStartup.observe(attempt, snapshot)
+                if (snapshot.isSeekable && snapshot.durationMs > 0 && !snapshot.isOpening) {
+                    pendingFraction.value?.let { fraction ->
+                        pendingFraction.value = null
+                        if (snapshot.positionMs < 2_000L) controller.seekTo((snapshot.durationMs * fraction).toLong())
+                    }
+                }
                 onSnapshot(snapshot)
                 mprisPlayer?.setPlaying(!paused)
             }

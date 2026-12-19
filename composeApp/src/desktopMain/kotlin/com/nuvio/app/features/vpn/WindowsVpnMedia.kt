@@ -51,7 +51,11 @@ internal object WindowsVpnMedia {
         val source = origin.toHttpUrlOrNull() ?: throw IOException("Invalid media source address.")
         checkRoute(source, session, requireCurrent)
         val sourceHeaders = sanitizePlaybackHeaders(headers).filterKeys { it.lowercase() !in reservedHeaders }
-        val base = transport.newBuilder().addInterceptor { chain ->
+        val builder = transport.newBuilder()
+        if (stalkerPolicy == null && usesXtreamRelay(origin, null)) {
+            builder.addInterceptor(com.nuvio.app.features.livetv.data.XtreamHostRouting.interceptor)
+        }
+        val base = builder.addInterceptor { chain ->
             val original = chain.request()
             if (original.method != "GET" && original.method != "HEAD") {
                 throw IOException("Unsupported protected media request.")

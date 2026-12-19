@@ -157,6 +157,27 @@ object HomeCatalogSettingsRepository {
         _uiState.value = HomeCatalogSettingsUiState()
     }
 
+    /**
+     * Re-reads this profile's Home row settings (on/off, order, names) after they were changed
+     * from outside, e.g. by settings arriving from sync. Unlike [onProfileChanged] the rows
+     * themselves are kept, so Home never goes empty while nothing rebuilds the list.
+     */
+    fun reloadSettings() {
+        hasLoaded = false
+        preferences = emptyMap()
+        heroEnabled = true
+        showCatalogType = true
+        hideUnreleasedContent = false
+        followAddonsOrder = false
+        ensureLoaded()
+        if (definitions.isNotEmpty() || collectionDefinitions.isNotEmpty() || liveRowDefinitions.isNotEmpty()) {
+            normalizePreferences()
+            enforcePinnedCollectionsAtTop()
+        }
+        publish()
+        HomeRepository.applyCurrentSettings()
+    }
+
     fun clearLocalState() {
         hasLoaded = false
         definitions = emptyList()

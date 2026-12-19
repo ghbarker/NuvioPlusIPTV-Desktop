@@ -108,6 +108,7 @@ internal actual object LiveTvDns {
 
 private val xtreamHttpClient by lazy {
     val transport = OkHttpClient.Builder()
+        .addInterceptor(desktopXtreamInterceptor)
         .followRedirects(false)
         .followSslRedirects(false)
         .retryOnConnectionFailure(false)

@@ -1,6 +1,15 @@
 # Nuvio + IPTV for Windows
 
-The Windows application uses Brian's NuvioPlusIPTV-Mobile dev commit fd1f11e3431a3da7c402be9e112822207fd4663d and the Compose and libmpv integration from NuvioDesktop commit 61ffbf9fe212bd64c37b58e6b60d891076bd3d21.
+The Windows application uses Brian's NuvioPlusIPTV-Mobile dev commit 1f0d93bb7b1e7d8a302fd45b1ecf95fd9cb6d1c8 and the Compose and libmpv integration from NuvioDesktop commit 61ffbf9fe212bd64c37b58e6b60d891076bd3d21.
+
+This build also uses the artwork, horizontal scrolling, download support and matching JVM and Windows engine files from NuvioDesktop commit 5e5ed53cd98d492dc65bf5a92e371644eb7f1969. Xtream routing follows the Mobile implementation with Windows transport for the native player.
+
+## Windows 1.1.7 preview
+
+- Open an enabled live playlist’s actions and choose **Use only in Sports Hub (hide from Live TV)**. Sports can still match and check its channels. Choose **Show in Live TV and Sports Hub** to reverse it. Existing playlists keep their visibility.
+- In an Xtream login, add up to five backup servers for the same account. Supported API, guide and playback requests can try another host on connection failure or a server error. A 401 or 403 ends the attempt. The working host is remembered during the session. Exported backup files omit the extra hosts.
+- In the Guide, **Has listings** excludes filler such as “No scheduled event” even when it carries a description.
+- Sports follows merge individually. The shared Guide and channel matching code reduces memory use on large lineups and retains saved listings when XMLTV downloads are incomplete.
 
 ## Upstream updates
 
@@ -16,7 +25,7 @@ Prepare the optional [Windows recording tools](windows-recording-tools.md) to in
 
     .\gradlew.bat :composeApp:packageMsi -Pnuvio.windows=true -Pnuvio.webview2.dir=C:/path/to/WebView2SDK -Pnuvio.windows.libmpv.runtimeDir=C:/path/to/libmpv -Pnuvio.windows.recordingToolsDir=C:/path/to/recording-tools
 
-Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.6 upgrades earlier Windows packages in the same installer family. The application displays the version of the dev build it is based on. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
+Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.7 upgrades earlier Windows packages in the same installer family. The application displays the version of the dev build it is based on. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
 
 ## Windows behavior
 
