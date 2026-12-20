@@ -1,5 +1,11 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/desktopMain/kotlin/com/nuvio/app/features/livetv/data/LiveTvFiles.desktop.kt
 package com.nuvio.app.features.livetv.data
 
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import com.nuvio.app.core.storage.DesktopStorage
 import com.sun.jna.platform.win32.Crypt32Util
 import java.nio.file.Files
@@ -41,11 +47,41 @@ internal actual object LiveTvFiles {
     /** Guide files: a busy provider can take minutes to start sending one (playlists keep 90 s). */
     private val guideHttp by lazy { playlistHttp.newBuilder().readTimeout(4, TimeUnit.MINUTES).build() }
 
+    private val swept = ConcurrentHashMap.newKeySet<Path>()
+    internal var directoryForTests: Path? = null
+        set(value) { field = value; swept.clear() }
+
     private fun dir(dir: String): File {
-        val base = DesktopStorage.rootDir.toFile()
-        return File(File(base, "livetv"), dir).also { it.mkdirs() }
+        require(dir in setOf(LiveTvDirs.PLAYLISTS, LiveTvDirs.EPG, LiveTvDirs.STATE, LiveTvDirs.SPORTS, LiveTvDirs.LOGOS, LiveTvDirs.CALENDAR))
+        val root = (directoryForTests ?: DesktopStorage.rootDir).resolve("livetv")
+        val path = root.resolve(dir)
+        Files.createDirectories(path)
+        check(Files.isDirectory(root, NOFOLLOW_LINKS) && Files.isDirectory(path, NOFOLLOW_LINKS))
+        if (swept.add(path)) sweepStaleTemps(path)
+        return path.toFile()
     }
 
+    private fun temporary(target: File) =
+        Files.createTempFile(target.parentFile.toPath(), ".livetv-", ".tmp").toFile()
+
+    private fun sweepStaleTemps(dir: Path) {
+        val cutoff = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(1)
+        runCatching {
+            Files.newDirectoryStream(dir) { entry ->
+                val name = entry.fileName.toString()
+                name.startsWith(".livetv-") && name.endsWith(".tmp")
+            }.use { entries ->
+                for (entry in entries) {
+                    runCatching {
+                        val attrs = Files.readAttributes(entry, BasicFileAttributes::class.java, NOFOLLOW_LINKS)
+                        if (attrs.isRegularFile && attrs.lastModifiedTime().toMillis() < cutoff) {
+                            Files.deleteIfExists(entry)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private fun file(dir: String, name: String): File {
         require(dir in setOf(LiveTvDirs.PLAYLISTS, LiveTvDirs.EPG, LiveTvDirs.STATE, LiveTvDirs.SPORTS, LiveTvDirs.LOGOS, LiveTvDirs.CALENDAR))
@@ -73,7 +109,10 @@ internal actual object LiveTvFiles {
         file(dir, name).delete()
     }
 
-    actual fun list(dir: String): List<String> = dir(dir).listFiles()?.filter { it.isFile }?.map { it.name }.orEmpty()
+    actual fun list(dir: String): List<String> = dir(dir).listFiles()?.filter {
+        !(it.name.startsWith(".livetv-") && it.name.endsWith(".tmp")) &&
+            Files.isRegularFile(it.toPath(), NOFOLLOW_LINKS)
+    }?.map { it.name }.orEmpty()
 
     actual fun replace(dir: String, from: String, to: String): Boolean {
         val src = file(dir, from)
@@ -130,7 +169,7 @@ internal actual object LiveTvFiles {
         onProgress: ((bytes: Long) -> Unit)?,
     ): Boolean = withContext(Dispatchers.IO) {
         val target = file(dir, name)
-        val tmp = File(target.parentFile, "$name.tmp")
+        val tmp = temporary(target)
         contentStamps.forget(tmp)
         try {
             val request = Request.Builder()
@@ -175,10 +214,9 @@ internal actual object LiveTvFiles {
             contentStamps.remember(target, stamp)
             changed
         } catch (e: Exception) {
-            tmp.delete()
             if (e is kotlinx.coroutines.CancellationException || e is NotAPlaylistException || e is HttpStatusException) throw e
             throw IllegalStateException(describe(e), e)
-        }
+        } finally { tmp.delete() }
     }
 
     /**
@@ -245,21 +283,23 @@ internal actual object LiveTvFiles {
 
     actual fun writeText(dir: String, name: String, text: String): Boolean {
         val target = file(dir, name)
-        val tmp = File(target.parentFile, "$name.tmp")
+        val tmp = temporary(target)
         contentStamps.forget(tmp)
-        GZIPOutputStream(tmp.outputStream().buffered(64 * 1024), 64 * 1024).use { it.write(text.toByteArray()) }
-        val changed = !target.isFile || !sameDecoded(target, tmp)
-        val stamp = contentStamps.stamp(tmp)
-        replaceFile(tmp, target)
-        target.setLastModified(System.currentTimeMillis())
-        contentStamps.remember(target, stamp)
-        return changed
+        try {
+            GZIPOutputStream(tmp.outputStream().buffered(64 * 1024), 64 * 1024).use { it.write(text.toByteArray()) }
+            val changed = !target.isFile || !sameDecoded(target, tmp)
+            val stamp = contentStamps.stamp(tmp)
+            replaceFile(tmp, target)
+            target.setLastModified(System.currentTimeMillis())
+            contentStamps.remember(target, stamp)
+            return changed
+        } finally { tmp.delete() }
     }
 
     actual suspend fun writeTextStream(dir: String, name: String,
         publish: (() -> Unit) -> Unit, producer: suspend ((String) -> Unit) -> Unit): Boolean = withContext(Dispatchers.IO) {
         val target = file(dir, name)
-        val tmp = File(target.parentFile, "$name.stalker.tmp")
+        val tmp = temporary(target)
         contentStamps.forget(tmp)
         try {
             GZIPOutputStream(tmp.outputStream().buffered(64 * 1024), 64 * 1024).bufferedWriter(Charsets.UTF_8).use { writer ->
@@ -310,7 +350,7 @@ internal actual object LiveTvFiles {
 
     private fun writeAtomic(target: File, text: String, canCommit: () -> Boolean): Boolean {
         if (!canCommit()) return false
-        val tmp = Files.createTempFile(target.parentFile.toPath(), "write-", ".tmp").toFile()
+        val tmp = temporary(target)
         try {
             tmp.outputStream().use { out ->
                 out.write(text.toByteArray(Charsets.UTF_8))

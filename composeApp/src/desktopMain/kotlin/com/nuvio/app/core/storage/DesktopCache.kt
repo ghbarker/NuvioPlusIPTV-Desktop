@@ -1,3 +1,5 @@
+// Cache version cleanup adapted from NuvioMedia/NuvioDesktop contributors (GPL-3.0).
+// https://github.com/NuvioMedia/NuvioDesktop/blob/5e5ed53cd98d492dc65bf5a92e371644eb7f1969/composeApp/src/desktopMain/kotlin/com/nuvio/app/core/storage/DesktopCache.kt
 package com.nuvio.app.core.storage
 
 import java.net.JarURLConnection
@@ -14,6 +16,7 @@ internal object DesktopCache {
         files.forEach { (relativePath, bytes) ->
             writeIfChanged(resolveTarget(directory, relativePath), bytes)
         }
+        pruneOtherVersions(namespace, directory)
         return directory
     }
 
@@ -26,12 +29,26 @@ internal object DesktopCache {
         resources.forEach { (relativePath, url) ->
             val target = resolveTarget(directory, relativePath)
             if (!Files.exists(target)) {
-                url.openStream().use { input ->
+                url.openConnection().apply { useCaches = false }.getInputStream().use { input ->
                     writeAtomically(target) { pending -> Files.copy(input, pending, StandardCopyOption.REPLACE_EXISTING) }
                 }
             }
         }
+        pruneOtherVersions(namespace, directory)
         return directory
+    }
+
+    /**
+     * Version directories are content addressed, so every desktop update installs a
+     * new one. Without this the previous native player payload (~110 MB) and player
+     * UI copies stayed on disk forever. Best effort: files still held open by another
+     * instance are skipped, and the leftover directory is retried on the next launch.
+     */
+    private fun pruneOtherVersions(namespace: String, keep: Path) {
+        val cacheDir = DesktopStorage.cacheDir
+        val root = cacheDir.resolve(namespace).normalize()
+        if (!root.startsWith(cacheDir) || keep.parent != root) return
+        pruneVersionDirectories(root, keep)
     }
 
     private fun versionedDirectory(namespace: String, versionInputs: Map<String, ByteArray>): Path {
@@ -55,9 +72,16 @@ internal object DesktopCache {
     }
 
     private fun resourceStamp(url: URL): String =
-        when (val connection = url.openConnection()) {
-            is JarURLConnection -> connection.jarEntry.let { entry -> "${entry.size}:${entry.crc}" }
-            else -> "${connection.contentLengthLong}:${connection.lastModified}"
+        when (val connection = url.openConnection().apply { useCaches = false }) {
+            // JarURLConnection and FileURLConnection can hold Windows file locks
+            // even when only metadata was requested. Close both explicitly.
+            is JarURLConnection -> connection.jarFile.use {
+                val entry = checkNotNull(it.getJarEntry(connection.entryName))
+                "${entry.size}:${entry.crc}"
+            }
+            else -> connection.getInputStream().use {
+                "${connection.contentLengthLong}:${connection.lastModified}"
+            }
         }
 
     private fun writeIfChanged(target: Path, bytes: ByteArray) {
@@ -65,7 +89,7 @@ internal object DesktopCache {
         writeAtomically(target) { pending -> Files.write(pending, bytes) }
     }
 
-    private fun writeAtomically(target: Path, write: (Path) -> Unit) {
+    internal fun writeAtomically(target: Path, write: (Path) -> Unit) {
         Files.createDirectories(target.parent)
         val pending = Files.createTempFile(target.parent, target.fileName.toString(), ".part")
         try {
@@ -82,6 +106,29 @@ internal object DesktopCache {
             }
         } finally {
             runCatching { Files.deleteIfExists(pending) }
+        }
+    }
+}
+
+private val versionDirectory = Regex("[0-9a-f]{24}")
+
+internal fun pruneVersionDirectories(root: Path, keep: Path) {
+    val noFollow = java.nio.file.LinkOption.NOFOLLOW_LINKS
+    if (!Files.isDirectory(root, noFollow) || !Files.isDirectory(keep, noFollow)) return
+    if (keep.parent != root) return
+    val keepName = keep.fileName?.toString() ?: return
+    runCatching {
+        Files.newDirectoryStream(root).use { entries ->
+            for (entry in entries) {
+                if (entry.fileName.toString() == keepName) continue
+                if (!entry.fileName.toString().matches(versionDirectory) || !Files.isDirectory(entry, noFollow)) continue
+                // Do not descend through symbolic links or Windows junctions.
+                runCatching {
+                    Files.walk(entry).use { paths ->
+                        paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+                    }
+                }
+            }
         }
     }
 }
