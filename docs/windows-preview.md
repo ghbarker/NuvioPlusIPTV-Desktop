@@ -1,8 +1,18 @@
 # Nuvio + IPTV for Windows
 
-The Windows application uses Brian's NuvioPlusIPTV-Mobile dev commit 1f0d93bb7b1e7d8a302fd45b1ecf95fd9cb6d1c8 and the Compose and libmpv integration from NuvioDesktop commit 61ffbf9fe212bd64c37b58e6b60d891076bd3d21.
+## Windows 1.1.14 preview
 
-This build also uses the artwork, horizontal scrolling, download support and matching JVM and Windows engine files from NuvioDesktop commit 5e5ed53cd98d492dc65bf5a92e371644eb7f1969. Xtream routing follows the Mobile implementation with Windows transport for the native player.
+The Windows app combines the shared IPTV and catalog code from [Nuvio + IPTV Mobile](https://github.com/homelessbrian/NuvioPlusIPTV-Mobile/tree/6173a63d1) with the Windows player and layout. This preview was compared against [Android TV](https://github.com/homelessbrian/NuvioPlusIPTV/tree/65a43fe27). It includes selected upstream [NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop/tree/5e5ed53cd98d492dc65bf5a92e371644eb7f1969) changes for navigation, artwork, downloads and the Windows playback engine.
+
+### What to try
+
+- In **Menu & features**, enable **TV layout in wide windows**. Maximize the window, open the Guide and use the arrows beside the day counter. Each step moves the guide forward or back by 24 hours. The clock returns to the current time. The number of available pages follows the future guide setting.
+- Browse backwards into a gap on a catch-up channel. Windows can request missing past shows from an Xtream playlist with its built-in guide enabled. It only requests visible stations after scrolling pauses. Responses are held in memory for this Guide session. Provider availability and catch-up rights still determine what can play.
+- Choose **Use only in Sports Hub** in a playlist's actions. The source stays available to Sports and disappears from the normal Guide. The Windows playlist menu presents this action once.
+- Compare Sports matches with the actual listings. Regional games should no longer appear on unrelated local affiliates or during unrelated programming. Calendar entries for the same show under different services now combine when the identifiers match.
+- Try Guide quality badges, the detailed row option and the new Guide search settings. Earlier settings and device-specific Windows player controls remain available.
+
+The sections below describe features accumulated since Windows 1.1.6. Availability differs by platform. In particular, Windows uses WebView2 for online Music and NuTube, and its VPN covers selected network clients. See **Remaining platform work** below before enabling a VPN.
 
 ## Windows 1.1.13 preview
 
@@ -54,7 +64,7 @@ The separate engine cannot inherit the playback VPN. While that option is on, Nu
 
 ### Source scope
 
-This preview adapts changes from [NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop/tree/5e5ed53cd98d492dc65bf5a92e371644eb7f1969) including external player discovery and playback monitoring, keyboard and gamepad behavior, cache cleanup on failed writes, plugin callback ordering, maximized window bounds and IntroDB time formatting. The MDBList changes follow NuvioMedia/NuvioTV commits 5192f2433 and 9706bbc25. The IPTV reference was homelessbrian/NuvioPlusIPTV at 7e76e57bb. The Windows shell retains Windows playback, storage and device-specific settings. Android-only catch-up caching is hidden on Windows. The Windows app does not currently enable P2P, automatic app upgrades or Google Drive backup in this local build. These are selective ports. History on each branch also contains platform-only changes, translations and work already present through the shared Mobile source.
+This preview adapts changes from [NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop/tree/5e5ed53cd98d492dc65bf5a92e371644eb7f1969) including external player discovery and playback monitoring, keyboard and gamepad behavior, cache cleanup on failed writes, plugin callback ordering, maximized window bounds and IntroDB time formatting. The MDBList changes follow NuvioMedia/NuvioTV commits 5192f2433 and 9706bbc25. The IPTV reference for 1.1.10 was homelessbrian/NuvioPlusIPTV at 7e76e57bb. The Windows shell retains Windows playback, storage and device-specific settings. Android-only catch-up caching is hidden on Windows. The 1.1.10 preview did not enable P2P, automatic app upgrades or Google Drive backup. These are selective ports. History on each branch also contains platform-only changes, translations and work already present through the shared Mobile source.
 
 ## Windows 1.1.9 preview
 
@@ -104,7 +114,7 @@ Prepare the optional [Windows recording tools](windows-recording-tools.md) to in
 
     .\gradlew.bat :composeApp:packageMsi -Pnuvio.windows=true -Pnuvio.webview2.dir=C:/path/to/WebView2SDK -Pnuvio.windows.libmpv.runtimeDir=C:/path/to/libmpv -Pnuvio.windows.recordingToolsDir=C:/path/to/recording-tools
 
-Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.13 upgrades earlier Windows packages in the same installer family. The application displays the Windows package version. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
+Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.14 upgrades earlier Windows packages in the same installer family. The application displays the Windows package version. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
 
 ## Windows behavior
 

@@ -53,6 +53,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Tune
@@ -70,6 +72,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
@@ -96,6 +99,8 @@ import com.nuvio.app.features.livetv.model.ChannelGroup
 import com.nuvio.app.features.livetv.model.EpgProgram
 import com.nuvio.app.features.livetv.data.CatchupUrlBuilder
 import com.nuvio.app.features.livetv.model.LiveChannel
+import com.nuvio.app.features.livetv.model.GuideQuality
+import com.nuvio.app.features.livetv.model.LiveTvSettings
 import com.nuvio.app.features.livetv.model.LiveTvClock
 import com.nuvio.app.features.livetv.model.GuideCoverage
 import com.nuvio.app.features.livetv.model.GuideCoverageFilter
@@ -148,7 +153,6 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val ChannelColumnWidth = 92.dp
-private val RowHeight = 64.dp
 private val RowGap = 6.dp
 private val HourWidth = 240.dp
 private const val HOUR_MS = 60L * 60L * 1000L
@@ -181,7 +185,7 @@ fun LiveTvGuideScreen(
     val playlists by LiveTvPreferences.playlists.collectAsStateWithLifecycle()
     val renameSources = remember(playlists) { playlists.associateBy { it.id } }
     val savedPlaylist by PlaylistFilter.selected.collectAsStateWithLifecycle()
-    val allSections = state.sections.filter { it.channels.isNotEmpty() }
+    val allSections = remember(state.sections) { state.sections.filter { it.channels.isNotEmpty() } }
     val playlistGroupCounts = remember(allSections, playlists) {
         playlists.mapNotNull { p ->
             val n = allSections.count { it.group.sourceId == p.id }
@@ -194,13 +198,25 @@ fun LiveTvGuideScreen(
     val hiddenPlaylists = rememberHiddenPlaylists(playlists, remember(state.sections) { state.sections.mapNotNullTo(HashSet()) { it.group.sourceId } })
     val sections = if (playlistId == null) allSections else allSections.filter { it.group.sourceId == null || it.group.sourceId == playlistId }
     // Saved, so backing out of a channel returns to the same group and spot in the guide.
-    var selectedGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+    val profile by LiveTvPreferences.activeProfile.collectAsStateWithLifecycle()
+    val allowAll = settings.showAllChannelsGroup || sections.isEmpty()
+    var groupChoice by rememberSaveable(profile) {
+        mutableStateOf(LiveTvPreferences.currentUserState().lastGroupId.takeIf { settings.rememberLastGroup })
+    }
+    val selectedGroupId = if (sections.isEmpty()) ChannelGroup.ALL else
+        groupChoice.takeUnless { it == ChannelGroup.ALL && !allowAll }
+    fun selectGroup(id: String) {
+        groupChoice = id
+        if (settings.rememberLastGroup) LiveTvPreferences.setLastGroup(id)
+    }
     val selected = sections.firstOrNull { it.group.id == selectedGroupId } ?: sections.firstOrNull()
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     // Back from search: closes it, back to the group you were in (not out of Live TV).
     com.nuvio.app.core.ui.PlatformBackHandler(enabled = searching) { searching = false; query = "" }
-    val playlistChannels = state.visible.filter { playlistId == null || it.sourceId == playlistId }
+    val playlistChannels = remember(state.visible, playlistId) {
+        if (playlistId == null) state.visible else state.visible.filter { it.sourceId == playlistId }
+    }
     // Search: channels by name, or every airing of a show in the guide.
     var searchShows by rememberSaveable { mutableStateOf(false) }
     val eligibleChannels = when {
@@ -225,11 +241,16 @@ fun LiveTvGuideScreen(
         }.orEmpty()
     }
 
-    // The grid goes back as far as the "Guide hours back" setting (so catch-up shows can be
-    // picked from it) and 24 hours ahead of now.
+    // Keep each page bounded, even with a week of future programmes available.
+    val windowed = LocalTvSurface.current != null
     val pastHours = settings.epgPastHours.coerceAtLeast(1)
-    val gridStart = remember(now / HOUR_MS, pastHours) { (now / SLOT_MS) * SLOT_MS - pastHours * HOUR_MS }
-    val gridEnd = (now / SLOT_MS) * SLOT_MS + 24 * HOUR_MS
+    val futureDays = if (windowed) settings.epgFutureDays.coerceAtLeast(1) else 1
+    var offsetDays by rememberSaveable(futureDays) { mutableStateOf(0) }
+    val page = offsetDays.coerceIn(0, futureDays - 1)
+    val today = remember(now / HOUR_MS) { (now / SLOT_MS) * SLOT_MS }
+    val guideStart = today - pastHours * HOUR_MS
+    val gridStart = if (page == 0) guideStart else today + page * 24 * HOUR_MS
+    val gridEnd = today + (page + 1) * 24 * HOUR_MS
     val listState = rememberLazyListState()
     val hScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -237,7 +258,7 @@ fun LiveTvGuideScreen(
 
     // Coverage only needs a classification per channel. Read a bounded batch at a time
     // instead of retaining a day of programmes for every channel in a large playlist.
-    val coverageStart = remember(gridEnd, coverageActive) { now }
+    val coverageStart = remember(today, coverageActive) { now }
     val status by LiveTvRepository.status.collectAsStateWithLifecycle()
     val canCheckCoverage = coverageActive && status.loadedOnce && !status.loading
     var coverageByKey by remember(canCheckCoverage, languageChannels, rawChannels, generation, coverageStart) {
@@ -277,13 +298,15 @@ fun LiveTvGuideScreen(
         }.orEmpty()
     }
 
-    val windowed = LocalTvSurface.current != null
+    var nearby by remember(channels, generation, gridStart, gridEnd) {
+        mutableStateOf<List<LiveChannel>>(emptyList())
+    }
     val profileGeneration by LiveTvPreferences.activeProfileGenerationFlow.collectAsStateWithLifecycle()
     // Keep the previous frame during a same-profile Guide refresh. A profile change
     // must also invalidate in-flight reads, even when channel keys are identical.
-    var cachedPrograms by remember(profileGeneration, windowed) { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
+    var cachedPrograms by remember(profileGeneration, windowed, page) { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
     var guideReadComplete by remember(profileGeneration, channels, generation, gridStart, windowed) { mutableStateOf(false) }
-    var archivePrograms by remember(profileGeneration, channels, generation, gridStart, windowed) {
+    var archivePrograms by remember(profileGeneration, playlists, channels, generation, gridStart, windowed) {
         mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap())
     }
     val programs = remember(cachedPrograms, archivePrograms) {
@@ -292,31 +315,25 @@ fun LiveTvGuideScreen(
         }
     }
     LaunchedEffect(profileGeneration, channels, generation, gridStart, gridEnd, windowed) {
-        if (windowed) {
-            // Keep the current rows plus a page on either side. A remote repeat can cross
-            // a boundary without dropping focus or re-reading overlapping listings.
-            var cache = emptyMap<String, List<EpgProgram>>()
-            snapshotFlow {
-                guidePage(listState.firstVisibleItemIndex, listState.layoutInfo.visibleItemsInfo.size, channels.size)
-            }.collect { range ->
-                val keys = range.map { channels[it].key }
-                val missing = keys.filterNot(cache::containsKey)
-                val loaded = if (missing.isEmpty()) emptyMap() else LiveTvRepository.programsIn(missing, gridStart, gridEnd)
-                cache = keys.associateWith { cache[it] ?: loaded[it].orEmpty() }
-                cachedPrograms = cache
-                guideReadComplete = true
-            }
-            return@LaunchedEffect
+        // Keep adjacent rows and reuse the overlap across page boundaries.
+        var cache = emptyMap<String, List<EpgProgram>>()
+        snapshotFlow {
+            val first = listState.firstVisibleItemIndex
+            val info = listState.layoutInfo.visibleItemsInfo
+            if (windowed) guidePage(first, info.size, channels.size)
+            else guideRowWindow(first, info.lastOrNull()?.index ?: first + 9, channels.size)
+        }.distinctUntilChanged().collectLatest { range ->
+            val pageChannels = range.map { channels[it] }
+            val keys = pageChannels.map { it.key }
+            val missing = keys.filterNot(cache::containsKey)
+            val loaded = if (missing.isEmpty()) emptyMap() else LiveTvRepository.programsIn(missing, gridStart, gridEnd)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            cache = keys.associateWith { cache[it] ?: loaded[it].orEmpty() }
+            cachedPrograms = cache
+            nearby = pageChannels
+            archivePrograms = archivePrograms.filterKeys { it in cache }
+            guideReadComplete = true
         }
-        val keys = channels.map { it.key }
-        // The visible group in chunks, so a big group fills in as it's read.
-        val out = HashMap<String, List<EpgProgram>>()
-        keys.chunked(150).forEach { part ->
-            out += LiveTvRepository.programsIn(part, gridStart, gridEnd)
-            cachedPrograms = HashMap(out)
-        }
-        cachedPrograms = out
-        guideReadComplete = true
     }
     // Derived entries stay outside the provider cache and the guide coverage filters.
     val sportsEvents by SportsRepository.events.collectAsStateWithLifecycle()
@@ -327,11 +344,13 @@ fun LiveTvGuideScreen(
     var scheduledPrograms by remember(channels, rawChannels, manualAssignments, playlistUpdated, generation) {
         mutableStateOf<Map<String, EpgProgram>>(emptyMap())
     }
-    LaunchedEffect(channels, rawChannels, sportsEvents, sportsMatches, manualAssignments, playlistUpdated, generation, now / SLOT_MS) {
+    LaunchedEffect(nearby, rawChannels, sportsEvents, sportsMatches, manualAssignments, playlistUpdated, generation, now / SLOT_MS) {
         scheduledPrograms = try {
             withContext(Dispatchers.Default) {
-                val rawByKey = rawChannels.associateBy { it.key }
-                val guideChannels = channels.map { rawByKey[it.key] ?: it }
+                if (nearby.isEmpty()) return@withContext emptyMap()
+                val needed = nearby.mapTo(HashSet()) { it.key }
+                val rawByKey = rawChannels.asSequence().filter { it.key in needed }.associateBy { it.key }
+                val guideChannels = nearby.map { rawByKey[it.key] ?: it }
                 val candidates = EventGuidePrograms.forGuide(
                     guideChannels, sportsEvents, sportsMatches, manualAssignments, now, playlistUpdated,
                 )
@@ -373,6 +392,10 @@ fun LiveTvGuideScreen(
     val stationWidth = if (LocalTvSurface.current != null) 156.dp else ChannelColumnWidth
     fun pxPerMs(): Float = with(density) { HourWidth.toPx() } / HOUR_MS
     fun jumpToNow() {
+        if (page != 0) {
+            offsetDays = 0
+            return
+        }
         scope.launch {
             val target = ((now - gridStart - 15 * 60_000L).coerceAtLeast(0) * pxPerMs()).toInt()
             hScroll.animateScrollTo(target)
@@ -380,20 +403,37 @@ fun LiveTvGuideScreen(
     }
     // Jump to now only on first open; coming back from a channel keeps the guide where it was.
     var jumpedToNow by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (!jumpedToNow) { jumpedToNow = true; jumpToNow() } }
+    var lastPage by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(page) {
+        if (!jumpedToNow || lastPage != page) {
+            jumpedToNow = true
+            lastPage = page
+            if (page == 0) jumpToNow() else hScroll.scrollTo(0)
+        }
+    }
 
-    val channelsByKey = remember(channels) { channels.associateBy { it.key } }
-    LaunchedEffect(profileGeneration, channels, gridStart, gridEnd, generation, now / HOUR_MS) {
+    val archives = remember(profileGeneration, generation, playlists) {
+        com.nuvio.app.features.livetv.data.GuideArchive()
+    }
+    LaunchedEffect(profileGeneration, channels, gridStart, gridEnd, generation, now / HOUR_MS, archives, windowed, manualAssignments) {
         snapshotFlow {
-            val rows = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
+            val rows = listState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+                channels.getOrNull(info.index)?.takeIf { it.key == info.key }
+            }
             val offset = (hScroll.value / pxPerMs()).toLong()
             val width = (listState.layoutInfo.viewportSize.width - with(density) { stationWidth.toPx() }).coerceAtLeast(0f)
             Triple(rows, (gridStart + offset) to minOf(gridEnd, gridStart + offset + (width / pxPerMs()).toLong()),
                 hScroll.isScrollInProgress || listState.isScrollInProgress || !jumpedToNow)
-        }.distinctUntilChanged().collectLatest { (keys, window, moving) ->
+        }.distinctUntilChanged().collectLatest { (visible, window, moving) ->
             if (moving || window.first >= minOf(window.second, LiveTvClock.nowMs())) return@collectLatest
-            val visible = keys.mapNotNull { channelsByKey[it] }
-            if (visible.none { it.stalker != null }) return@collectLatest
+            val xtreamSources = if (!windowed || window.first >= LiveTvClock.nowMs() - SLOT_MS) emptyMap() else playlists.filter {
+                it.liveEnabled && it.isXtream && it.useEmbeddedEpg
+            }.associateBy { it.id }
+            val requestable = visible.filter {
+                it.catchup != null && it.sourceId in xtreamSources && it.key !in manualAssignments && it.stalker == null
+            }
+            val keys = visible.filter { it.stalker != null || it in requestable }.map { it.key }
+            if (keys.isEmpty()) return@collectLatest
             // Render the existing cache first. Only missing historical data of on-screen rows uses the portal API.
             val cached = LiveTvRepository.programsIn(keys, window.first, window.second)
             for (channel in visible.filter { it.stalker != null }) {
@@ -413,6 +453,18 @@ fun LiveTvGuideScreen(
                         history.firstOrNull { it.startMs == open.second.startMs }?.let { detail = channel to it }
                     }
                 }
+            }
+            for (channel in requestable) {
+                val source = xtreamSources.getValue(channel.sourceId)
+                val rows = archives.missing(channel, source, window.first, window.second, cached[channel.key].orEmpty())
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (rows.isEmpty() || profileGeneration != LiveTvPreferences.activeProfileGenerationFlow.value ||
+                    generation != LiveTvRepository.guideGeneration.value) continue
+                val current = LiveTvPreferences.currentPlaylists().firstOrNull { it.id == source.id } ?: continue
+                if (!current.sameConnection(source) || !current.liveEnabled || !current.useEmbeddedEpg ||
+                    current.guideShiftMinutes != source.guideShiftMinutes || current.sportsOnly ||
+                    channel.key in LiveTvPreferences.currentUserState().epgOverrides) continue
+                archivePrograms = archivePrograms + (channel.key to mergeGuideArchiveRows(archivePrograms[channel.key].orEmpty(), rows))
             }
         }
     }
@@ -434,6 +486,17 @@ fun LiveTvGuideScreen(
                     active = languageActive || coverageActive,
                 )
                 Spacer(Modifier.width(NuvioTokens.Space.s8))
+                if (windowed && futureDays > 1) {
+                    IconButton(enabled = page > 0, onClick = { offsetDays = page - 1 }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.ChevronLeft, contentDescription = "Previous guide day",
+                            tint = if (page > 0) tokens.colors.textPrimary else tokens.colors.textMuted.copy(alpha = 0.45f))
+                    }
+                    Text("${page + 1}/$futureDays", style = MaterialTheme.typography.labelMedium, color = tokens.colors.textPrimary)
+                    IconButton(enabled = page + 1 < futureDays, onClick = { offsetDays = page + 1 }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.ChevronRight, contentDescription = "Next guide day",
+                            tint = if (page + 1 < futureDays) tokens.colors.textPrimary else tokens.colors.textMuted.copy(alpha = 0.45f))
+                    }
+                }
                 GuideRoundButton(icon = Icons.Filled.Schedule, description = stringResource(Res.string.livetv_guide_now), onClick = ::jumpToNow)
         }
         if (tv != null) {
@@ -450,7 +513,9 @@ fun LiveTvGuideScreen(
                 if (highlightedKey != null && !selectedVisible && cursor?.first?.key == highlightedKey) cursor = null
             }
             val chosen = visibleSelection?.first ?: channels.getOrNull(listState.firstVisibleItemIndex)
-            val listing = visibleSelection?.second ?: programs[chosen?.key]?.firstOrNull { it.isLive(now) }
+            val listing = visibleSelection?.second ?: programs[chosen?.key]?.firstOrNull {
+                if (page == 0) it.isLive(now) else it.stopMs > gridStart && it.startMs < gridEnd
+            }
             TvGuideHeader(chosen, listing, now, onBack, {
                 if (chosen != null && listing != null) detail = chosen to listing
             }, controls)
@@ -485,20 +550,20 @@ fun LiveTvGuideScreen(
                 GuideFilteredTag(tagText) { showFilters = true }
             }
             if (!searching) sections.forEach { s ->
-                GroupPill(s.group, selected = !searchingNow && selected?.group?.id == s.group.id && selectedGroupId != ChannelGroup.ALL) {
-                    selectedGroupId = s.group.id; searching = false; query = ""
+                GroupPill(s.group, showCount = settings.showGroupCounts, selected = !searchingNow && selected?.group?.id == s.group.id && selectedGroupId != ChannelGroup.ALL) {
+                    selectGroup(s.group.id); searching = false; query = ""
                 }
             }
-            if (!searching) GroupPill(
+            if (!searching && allowAll) GroupPill(
                 ChannelGroup(ChannelGroup.ALL, stringResource(Res.string.livetv_guide_all), 0, special = true),
                 selected = !searchingNow && selectedGroupId == ChannelGroup.ALL,
-            ) { selectedGroupId = ChannelGroup.ALL; searching = false; query = "" }
+            ) { selectGroup(ChannelGroup.ALL); searching = false; query = "" }
         }
         if (searching && searchShows) {
             GuideShowResults(
                 query = query,
                 channels = playlistChannels,
-                fromMs = gridStart,
+                fromMs = guideStart,
                 toMs = now + settings.epgFutureDays.coerceAtLeast(1) * 24 * HOUR_MS,
                 generation = generation,
                 now = now,
@@ -571,14 +636,20 @@ fun LiveTvGuideScreen(
             }
             items(channels, key = { it.key }) { channel ->
                 val provider = programs[channel.key].orEmpty()
-                val event = scheduledPrograms[channel.key]?.takeIf { guideReadComplete && (!windowed || channel.key in cachedPrograms) && it.stopMs > now }
+                val event = scheduledPrograms[channel.key]?.takeIf { guideReadComplete && channel.key in cachedPrograms && it.stopMs > now }
                 val display = remember(channel, provider, event) { EventGuidePrograms.merge(channel, provider, event) }
+                val quality = if (settings.showQualityBadges) {
+                    val measured = GuideQuality.lastPlayed(channel, userState.channelQuality)
+                    remember(channel, measured) { GuideQuality.badge(channel, measured) }
+                } else null
                 GuideRow(
                     stationWidth = stationWidth,
                     showTimes = !windowed || settings.showProgramTimes,
                     channel = channel,
+                    quality = quality,
                     isFavorite = channel.key in state.favoriteKeys,
                     programs = display,
+                loaded = channel.key in cachedPrograms,
                     gridStart = gridStart,
                     gridEnd = gridEnd,
                     now = now,
@@ -639,8 +710,10 @@ private fun GuideRow(
     stationWidth: Dp,
     showTimes: Boolean,
     channel: LiveChannel,
+    quality: String?,
     isFavorite: Boolean,
     programs: List<EpgProgram>,
+    loaded: Boolean,
     gridStart: Long,
     gridEnd: Long,
     now: Long,
@@ -652,9 +725,17 @@ private fun GuideRow(
 ) {
     val tokens = MaterialTheme.nuvio
     val density = LocalDensity.current
-    Row(modifier = Modifier.fillMaxWidth().height(RowHeight)) {
+    val settings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
+    val rowHeight = when {
+        settings.detailedGuideRows -> 88.dp
+        settings.compactRows && !settings.twoLineChannelNames -> 52.dp
+        else -> 64.dp
+    }
+    Row(modifier = Modifier.fillMaxWidth().height(rowHeight)) {
         GuideChannelTile(
             channel = channel,
+            settings = settings,
+            quality = quality,
             isFavorite = isFavorite,
             onPlay = onPlay,
             modifier = Modifier.width(stationWidth).fillMaxHeight().tvTarget(channel.key, first = true) { onHighlight(null) }.padding(start = NuvioTokens.Space.s8, end = NuvioTokens.Space.s6),
@@ -662,7 +743,7 @@ private fun GuideRow(
         Box(modifier = Modifier.weight(1f).fillMaxHeight().horizontalScroll(hScroll)) {
             val totalWidth = with(density) { ((gridEnd - gridStart) * pxPerMs()).toDp() }
             Box(modifier = Modifier.width(totalWidth).fillMaxHeight()) {
-                if (programs.isEmpty()) {
+                if (loaded && programs.isEmpty()) {
                     Box(
                         modifier = Modifier.fillMaxSize().padding(end = NuvioTokens.Space.s4).clip(RoundedCornerShape(NuvioTokens.Radius.lg)).background(tokens.colors.surface.copy(alpha = 0.6f)),
                         contentAlignment = Alignment.CenterStart,
@@ -672,7 +753,7 @@ private fun GuideRow(
                 }
                 // Already aired on a catch-up channel with nothing listed: an hour at a time, each
                 // replayable by the clock (named after the channel). Portals replay listed shows only.
-                if (channel.catchup != null && channel.stalker == null) {
+                if (loaded && channel.catchup != null && channel.stalker == null) {
                     pastGaps(programs, gridStart, minOf(now, gridEnd)).forEach { gap ->
                         if (!CatchupUrlBuilder.isAvailable(channel.catchup, gap.startMs, now)) return@forEach
                         val x = with(density) { ((gap.startMs - gridStart) * pxPerMs()).toDp() }
@@ -732,13 +813,20 @@ private fun GuideRow(
                                     Icon(Icons.Filled.Replay, contentDescription = null, tint = tokens.colors.textMuted, modifier = Modifier.width(12.dp).height(12.dp))
                                 }
                                 Text(
-                                    text = localizedGuideTitle(p.title),
+                                    text = localizedGuideTitle(p.title) +
+                                        (p.episode?.takeIf { settings.showEpisodeNumbers }?.let { "  ·  $it" } ?: ""),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = tokens.colors.textPrimary,
                                     fontWeight = if (live) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                            }
+                            if (settings.detailedGuideRows && w > 90.dp) {
+                                (p.category ?: p.description)?.let {
+                                    Text(it, style = MaterialTheme.typography.labelSmall, color = tokens.colors.textSecondary,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                             if (w > 50.dp && (showTimes || fromSchedule)) {
                                 Text(
@@ -763,7 +851,7 @@ private fun GuideRow(
                         }
                     }
                 }
-                NowLine(gridStart, now, pxPerMs, height = RowHeight)
+                NowLine(gridStart, now, pxPerMs, height = rowHeight)
             }
         }
     }
@@ -771,9 +859,15 @@ private fun GuideRow(
 
 /** The channel's tile in the guide: logo, name and number, as the Channel Display settings say. */
 @Composable
-private fun GuideChannelTile(channel: LiveChannel, isFavorite: Boolean, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+private fun GuideChannelTile(
+    channel: LiveChannel,
+    settings: LiveTvSettings,
+    quality: String?,
+    isFavorite: Boolean,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val tokens = MaterialTheme.nuvio
-    val settings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
     val showLogo = settings.phoneChannelLogos
     val showName = settings.phoneChannelNames
     val showNumber = settings.phoneChannelNumbers
@@ -799,6 +893,7 @@ private fun GuideChannelTile(channel: LiveChannel, isFavorite: Boolean, onPlay: 
                 .background(tokens.colors.surface)
                 .border(1.dp, tokens.colors.textPrimary.copy(alpha = 0.06f), shape)
                 .clickable(onClick = onPlay)
+                .padding(top = if (!showLogo && quality != null) NuvioTokens.Space.s12 else 0.dp)
                 .padding(NuvioTokens.Space.s3),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -812,7 +907,7 @@ private fun GuideChannelTile(channel: LiveChannel, isFavorite: Boolean, onPlay: 
                         channel.number.toString().takeIf { showNumber },
                         channel.name.takeIf { showName },
                     ).joinToString("  ")
-                    Text(line, style = MaterialTheme.typography.labelSmall, color = tokens.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(line, style = MaterialTheme.typography.labelSmall, color = tokens.colors.textSecondary, maxLines = if (settings.twoLineChannelNames) 2 else 1, overflow = TextOverflow.Ellipsis)
                 }
                 else -> {
                     if (showNumber) {
@@ -838,6 +933,18 @@ private fun GuideChannelTile(channel: LiveChannel, isFavorite: Boolean, onPlay: 
                 }
             }
         }
+        if (quality != null) {
+            Text(
+                quality,
+                modifier = Modifier.align(Alignment.TopStart).padding(NuvioTokens.Space.s3)
+                    .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = NuvioTokens.Space.s3),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 1,
+            )
+        }
         // Favorites: a small star on the tile's corner.
         if (isFavorite) {
             FavoriteBadge(Modifier.align(Alignment.TopEnd).padding(NuvioTokens.Space.s3))
@@ -860,7 +967,7 @@ private fun LogoFill(channel: LiveChannel, modifier: Modifier) {
 
 /** A group in the guide's top row (its name as written in the playlist): filled with the theme colour when picked. */
 @Composable
-private fun GroupPill(group: ChannelGroup, selected: Boolean, onClick: () -> Unit) {
+private fun GroupPill(group: ChannelGroup, selected: Boolean, showCount: Boolean = false, onClick: () -> Unit) {
     val tokens = MaterialTheme.nuvio
     val shape = RoundedCornerShape(NuvioTokens.Radius.full)
     Row(
@@ -874,7 +981,7 @@ private fun GroupPill(group: ChannelGroup, selected: Boolean, onClick: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
     ) {
         val color = if (selected) tokens.colors.onAccent else tokens.colors.textSecondary
-        Text(group.title, style = MaterialTheme.typography.labelLarge, color = color, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+        Text(if (showCount) group.title + " · " + group.count else group.title, style = MaterialTheme.typography.labelLarge, color = color, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
     }
 }
 
@@ -1203,3 +1310,11 @@ internal fun guidePage(first: Int, visible: Int, total: Int): IntRange {
 internal fun guideTick(time: Long, now: Long, clock: String): String =
     if (SportsDates.dayKey(time) == SportsDates.dayKey(now)) clock
     else SportsDates.weekdayLabel(time) + " " + clock
+
+/** Bucket by eight rows so a one-row scroll need not requery the database. */
+internal fun guideRowWindow(first: Int, last: Int, size: Int): IntRange {
+    if (size <= 0) return IntRange.EMPTY
+    val start = first.coerceIn(0, size - 1)
+    val end = last.coerceIn(start, size - 1)
+    return (start / 8 * 8 - 8).coerceAtLeast(0) until minOf(size, end / 8 * 8 + 16)
+}

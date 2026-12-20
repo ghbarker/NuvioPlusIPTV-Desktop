@@ -263,6 +263,7 @@ fun SearchScreen(
         }
 
         NuvioScreen(
+            titleAddsStatusBar = true,
             horizontalPadding = 0.dp,
             topPadding = if (tv) 0.dp else null,
             listState = listState,

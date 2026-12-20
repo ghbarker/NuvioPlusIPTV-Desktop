@@ -1,3 +1,13 @@
+# Nuvio + IPTV for Windows
+
+This is the Windows IPTV development branch. [Windows downloads](https://github.com/ghbarker/NuvioPlusIPTV-Desktop/releases) · [Windows features, setup and build instructions](docs/windows-preview.md)
+
+The **1.1.14 preview** adds a TV layout for wide windows, Live TV previews, a multi-day Guide, Sports, recording and playback improvements. Open **Menu & features** to enable **TV layout in wide windows**. The [Windows notes](docs/windows-preview.md) explain which VPN routes are covered and how Music and NuTube work on this platform.
+
+The shared Mobile project documentation and credits follow below. Its Android and iOS installation instructions apply to those platforms.
+
+---
+
 <div align="center">
 
 # Nuvio + IPTV Mobile

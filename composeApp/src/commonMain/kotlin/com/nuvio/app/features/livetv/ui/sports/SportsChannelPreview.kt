@@ -97,6 +97,8 @@ internal fun SportsChannelPreview(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
+    muted: Boolean = false,
+    onMuteToggle: (() -> Unit)? = null,
 ) {
     if (!isMultiviewSupported) return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -135,6 +137,10 @@ internal fun SportsChannelPreview(
             },
         )
         val state by player.state.collectAsStateWithLifecycle()
+        val currentMute by rememberUpdatedState(muted)
+        if (onMuteToggle != null) LaunchedEffect(player, muted) {
+            if (!session.exit.isCompleted && session.ownsPreview) player.setMuted(muted)
+        }
         val close by rememberUpdatedState(onClose)
         val fullscreen by rememberUpdatedState(onFullscreen)
         DisposableEffect(session, lifecycle) {
@@ -171,7 +177,7 @@ internal fun SportsChannelPreview(
                                     return@launch
                                 }
                                 player.play(channel)
-                                player.setMuted(false)
+                                player.setMuted(currentMute)
                                 player.state.collect {
                                     if (eventId == null || !session.ownsPreview || session.exit.isCompleted) return@collect
                                     val format = player.state.value
@@ -251,6 +257,9 @@ internal fun SportsChannelPreview(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (onMuteToggle != null) {
+                    TextButton(onClick = onMuteToggle) { Text(if (muted) "Unmute" else "Mute") }
+                }
                 TextButton(onClick = { session.exit.complete(PreviewExit.FULLSCREEN) }) {
                     Text(stringResource(Res.string.sports_channel_preview_fullscreen))
                 }

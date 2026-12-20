@@ -1235,6 +1235,11 @@ fun HomeScreen(
                 }
             }
 
+            if (calendarSettings.videosEnabled) {
+                com.nuvio.app.features.livetv.ui.MediaPages.continueVideos?.let { content ->
+                    item(key = "home_nutube_progress", contentType = "nutube") { content() }
+                }
+            }
             when {
                 isInitialHomeContentLoading -> {
                     homeContinueWatchingSections(

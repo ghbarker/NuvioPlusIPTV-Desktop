@@ -269,7 +269,7 @@
 <string name="livetv_status_sync_conflict">Your saved setup changed on another device. Try again.</string>
 <string name="livetv_status_sync_too_big">Your Live TV setup is too big to save to the cloud.</string>
 <string name="livetv_status_sync_limit">Too many saves today. Syncing continues tomorrow.</string>
-<string name="livetv_status_sync_unreachable">Couldn't reach sync. Will try again.</string>
+<string name="livetv_status_sync_unreachable">Couldn\'t reach sync. Will try again.</string>
 <string name="livetv_status_sync_local_settings">Couldn't prepare this phone's Live TV settings for sync. Try again.</string>
 <string name="livetv_xtream_login_failed">Login failed: check the username and password</string>
 <string name="livetv_xtream_account_status">Account %1$s</string>

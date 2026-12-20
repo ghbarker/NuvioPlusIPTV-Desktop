@@ -2540,9 +2540,8 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="player_external_loading_subtitles">טוען כתוביות מתוספים…</string>
     <string name="player_external_downloading_subtitles">מוריד כתוביות...</string>
     <plurals name="entity_browse_title_count">
-        <item quantity="one">כותרת אחת</item>
-        <item quantity="one">שתי כותרות</item>
-        <item quantity="other">%d כותרות</item>
+        <item quantity="one">%1$d כותרת</item>
+        <item quantity="other">%1$d כותרות</item>
     </plurals>
     <string name="settings_playback_auto_skip_movie_credits">קרדיטים סופיים</string>
     <string name="settings_playback_auto_skip_movie_credits_description">דילוג על קרדיטים בסרטים, תוך שמירה על סצנות אחרי הקרדיטים.</string>

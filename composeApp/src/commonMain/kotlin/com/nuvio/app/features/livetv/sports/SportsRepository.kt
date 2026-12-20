@@ -905,7 +905,10 @@ internal object SportsRepository {
         val force = forceAll.also { forceAll = false }
         val data = leagueData.value
         val playingKey = LiveTvPlayback.currentKey
-        val playingLeagues = if (playingKey == null) emptySet() else visibleChannelMatches.value
+        val scoreIds = SportsLive.pins.value.visible(prefs.activeProfile.value, s)
+        val pinnedLeagues = if (scoreIds.isEmpty()) emptySet() else events.value
+            .filter { it.id in scoreIds && it.state == GameState.LIVE }.map { it.leagueId }.toSet()
+        val playingLeagues = pinnedLeagues + if (playingKey == null) emptySet() else visibleChannelMatches.value
             .filter { (_, list) -> list.any { it.channel.key == playingKey && it.sure } }
             .keys.mapNotNull { id -> events.value.firstOrNull { it.id == id && it.state == GameState.LIVE }?.leagueId }.toSet()
         // A league counts as "fast" when it needs to be right up to date: one you follow, one
@@ -925,7 +928,7 @@ internal object SportsRepository {
                 force -> age > 15_000
                 viewing && (live || nearNow) -> age > (if (live) 30_000 else 5 * MINUTE)
                 viewing && fastLeague(l) -> age > (if (live) 30_000 else 5 * MINUTE)
-                l.id in playingLeagues && s.scoreOnInfoBar -> age > 60_000
+                l.id in pinnedLeagues || (l.id in playingLeagues && s.scoreOnInfoBar) -> age > 60_000
                 mine && live -> age > (if (s.scoringAlerts || l.id in alertLeagueIds(f)) 45_000 else 90_000)
                 mine -> age > 30 * MINUTE
                 d == null -> age > 6 * HOUR
@@ -2081,11 +2084,22 @@ internal object SportsRepository {
         val evs = events.value.associateBy { it.id }
         val perChannel = HashMap<String, MutableList<Pair<SportsEvent, ChannelMatch>>>()
         val excluded = SportsGuideTitleExclusions(follows.value.excludedGuideTitles)
+        // A channel found through its guide or its network drops the game once its guide has had
+        // something else entirely on for a while (Saturday Night Live after the game was matched).
+        val guideNow = LiveTvClock.nowMs() - (runCatching { LiveTvPreferences.currentSettings().epgOffsetMinutes }.getOrDefault(0) * MINUTE)
+        val shows = liveRepo.programs.value
+        fun somethingElseOn(ev: SportsEvent, m: ChannelMatch): Boolean {
+            if (m.how !is MatchReason.Guide && m.how !is MatchReason.ListedByEspn) return false
+            val p = shows[m.channel.key]?.firstOrNull { guideNow >= it.startMs && guideNow < it.stopMs } ?: return false
+            // A game often runs past its slot in the guide: give it a while before believing the guide.
+            if (guideNow - p.startMs < OVERRUN_GRACE_MS) return false
+            return !SportsMatcher.couldBeGame(ev, p)
+        }
         fun collect(all: Map<String, List<ChannelMatch>>) {
             for ((id, list) in all) {
                 val ev = evs[id] ?: continue
                 if (ev.state != GameState.LIVE) continue
-                list.filter { it.score > 0 && !excluded.hides(it) }.forEach { m -> perChannel.getOrPut(m.channel.key) { ArrayList() } += ev to m }
+                list.filter { it.score > 0 && !excluded.hides(it) && !somethingElseOn(ev, it) }.forEach { m -> perChannel.getOrPut(m.channel.key) { ArrayList() } += ev to m }
             }
         }
         collect(_matches.value)
@@ -2705,6 +2719,8 @@ internal object SportsRepository {
     /** Club competitions with a table of their own (the league phase), shown with your team's league. */
     private val EUROPEAN_TABLES = setOf("soccer/uefa.champions", "soccer/uefa.europa", "soccer/uefa.europa.conf")
     private const val MINUTE = 60_000L
+    /** How long a non-sports show must have been on before its channel stops showing a game. */
+    private const val OVERRUN_GRACE_MS = 15 * MINUTE
     private const val HOUR = 60 * MINUTE
     /** The safety-net round: this long after the last one. */
     private const val SAFETY_ROUND = 4 * HOUR
@@ -2750,6 +2766,8 @@ object SportsLive {
     val alerts: SharedFlow<SportsAlert> = _alerts
     /** The game being watched in the player: no scoring alerts for it (you're already seeing it). */
     val watching = MutableStateFlow<String?>(null)
+    val pins = MutableStateFlow(ScorePins())
+    fun toggleScore(profile: Int, event: String) { pins.value = pins.value.toggle(profile, event) }
     fun alert(a: SportsAlert) { if (a.event.id != watching.value) _alerts.tryEmit(a) }
 }
 
