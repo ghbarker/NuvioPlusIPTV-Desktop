@@ -10,6 +10,7 @@ class DeviceSessionRegistrationTest {
             installationId = "nuvio-mobile-installation",
             clientVersion = "1.2.3",
             metadata = DeviceClientMetadata(
+                clientName = "Nuvio Mobile",
                 deviceName = "Google Pixel 9",
                 platform = "Android 16",
             ),
