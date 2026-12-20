@@ -96,6 +96,7 @@ internal fun SportsChannelPreview(
     onFullscreen: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    maxVideoHeight: androidx.compose.ui.unit.Dp = 320.dp,
     embedded: Boolean = false,
     muted: Boolean = false,
     onMuteToggle: (() -> Unit)? = null,
@@ -223,7 +224,7 @@ internal fun SportsChannelPreview(
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 Box(
                     modifier = (if (embedded) Modifier.fillMaxSize().clickable { session.exit.complete(PreviewExit.FULLSCREEN) }
-                        else Modifier.fillMaxWidth().height((maxWidth * (9f / 16f)).coerceAtMost(320.dp)))
+                        else Modifier.fillMaxWidth().height((maxWidth * (9f / 16f)).coerceAtMost(maxVideoHeight)))
                         .background(Color.Black),
                     contentAlignment = Alignment.Center,
                 ) {

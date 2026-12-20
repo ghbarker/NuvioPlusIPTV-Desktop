@@ -1,5 +1,11 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/features/livetv/ui/LiveTvGuideScreen.kt
 package com.nuvio.app.features.livetv.ui
 
+import com.nuvio.app.core.ui.NuvioDesktopHorizontalScrollbar
+import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
+import com.nuvio.app.core.ui.onDesktopSecondaryClick
+import com.nuvio.app.core.ui.onDesktopHorizontalWheel
 import nuvio.composeapp.generated.resources.livetv_guide_filtered
 import com.nuvio.app.features.player.languageLabelResForCode
 import androidx.compose.material.icons.outlined.FilterAlt
@@ -391,6 +397,7 @@ fun LiveTvGuideScreen(
         }
     }
     var detail by remember { mutableStateOf<Pair<LiveChannel, EpgProgram>?>(null) }
+    var stationActions by remember(profileGeneration, selectedGroupId, playlistId) { mutableStateOf<LiveChannel?>(null) }
     var stationToCheck by remember { mutableStateOf<LiveChannel?>(null) }
     LaunchedEffect(scheduledPrograms, programs, guideReadComplete, now) {
         val (channel, open) = detail ?: return@LaunchedEffect
@@ -632,6 +639,7 @@ fun LiveTvGuideScreen(
                 NowLine(gridStart, now, ::pxPerMs, height = 34.dp)
             }
         }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -675,6 +683,7 @@ fun LiveTvGuideScreen(
                     hScroll = hScroll,
                     pxPerMs = ::pxPerMs,
                     onPlay = { onPlayChannel(channel, programs[channel.key]?.firstOrNull { it.isLive(now) }?.title) },
+                    onActions = { stationActions = channel },
                     onHighlight = { cursor = channel to it },
                     onProgram = {
                         if (tv != null) cursor = channel to it
@@ -683,6 +692,11 @@ fun LiveTvGuideScreen(
                 )
             }
         }
+        if (com.nuvio.app.isDesktop) NuvioDesktopVerticalScrollbar(listState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+        }
+        if (com.nuvio.app.isDesktop) NuvioDesktopHorizontalScrollbar(
+            hScroll, Modifier.fillMaxWidth().padding(start = stationWidth, end = 9.dp).height(12.dp),
+        )
         }
     }
 
@@ -702,6 +716,19 @@ fun LiveTvGuideScreen(
             onOpenTitle = onOpenTitle?.let { open -> { type, id, name -> detail = null; open(type, id, name) } },
             onCheckAlternatives = if (CurrentGuideStationProbeHost(channel.key).channels().size >= 2)
                 ({ detail = null; stationToCheck = channel }) else null,
+        )
+    }
+    stationActions?.let { station ->
+        val current = programs[station.key]?.firstOrNull { it.isLive(now) }
+        ChannelActionsSheet(
+            channel = station,
+            isFavorite = station.key in state.favoriteKeys,
+            customGroups = state.customGroups,
+            currentGroupId = selectedGroupId,
+            onDismiss = { stationActions = null },
+            onPlay = { onPlayChannel(station, current?.title) },
+            onWatchFromStart = current?.takeIf { LiveTvCatchup.canWatchFromStart(station, it, now) }
+                ?.let { program -> { onPlayCatchup(station, program) } },
         )
     }
     stationToCheck?.let { station ->
@@ -739,6 +766,7 @@ private fun GuideRow(
     hScroll: androidx.compose.foundation.ScrollState,
     pxPerMs: () -> Float,
     onPlay: () -> Unit,
+    onActions: () -> Unit,
     onHighlight: (EpgProgram?) -> Unit,
     onProgram: (EpgProgram) -> Unit,
 ) {
@@ -750,14 +778,14 @@ private fun GuideRow(
         settings.compactRows && !settings.twoLineChannelNames -> 52.dp
         else -> 64.dp
     }
-    Row(modifier = Modifier.fillMaxWidth().height(rowHeight)) {
+    Row(modifier = Modifier.fillMaxWidth().height(rowHeight).onDesktopHorizontalWheel { hScroll.dispatchRawDelta(it) }) {
         GuideChannelTile(
             channel = channel,
             settings = settings,
             quality = quality,
             isFavorite = isFavorite,
             onPlay = onPlay,
-            modifier = Modifier.width(stationWidth).fillMaxHeight().tvTarget(channel.key, first = true) { onHighlight(null) }.padding(start = NuvioTokens.Space.s8, end = NuvioTokens.Space.s6),
+            modifier = Modifier.width(stationWidth).fillMaxHeight().onDesktopSecondaryClick(onActions).tvTarget(channel.key, first = true) { onHighlight(null) }.padding(start = NuvioTokens.Space.s8, end = NuvioTokens.Space.s6),
         )
         Box(modifier = Modifier.weight(1f).fillMaxHeight().horizontalScroll(hScroll)) {
             val totalWidth = with(density) { ((gridEnd - gridStart) * pxPerMs()).toDp() }
@@ -817,6 +845,7 @@ private fun GuideRow(
                             .background(if (live) tokens.colors.accent.copy(alpha = 0.22f).compositeOver(tokens.colors.surfaceCard) else tokens.colors.surface)
                             .border(1.dp, if (live) tokens.colors.accent.copy(alpha = 0.4f) else tokens.colors.textPrimary.copy(alpha = 0.06f), shape)
                             .tvTarget(p.startMs) { onHighlight(p) }
+                            .onDesktopSecondaryClick { onProgram(p) }
                             .clickable { onProgram(p) },
                     ) {
                         val content = if (LocalTvSurface.current == null) Modifier else Modifier.layout { measurable, constraints ->

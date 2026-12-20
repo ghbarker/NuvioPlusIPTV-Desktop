@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui.sports
 
+import com.nuvio.app.core.ui.onDesktopSecondaryClick
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -189,6 +190,7 @@ private fun NetworkCard(
             .alpha(if (found) 1f else 0.55f)
             .clip(tokens.shapes.compactCard)
             .background(tokens.colors.surfaceCard)
+            .onDesktopSecondaryClick(onLongClick)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(NuvioTokens.Space.s10),
         verticalAlignment = Alignment.CenterVertically,

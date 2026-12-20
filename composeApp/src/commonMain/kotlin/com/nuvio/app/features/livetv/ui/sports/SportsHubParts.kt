@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui.sports
 
+import com.nuvio.app.core.ui.onDesktopSecondaryClick
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -334,6 +335,7 @@ private fun LiveChannelCard(item: LiveOnChannel, now: Long, use24h: Boolean, hid
             .width(252.dp)
             .clip(tokens.shapes.card)
             .background(tokens.colors.surface)
+            .onDesktopSecondaryClick { actions.onOpenGame(ev) }
             .combinedClickable(onClick = { actions.onPlay(m.channel, ev.title) }, onLongClick = { actions.onOpenGame(ev) }, onClickLabel = stringResource(Res.string.iptv_rec_watch))
             .padding(NuvioTokens.Space.s12),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),

@@ -1,3 +1,5 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/desktopMain/kotlin/com/nuvio/app/core/ui/DesktopScrollbar.desktop.kt
 package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.HorizontalScrollbar
@@ -93,3 +95,8 @@ private fun nuvioDesktopScrollbarStyle(backgroundColor: Color?): ScrollbarStyle 
 }
 
 private const val EqualBlackWhiteContrastLuminance = 0.179f
+
+@Composable
+internal actual fun NuvioDesktopHorizontalScrollbar(state: ScrollState, modifier: Modifier) {
+    HorizontalScrollbar(adapter = rememberScrollbarAdapter(state), modifier = modifier, style = nuvioDesktopScrollbarStyle(null))
+}

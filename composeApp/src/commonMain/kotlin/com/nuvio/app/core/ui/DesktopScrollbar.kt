@@ -1,3 +1,5 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/DesktopScrollbar.kt
 package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.ScrollState
@@ -30,3 +32,6 @@ internal expect fun NuvioDesktopVerticalScrollbar(
     modifier: Modifier = Modifier,
     backgroundColor: Color? = null,
 )
+
+@Composable
+internal expect fun NuvioDesktopHorizontalScrollbar(state: ScrollState, modifier: Modifier = Modifier)

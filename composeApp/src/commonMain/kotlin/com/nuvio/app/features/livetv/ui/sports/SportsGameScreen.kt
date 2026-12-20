@@ -1,5 +1,8 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/features/livetv/ui/sports/SportsGameScreen.kt
 package com.nuvio.app.features.livetv.ui.sports
 
+import com.nuvio.app.core.ui.onDesktopSecondaryClick
 import com.nuvio.app.features.livetv.ui.liveTvSideInsets
 import com.nuvio.app.features.livetv.ui.localizedGuideTitle
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -694,8 +697,7 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
     }
     val incidents = if (!hide && ev.state != GameState.PRE) extras?.incidents.orEmpty() else emptyList()
     val timeline = if (incidents.isNotEmpty()) GameTab(stringResource(Res.string.livetv_sports_match_timeline)) { } else null
-    val tabs = listOfNotNull(overview?.let { GameTab(stringResource(Res.string.livetv_sports_match_overview), it) }, timeline) +
-        (extras?.let {
+    val extrasTabs = extras?.let {
             gameExtrasTabs(
                 ev, it, sides, hide,
                 statsTabTitle = stringResource(Res.string.livetv_sports_match_stats),
@@ -707,7 +709,16 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
                 tableTabTitle = stringResource(Res.string.livetv_sports_match_table),
                 matchInfoTabTitle = stringResource(Res.string.livetv_sports_match_info_title),
             )
-        } ?: emptyList())
+        } ?: emptyList()
+    val overviewTitle = stringResource(Res.string.livetv_sports_match_overview)
+    val overviewTab = when {
+        overview != null -> GameTab(overviewTitle, overview)
+        com.nuvio.app.isDesktop && ev.state == GameState.PRE -> GameTab(overviewTitle) {
+            DesktopPreGameOverview(ev, use24h, extrasTabs)
+        }
+        else -> null
+    }
+    val tabs = listOfNotNull(overviewTab, timeline) + extrasTabs
     var tabName by remember(ev.id) { mutableStateOf<String?>(null) }
     val tab = tabs.firstOrNull { it.title == tabName } ?: tabs.firstOrNull()
     val previewSupported = isMultiviewSupported && ev.state != GameState.POST
@@ -821,19 +832,18 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
             }
         }
     }
-    val preview: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+    val preview: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { videoHeight ->
         if (canShowPreview) {
-            stickyHeader(key = "preview") {
-                SportsChannelPreview(
-                    eventId = ev.id,
-                    channel = previewChannel,
-                    active = active,
-                    mayPlayChannel = ::mayPreview,
-                    onFullscreen = { actions.onPlay(previewChannel, ev.title) },
-                    onClose = { previewKey = null },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            SportsChannelPreview(
+                eventId = ev.id,
+                channel = previewChannel,
+                active = active,
+                maxVideoHeight = videoHeight,
+                mayPlayChannel = ::mayPreview,
+                onFullscreen = { actions.onPlay(previewChannel, ev.title) },
+                onClose = { previewKey = null },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
     val coverage: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
@@ -1012,33 +1022,51 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
     }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = tvPanes && maxWidth >= 1024.dp && maxHeight >= 440.dp
+        val videoHeight = if (com.nuvio.app.isDesktop) desktopPreviewHeight(maxHeight) else 320.dp
         LaunchedEffect(canShowPreview, wide) {
             if (!canShowPreview) {
                 if (previewKey != null) previewKey = null
             } else if (wide) {
                 scoreState.scrollToItem(0)
-            } else {
+            } else if (!com.nuvio.app.isDesktop) {
                 listState.scrollToItem(if (strip.size >= 2) 3 else 2)
             }
         }
         val padding = PaddingValues(start = 16.dp, end = 16.dp, bottom = nuvioSafeBottomPadding(24.dp))
         val spacing = Arrangement.spacedBy(10.dp)
-        Row(Modifier.fillMaxSize()) {
-            if (wide) {
-                LazyColumn(state = scoreState, modifier = Modifier.weight(.46f),
+        if (com.nuvio.app.isDesktop && canShowPreview) {
+            // Keep the decoder in one composition when the lists switch between one and two panes.
+            DesktopGamePanes(
+                wide = wide,
+                preview = { preview(videoHeight) },
+                firstList = {
+                    LazyColumn(state = if (wide) scoreState else listState, contentPadding = padding,
+                        verticalArrangement = spacing) {
+                        scoreboard()
+                        if (!wide) coverage()
+                    }
+                },
+                channels = { LazyColumn(state = listState, contentPadding = padding,
+                    verticalArrangement = spacing, content = coverage) },
+            )
+        } else {
+            Row(Modifier.fillMaxSize()) {
+                if (wide) {
+                    LazyColumn(state = scoreState, modifier = Modifier.weight(.46f),
+                        contentPadding = padding, verticalArrangement = spacing) {
+                        if (canShowPreview) stickyHeader(key = "preview") { preview(videoHeight) }
+                        scoreboard()
+                    }
+                }
+                // Keep probes on the list that actually contains the channel rows.
+                LazyColumn(state = listState, modifier = Modifier.weight(.54f),
                     contentPadding = padding, verticalArrangement = spacing) {
-                    preview()
-                    scoreboard()
+                    if (!wide) {
+                        scoreboard()
+                        if (canShowPreview) stickyHeader(key = "preview") { preview(videoHeight) }
+                    }
+                    coverage()
                 }
-            }
-            // Keep probes on the list that actually contains the channel rows.
-            LazyColumn(state = listState, modifier = Modifier.weight(.54f),
-                contentPadding = padding, verticalArrangement = spacing) {
-                if (!wide) {
-                    scoreboard()
-                    preview()
-                }
-                coverage()
             }
         }
     }
@@ -1261,6 +1289,7 @@ internal fun SportsChannelRow(row: SportsChannelRowInfo, guide: GuideLine? = nul
     val broken = probe?.status == SportsProbeStatus.UNAVAILABLE
     Row(
         modifier = Modifier.fillMaxWidth().clip(tokens.shapes.card).background(tokens.colors.surface)
+            .onDesktopSecondaryClick { onLongPress(m) }
             .combinedClickable(onClick = { onPlay(m) }, onLongClick = { onLongPress(m) })
             .heightIn(min = 60.dp)
             .alpha(if (broken) 0.6f else 1f)

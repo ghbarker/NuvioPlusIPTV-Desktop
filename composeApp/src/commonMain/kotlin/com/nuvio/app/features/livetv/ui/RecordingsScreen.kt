@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui
 
+import com.nuvio.app.core.ui.onDesktopSecondaryClick
 import com.nuvio.app.features.livetv.record.NetworkLibrary
 import com.nuvio.app.features.livetv.record.NetworkUploads
 import com.nuvio.app.features.livetv.record.OfflineRecordingKey
@@ -625,6 +626,7 @@ internal fun RecordingRow(
     ).joinToString("  ·  ")
     Row(
         modifier = Modifier.fillMaxWidth().clip(tokens.shapes.card).background(tokens.colors.surface)
+            .onDesktopSecondaryClick(onLongClick)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s10),
         verticalAlignment = Alignment.CenterVertically,
@@ -888,7 +890,8 @@ private fun RecordingPosterCard(
     val tokens = MaterialTheme.nuvio
     val poster = if (posterTitle != null) rememberRecordingPoster(posterTitle, channelName) else null
     Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(NuvioTokens.Radius.md)).combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(NuvioTokens.Radius.md)).onDesktopSecondaryClick(onLongClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {

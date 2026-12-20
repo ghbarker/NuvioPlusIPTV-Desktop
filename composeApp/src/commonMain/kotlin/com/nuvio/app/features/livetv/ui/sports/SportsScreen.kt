@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui.sports
 
+import com.nuvio.app.core.ui.onDesktopSecondaryClick
 import com.nuvio.app.features.livetv.ui.liveTvSideInsets
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.ScreenActivityEffect
@@ -442,11 +443,12 @@ private fun MySportsTab(
                 ) {
                     items(row.events, key = { it.id }) { ev ->
                         if (tvMode) TvSportsGame(ev, follows, now, use24h, settings.hideScores, channelCount(ev, matches),
-                            false, Modifier.width(248.dp).tvTarget(ev.id, row.events.first().id == ev.id,
+                            false, Modifier.width(248.dp).onDesktopSecondaryClick { actions.onOpenGame(ev) }.tvTarget(ev.id, row.events.first().id == ev.id,
                                 row.events.last().id == ev.id) { selection = ev.id }.padding(4.dp),
                             { onHighlights(ev) }) { SportsAutoplay.selectGame(ev, actions) }
                         else RowCard(
                             ev, follows, now, use24h, settings.hideScores,
+                            modifier = Modifier.onDesktopSecondaryClick { actions.onOpenGame(ev) },
                             channels = channelCount(ev, matches),
                             onHighlights = { onHighlights(ev) },
                         ) { SportsAutoplay.selectGame(ev, actions) }
@@ -672,7 +674,7 @@ private fun AllEventsTab(
             ) {
                 items(games, key = { it.id }) { ev ->
                     TvSportsGame(ev, follows, now, use24h, settings.hideScores, channelCount(ev, matches),
-                        false, Modifier.width(248.dp).tvTarget(ev.id, ev.id == games.first().id,
+                        false, Modifier.width(248.dp).onDesktopSecondaryClick { actions.onOpenGame(ev) }.tvTarget(ev.id, ev.id == games.first().id,
                             ev.id == games.last().id).padding(4.dp),
                         { onHighlights(ev) }) { SportsAutoplay.selectGame(ev, actions) }
                 }
