@@ -158,6 +158,15 @@ private val HourWidth = 240.dp
 private const val HOUR_MS = 60L * 60L * 1000L
 private const val SLOT_MS = 30L * 60L * 1000L
 
+/** As in the TV Guide, keep the live marker in view even for very long broadcasts. */
+internal fun guideLiveSlot(now: Long, showStart: Long?, visibleMinutes: Int): Long {
+    val current = now / SLOT_MS * SLOT_MS
+    val earliest = now - (visibleMinutes - 15).coerceAtLeast(0) * 60_000L
+    val first = (earliest + SLOT_MS - 1) / SLOT_MS * SLOT_MS
+    val start = (showStart ?: now) / SLOT_MS * SLOT_MS
+    return start.coerceIn(maxOf(current - 2 * HOUR_MS, first).coerceAtMost(current), current)
+}
+
 /**
  * The TV guide: a time grid, channels down the side, hours across. Tap a show for its details,
  * a channel's logo to play it; "Now" jumps the grid back to the current time.
@@ -199,6 +208,7 @@ fun LiveTvGuideScreen(
     val sections = if (playlistId == null) allSections else allSections.filter { it.group.sourceId == null || it.group.sourceId == playlistId }
     // Saved, so backing out of a channel returns to the same group and spot in the guide.
     val profile by LiveTvPreferences.activeProfile.collectAsStateWithLifecycle()
+    val profileGeneration by LiveTvPreferences.activeProfileGenerationFlow.collectAsStateWithLifecycle()
     val allowAll = settings.showAllChannelsGroup || sections.isEmpty()
     var groupChoice by rememberSaveable(profile) {
         mutableStateOf(LiveTvPreferences.currentUserState().lastGroupId.takeIf { settings.rememberLastGroup })
@@ -261,13 +271,15 @@ fun LiveTvGuideScreen(
     val coverageStart = remember(today, coverageActive) { now }
     val status by LiveTvRepository.status.collectAsStateWithLifecycle()
     val canCheckCoverage = coverageActive && status.loadedOnce && !status.loading
-    var coverageByKey by remember(canCheckCoverage, languageChannels, rawChannels, generation, coverageStart) {
+    // Keep the last completed classification while this same view refreshes. Only
+    // currently visible channels participate, including after a lock or playlist edit.
+    var coverageByKey by remember(profileGeneration, selectedGroupId, playlistId, filterSelection, query, searching) {
         mutableStateOf<Map<String, GuideCoverage>?>(null)
     }
     var guideReadFailed by remember(canCheckCoverage, languageChannels, rawChannels, generation, coverageStart) {
         mutableStateOf(false)
     }
-    LaunchedEffect(canCheckCoverage, languageChannels, rawChannels, generation, coverageStart) {
+    LaunchedEffect(profileGeneration, selectedGroupId, playlistId, filterSelection, query, searching, canCheckCoverage, languageChannels, rawChannels, generation, coverageStart) {
         if (canCheckCoverage) {
             try {
                 coverageByKey = withContext(Dispatchers.Default) {
@@ -301,7 +313,6 @@ fun LiveTvGuideScreen(
     var nearby by remember(channels, generation, gridStart, gridEnd) {
         mutableStateOf<List<LiveChannel>>(emptyList())
     }
-    val profileGeneration by LiveTvPreferences.activeProfileGenerationFlow.collectAsStateWithLifecycle()
     // Keep the previous frame during a same-profile Guide refresh. A profile change
     // must also invalidate in-flight reads, even when channel keys are identical.
     var cachedPrograms by remember(profileGeneration, windowed, page) { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
@@ -391,24 +402,32 @@ fun LiveTvGuideScreen(
 
     val stationWidth = if (LocalTvSurface.current != null) 156.dp else ChannelColumnWidth
     fun pxPerMs(): Float = with(density) { HourWidth.toPx() } / HOUR_MS
+    fun livePosition(): Int {
+        val width = listState.layoutInfo.viewportSize.width - with(density) { stationWidth.toPx() }
+        val key = channels.getOrNull(listState.firstVisibleItemIndex)?.key
+        val live = programs[key]?.firstOrNull { it.isLive(now) }
+        val time = if (windowed) guideLiveSlot(now, live?.startMs, (width / pxPerMs() / 60_000).toInt())
+            else now - 15 * 60_000L
+        return ((time - gridStart).coerceAtLeast(0) * pxPerMs()).toInt()
+    }
     fun jumpToNow() {
         if (page != 0) {
             offsetDays = 0
             return
         }
         scope.launch {
-            val target = ((now - gridStart - 15 * 60_000L).coerceAtLeast(0) * pxPerMs()).toInt()
-            hScroll.animateScrollTo(target)
+            hScroll.animateScrollTo(livePosition())
         }
     }
     // Jump to now only on first open; coming back from a channel keeps the guide where it was.
     var jumpedToNow by rememberSaveable { mutableStateOf(false) }
     var lastPage by rememberSaveable { mutableStateOf(0) }
-    LaunchedEffect(page) {
+    LaunchedEffect(page, guideReadComplete, channels.isNotEmpty()) {
         if (!jumpedToNow || lastPage != page) {
+            if (page == 0 && windowed && (!guideReadComplete || channels.isEmpty())) return@LaunchedEffect
+            hScroll.scrollTo(if (page == 0) livePosition() else 0)
             jumpedToNow = true
             lastPage = page
-            if (page == 0) jumpToNow() else hScroll.scrollTo(0)
         }
     }
 
@@ -1022,10 +1041,11 @@ private fun GuideShowResults(
     val tokens = MaterialTheme.nuvio
     val byKey = remember(channels) { channels.associateBy { it.key } }
     val q = query.trim()
-    val results by produceState<List<Pair<String, EpgProgram>>?>(null, q, byKey, fromMs / HOUR_MS, generation) {
+    val results by produceState<List<Pair<String, EpgProgram>>?>(null, q, byKey, fromMs / HOUR_MS, toMs / HOUR_MS, generation) {
+        value = null
         if (q.length < 3) { value = emptyList(); return@produceState }
         delay(250) // typing
-        value = runCatching { LiveTvRepository.titleAirings(q, byKey.keys, fromMs, toMs) }.getOrDefault(emptyList())
+        value = runCatching { LiveTvRepository.titleAirings(q, byKey.keys, fromMs, toMs, playableOn = byKey) }.getOrDefault(emptyList())
     }
     val list = results
     when {

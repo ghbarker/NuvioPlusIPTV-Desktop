@@ -27,4 +27,14 @@ internal fun archiveChannelsForViewport(visible: List<LiveChannel>, fromMs: Long
 
 /** Archive refreshes replace matching rows while retaining already visible future/past coverage. */
 internal fun mergeGuideArchiveRows(base: List<EpgProgram>, archive: List<EpgProgram>): List<EpgProgram> =
-    if (archive.isEmpty()) base else (base + archive).associateBy { it.startMs to it.stopMs }.values.sortedBy { it.startMs }
+    if (archive.isEmpty()) base else {
+        val rows = base.associateByTo(linkedMapOf()) { it.startMs }
+        for (row in archive) {
+            if (row.stopMs <= row.startMs || row.title.isBlank()) continue
+            val prior = rows[row.startMs]
+            if (prior == null || prior.stopMs == row.stopMs && row.stalkerArchiveAvailable) {
+                rows[row.startMs] = row
+            }
+        }
+        rows.values.sortedBy { it.startMs }
+    }

@@ -2310,16 +2310,25 @@ internal object LiveTvRepository {
      * [channels] (keys), soonest first, at most [limit]: (channel key, show). Without the guide's
      * "nothing listed" entries. For the guide search's "Shows" list.
      */
-    suspend fun titleAirings(query: String, channels: Collection<String>, fromMs: Long, toMs: Long, limit: Int = 150): List<Pair<String, EpgProgram>> =
+    suspend fun titleAirings(
+        query: String, channels: Collection<String>, fromMs: Long, toMs: Long, limit: Int = 150,
+        playableOn: Map<String, LiveChannel>? = null,
+    ): List<Pair<String, EpgProgram>> =
         withContext(Dispatchers.Default) {
             val q = query.trim()
             if (q.length < 3) return@withContext emptyList()
             // Asked by spot tag, answered by spot tag; listings are read by original tag.
             val askedByGuide = channels.groupBy { guideKeyFor(it) }
             val wanted = askedByGuide.keys
+            val now = LiveTvClock.nowMs()
             EpgStore.findByWords(fromMs, toMs, fromMs, listOf(q), inDescription = false, limit = 2_000)
                 .filter { (ch, p) -> ch in wanted && p.title.contains(q, ignoreCase = true) && !isPlaceholderTitle(p.title) }
                 .flatMap { (guideKey, p) -> askedByGuide[guideKey].orEmpty().map { it to p } }
+                .filter { (key, p) ->
+                    playableOn == null || p.stopMs > now || playableOn[key]?.let {
+                        com.nuvio.app.features.livetv.player.LiveTvCatchup.isReplayable(it, p, now)
+                    } == true
+                }
                 .sortedBy { it.second.startMs }
                 .take(limit)
         }
@@ -2378,9 +2387,13 @@ internal object LiveTvRepository {
                     try {
                         val identity = StalkerGateway.sourceIdentity(source)
                         val rows = StalkerGateway.client(source).archiveGuide(channel.stalker.providerId, date)
+                            .filter { it.channelId == channel.stalker.providerId && it.stopMillis > it.startMillis &&
+                                it.title.isNotBlank() && !isPlaceholderTitle(it.title) }
+                        // A temporary empty response is not an authoritative replacement for a saved day.
+                        if (rows.isEmpty()) continue
                         LiveTvFiles.writeTextStream(LiveTvDirs.EPG, file,
                             publish = { commit -> prefs.withCurrentPlaylist(source, commit) }) { emit -> rows.forEach { emit(StalkerCatalogCache.guideLine(it, identity)) } }
-                        val incoming = rows.filter { it.channelId == channel.stalker.providerId }.map { p ->
+                        val incoming = rows.map { p ->
                             EpgProgram(p.startMillis + shift, p.stopMillis + shift, p.title, p.description, p.category,
                                 stalkerProgramId = p.archiveProgramId, stalkerArchiveAvailable = p.archiveAvailable,
                                 stalkerSourceIdentity = identity.takeIf { p.archiveProgramId != null })

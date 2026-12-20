@@ -45,6 +45,7 @@ internal fun xtreamPastRows(body: String, shift: Long, from: Long, until: Long):
 internal class GuideArchive(private val client: XtreamClient = XtreamClient()) {
     private val backoff = mutableMapOf<String, Long>()
     private val histories = linkedMapOf<String, Pair<Long, List<EpgProgram>>>()
+    private val emptyUntil = linkedMapOf<String, Long>()
 
     suspend fun missing(channel: LiveChannel, source: PlaylistSource, from: Long, until: Long,
                         existing: List<EpgProgram>): List<EpgProgram> {
@@ -56,7 +57,10 @@ internal class GuideArchive(private val client: XtreamClient = XtreamClient()) {
         val end = minOf(until, now)
         if (start >= end || !needsArchive(start, end, existing)) return emptyList()
         val id = XtreamClient.xtreamLink.matchEntire(channel.url)?.groupValues?.get(4) ?: return emptyList()
-        val cached = histories[channel.key]?.takeIf { now - it.first in 0 until 900_000L }
+        // A playlist can keep its display key while switching the underlying stream.
+        val key = "${channel.key}:$id:${LiveTvRepository.guideShiftMs(channel)}:$days"
+        if (now < (emptyUntil[key] ?: 0L)) return emptyList()
+        val cached = histories[key]?.takeIf { now - it.first in 0 until 900_000L }
         val history = cached?.second ?: try {
             delay(180)
             val shift = LiveTvRepository.guideShiftMs(channel)
@@ -70,13 +74,23 @@ internal class GuideArchive(private val client: XtreamClient = XtreamClient()) {
                 backoff[source.id] = now + 15_000L
                 return emptyList()
             }
+            if (rows.isEmpty()) {
+                if (emptyUntil.size >= 48) emptyUntil.remove(emptyUntil.keys.first())
+                emptyUntil[key] = now + 15_000L
+                return emptyList()
+            }
             if (histories.size >= 48) histories.remove(histories.keys.first())
-            histories[channel.key] = now to rows
+            histories[key] = now to rows
             rows
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            backoff[source.id] = now + if (e is HttpStatusException && e.code in setOf(401,403,429)) 300_000L else 15_000L
+            if (e is HttpStatusException && e.code in setOf(401, 403, 429)) {
+                backoff[source.id] = now + 300_000L
+            } else {
+                if (emptyUntil.size >= 48) emptyUntil.remove(emptyUntil.keys.first())
+                emptyUntil[key] = now + 15_000L
+            }
             return emptyList()
         }
         return history.filter { row -> row.stopMs > start && row.startMs < end &&
