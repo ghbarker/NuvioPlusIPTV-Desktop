@@ -141,11 +141,12 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             (bufferedSeconds / 10f).coerceIn(0f, 1f)
         }
     }
+    val grid = liveGrid
     val gestureCallbacks = rememberSurfaceGestureCallbacks()
     val fold = LocalFold.current?.takeIf { !isInPip }
     val videoModifier = if (fold != null) Modifier.fillMaxWidth().height(fold.top) else Modifier.fillMaxSize()
     val panelModifier = if (fold != null) Modifier.fillMaxSize().padding(top = fold.bottom) else Modifier.fillMaxSize()
-    val playbackGesturesEnabled = initialLoadCompleted && errorMessage == null
+    val playbackGesturesEnabled = grid == null && initialLoadCompleted && errorMessage == null
     val keyFocusRequester = remember { FocusRequester() }
     LaunchedEffect(keyFocusRequester) {
         keyFocusRequester.requestFocus()
@@ -160,7 +161,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             .clipToBounds()
             .onSizeChanged { layoutSize = it }
             .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || playerControlsLocked) return@onKeyEvent false
+                if (grid != null || event.type != KeyEventType.KeyDown || playerControlsLocked) return@onKeyEvent false
                 when {
                     event.key == Key.Spacebar -> togglePlayback()
                     event.key == Key.DirectionLeft && playbackGesturesEnabled -> seekBy(-10_000L)
@@ -226,7 +227,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         }
         val resolvedAutoEngine = resolvedAutoEngineState.value
 
-        if (playerSurfaceSourceUrl != null) {
+        grid?.Show(playerController) { requestBack() }
+        if (playerSurfaceSourceUrl != null && grid?.retired != true) {
             key(playbackKey, liveGeneration) {
                 val active = remember { mutableStateOf(true) }
                 DisposableEffect(Unit) {
@@ -256,7 +258,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         channelKey = activeVideoId,
                         registeredChannelKey = com.nuvio.app.features.livetv.player.LiveTvPlayback.bufferChannel(activeSourceUrl)?.key,
                     ),
-                    modifier = videoModifier,
+                    modifier = grid?.playerBounds ?: videoModifier,
                     playWhenReady = shouldPlay,
                     initialPositionMs = activeInitialPositionMs.takeIf { it > 0L },
                     initialProgressFraction = activeInitialProgressFraction,
@@ -345,6 +347,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             }
         }
 
+        if (grid != null) return@Box
         AnimatedVisibility(
             visible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible && !controlsVisible && !playerControlsLocked && fold == null,
             enter = fadeIn(animationSpec = tween(durationMillis = 220)),
@@ -385,6 +388,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             )
         }
     }
+    if (grid != null) return
     Box(modifier = panelModifier) {
         RenderLiveTvChannels() // Live TV channel panel
         RenderParty(
@@ -965,6 +969,14 @@ internal fun releaseRetainedPlayerBeforeNavigation(
 
 
 internal fun PlayerScreenRuntime.requestBack() {
+    liveGrid?.let { grid ->
+        if (grid.returnToOriginal()) {
+            playerController?.setMuted(false)
+            liveGrid = null
+            return
+        }
+        if (grid.session.returnToPlayingPane()) return
+    }
     flushWatchProgress()
     val exitingController = playerLifecycleController
     args.onBack { afterRelease, releaseFailed ->

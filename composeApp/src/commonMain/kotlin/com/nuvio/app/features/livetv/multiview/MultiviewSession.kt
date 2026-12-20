@@ -78,6 +78,20 @@ data class MultiviewSelection(
             channels = remaining, paneIds = owners, nextPaneId = nextPaneId + 1, focusedPane = focus)
     }
 
+    /** Keep the audible owner, including its decoder and connection, when returning to one pane. */
+    internal fun singlePlaying(): MultiviewSelection? {
+        val visible = 0 until layout.paneCount
+        val pane = focusedPane?.takeIf { it in visible && channels[it] != null }
+            ?: visible.firstOrNull { channels[it] != null } ?: return null
+        val owner = paneIds[pane]
+        return copy(
+            layout = MultiviewLayout.SINGLE,
+            channels = List(channels.size) { if (it == 0) channels[pane] else null },
+            paneIds = listOf(owner) + paneIds.filterNot { it == owner },
+            focusedPane = 0,
+        )
+    }
+
     fun retainAllowed(allowed: Map<String, LiveChannel>): MultiviewSelection {
         val refreshed = channels.map { old -> old?.let { allowed[it.key] } }
         return copy(channels = refreshed, focusedPane = focusedPane?.takeIf { refreshed[it] != null })
@@ -90,6 +104,13 @@ class MultiviewSession(val profileId: Int? = null) {
     val selection: StateFlow<MultiviewSelection> = mutableSelection.asStateFlow()
 
     fun isForProfile(currentProfileId: Int?): Boolean = profileId == currentProfileId
+
+    internal fun returnToPlayingPane(): Boolean {
+        val current = mutableSelection.value
+        if (current.layout == MultiviewLayout.SINGLE) return false
+        val single = current.singlePlaying() ?: return false
+        return mutableSelection.compareAndSet(current, single)
+    }
 
     fun setLayout(layout: MultiviewLayout) = mutableSelection.update { it.withLayout(layout) }
     fun assign(pane: Int, channel: LiveChannel?) = mutableSelection.update { it.assign(pane, channel) }

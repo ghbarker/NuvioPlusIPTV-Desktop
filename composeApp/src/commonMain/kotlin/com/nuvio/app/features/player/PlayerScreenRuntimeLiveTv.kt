@@ -275,7 +275,16 @@ internal fun PlayerScreenRuntime.RenderLiveTvChannels() {
         onSwitch = { channel, nowTitle -> switchLiveChannel(channel, nowTitle) },
         // Works for any live channel: Multiview opens with this channel in the first pane.
         onOpenMultiview = if (!isMultiviewSupported || openMultiview == null) null else {
-            {
+            openGrid@{
+                if (com.nuvio.app.isWindows && isContinuousLivePlayback && playerController != null &&
+                    playerControllerSourceUrl == activeSourceUrl && errorMessage == null) {
+                    val playing = LiveTvViewState.list.value.visible.firstOrNull { it.key == activeVideoId }
+                    if (playing != null) {
+                        controlsVisible = false
+                        liveGrid = WindowsLiveGrid(profileId, playing)
+                        return@openGrid
+                    }
+                }
                 // Release the single audible source before navigation creates any pane owners.
                 cancelLiveEndReconnect()
                 shouldPlay = false

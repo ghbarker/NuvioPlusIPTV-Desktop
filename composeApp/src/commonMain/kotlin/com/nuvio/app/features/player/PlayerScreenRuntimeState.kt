@@ -224,6 +224,7 @@ internal class PlayerScreenRuntime(
     val playerReleaseSurfaceRetention = PlayerReleaseSurfaceRetention()
     var playerControllerSourceUrl by mutableStateOf<String?>(null)
     var livePlaybackGeneration by mutableStateOf(0)
+    var liveGrid by mutableStateOf<WindowsLiveGrid?>(null)
     val liveEndRecovery = LiveTvEndRecovery()
     var liveEndReconnectJob: Job? = null
     var errorMessage by mutableStateOf<String?>(null)

@@ -185,6 +185,8 @@ fun MultiviewScreen(
     modifier: Modifier = Modifier,
     active: Boolean = true,
     startOnSports: Boolean = false,
+    retainedChannelKey: String? = null,
+    retainedSlot: (@Composable () -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     if (!isMultiviewSupported) {
@@ -246,7 +248,9 @@ fun MultiviewScreen(
     val playbackActive = active && LocalScreenActive.current && profileIsCurrent() && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     val probeRetired = com.nuvio.app.features.livetv.ui.rememberLiveProbePlaybackAdmission(playbackActive)
     val audio = remember(session) { MultiviewAudioCoordinator() }
-    var editingPane by remember(session) { mutableStateOf<Int?>(null) }
+    var editingPane by remember(session) {
+        mutableStateOf(if (retainedChannelKey != null) 1 else null)
+    }
     var expandedLayoutWindow by remember { mutableStateOf(false) }
     var sportsControlsOpen by remember(session) { mutableStateOf(startOnSports) }
     var sportsTargetPane by remember(session) {
@@ -265,7 +269,7 @@ fun MultiviewScreen(
     }
 
     // Channels set aside with "Add to Multiview" (or the player's button) go into the panes.
-    val queued = remember(session) { MultiviewQueue.take() }
+    val queued = remember(session) { if (retainedChannelKey == null) MultiviewQueue.take() else emptyList() }
     var seeded by remember(session) { mutableStateOf(queued.isEmpty()) }
     LaunchedEffect(session, list.visible) {
         if (seeded || list.visible.isEmpty()) return@LaunchedEffect
@@ -356,6 +360,15 @@ fun MultiviewScreen(
         return true
     }
     PlatformBackHandler(enabled = sportsControlsOpen) { sportsControlsOpen = false }
+    fun exitGrid() {
+        if (retainedSlot != null || !com.nuvio.app.isWindows || !session.returnToPlayingPane()) onBack()
+    }
+    if (com.nuvio.app.isWindows) {
+        com.nuvio.app.core.ui.PlatformBackHandler(
+            enabled = playbackActive && editingPane == null && !sportsControlsOpen && zoomedPane == null,
+            onBack = ::exitGrid,
+        )
+    }
     MultiviewZoomBackHandler(zoom, permittedSelection, enabled = playbackActive && !sportsControlsOpen)
 
     LaunchedEffect(audio, playbackActive, permittedSelection.focusedOwnerId) {
@@ -427,6 +440,9 @@ fun MultiviewScreen(
                 val channel = permittedSelection.channels[pane]
                 MultiviewPane(
                     ownerId = permittedSelection.paneIds[pane],
+                    retainedSlot = retainedSlot.takeIf {
+                        permittedSelection.paneIds[pane] == 0 && channel?.key == retainedChannelKey
+                    },
                     pane = pane,
                     channel = channel,
                     nowTitle = channel?.key?.let { nowShowing[it] },
@@ -527,7 +543,7 @@ fun MultiviewScreen(
                 Modifier.fillMaxWidth().padding(NuvioTokens.Space.s12),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                MultiviewCornerButton(onClick = { if (zoomedPane != null) zoom.collapse() else onBack() }) {
+                MultiviewCornerButton(onClick = { if (zoomedPane != null) zoom.collapse() else exitGrid() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.livetv_ui_back), tint = tokens.colors.textPrimary)
                 }
                 MultiviewCornerButton(onClick = { openPicker(permittedSelection.focusedPane ?: sportsTargetPane.takeIf { showingSports } ?: 0) }) {
@@ -576,6 +592,7 @@ internal data class MultiviewPickerGroup(val id: String, val title: String, val 
 @Composable
 private fun MultiviewPane(
     ownerId: Int,
+    retainedSlot: (@Composable () -> Unit)?,
     pane: Int,
     channel: LiveChannel?,
     nowTitle: String?,
@@ -608,7 +625,10 @@ private fun MultiviewPane(
         modifier.clip(tokens.shapes.compactCard).background(tokens.colors.surfaceCard)
             .border(if (focused) 2.dp else 1.dp, edge.copy(alpha = edge.alpha * overlay), tokens.shapes.compactCard),
     ) {
-        if (channel != null && playbackActive) {
+        if (retainedSlot != null && channel != null && playbackActive) {
+            // Reserve space for the existing native player and leave the audio/edit bar accessible.
+            Box(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 54.dp)) { retainedSlot() }
+        } else if (channel != null && playbackActive) {
             // A replacement gets a new native owner; disposing the old pane closes its connection.
             key(ownerId, channel, attempt) {
                 val player = rememberMultiviewPlayer(mayPlayChannel)

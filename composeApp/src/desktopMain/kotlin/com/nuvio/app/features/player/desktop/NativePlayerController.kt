@@ -139,6 +139,15 @@ internal class NativePlayerController(
     private var pictureInPictureActive = false
     @Volatile
     private var currentVolumeLevel = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
+    private var paneMuted = false
+
+    // Audio focus in Multi-view must not change the user's volume slider or saved preference.
+    @Synchronized
+    override fun setMuted(muted: Boolean) {
+        if (paneMuted == muted) return
+        paneMuted = muted
+        if (handle != 0L) NativePlayerBridge.setVolume(handle, if (muted) 0f else currentVolumeLevel)
+    }
     @Volatile private var pendingAudioDelayMs: Int? = null
     private var pendingSubtitleDelayMs: Int? = null
     private var pendingSubtitleStyle: SubtitleStyleState? = null
@@ -836,7 +845,7 @@ internal class NativePlayerController(
             rememberedVolumeLevel = nextLevel
             currentVolumeLevel = nextLevel
             DesktopPlayerVolumeStorage.saveVolumeLevel(nextLevel)
-            NativePlayerBridge.setVolume(current, nextLevel)
+            NativePlayerBridge.setVolume(current, if (paneMuted) 0f else nextLevel)
             controlsState = controlsState.copy(volumeLevel = nextLevel)
             updateControls(controlsState)
         }
@@ -848,7 +857,7 @@ internal class NativePlayerController(
         if (current != 0L) {
             val nextLevel = level.coerceDesktopPlayerVolumeLevel()
             currentVolumeLevel = nextLevel
-            NativePlayerBridge.setVolume(current, nextLevel)
+            NativePlayerBridge.setVolume(current, if (paneMuted) 0f else nextLevel)
             controlsState = controlsState.copy(volumeLevel = nextLevel)
             updateControls(controlsState)
         }
@@ -860,7 +869,7 @@ internal class NativePlayerController(
         if (current == 0L) return
         val level = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
         currentVolumeLevel = level
-        NativePlayerBridge.setVolume(current, level)
+        NativePlayerBridge.setVolume(current, if (paneMuted) 0f else level)
         controlsState = controlsState.copy(volumeLevel = level)
         log.d { "applied remembered volume level=$level handle=$current" }
     }
