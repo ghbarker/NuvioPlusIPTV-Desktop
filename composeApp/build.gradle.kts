@@ -331,8 +331,13 @@ val supabaseProps = Properties().apply {
     val propsFile = rootProject.file("local.properties")
     if (propsFile.exists()) propsFile.inputStream().use { load(it) }
 }
-val windowsDesktopEnabled = providers.gradleProperty("nuvio.windows").orNull == "true"
-val windowsVersion = "1.1.15"
+// Host-specific packaging inspired by tacodong/NuvioPlusIPTV-Desktop and NuvioMedia/NuvioDesktop.
+// See docs/desktop-credits.md for sources. No branch merging or publishing is part of this build.
+val desktopHost = System.getProperty("os.name").lowercase()
+val desktopEnabled = providers.gradleProperty("nuvio.windows").orNull == "true" ||
+    providers.gradleProperty("nuvio.desktop").orNull == "true"
+val windowsDesktopEnabled = desktopEnabled && desktopHost.startsWith("windows")
+val windowsVersion = "1.1.16"
 val appVersionConfigFile = rootProject.file("iosApp/Configuration/Version.xcconfig")
 val releaseAppVersionName = providers.gradleProperty("nuvio.app.versionName").orNull
     ?: readXcconfigValue(appVersionConfigFile, "MARKETING_VERSION")
@@ -422,7 +427,7 @@ fun runtimeConfigBoolean(key: String, default: Boolean): Boolean =
 val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generateRuntimeConfigs") {
     outputDir.set(generatedRuntimeConfigDir)
     localPropertiesFile.set(rootProject.layout.projectDirectory.file("local.properties"))
-    appVersionName.set(if (windowsDesktopEnabled) windowsVersion else releaseAppVersionName)
+    appVersionName.set(if (desktopEnabled) windowsVersion else releaseAppVersionName)
     appVersionCode.set(releaseAppVersionCode)
     supabaseUrl.set(runtimeConfigValue("NUVIO_SUPABASE_URL"))
     supabaseAnonKey.set(runtimeConfigValue("NUVIO_SUPABASE_ANON_KEY"))
@@ -539,10 +544,19 @@ if (windowsDesktopEnabled) {
         System.getProperty("os.arch") == "amd64") { "Nuvio + IPTV Windows builds require an x64 Windows host." }
 }
 
-val desktopAudioSyncRuntime = if (windowsDesktopEnabled) {
+if (desktopEnabled && !windowsDesktopEnabled) {
+    require(providers.gradleProperty("nuvio.windows").orNull != "true") { "Use -Pnuvio.desktop=true on Linux and macOS" }
+    require(desktopHost.startsWith("mac") || (desktopHost.startsWith("linux") && System.getProperty("os.arch") == "amd64"))
+}
+val desktopAudioSyncRuntime = if (desktopEnabled) {
     mapOf(
         "sherpa-onnx-jvm-$sherpaOnnxVersion.jar" to "77b7b047fade4eadada96b568eb92615049aaf1dc317c7244e46c1ea38b9a63b",
-        "sherpa-onnx-native-lib-win-x64-$sherpaOnnxVersion.jar" to "33fbdbd5410e9ba9bdda94aa164ec8f7825bb49246420d8ce9bdd88219d97039",
+        when {
+            windowsDesktopEnabled -> "sherpa-onnx-native-lib-win-x64-$sherpaOnnxVersion.jar" to "33fbdbd5410e9ba9bdda94aa164ec8f7825bb49246420d8ce9bdd88219d97039"
+            desktopHost.startsWith("linux") -> "sherpa-onnx-native-lib-linux-x64-$sherpaOnnxVersion.jar" to "30c93b59381113f9c20aedbbf9fc1ad399158f6bc03dddc0f8934a6e28e069ba"
+            System.getProperty("os.arch") == "aarch64" -> "sherpa-onnx-native-lib-osx-aarch64-$sherpaOnnxVersion.jar" to "42e272180c8836127f024f3335d7afcdfb30fe0164b78330d5d449034e34ce34"
+            else -> "sherpa-onnx-native-lib-osx-x64-$sherpaOnnxVersion.jar" to "9190c28951d85efdbd376bae6b6dff12993311ad605945289e8459bf9c886a96"
+        },
     ).map { (name, checksum) ->
         tasks.register<DownloadAudioSyncRuntimeTask>("downloadDesktopAudioSyncRuntime-${name.removeSuffix(".jar")}") {
             version.set(sherpaOnnxVersion)
@@ -554,7 +568,7 @@ val desktopAudioSyncRuntime = if (windowsDesktopEnabled) {
 } else emptyList()
 
 kotlin {
-    if (windowsDesktopEnabled) {
+    if (desktopEnabled) {
         jvm("desktop") {
             compilerOptions { jvmTarget.set(JvmTarget.JVM_21) }
         }
@@ -665,7 +679,7 @@ kotlin {
         val commonMain by getting {
             kotlin.srcDir(generatedRuntimeConfigDir)
         }
-        if (windowsDesktopEnabled) {
+        if (desktopEnabled) {
             named("desktopTest") {
                 dependencies { implementation("com.squareup.okhttp3:mockwebserver:5.3.2") }
             }
@@ -1082,6 +1096,17 @@ if (windowsDesktopEnabled) {
         outputFile.set(layout.buildDirectory.file("usenet-engine/$release/windows-x64/nuvio-usenet.exe"))
     }
 
+    // The Windows player advertises built-in Usenet only when the verified engine
+    // resource is present. Give tests the same resource as desktopJar, without
+    // requiring the C++ player toolchain or starting the engine.
+    val testEngine = tasks.register<Sync>("prepareWindowsDesktopTestEngine") {
+        from(downloadUsenetEngine) { into("native/windows") }
+        into(layout.buildDirectory.dir("desktop-test-resources"))
+    }
+    tasks.withType<Test>().matching { it.name == "desktopTest" }.configureEach {
+        classpath += files(testEngine)
+    }
+
     tasks.named<Jar>("desktopJar") {
         from(downloadUsenetEngine) { into("native/windows") }
         from(rootProject.layout.projectDirectory.dir("native/usenet/licenses")) { into("licenses/usenet") }
@@ -1186,6 +1211,59 @@ if (windowsDesktopEnabled) {
                     menuGroup = "Nuvio Plus IPTV"
                     menu = true
                     upgradeUuid = "db40b4f2-62b7-46c2-ba73-a6d0f4efbe06"
+                }
+            }
+        }
+    }
+}
+
+if (desktopEnabled) {
+    tasks.withType<Test>().matching { it.name == "desktopTest" }.configureEach {
+        val home = layout.buildDirectory.dir("desktop-test-home").get().asFile
+        environment("APPDATA", home.resolve("roaming"))
+        environment("LOCALAPPDATA", home.resolve("local"))
+        environment("XDG_CONFIG_HOME", home.resolve("config"))
+        environment("XDG_CACHE_HOME", home.resolve("cache"))
+        systemProperty("user.home", home.absolutePath)
+        systemProperty("java.awt.headless", "true")
+        jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
+        maxParallelForks = 1
+    }
+}
+
+if (desktopEnabled && !windowsDesktopEnabled) {
+    val mac = desktopHost.startsWith("mac")
+    val platform = if (mac) "macos" else "linux"
+    val bridge = layout.projectDirectory.file("src/desktopMain/native/$platform/player_bridge." + if (mac) "mm" else "cpp")
+    val output = layout.buildDirectory.file("native/$platform/libplayer_bridge." + if (mac) "dylib" else "so")
+    val script = rootProject.file("scripts/build-desktop-bridge.sh")
+    val compileBridge = tasks.register<Exec>("compileHostDesktopBridge") {
+        inputs.files(script, bridge)
+        outputs.file(output)
+        commandLine("bash", script, platform, System.getProperty("java.home"), bridge.asFile, output.get().asFile)
+    }
+    tasks.named<Jar>("desktopJar") {
+        dependsOn(compileBridge)
+        from(output) { into("native/$platform") }
+    }
+    compose.desktop {
+        application {
+            mainClass = "com.nuvio.app.MainKt"
+            jvmArgs += listOf("--enable-native-access=ALL-UNNAMED", "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+                "--add-opens=java.desktop/java.awt.event=ALL-UNNAMED", "-Xmx2g")
+            if (mac) jvmArgs += listOf("--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
+                "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED")
+            else jvmArgs += "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED"
+            nativeDistributions {
+                packageName = "Nuvio Plus IPTV"
+                packageVersion = windowsVersion
+                targetFormats(if (mac) TargetFormat.Dmg else TargetFormat.Deb)
+                modules("java.instrument", "java.management", "java.net.http", "java.sql", "jdk.accessibility",
+                    "jdk.httpserver", "jdk.management", "jdk.net", "jdk.security.auth", "jdk.unsupported")
+                macOS { bundleID = "com.nuvio.plus.iptv.desktop" }
+                linux {
+                    packageName = "nuvio-plus-iptv"
+                    debMaintainer = "ghbarker@users.noreply.github.com"
                 }
             }
         }

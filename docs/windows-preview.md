@@ -1,5 +1,16 @@
 # Nuvio + IPTV for Windows
 
+## Windows 1.1.16
+
+- **Recordings and reminders** can continue in the tray after closing the window. Reopen from the tray or launch the app again. When there is no more work, an ordinary launch exits after a 30-second grace period. Choosing Quit during recording asks for confirmation. If the tray is unavailable, closing the window follows the quit path.
+- **Settings → Advanced → Open in the background at login** is optional and off by default. The app stays in the tray when launched at login on a supported desktop. Recording requests prevent idle sleep during capture. A schedule cannot power on or wake the PC. Only the selected account runs its scheduled work.
+- **Guide and Sports** support secondary click and desktop scrolling. The browser Back button on a mouse navigates back. Sports fits the preview and controls to the available height and keeps a single preview across layout changes.
+- **Recording storage** can use a chosen writable folder. The app creates its own recording subfolder. A missing drive prevents capture there. Reconnect the drive or select a different folder. Local moves verify the copy before removing the source. Keep both drives connected until the transfer finishes.
+- **Switch account** restarts the app with separate settings, sessions and caches. Finish any recordings and file transfers first. Signing out removes the selected account’s app data. Files recorded in the internal folder are detached under `%APPDATA%/NuvioPlusIPTV/saved-recordings` and are not imported into the next account. External folders stay on disk.
+- **Build checks** run manually from Verify desktop builds. The workflow has read access and checks Windows, Linux and macOS packaging on their respective hosts. Packaging can still run when an independent test fails. Failed tests remain visible and fail the check. The non-Windows targets require system mpv and are experimental. The workflow does not publish or sync branches. Existing profile sync choices are unchanged.
+
+Thanks to [tacodong and contributors](desktop-credits.md) and the Nuvio Desktop team for the original implementations.
+
 ## Windows 1.1.15
 
 This build tracks [TV dev at 0c56d98c6](https://github.com/homelessbrian/NuvioPlusIPTV/tree/0c56d98c6138a1cb17968c5d6ba893788db2a095). It also includes Brian’s shared [Continue Watching](https://github.com/homelessbrian/NuvioPlusIPTV-Mobile/commit/c0c4340e4) and [saved Guide logo](https://github.com/homelessbrian/NuvioPlusIPTV-Mobile/commit/ee6361139) changes. The newest card wins when the same title appears through both an add-on and On Demand.

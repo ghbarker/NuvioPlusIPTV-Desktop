@@ -1,1 +1,2 @@
 composeApp/src/desktopMain/resources/protected-player/shaka-player.compiled.js -text
+scripts/build-desktop-bridge.sh text eol=lf

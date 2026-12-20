@@ -1,0 +1,25 @@
+# Desktop contributions in 1.1.16
+
+The [Windows branch](https://github.com/ghbarker/NuvioPlusIPTV-Desktop/tree/ea94c3786e34cf86e65462acb671be850222d23c) builds on [Nuvio Desktop](https://github.com/NuvioMedia/NuvioDesktop), [Brian’s Mobile fork](https://github.com/homelessbrian/NuvioPlusIPTV-Mobile) and [Brian’s TV fork](https://github.com/homelessbrian/NuvioPlusIPTV). Their existing credits, license terms and third-party notices remain in effect. See the [Windows notes](windows-preview.md) and [license](../LICENSE).
+
+## tacodong and contributors
+
+Thanks to **tacodong and the contributors to [NuvioPlusIPTV-Desktop](https://github.com/tacodong/NuvioPlusIPTV-Desktop/tree/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9)**. We used their GPL-3.0 desktop work at commit `a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9`. The individual source files link to their counterparts where practical. The following list includes smaller adaptations in shared files as well.
+
+| Area | Work used or adapted |
+| --- | --- |
+| App lifetime | The Main integration, desktop instance lock, DesktopLaunchLinks, app reopen behavior, DesktopMenuBarMode and its tray, Mac, pending work, login and quit helpers. Notification integration and the Advanced settings row use those conventions. |
+| Recorder | DesktopRecordingAlarms, DesktopRecordingSleep, DesktopRecordingMove, DesktopRecordingStorage and their connections to RecordingPlatform and LiveTvRecordingScheduler. |
+| Navigation | DesktopPointerInput, desktop scrollbar helpers, secondary clicks on Guide, Live TV, Recordings, Sports and League Networks. The Back button hook is in MainAppContent. |
+| Sports | Pregame overview, pane layout and preview sizing in SportsDesktopPreGame, SportsGameScreen, SportsChannelPreview and related Hub controls. |
+| Accounts | DesktopAccounts, DesktopStorage, account relaunch, session and picker implementations, shared declarations, platform stubs, resources and the changes to AuthRepository, SupabaseProvider, AppGate, sign-in, settings, profiles and image loading. |
+| Storage | Interrupted download handling in LiveTvFiles. The versioned resource cleanup also has an upstream source below. |
+| Tests and packaging | Account, file, recording, menu bar, startup and launch-link tests. The mouse test draws on LiveTvDesktopRenderTest. Their host build and packaging work informed the manual build checks. |
+
+## Nuvio Desktop
+
+The [Nuvio Desktop contributors](https://github.com/NuvioMedia/NuvioDesktop/tree/5e5ed53cd98d492dc65bf5a92e371644eb7f1969) supplied the native Linux and macOS player bridges and host build approach. The bridge calls were adjusted for this branch’s playback interface. Credit to **nqcifer** and the upstream contributors for [versioned cache pruning and its tests](https://github.com/NuvioMedia/NuvioDesktop/pull/1141). The source snapshot for DesktopCache and the cache tests was `5e5ed53cd98d492dc65bf5a92e371644eb7f1969`.
+
+## Windows integration
+
+ghbarker integrated these changes into the existing Windows branch in December 2026. This includes Windows drive selection and storage isolation, the Windows session protection changes, recording safeguards, preservation of the existing playback routes and new lifecycle, resize and storage tests. This credit applies only to the original additions. No new license restrictions are imposed.
