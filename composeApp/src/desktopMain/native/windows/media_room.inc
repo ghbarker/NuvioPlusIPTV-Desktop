@@ -25,6 +25,58 @@ struct MediaRoom {
     bool music = false, background = false, failed = false, initialized = false;
     jlong epoch = 0;
 
+    enum Command : UINT { Back = 100, Forward, Home, Subscriptions, Channels, Shorts, Gaming,
+                          History, Library, Explore, Previous, Next };
+    const wchar_t* home() const {
+        return music ? L"https://music.youtube.com/" : L"https://www.youtube.com/";
+    }
+    void installMenu() {
+        HMENU menu = CreateMenu();
+        if (!menu) return;
+        const auto item = [menu](Command id, const wchar_t* text) { AppendMenuW(menu, MF_STRING, id, text); };
+        item(Back, L"&Back");
+        item(Forward, L"&Forward");
+        item(Home, L"&Home");
+        if (music) {
+            item(Explore, L"&Explore");
+            item(Library, L"&Library");
+        } else {
+            item(Subscriptions, L"&Subscriptions");
+            item(Channels, L"&Channels");
+            item(Shorts, L"Sh&orts");
+            item(Gaming, L"&Gaming");
+        }
+        item(History, L"H&istory");
+        item(Previous, L"&Previous");
+        item(Next, L"&Next");
+        if (!SetMenu(hwnd, menu)) DestroyMenu(menu);
+    }
+    void command(UINT id) {
+        if (!view || epoch != mediaEpoch.load()) return;
+        switch (id) {
+        case Back: view->GoBack(); break;
+        case Forward: view->GoForward(); break;
+        case Home: view->Navigate(home()); break;
+        case Subscriptions: view->Navigate(L"https://www.youtube.com/feed/subscriptions"); break;
+        case Channels: view->Navigate(L"https://www.youtube.com/feed/channels"); break;
+        case Shorts: view->Navigate(L"https://www.youtube.com/shorts/"); break;
+        case Gaming: view->Navigate(L"https://www.youtube.com/gaming"); break;
+        case History: view->Navigate(music ? L"https://music.youtube.com/history" : L"https://www.youtube.com/feed/history"); break;
+        case Library: view->Navigate(L"https://music.youtube.com/library"); break;
+        case Explore: view->Navigate(L"https://music.youtube.com/explore"); break;
+        case Previous:
+        case Next:
+            // Resolve the current page's control on every click, including after Back or Home.
+            view->ExecuteScript(id == Next ?
+                LR"JS(if (location.hostname === 'music.youtube.com') document.querySelector('ytmusic-player-bar .next-button')?.click();
+                    else if (location.hostname === 'www.youtube.com') document.querySelector('.ytp-next-button:not([aria-disabled=true])')?.click();)JS" :
+                LR"JS(if (location.hostname === 'music.youtube.com') document.querySelector('ytmusic-player-bar .previous-button')?.click();
+                    else if (location.hostname === 'www.youtube.com') document.querySelector('.ytp-prev-button:not([aria-disabled=true])')?.click();)JS", nullptr);
+            break;
+        }
+        if (controller) controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+    }
+
     void fail() { failed = true; PostMessageW(hwnd, WM_CLOSE, 0, 0); }
     void resize() {
         RECT rect{};
@@ -43,6 +95,9 @@ struct MediaRoom {
             case WM_ACTIVATE:
                 if (LOWORD(w) == WA_INACTIVE && !room->background && room->view)
                     room->view->ExecuteScript(L"document.querySelectorAll('video,audio').forEach(m=>m.pause())", nullptr);
+                break;
+            case WM_COMMAND:
+                if (!l) { room->command(LOWORD(w)); return 0; }
                 break;
             case WM_APPCOMMAND:
                 if (room->view && GET_APPCOMMAND_LPARAM(l) == APPCOMMAND_BROWSER_BACKWARD) {
@@ -95,7 +150,39 @@ struct MediaRoom {
         }
         resize();
         controller->put_IsVisible(TRUE);
-        if (FAILED(view->Navigate(music ? L"https://music.youtube.com/" : L"https://www.youtube.com/"))) return fail();
+        ComPtr<ICoreWebView2_8> audio;
+        if (SUCCEEDED(view.As(&audio))) {
+            audio->add_IsDocumentPlayingAudioChanged(
+                Callback<ICoreWebView2IsDocumentPlayingAudioChangedEventHandler>(
+                    [](ICoreWebView2* sender, IUnknown*) -> HRESULT {
+                        ComPtr<ICoreWebView2_8> current;
+                        BOOL playing = FALSE;
+                        if (SUCCEEDED(sender->QueryInterface(IID_PPV_ARGS(&current))))
+                            current->get_IsDocumentPlayingAudio(&playing);
+                        SetThreadExecutionState(playing ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED : ES_CONTINUOUS);
+                        return S_OK;
+                    }).Get(), &token);
+        }
+        if (!music) {
+            // Apply the TV seek steps only on a normal video, never in a search field or on Shorts.
+            view->AddScriptToExecuteOnDocumentCreated(LR"JS((() => {
+                if (window !== top || location.origin !== 'https://www.youtube.com') return;
+                addEventListener('keydown', e => {
+                    if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey ||
+                        location.pathname !== '/watch' || !['ArrowLeft','ArrowRight'].includes(e.key) ||
+                        e.target.isContentEditable || e.target.closest?.('input,textarea,select,button,[role="textbox"],[role="menu"],[role="dialog"]')) return;
+                    const player = document.querySelector('#movie_player');
+                    const v = player?.querySelector('video');
+                    if (!v || player.classList.contains('ad-showing') || !Number.isFinite(v.duration) || !v.seekable.length) return;
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === 'ArrowLeft' ? -10 : 30)));
+                }, true);
+            })())JS", nullptr);
+        }
+        installMenu();
+        resize();
+        if (FAILED(view->Navigate(home()))) return fail();
         initialized = true;
         KillTimer(hwnd, 2);
         ShowWindow(hwnd, SW_SHOW);
@@ -141,6 +228,7 @@ bool runRoom(const std::shared_ptr<MediaRoom>& room, const std::wstring& folder)
         DispatchMessageW(&msg);
     }
     if (room->controller) room->controller->Close();
+    SetThreadExecutionState(ES_CONTINUOUS);
     if (room->hwnd) DestroyWindow(room->hwnd);
     return !room->failed;
 }
