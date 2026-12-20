@@ -1,5 +1,27 @@
 # Nuvio + IPTV for Windows
 
+## Windows 1.1.15
+
+This build tracks [TV dev at 0c56d98c6](https://github.com/homelessbrian/NuvioPlusIPTV/tree/0c56d98c6138a1cb17968c5d6ba893788db2a095). It also includes Brian’s shared [Continue Watching](https://github.com/homelessbrian/NuvioPlusIPTV-Mobile/commit/c0c4340e4) and [saved Guide logo](https://github.com/homelessbrian/NuvioPlusIPTV-Mobile/commit/ee6361139) changes. The newest card wins when the same title appears through both an add-on and On Demand.
+
+- **Guide** keeps the last completed coverage result for the current view during a refresh. In the wide TV layout, Now aligns the first visible channel’s show with the time ruler and keeps the clock visible. Search checks replay eligibility before applying the results limit. An empty response from a portal leaves saved history in place.
+- **Sports** checks each kickoff at its own time, distinguishes NBC Sports California from NBC Sports Bay Area, and refreshes League Networks when a provider replaces a stream. A verified working source takes priority over an unchecked one for the Best badge. Custom Channel Order still applies. The channel in the preview is marked Playing.
+- **Multi-view** can open the second pane picker over an eligible live channel without retuning the original player. Back keeps the pane with sound. Returning to a different pane uses the grid’s single-pane controls. The original player is released when its channel is removed. Recordings, replay, and streams outside the ordinary Live TV list use the existing launch path.
+- **NuTube** adds shortcuts for subscriptions, channels, Shorts, Gaming and history. On a regular watch page, Left goes back 10 seconds and Right goes forward 30 seconds. The site supplies results, filters, playlists and Shorts. **Music** exposes the local playback settings in both menus. Changing songs invalidates an older pending selection.
+
+### Android TV review coverage on December 20, 2026
+
+| TV pull request | Windows behavior |
+| --- | --- |
+| [453](https://github.com/homelessbrian/NuvioPlusIPTV/pull/453) | The existing sticky preview gains a selected channel badge. Resizing fits the previous frame while the next one renders. |
+| [454](https://github.com/homelessbrian/NuvioPlusIPTV/pull/454) and [460](https://github.com/homelessbrian/NuvioPlusIPTV/pull/460) | Live time alignment and refresh continuity. Group changes on Windows already require explicit selection. |
+| [455](https://github.com/homelessbrian/NuvioPlusIPTV/pull/455) | Android Media3 test repair. Windows uses libmpv. |
+| [456](https://github.com/homelessbrian/NuvioPlusIPTV/pull/456) | In-player Multi-view and audible pane ownership. |
+| [457](https://github.com/homelessbrian/NuvioPlusIPTV/pull/457) | Previous and Next use the current WebView2 page. Availability depends on the site exposing those controls. |
+| [458](https://github.com/homelessbrian/NuvioPlusIPTV/pull/458) and [459](https://github.com/homelessbrian/NuvioPlusIPTV/pull/459) | Windows plays local audio directly. Online queues and video-to-audio transitions belong to YouTube Music in WebView2. |
+
+WebView2 supplies the online views on Windows. Android’s native NuTube cards, local video history shelf, extractor retries, Music video lookup, Explore cover layout and Search focus behavior do not run there. WebView2 uses the Windows connection and its own profile directory. The Windows shortcuts do not change the VPN coverage described below.
+
 ## Windows 1.1.14 preview
 
 The Windows app combines the shared IPTV and catalog code from [Nuvio + IPTV Mobile](https://github.com/homelessbrian/NuvioPlusIPTV-Mobile/tree/6173a63d1) with the Windows player and layout. This preview was compared against [Android TV](https://github.com/homelessbrian/NuvioPlusIPTV/tree/65a43fe27). It includes selected upstream [NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop/tree/5e5ed53cd98d492dc65bf5a92e371644eb7f1969) changes for navigation, artwork, downloads and the Windows playback engine.
@@ -114,12 +136,12 @@ Prepare the optional [Windows recording tools](windows-recording-tools.md) to in
 
     .\gradlew.bat :composeApp:packageMsi -Pnuvio.windows=true -Pnuvio.webview2.dir=C:/path/to/WebView2SDK -Pnuvio.windows.libmpv.runtimeDir=C:/path/to/libmpv -Pnuvio.windows.recordingToolsDir=C:/path/to/recording-tools
 
-Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.14 upgrades earlier Windows packages in the same installer family. The application displays the Windows package version. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
+Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.15 upgrades earlier Windows packages in the same installer family. The application displays the Windows package version. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
 
 ## Windows behavior
 
 - Live TV, Guide, Sports, Calendar, and On Demand use the shared IPTV screens and repositories. Playback and Sports source checking use the bundled libmpv.
-- Multiview uses separately managed players. Live TV rewind shows the seekable range held in the playback cache. Adaptive buffering uses libmpv with pitch correction and leaves manually chosen speeds alone.
+- Multi-view retains a compatible live player and manages each additional stream separately. Live TV rewind shows the seekable range held in the playback cache. Adaptive buffering uses libmpv with pitch correction and leaves manually chosen speeds alone.
 - Stalker uses a scoped loopback relay for protected playback, Sports checks, and recording. Downloadable Stalker movies and episodes can be saved to a selected Windows folder.
 - The Windows folder selector supports writable drives and Windows-mounted network folders. Recording also accepts a manually configured SMB folder.
 - Save completed SMB recordings for offline viewing from the Recordings menu. The local copy uses the same staged transfer and validation as Mobile.
