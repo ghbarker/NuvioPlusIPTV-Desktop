@@ -1,3 +1,5 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/features/profiles/ProfileSwitcherTab.kt
 package com.nuvio.app.features.profiles
 
 import androidx.compose.animation.AnimatedVisibility
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Backspace
@@ -94,6 +97,7 @@ import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.platformTouchScroll
+import com.nuvio.app.features.auth.PlatformSidebarAccountSwitcher
 import dev.chrisbanes.haze.HazeState
 import com.nuvio.app.isIos
 import kotlinx.coroutines.delay
@@ -399,6 +403,7 @@ fun SidebarProfileSwitcherStack(
     Box(modifier = modifier) {
         if (pinProfile == null) {
             Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 profiles.forEach { profile ->
@@ -418,21 +423,24 @@ fun SidebarProfileSwitcherStack(
                         },
                     )
                 }
+                PlatformSidebarAccountSwitcher()
             }
         } else {
             pinProfile?.let { profile ->
-                SidebarCompactPinEntry(
-                    profileName = profile.name,
-                    onVerified = {
-                        onProfileSelected(profile)
-                        pinProfile = null
-                        onDismissRequest()
-                    },
-                    onCancel = { pinProfile = null },
-                    verifyPin = { pin ->
-                        ProfileRepository.verifyPin(profile.profileIndex, pin)
-                    },
-                )
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SidebarCompactPinEntry(
+                        profileName = profile.name,
+                        onVerified = {
+                            onProfileSelected(profile)
+                            pinProfile = null
+                            onDismissRequest()
+                        },
+                        onCancel = { pinProfile = null },
+                        verifyPin = { pin ->
+                            ProfileRepository.verifyPin(profile.profileIndex, pin)
+                        },
+                    )
+                }
             }
         }
     }

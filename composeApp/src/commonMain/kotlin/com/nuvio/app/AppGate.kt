@@ -1,3 +1,5 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/AppGate.kt
 package com.nuvio.app
 
 import androidx.compose.animation.AnimatedContent
@@ -32,6 +34,7 @@ import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.controller.ControllerScreenContext
 import com.nuvio.app.controller.ControllerScreenType
 import com.nuvio.app.core.auth.AuthRepository
+import com.nuvio.app.core.auth.PlatformAccountSession
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.auth.DeviceSessionRegistration
 import com.nuvio.app.core.network.NetworkCondition
@@ -359,6 +362,7 @@ internal fun AppGate(
 
     suspend fun handleRememberedStartup(profiles: List<NuvioProfile>, sync: Boolean): Boolean {
         val state = ProfileRepository.state.value
+        // Live TV fork: after Android closed the app in the background, go back into the same profile.
         val resuming = resumeIntoActiveProfile
         resumeIntoActiveProfile = false
         when (val startup = rememberedStartup(
@@ -425,7 +429,8 @@ internal fun AppGate(
         val cachedProfiles = profileState.profiles
         val hasCachedProfileAccess =
             cachedProfiles.isNotEmpty() &&
-                authState !is AuthState.Authenticated
+                authState !is AuthState.Authenticated &&
+                !(authState is AuthState.Unauthenticated && PlatformAccountSession.hasSavedAccount())
         val allowCachedProfileAccess =
             hasCachedProfileAccess &&
                 (

@@ -1,5 +1,8 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/core/network/SupabaseProvider.kt
 package com.nuvio.app.core.network
 
+import com.nuvio.app.core.auth.PlatformAccountSession
 import com.nuvio.app.core.build.AppVersionConfig
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.annotations.SupabaseInternal
@@ -110,7 +113,7 @@ object SupabaseProvider {
                     contentConverter = KotlinxWebsocketSerializationConverter(supabaseJson)
                 }
             }
-            install(Auth)
+            install(Auth) { PlatformAccountSession.configure(this, configuration.backendUrl) }
             install(Postgrest)
             install(Functions)
             install(Storage)

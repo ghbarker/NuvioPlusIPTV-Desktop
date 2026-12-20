@@ -575,6 +575,8 @@
     <string name="settings_advanced_section_discord">DISCORD</string>
     <string name="settings_advanced_section_controller">CONTROLLER</string>
     <string name="settings_advanced_section_cache">CACHE</string>
+    <string name="settings_advanced_open_at_login">Open in the background at login</string>
+    <string name="settings_advanced_open_at_login_description">Keep scheduled recordings and reminders running after you sign in to your computer. Use the tray or menu bar to reopen Nuvio.</string>
     <string name="settings_advanced_remember_last_profile">Remember Last Profile</string>
     <string name="settings_advanced_remember_last_profile_description">Open the last selected profile at startup. A locked profile still asks for its PIN.</string>
     <string name="settings_advanced_opengl_renderer">Use OpenGL renderer</string>

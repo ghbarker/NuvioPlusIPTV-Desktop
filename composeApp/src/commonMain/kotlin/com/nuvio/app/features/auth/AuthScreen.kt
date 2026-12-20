@@ -1,3 +1,5 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/features/auth/AuthScreen.kt
 package com.nuvio.app.features.auth
 
 import androidx.compose.animation.AnimatedContent
@@ -349,6 +351,11 @@ fun AuthScreen(
                 }
             }
         }
+
+        PlatformAccountSwitcher(
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = statusBarTop + 4.dp),
+            signingIn = true,
+        )
 
         if (AppFeaturePolicy.customServerConnectionsEnabled) {
             ServerConnectionMenu(

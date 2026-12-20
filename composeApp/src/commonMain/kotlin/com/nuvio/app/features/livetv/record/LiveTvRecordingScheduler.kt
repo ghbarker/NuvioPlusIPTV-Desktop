@@ -1,3 +1,5 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/features/livetv/record/LiveTvRecordingScheduler.kt
 package com.nuvio.app.features.livetv.record
 
 import com.nuvio.app.features.livetv.data.CatchupUrlBuilder
@@ -98,6 +100,9 @@ internal object LiveTvRecordingScheduler {
     private val expandLock = Mutex()
     private val immediateStartLock = Mutex()
 
+    private val desktopAlarmsReady = kotlinx.coroutines.CompletableDeferred<Unit>()
+    suspend fun awaitDesktopAlarmsReady() = desktopAlarmsReady.await()
+
     private var started = false
     private var loadedOnce = false
     private data class CalendarReceipt(val tag: String, val scheduleId: String)
@@ -110,8 +115,12 @@ internal object LiveTvRecordingScheduler {
         started = true
         LiveTvRecorder.ensureLoaded()
         scope.launch {
-            load()
-            armAll()
+            try {
+                load()
+                armAll()
+            } finally {
+                if (com.nuvio.app.isDesktop) desktopAlarmsReady.complete(Unit)
+            }
             expandRepeats()
             scope.launch { forgetDeletedPlaylists() }
             if (_series.value.any(SeriesRule::matchKeyword)) scope.launch { expandSeries() }
@@ -765,7 +774,11 @@ internal object LiveTvRecordingScheduler {
     private fun armAll() {
         val now = LiveTvClock.nowMs()
         _schedules.value.forEach { s ->
-            if (!s.useCatchup && s.stopMs < now) {
+            if (com.nuvio.app.isDesktop) {
+                // Desktop also restores persisted alarms. Use that same queue for missed starts
+                // instead of launching a second independent dispatch for the same recording.
+                runCatching { RecordingPlatform.scheduleAlarm(s.id, RecordingRules.fireTime(s)) }
+            } else if (!s.useCatchup && s.stopMs < now) {
                 // Missed while the phone was off.
                 scope.launch { drop(s, LiveTvRecorder.text("\"${s.title}\" was missed (the phone was off or asleep)") { getString(Res.string.livetv_rec_schedule_missed_off, s.title) }) }
             } else arm(s)
@@ -777,13 +790,14 @@ internal object LiveTvRecordingScheduler {
      * all) starts now. Called when the Recordings screen opens.
      */
     fun fireOverdue() {
+        if (com.nuvio.app.isDesktop) return // The desktop queue checks overdue alarms while the app is open.
         val now = LiveTvClock.nowMs()
         _schedules.value.filter { RecordingRules.fireTime(it) < now - 60_000L }.forEach { fire(it.id) }
     }
 
     private fun arm(s: RecordingSchedule) {
         val at = RecordingRules.fireTime(s)
-        if (at <= LiveTvClock.nowMs()) { fire(s.id); return }
+        if (!com.nuvio.app.isDesktop && at <= LiveTvClock.nowMs()) { fire(s.id); return }
         runCatching { RecordingPlatform.scheduleAlarm(s.id, at) }
     }
 
@@ -1017,6 +1031,7 @@ internal object LiveTvRecordingScheduler {
         mutex.withLock {
             if (required != null && required !in _schedules.value) return@withLock false
             _schedules.value = _schedules.value.filterNot { it.id == s.id }
+            if (com.nuvio.app.isDesktop) runCatching { RecordingPlatform.cancelAlarm(s.id) }
             save()
             true
         }

@@ -1,5 +1,22 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/desktopMain/kotlin/com/nuvio/app/Main.kt
 package com.nuvio.app
 
+import com.nuvio.app.features.livetv.record.RecordingMoves
+import com.nuvio.app.core.deeplink.isDesktopAppUrl
+import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.core.auth.DesktopAccountRelaunch
+import com.nuvio.app.core.deeplink.DesktopLaunchLinks
+import com.nuvio.app.features.livetv.record.RecordingPlatform
+import com.nuvio.app.features.livetv.record.LiveTvRecordingScheduler
+import com.nuvio.app.features.livetv.record.LiveTvRecorder
+import com.nuvio.app.features.menubar.DesktopMenuBarMode
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import com.nuvio.app.features.autosync.AutoSyncPreferencesDesktop
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,6 +78,24 @@ fun main(args: Array<String>) {
         println("Nuvio + IPTV for Windows " + com.nuvio.app.core.build.AppVersionPolicy.displayVersionName)
         return
     }
+    if (!DesktopAccountRelaunch.waitForPreviousInstance(args)) return
+    val root = DesktopStorage.appDataDir
+    val lock = DesktopStorage.acquireInstanceLock()
+    if (lock == null) {
+        DesktopLaunchLinks.forward(root, DesktopMenuBarMode.forwardedArgs(args))
+        return
+    }
+    lock.use {
+        val arrivals = Channel<Array<String>>(Channel.BUFFERED)
+        DesktopLaunchLinks(root) { arrivals.trySend(it).isSuccess }.use {
+            DesktopStorage.completePendingSignOut()
+            try { launchDesktopApp(args, arrivals) } finally { RecordingPlatform.close() }
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+private fun launchDesktopApp(args: Array<String>, arrivals: Channel<Array<String>>) {
     DesktopCrashReports.install()
     com.nuvio.app.core.storage.DesktopJnaBootstrap.configure()
     // On Linux, initialize GTK BEFORE AWT/Compose/Skia to prevent GdkDisplayManager
@@ -80,6 +115,7 @@ fun main(args: Array<String>) {
     configureDesktopQuickJsLibrary()
     configureDesktopChrome()
     configureLinuxSwingGlobalsBeforeAwt()
+    DesktopMenuBarMode.prepare(args)
     installDesktopOpenUriHandler()
     handleDesktopLaunchArgs(args)
     preloadNativePlayerBridgeAsync()
@@ -142,26 +178,71 @@ fun main(args: Array<String>) {
             placement = initialPlacement,
         )
         val fullscreenController = remember { DesktopAppFullscreenController() }
-        val closeApplication = {
-            P2pStreamingEngine.shutdown()
-            DiscordPresenceManager.shutdown()
-            com.nuvio.app.features.vpn.WindowsPlaybackVpn.shutdown()
-            com.nuvio.app.features.notifications.DesktopAlerts.shutdown()
-            SentryInitializer.close()
-            exitApplication()
+        val closeScope = rememberCoroutineScope()
+        val closing = remember { mutableStateOf(false) }
+        val closeApplication: () -> Unit = {
+            if (!closing.value) {
+                closing.value = true
+                RecordingPlatform.stopAlarms()
+                closeScope.launch {
+                    LiveTvRecorder.recordings.value.filter { it.isRecording }.forEach { LiveTvRecorder.stop(it.id) }
+                    if (RecordingMoves.busy) RecordingMoves.cancel()
+                    withTimeoutOrNull(5_000L) {
+                        LiveTvRecorder.writerCount.first { it == 0 }
+                        RecordingMoves.state.first { !it.active }
+                    }
+                    RecordingPlatform.close()
+                    P2pStreamingEngine.shutdown()
+                    DiscordPresenceManager.shutdown()
+                    com.nuvio.app.features.vpn.WindowsPlaybackVpn.shutdown()
+                    com.nuvio.app.features.notifications.DesktopAlerts.shutdown()
+                    SentryInitializer.close()
+                    exitApplication()
+                }
+            }
         }
 
-        SwingWindow(
-            onCloseRequest = closeApplication,
+        LaunchedEffect(Unit) {
+            DesktopAccountRelaunch.requested.collect { if (it) closeApplication() }
+        }
+
+        // Menu-bar mode hooks: alarms, second launches and the tray live outside the window,
+        // so closing the window into the menu bar keeps them running.
+        val closeWindow: () -> Unit = {
+            when {
+                smokePlayerUrl != null -> closeApplication()
+                // Hidden into the menu bar, or quitting (asked first while recording, e.g. no tray).
+                !DesktopMenuBarMode.onCloseRequested() -> DesktopMenuBarMode.requestQuit(closeApplication)
+            }
+        }
+        if (smokePlayerUrl == null) {
+            LaunchedEffect(Unit) {
+                LiveTvRecordingScheduler.awaitDesktopAlarmsReady()
+                RecordingPlatform.start()
+            }
+            DesktopMenuBarMode.Host(quitApp = closeApplication)
+        }
+        LaunchedEffect(Unit) {
+            for (links in arrivals) DesktopMenuBarMode.onArrival(links, ::handleDesktopLaunchArgs)
+        }
+
+        if (DesktopMenuBarMode.windowOpen.value) SwingWindow(
+            onCloseRequest = closeWindow,
             title = if (smokePlayerUrl == null) "Nuvio + IPTV" else "Nuvio Player Smoke",
             state = windowState,
             icon = painterResource(appIconState.selected.transparentPreviewResource),
             init = ::configureMacosWindowBeforePeer,
         ) {
             MacosAppMenuBar(
-                onCloseRequest = closeApplication,
+                onCloseRequest = closeWindow,
                 onMinimizeRequest = { windowState.isMinimized = true },
             )
+            LaunchedEffect(window, DesktopMenuBarMode.focusRequests.intValue) {
+                if (DesktopMenuBarMode.focusRequests.intValue == 0) return@LaunchedEffect
+                windowState.isMinimized = false
+                window.toFront()
+                window.requestFocus()
+            }
             SideEffect {
                 window.background = NuvioDesktopNativeBackground
                 window.rootPane.background = NuvioDesktopNativeBackground
@@ -313,7 +394,7 @@ private fun installDesktopOpenUriHandler() {
                 ?.toString()
                 ?.trim()
                 ?.takeIf(::isDesktopAppUrl)
-                ?.let(::handleAppUrl)
+                ?.let { DesktopMenuBarMode.onArrival(arrayOf(it), ::handleDesktopLaunchArgs) }
         }
     }
 }
@@ -324,7 +405,3 @@ private fun handleDesktopLaunchArgs(args: Array<String>) {
         .filter(::isDesktopAppUrl)
         .forEach(::handleAppUrl)
 }
-
-private fun isDesktopAppUrl(value: String): Boolean =
-    value.startsWith("nuvio://", ignoreCase = true) ||
-        value.startsWith("stremio://", ignoreCase = true)

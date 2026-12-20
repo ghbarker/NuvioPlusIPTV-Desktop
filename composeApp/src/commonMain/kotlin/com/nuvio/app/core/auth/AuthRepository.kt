@@ -1,8 +1,11 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/core/auth/AuthRepository.kt
 package com.nuvio.app.core.auth
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.storage.LocalAccountDataCleaner
+import com.nuvio.app.features.profiles.ProfileRepository
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.auth.providers.builtin.Email
@@ -58,7 +61,7 @@ object AuthRepository {
 
         sessionStatusJob = scope.launch {
             if (AuthStorage.loadFlag(KEY_SIGNED_OUT_NOTICE)) {
-                _error.value = getString(Res.string.auth_notice_signed_out)
+                _error.value = sessionLostNotice()
             }
             SupabaseProvider.client.auth.sessionStatus.collect { status ->
                 if (AuthStorage.loadAnonymousUserId() != null) return@collect
@@ -67,6 +70,16 @@ object AuthRepository {
                         val user = status.session.user
                         val userId = user?.id.orEmpty()
                         if (!validateRemoteSession(userId)) return@collect
+                        val identityError = PlatformAccountSession.remember(userId, user?.email)
+                        if (identityError != null) {
+                            AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
+                            SupabaseProvider.client.auth.clearSession()
+                            ProfileRepository.clearInMemory()
+                            validatedRemoteUserId = null
+                            _error.value = identityError
+                            _state.value = AuthState.Unauthenticated
+                            return@collect
+                        }
                         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
                         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
                         _state.value = AuthState.Authenticated(
@@ -76,7 +89,9 @@ object AuthRepository {
                         )
                     }
                     is SessionStatus.NotAuthenticated -> {
-                        if (AuthStorage.loadFlag(KEY_HAD_ACCOUNT_SESSION)) {
+                        if (AuthStorage.loadFlag(KEY_HAD_ACCOUNT_SESSION) ||
+                            (PlatformAccountSession.hasSavedAccount() && _error.value == null)
+                        ) {
                             resetAfterLostSession()
                         } else {
                             _state.value = AuthState.Unauthenticated
@@ -115,6 +130,10 @@ object AuthRepository {
 
     @OptIn(ExperimentalUuidApi::class)
     fun signInAnonymously() {
+        if (PlatformAccountSession.hasSavedAccount()) {
+            scope.launch { _error.value = PlatformAccountSession.blockedSignInNotice() }
+            return
+        }
         _error.value = null
         val userId = Uuid.random().toString()
         AuthStorage.saveAnonymousUserId(userId)
@@ -161,7 +180,7 @@ object AuthRepository {
         val remoteSignOut = if (wasAnonymous) {
             Result.success(Unit)
         } else {
-            runCatching { SupabaseProvider.client.auth.signOut() }
+            runCatching { PlatformAccountSession.signOutRemotely() }
         }
 
         val fallbackSessionClear = if (remoteSignOut.isFailure) {
@@ -170,7 +189,7 @@ object AuthRepository {
         } else {
             Result.success(Unit)
         }
-        val localCleanup = runCatching { LocalAccountDataCleaner.wipe() }
+        val localCleanup = runCatching { PlatformAccountSession.finishSignOut() }
         _state.value = AuthState.Unauthenticated
 
         val failure = anonymousRead.exceptionOrNull()
@@ -246,10 +265,16 @@ object AuthRepository {
     }
 
     private suspend fun resetAfterLostSession() {
-        val notice = runCatching { getString(Res.string.auth_notice_signed_out) }.getOrNull()
+        val notice = runCatching { sessionLostNotice() }.getOrNull()
         AuthStorage.clearAnonymousUserId()
         validatedRemoteUserId = null
-        val localCleanup = runCatching { LocalAccountDataCleaner.wipe() }
+        val localCleanup = runCatching {
+            if (PlatformAccountSession.preserveOnSessionLoss()) {
+                ProfileRepository.clearInMemory()
+            } else {
+                LocalAccountDataCleaner.wipe()
+            }
+        }
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, true)
         _error.value = notice
@@ -259,14 +284,17 @@ object AuthRepository {
         }
     }
 
+    private suspend fun sessionLostNotice(): String =
+        PlatformAccountSession.sessionLostNotice() ?: getString(Res.string.auth_notice_signed_out)
+
     suspend fun deleteAccount(): Result<Unit> = runCatching {
         _error.value = null
         SupabaseProvider.client.functions.invoke("delete-account")
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
-        SupabaseProvider.client.auth.signOut()
+        PlatformAccountSession.signOutRemotely()
         validatedRemoteUserId = null
         try {
-            LocalAccountDataCleaner.wipe()
+            PlatformAccountSession.finishSignOut()
         } finally {
             _state.value = AuthState.Unauthenticated
         }

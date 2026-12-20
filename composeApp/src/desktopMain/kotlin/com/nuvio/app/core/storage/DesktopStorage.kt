@@ -1,3 +1,5 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/desktopMain/kotlin/com/nuvio/app/core/storage/DesktopStorage.kt
 package com.nuvio.app.core.storage
 
 import com.nuvio.app.features.sharing.SharingPlatform
@@ -16,20 +18,38 @@ internal object DesktopStorage {
     private val json = Json { ignoreUnknownKeys = true }
     private val stores = mutableMapOf<String, Store>()
 
+    val appDataDir by lazy { resolveAppDataDir() }
+    val accounts by lazy { DesktopAccounts(appDataDir) }
+    val legacyImageCacheDir: Path
+        get() = if (System.getProperty("os.name").startsWith("Windows")) {
+            Paths.get(System.getProperty("java.io.tmpdir")).resolve("coil3_desktop_image_cache")
+        } else resolveCacheDir().resolve("images")
+
+    private val directories by lazy {
+        val cache = runCatching { resolveCacheDir().also { Files.createDirectories(it) } }
+            .getOrElse {
+                Paths.get(System.getProperty("java.io.tmpdir")).resolve("nuvio-plus-iptv-cache")
+                    .also { Files.createDirectories(it) }
+            }
+        DesktopAccountDirectories(appDataDir, cache, legacyImageCacheDir)
+    }
+
     val rootDir: Path by lazy {
-        resolveAppDataDir().also { Files.createDirectories(it) }
+        directories.data(accounts.currentId).also { Files.createDirectories(it) }
     }
 
     val cacheDir: Path by lazy {
-        runCatching { resolveCacheDir().also { Files.createDirectories(it) } }
-            .getOrElse {
-                Paths.get(System.getProperty("java.io.tmpdir")).resolve("nuvio-cache")
-                    .also { Files.createDirectories(it) }
-            }
+        directories.cache(accounts.currentId).also { Files.createDirectories(it) }
     }
 
     fun store(name: String): Store = synchronized(stores) {
         stores.getOrPut(name) { Store(name, rootDir.resolve("$name.properties")) }
+    }
+
+    fun acquireInstanceLock() = lockDesktopAccountStorage(appDataDir)
+
+    fun completePendingSignOut() {
+        accounts.completeSignOut { directories.wipe(it) }
     }
 
     fun wipe() {
@@ -37,27 +57,21 @@ internal object DesktopStorage {
             stores.values.forEach(Store::clearInMemory)
             stores.clear()
         }
-        if (!rootDir.exists()) return
-        Files.walk(rootDir).use { stream ->
-            stream
-                .sorted(Comparator.reverseOrder())
-                .filter { it != rootDir }
-                .forEach { path -> runCatching { Files.deleteIfExists(path) } }
-        }
+        directories.wipe(accounts.currentId)
     }
 
     private fun resolveAppDataDir(): Path {
         val osName = System.getProperty("os.name").orEmpty().lowercase(Locale.ROOT)
         val userHome = Paths.get(System.getProperty("user.home").orEmpty())
         return when {
-            osName.contains("mac") -> userHome.resolve("Library/Application Support/Nuvio")
+            osName.contains("mac") -> userHome.resolve("Library/Application Support/Nuvio Plus IPTV")
             osName.contains("win") -> {
                 val appData = System.getenv("APPDATA")?.takeIf { it.isNotBlank() }
                 (appData?.let(Paths::get) ?: userHome.resolve("AppData/Roaming")).resolve("NuvioPlusIPTV")
             }
             else -> {
                 val xdgConfig = System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }
-                (xdgConfig?.let(Paths::get) ?: userHome.resolve(".config")).resolve("nuvio")
+                (xdgConfig?.let(Paths::get) ?: userHome.resolve(".config")).resolve("nuvio-plus-iptv")
             }
         }
     }
@@ -66,14 +80,14 @@ internal object DesktopStorage {
         val osName = System.getProperty("os.name").orEmpty().lowercase(Locale.ROOT)
         val userHome = Paths.get(System.getProperty("user.home").orEmpty())
         return when {
-            osName.contains("mac") -> userHome.resolve("Library/Caches/Nuvio")
+            osName.contains("mac") -> userHome.resolve("Library/Caches/Nuvio Plus IPTV")
             osName.contains("win") -> {
                 val localAppData = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
                 (localAppData?.let(Paths::get) ?: userHome.resolve("AppData/Local")).resolve("NuvioPlusIPTV/Cache")
             }
             else -> {
                 val xdgCache = System.getenv("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() }
-                (xdgCache?.let(Paths::get) ?: userHome.resolve(".cache")).resolve("nuvio")
+                (xdgCache?.let(Paths::get) ?: userHome.resolve(".cache")).resolve("nuvio-plus-iptv")
             }
         }
     }

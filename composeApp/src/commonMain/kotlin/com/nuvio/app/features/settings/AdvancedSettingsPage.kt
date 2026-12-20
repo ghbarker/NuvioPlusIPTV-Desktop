@@ -1,5 +1,12 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/AdvancedSettingsPage.kt
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import nuvio.composeapp.generated.resources.settings_advanced_open_at_login
+import nuvio.composeapp.generated.resources.settings_advanced_open_at_login_description
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListScope
@@ -90,6 +97,30 @@ internal fun LazyListScope.advancedSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = ProfileRepository::setRememberLastProfileEnabled,
                 )
+                DesktopStartupSettings.openAtLogin?.takeIf { it.isAvailable }?.let { toggle ->
+                    val startupScope = rememberCoroutineScope()
+                    var enabled by remember(toggle) { mutableStateOf<Boolean?>(null) }
+                    var saving by remember { mutableStateOf(false) }
+                    LaunchedEffect(toggle) { enabled = withContext(Dispatchers.IO) { toggle.isEnabled() } }
+                    enabled?.let { current ->
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsSwitchRow(
+                            title = stringResource(Res.string.settings_advanced_open_at_login),
+                            description = stringResource(Res.string.settings_advanced_open_at_login_description),
+                            checked = current,
+                            isTablet = isTablet,
+                            onCheckedChange = { next ->
+                                if (!saving) startupScope.launch {
+                                    saving = true
+                                    try {
+                                        if (withContext(Dispatchers.IO) { toggle.setEnabled(next) }) enabled = next
+                                        else com.nuvio.app.core.ui.NuvioToastController.show("Could not change the startup setting.")
+                                    } finally { saving = false }
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
     }

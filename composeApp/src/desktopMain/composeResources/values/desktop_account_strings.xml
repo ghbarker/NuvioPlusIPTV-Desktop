@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors, GPL-3.0, a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9 -->
+<resources>
+    <string name="desktop_account_switch">Switch account</string>
+    <string name="desktop_account_signed_in_action">Signed in as %1$s · %2$s</string>
+    <string name="desktop_account_section">Nuvio account</string>
+    <string name="desktop_account_add">Add account</string>
+    <string name="desktop_account_add_another">Add another account</string>
+    <string name="desktop_account_current">%1$s (current)</string>
+    <string name="desktop_account_no_email">Account %1$s</string>
+    <string name="desktop_account_switch_failed">Could not switch accounts. Please try again.</string>
+    <string name="desktop_account_wrong_sign_in">This sign-in does not match the selected account, or the account is already saved. Switch to it, or use a different account.</string>
+    <string name="desktop_account_session_expired">Your saved session is no longer valid. Sign in again to use this account. Your local data is still saved.</string>
+</resources>

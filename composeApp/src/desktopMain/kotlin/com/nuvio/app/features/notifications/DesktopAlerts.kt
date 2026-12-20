@@ -1,6 +1,5 @@
 package com.nuvio.app.features.notifications
 
-import com.nuvio.app.core.deeplink.handleAppUrl
 import java.awt.Desktop
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
@@ -20,10 +19,12 @@ internal object DesktopAlerts {
     fun show(id: String, title: String, body: String, url: String? = null, quietUpdates: Boolean = false): Boolean {
         if (!supported) return false
         EventQueue.invokeLater {
-            val trayIcon = icon ?: createIcon() ?: return@invokeLater
             val first = latestId != id
             latestId = id
             latestUrl = url
+            if (quietUpdates && !first && icon == null) return@invokeLater
+            if (com.nuvio.app.features.menubar.DesktopMenuBarTray.notify(title, body, !quietUpdates, url)) return@invokeLater
+            val trayIcon = icon ?: createIcon() ?: return@invokeLater
             trayIcon.toolTip = if (quietUpdates) "$title — $body".take(110) else "Nuvio + IPTV"
             if (!quietUpdates || first) trayIcon.displayMessage(title, body, TrayIcon.MessageType.INFO)
         }
@@ -34,7 +35,7 @@ internal object DesktopAlerts {
         val image = checkNotNull(javaClass.getResourceAsStream("/icons/nuvio-app-icon-transparent.png")).use(ImageIO::read)
         TrayIcon(image, "Nuvio + IPTV").also { trayIcon ->
             trayIcon.isImageAutoSize = true
-            trayIcon.addActionListener { latestUrl?.let(::handleAppUrl) }
+            trayIcon.addActionListener { com.nuvio.app.features.menubar.DesktopMenuBarMode.openWindow(latestUrl) }
             SystemTray.getSystemTray().add(trayIcon)
             icon = trayIcon
         }

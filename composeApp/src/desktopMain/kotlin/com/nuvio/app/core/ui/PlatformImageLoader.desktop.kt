@@ -1,5 +1,10 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/desktopMain/kotlin/com/nuvio/app/core/ui/PlatformImageLoader.desktop.kt
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.core.storage.LegacyDesktopAccount
+import okio.Path.Companion.toOkioPath
 import coil3.ComponentRegistry
 import coil3.ImageLoader
 import coil3.disk.DiskCache
@@ -159,7 +164,10 @@ internal actual fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoa
             .build()
     }.diskCache {
         DiskCache.Builder()
-            .directory(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "coil3_desktop_image_cache")
+            .directory(
+                if (DesktopStorage.accounts.currentId == LegacyDesktopAccount) DesktopStorage.legacyImageCacheDir.toOkioPath()
+                else DesktopStorage.cacheDir.resolve("images").toOkioPath()
+            )
             .maxSizeBytes(ImageDiskCacheBytes)
             .build()
     }

@@ -1,8 +1,11 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/desktopMain/kotlin/com/nuvio/app/features/livetv/record/RecordingPlatform.desktop.kt
 package com.nuvio.app.features.livetv.record
 
-import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.features.livetv.data.LiveTvDirs
+import com.nuvio.app.features.livetv.data.LiveTvFiles
+import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.LiveTvAlarms
-import com.nuvio.app.features.notifications.DesktopAlarms
 import com.nuvio.app.features.notifications.DesktopAlerts
 import com.nuvio.app.features.livetv.sports.probe.LiveChannelProbeLease
 import com.nuvio.app.features.livetv.stalker.StalkerMediaPolicy
@@ -12,9 +15,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
-import java.nio.file.Files
-import java.nio.file.LinkOption
-import java.nio.file.StandardCopyOption
 import java.text.Normalizer
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
@@ -25,73 +25,48 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 internal actual object RecordingPlatform {
-    private val root get() = DesktopStorage.rootDir.resolve("livetv/recordings").toFile()
+    private val storage = DesktopRecordingStorage()
+    private const val ALARMS = "desktop-recording-alarms.json"
+    private val alarms = DesktopRecordingAlarms(
+        load = { LiveTvFiles.readSmall(LiveTvDirs.STATE, ALARMS) },
+        save = { LiveTvFiles.writeSmall(LiveTvDirs.STATE, ALARMS, it) },
+        fire = LiveTvAlarms::fire,
+    )
+
+    fun start() = alarms.start()
+    /** Every Live TV alarm still waiting (recordings, reminders, sports), read by the menu-bar mode. */
+    val queuedAlarms get() = alarms.queued
+    fun stopAlarms() = alarms.close()
+    fun close() {
+        stopAlarms()
+        DesktopRecordingSleep.close()
+    }
     private val http by lazy {
         OkHttpClient.Builder().addInterceptor(com.nuvio.app.features.vpn.appWebVpn()).connectTimeout(20, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS).build()
     }
     actual val available: Boolean = true
     actual fun composeUnicode(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFC)
-    actual fun recordingsRoot(): String = root.also {
-        check((it.isDirectory || it.mkdirs()) && Files.isDirectory(it.toPath(), LinkOption.NOFOLLOW_LINKS))
-    }.absolutePath
-    actual fun storageChoices(): List<RecordingStorageChoice> =
-        listOf(RecordingStorageChoice("", "", root.absolutePath, usableSpace()))
-    actual fun usableSpaceAt(path: String): Long =
-        if (sameRecordingStorage(path, root.path)) usableSpace() else 0L
-    actual fun sameRecordingStorage(a: String, b: String): Boolean {
-        fun managed(path: String): Boolean {
-            val file = File(path).absoluteFile
-            return file == root.absoluteFile || ownsRecordingDirectory(path, file.name)
-        }
-        return managed(a) && managed(b)
-    }
+    actual fun recordingsRoot(): String = runCatching {
+        storage.captureRoot(LiveTvPreferences.currentSettings().recordingStorage).absolutePath
+    }.getOrDefault("")
+    actual fun listRecordingDirs() = storage.directories()
+    actual fun readText(path: String) = storage.readText(path)
+    actual fun writeText(path: String, text: String) = storage.writeText(path, text)
+    actual fun replaceText(path: String, expected: String, text: String) = storage.writeText(path, text, expected)
+    actual fun exists(path: String): Boolean = path.isNotBlank() && java.nio.file.Files.exists(File(path).toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)
+    actual fun deleteDir(path: String) = storage.delete(path)
+    actual fun dirSize(path: String) = storage.dirSize(path)
+    actual fun fileSize(path: String) = storage.fileSize(path)
+    actual fun usableSpace() = storage.free(recordingsRoot())
+    actual fun playUrl(path: String): String = File(path).toPath().toUri().toASCIIString()
+    actual fun storageChoices() = desktopRecordingChoices()
+    actual fun usableSpaceAt(path: String) = storage.free(path)
+    actual fun sameRecordingStorage(a: String, b: String) = storage.sameRoot(a, b)
+    actual fun ownsRecordingDirectory(path: String, id: String) = storage.owns(path, id)
     actual suspend fun moveRecording(recording: LiveTvRecording, destinationId: String, current: () -> Boolean,
-        progress: (Long, Long) -> Unit, publish: (String) -> Boolean): RecordingMoveResult =
-        error("No other local recording folder is configured")
-
-    actual fun listRecordingDirs(): List<String> = root.listFiles().orEmpty()
-        .filter { !it.name.startsWith('.') && ownsRecordingDirectory(it.path, it.name) }
-        .map { it.absolutePath }
-
-    actual fun ownsRecordingDirectory(path: String, id: String): Boolean = runCatching {
-        if (id.isBlank() || id in setOf(".", "..") || id.any { it in "/\\:" || it.code < 32 }) return false
-        val base = root.toPath().toAbsolutePath()
-        val child = File(path).toPath().toAbsolutePath()
-        child == base.resolve(id) && Files.isDirectory(base, LinkOption.NOFOLLOW_LINKS) &&
-            Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS) &&
-            child.toRealPath() == base.toRealPath().resolve(id)
-    }.getOrDefault(false)
-
-    actual fun readText(path: String): String? = runCatching { File(path).readText() }.getOrNull()
-    actual fun writeText(path: String, text: String) = saveText(File(path), null, text)
-    actual fun replaceText(path: String, expected: String, text: String) = saveText(File(path), expected, text)
-
-    private fun saveText(file: File, expected: String?, text: String) {
-        file.parentFile?.mkdirs()
-        val temp = File.createTempFile("nuvio-rec-", ".tmp", file.parentFile)
-        try {
-            FileOutputStream(temp).use { output ->
-                output.write(text.encodeToByteArray())
-                output.fd.sync()
-            }
-            if (expected != null) check(file.isFile && file.readText() == expected) { RecordingRename.CHANGED }
-            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } finally { temp.delete() }
+        progress: (Long, Long) -> Unit, publish: (String) -> Boolean): RecordingMoveResult = withContext(Dispatchers.IO) {
+        DesktopRecordingMove(storage).move(recording, destinationId, { ensureActive(); current() }, progress, publish)
     }
-
-    actual fun exists(path: String): Boolean = File(path).exists()
-    actual fun deleteDir(path: String) {
-        val folder = File(path)
-        check(ownsRecordingDirectory(path, folder.name)) { "Recording directory is not owned by this app" }
-        // Walk does not follow symbolic links. It deletes a link entry instead of its target.
-        Files.walk(folder.toPath()).use { entries ->
-            entries.sorted(Comparator.reverseOrder()).forEach { Files.delete(it) }
-        }
-    }
-    actual fun dirSize(path: String): Long = File(path).listFiles().orEmpty().sumOf { if (it.isFile) it.length() else 0L }
-    actual fun fileSize(path: String): Long = File(path).takeIf { it.isFile }?.length() ?: 0L
-    actual fun usableSpace(): Long = DesktopStorage.rootDir.toFile().usableSpace
-    actual fun playUrl(path: String): String = File(path).toURI().toASCIIString()
 
     actual suspend fun download(
         url: String,
@@ -104,7 +79,7 @@ internal actual object RecordingPlatform {
     ) = LiveChannelProbeLease.withMediaReader {
         withContext(Dispatchers.IO) {
             val request = mediaRequest(url, headers)
-            val target = File(path).also { it.parentFile?.mkdirs() }
+            val target = storage.writableFile(path)
             try {
                 withWindowsPlaybackCalls(url, headers, mediaPolicy, { mediaPolicy?.let(StalkerMediaHttp::calls) ?: http }) { calls, requireCurrent ->
                     val call = calls.newCall(request)
@@ -220,14 +195,11 @@ internal actual object RecordingPlatform {
         else -> "The recording connection could not be opened"
     }
 
-    actual fun keepAlive(active: Boolean) = Unit
-
-    actual fun scheduleAlarm(id: String, atMs: Long) {
-        DesktopAlarms.schedule(id, atMs) { LiveTvAlarms.fire(id) }
-    }
-    actual fun scheduleCalendarAlarm(id: String, atMs: Long, current: () -> Boolean): Boolean =
-        DesktopAlarms.schedule(id, atMs, current) { LiveTvAlarms.fire(id) }
-    actual fun cancelAlarm(id: String) = DesktopAlarms.cancel(id)
+    actual fun keepAlive(active: Boolean) = DesktopRecordingSleep.setActive(active)
+    actual fun scheduleAlarm(id: String, atMs: Long) = alarms.schedule(id, atMs)
+    actual fun scheduleCalendarAlarm(id: String, atMs: Long, current: () -> Boolean) =
+        alarms.scheduleIfCurrent(id, atMs, current)
+    actual fun cancelAlarm(id: String) = alarms.cancel(id)
     actual fun canScheduleExact(): Boolean = true
     actual fun requestExactAlarms() = Unit
     actual fun notificationsAllowed(): Boolean = DesktopAlerts.supported

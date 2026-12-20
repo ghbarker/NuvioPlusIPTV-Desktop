@@ -1,3 +1,5 @@
+// Adapted from tacodong/NuvioPlusIPTV-Desktop and contributors (GPL-3.0).
+// https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/features/profiles/ProfileSelectionScreen.kt
 package com.nuvio.app.features.profiles
 
 import androidx.compose.animation.core.Animatable
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.features.auth.PlatformProfilePickerAccountSwitcher
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.isDesktop
@@ -320,6 +323,13 @@ fun ProfileSelectionScreen(
                     color = if (isEditMode) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            if (!isEditMode) {
+                PlatformProfilePickerAccountSwitcher(
+                    modifier = Modifier.graphicsLayer { alpha = manageAlpha.value },
+                    enabled = interactionEnabled,
                 )
             }
 

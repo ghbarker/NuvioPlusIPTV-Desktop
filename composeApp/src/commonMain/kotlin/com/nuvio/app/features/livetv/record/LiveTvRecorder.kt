@@ -305,7 +305,7 @@ internal object LiveTvRecorder {
         val requestedStorage = RecordingStorageSelection.normalize(settings().recordingStorage)
         val documentRequested = RecordingDocumentIds.root(requestedStorage)
         val dir = if (documentRequested) "doc-pending:$id" else "$root/$id"
-        if (!documentRequested && requestedStorage.isNotEmpty() && requestedStorage != RecordingStorageSelection.NETWORK &&
+        if (root.isNotBlank() && !documentRequested && requestedStorage.isNotEmpty() && requestedStorage != RecordingStorageSelection.NETWORK &&
             RecordingPlatform.storageChoices().none { it.id == requestedStorage }) {
             RecordingNotices.show(text("The selected recording drive is unavailable; saving to this device") { getString(Res.string.livetv_rec_drive_unavailable_save_here) })
             com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("Recording destination unavailable; using this device for $title")
