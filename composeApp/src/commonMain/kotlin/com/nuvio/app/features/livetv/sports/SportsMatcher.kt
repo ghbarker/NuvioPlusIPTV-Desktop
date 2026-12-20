@@ -395,11 +395,10 @@ internal class SportsMatcher(private val db: GuideSearch = GuideSearch.Store) {
             // "network" and the like) does, and needs no per-network brand list to keep working
             // through a rebrand.
             val kept = if (mapped == null) n.split(' ').filter { it.length >= 3 && it !in GENERIC_NETWORK_WORDS } else emptyList()
-            // A regional network that comes down to a broadcast network's name alone ("NBC Sports
-            // CA" -> "nbc") would match every local station of it (WWLP, an NBC station, showed a
-            // Sharks game). Ask for "nbc sports" instead, as the regional channels are named.
+            // Keep short market codes attached to the brand. Dropping them would select
+            // every market, and a separate "ca" could just be a playlist country prefix.
             val words = if (kept.isNotEmpty() && kept.all { it in BROADCAST_BRANDS } && hasWord(" $n ", "sports"))
-                listOf(kept.first() + " sports") else kept
+                listOf(n) else kept
             val pats = mapped ?: (words.ifEmpty { listOf(n).filter { it.length >= 3 } })
             if (pats.isEmpty()) return@forEach
             val not = NETWORK_NOT[n].orEmpty()
@@ -415,13 +414,13 @@ internal class SportsMatcher(private val db: GuideSearch = GuideSearch.Store) {
         // every game, network and sport word (a network like ESPN is on hundreds of channels).
         class NowText(val show: String, val title: String, val disc: Boolean)
         val sportyByLeague = HashMap<String, List<String>>()
-        networkEvents.groupBy { it.startMs / (30 * MINUTE) }.forEach { (_, slot) ->
+        networkEvents.groupBy { it.startMs }.forEach { (kickoff, slot) ->
             val nowTexts = HashMap<String, NowText>()
             fun nowTextOf(key: String, p: EpgProgram): NowText = nowTexts.getOrPut(key) {
                 val show = norm(p.title + " " + (p.episode ?: ""))
                 NowText(show, norm(p.title), hasWord(show, "disc golf"))
             }
-            val at = slot.minOf { it.startMs } + 20 * MINUTE
+            val at = kickoff + 20 * MINUTE
             // Your own channel for a network counts even when no channel is named like it (Sky
             // Sports F1 for "Apple TV"): nothing to look through, but the pick still applies.
             for (ev in slot) for (b in ev.broadcasts) {
@@ -512,11 +511,20 @@ internal class SportsMatcher(private val db: GuideSearch = GuideSearch.Store) {
             // game page, other regions under "+ N from other regions"), so nothing the guide shows
             // is left out. 40 is only a guard against a runaway list; it costs no extra searching.
             val ranked = orderedMatches(list, input.settings.bestChannelFirst, rank) { quality(it.channel) }
-            if (input.channelRanking != null && ranked.size > 40) {
+            val capped = if (input.channelRanking != null && ranked.size > 40) {
                 val kept = orderSportsMatches(ranked, input.channelRanking) { quality(it.channel).height }
                     .take(40).mapTo(HashSet()) { it.channel.key }
-                out[eventId] = ranked.filter { it.channel.key in kept }
-            } else out[eventId] = ranked.take(40)
+                ranked.filter { it.channel.key in kept }
+            } else ranked.take(40)
+            // Scanning a whole day intentionally omits portal IDs. Fetch just the surviving airings.
+            out[eventId] = if (capped.none { it.channel.stalker != null }) capped else capped.map { match ->
+                val p = match.program ?: return@map match
+                val ch = match.channel
+                if (ch.stalker == null || match.catchup || p.startMs > ev.startMs + 30 * MINUTE ||
+                    !CatchupUrlBuilder.isAvailable(ch.catchup, p.startMs, input.now)) return@map match
+                val replay = db.portalAiring(ch, p, input.shiftMs, input.now)
+                match.copy(program = replay ?: p, catchup = replay != null)
+            }
         }
         // Events that run for days (golf, race weekends): what was looked for and found, for the report.
         val multi = teamEvents.filter { it.id in noStart }.joinToString(" | ") { ev ->
@@ -1060,7 +1068,13 @@ internal class SportsMatcher(private val db: GuideSearch = GuideSearch.Store) {
         }
 
         /** How each network appears in channel names. */
+        private val nbcCalifornia = listOf("nbc sports ca", "nbc sports california", "nbcs ca", "nbcsca")
+        private val nbcBayArea = listOf("nbc sports ba", "nbc sports bay area", "nbcs ba", "nbcsba")
         private val NETWORKS: Map<String, List<String>> = mapOf(
+            "nbc sports ca" to nbcCalifornia,
+            "nbc sports california" to nbcCalifornia,
+            "nbc sports ba" to nbcBayArea,
+            "nbc sports bay area" to nbcBayArea,
             "fox" to listOf("fox"),
             "cbs" to listOf("cbs"),
             "nbc" to listOf("nbc"),
@@ -1318,7 +1332,23 @@ internal class SportsMatcher(private val db: GuideSearch = GuideSearch.Store) {
 internal fun teamChannelKey(leagueId: String, teamId: String): String = SportsCatalog.teamFamily(leagueId) + "|" + teamId
 
 /** The guide reads the matcher needs (so a test can hand it a list instead of the database). */
+internal fun GuideSearch.portalAiring(ch: LiveChannel, p: EpgProgram, shift: Long, now: Long): EpgProgram? {
+    if (ch.stalker == null) return null
+    val row = try {
+        program(ch.key, p.startMs - shift)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    } ?: return null
+    if (row.startMs + shift != p.startMs || row.stopMs + shift != p.stopMs || row.title != p.title) return null
+    return row.copy(startMs = p.startMs, stopMs = p.stopMs).takeIf { LiveTvCatchup.isReplayable(ch, it, now) }
+}
+
 internal interface GuideSearch {
+    fun program(channel: String, start: Long): EpgProgram? =
+        range(start, start + 1, light = false, channels = listOf(channel))[channel]?.firstOrNull { it.startMs == start }
+
     fun findByWords(fromMs: Long, toMs: Long, minStopMs: Long, words: Collection<String>, inDescription: Boolean = true): List<Pair<String, EpgProgram>>
     fun range(fromMs: Long, toMs: Long, light: Boolean, channels: Collection<String>): Map<String, List<EpgProgram>>
 
@@ -1331,6 +1361,7 @@ internal interface GuideSearch {
 
     /** The stored guide. */
     object Store : GuideSearch {
+        override fun program(channel: String, start: Long) = EpgStore.program(channel, start)
         override fun findByWords(fromMs: Long, toMs: Long, minStopMs: Long, words: Collection<String>, inDescription: Boolean) =
             EpgStore.findByWords(fromMs, toMs, minStopMs, words, inDescription)
         override fun range(fromMs: Long, toMs: Long, light: Boolean, channels: Collection<String>) =

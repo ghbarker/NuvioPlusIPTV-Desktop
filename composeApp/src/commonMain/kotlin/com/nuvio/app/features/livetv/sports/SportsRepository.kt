@@ -41,7 +41,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -107,8 +106,8 @@ internal object SportsRepository {
      */
     val leagueNetworks: StateFlow<Map<String, List<LiveChannel>>> = combine(
         liveRepo.sportsDisplayChannels
-            .distinctUntilChangedBy { list -> list.size to list.fold(0) { h, c -> h * 31 + c.name.hashCode() } }
             .map { LeagueNetworks.find(it) }
+            .distinctUntilChanged()
             .flowOn(Dispatchers.Default),
         prefs.userState,
         prefs.settings,

@@ -156,8 +156,11 @@ internal val SportsChannelQuality.rank: Int get() = height * 1000 + frameRate.ro
  */
 internal fun bestChannelKey(rows: List<SportsChannelRowInfo>, checks: Map<String, SportsProbeResult>): String? {
     if (rows.size < 2) return null
+    fun healthy(row: SportsChannelRowInfo) = !row.usedBackup &&
+        checks[row.match.channel.key]?.status != SportsProbeStatus.UNAVAILABLE
+    val verified = rows.any { healthy(it) && checks[it.match.channel.key]?.status == SportsProbeStatus.WORKING }
     val ranked = rows.mapNotNull { r ->
-        if (checks[r.match.channel.key]?.status == SportsProbeStatus.UNAVAILABLE) return@mapNotNull null
+        if (!healthy(r) || (verified && checks[r.match.channel.key]?.status != SportsProbeStatus.WORKING)) return@mapNotNull null
         r.quality?.rank?.takeIf { it > 0 }?.let { r.match.channel.key to it }
     }
     val top = ranked.maxOfOrNull { it.second } ?: return null

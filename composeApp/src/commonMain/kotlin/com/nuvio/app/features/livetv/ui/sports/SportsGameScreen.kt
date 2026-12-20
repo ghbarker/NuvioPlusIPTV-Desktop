@@ -201,6 +201,7 @@ import nuvio.composeapp.generated.resources.sports_channel_check_checking
 import nuvio.composeapp.generated.resources.sports_channel_check_protected
 import nuvio.composeapp.generated.resources.sports_channel_check_unavailable
 import nuvio.composeapp.generated.resources.sports_channel_check_unverified
+import nuvio.composeapp.generated.resources.compose_player_playing
 import nuvio.composeapp.generated.resources.sports_channel_preview_action
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.action_play
@@ -459,7 +460,23 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
     val sides = ev.ordered(sport)
     val hide = settings.hideScores
     val showScore = ev.hasScore && !hide
-    val gameMatches = allMatches[ev.id].orEmpty()
+    val feeds by LiveTvRepository.sportsDisplayChannels.collectAsStateWithLifecycle()
+    val currentMatches = remember(allMatches[ev.id], feeds) {
+        val matches = allMatches[ev.id].orEmpty()
+        val wanted = matches.mapTo(HashSet()) { it.channel.key }
+        val current = feeds.asSequence().filter { it.key in wanted }.associateBy { it.key }
+        matches.mapNotNull { match ->
+            if (match.channel.sourceId == SportsAddonSource.SOURCE_ID) match
+            else current[match.channel.key]?.let { match.copy(channel = it) }
+        }
+    }
+    val gameMatches = remember(currentMatches, ev, now) {
+        currentMatches.map { match ->
+            val available = com.nuvio.app.features.livetv.player.LiveTvCatchup.isReplayable(
+                match.channel, catchupProgram(ev, match), now)
+            if (available == match.catchup) match else match.copy(catchup = available)
+        }
+    }
     val failureHistory by sportsFeedFailures.changes.collectAsStateWithLifecycle()
     val profileId by LiveTvPreferences.activeProfile.collectAsStateWithLifecycle()
     val failedKeys = remember(failureHistory, profileId, now / 15_000L) {
@@ -529,12 +546,20 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
                 gameActions.onPlay(channel, title)
             }
         },
-        onPlayCatchup = { channel, programme -> handOffPlayback { gameActions.onPlayCatchup(channel, programme) } },
+        onPlayCatchup = { channel, programme ->
+            handOffPlayback {
+                val current = LiveTvRepository.sportsDisplayChannels.value.firstOrNull { it.key == channel.key }
+                if (current != null && current.sourceId == channel.sourceId &&
+                    com.nuvio.app.features.livetv.player.LiveTvCatchup.isReplayable(current, programme, LiveTvClock.nowMs())) {
+                    gameActions.onPlayCatchup(current, programme)
+                }
+            }
+        },
         onOpenMultiview = { handOffPlayback(gameActions.onOpenMultiview) },
     )
     val automaticChecks = sportsProbeSupported && settings.autoCheckChannels && ev.state != GameState.POST
     val canRecheckGame = sportsProbeSupported && (ev.state == GameState.PRE || ev.state == GameState.LIVE)
-    val candidates = remember(allMatches[ev.id]) { allMatches[ev.id].orEmpty().map { it.channel }.distinctBy { it.key } }
+    val candidates = remember(currentMatches) { currentMatches.map { it.channel }.distinctBy { it.key } }
     val checkEnabled = active && (automaticChecks || (canRecheckGame && candidates.isNotEmpty()))
     var checkGeneration by remember(lifecycle) { mutableIntStateOf(0) }
     fun visibleChannelKeys(): List<String> = listState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
@@ -949,6 +974,7 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
                     row = row, guide = guide, ev = ev,
                     probe = probeResults[m.channel.key],
                     best = m.channel.key == bestKey,
+                    playing = canShowPreview && m.channel.key == previewKey,
                     onPlay = { c -> actions.onPlay(c.channel, ev.title.takeUnless { ev.state == GameState.POST }) },
                     onLongPress = { c ->
                         if (c.channel.sourceId != SportsAddonSource.SOURCE_ID || mayPreview(c.channel)) {
@@ -1227,7 +1253,7 @@ private fun preGameLine(s: Side, table: Standings?, x: GameExtras?): String? {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun SportsChannelRow(row: SportsChannelRowInfo, guide: GuideLine? = null, onPlay: (ChannelMatch) -> Unit, onLongPress: (ChannelMatch) -> Unit, ev: SportsEvent? = null, probe: SportsProbeResult? = null, best: Boolean = false) {
+internal fun SportsChannelRow(row: SportsChannelRowInfo, guide: GuideLine? = null, onPlay: (ChannelMatch) -> Unit, onLongPress: (ChannelMatch) -> Unit, ev: SportsEvent? = null, probe: SportsProbeResult? = null, best: Boolean = false, playing: Boolean = false) {
     val tokens = MaterialTheme.nuvio
     val m = row.match
     // The name without provider tags and quality words: the quality shows as badges instead.
@@ -1246,7 +1272,8 @@ internal fun SportsChannelRow(row: SportsChannelRowInfo, guide: GuideLine? = nul
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
                 Text(name, style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textPrimary, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (best) SportsBadge(stringResource(Res.string.sports_channel_best), tokens.colors.accent, tokens.colors.onAccent)
+                if (playing) SportsBadge(stringResource(Res.string.compose_player_playing), tokens.colors.accent, tokens.colors.onAccent)
+                else if (best) SportsBadge(stringResource(Res.string.sports_channel_best), tokens.colors.accent, tokens.colors.onAccent)
                 if (row.copies > 1) Text("+${row.copies - 1}", style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted)
             }
             // A stream check that found a problem says so first; otherwise what the channel's guide
@@ -1619,10 +1646,7 @@ private fun ChannelMenuSheet(ev: SportsEvent, m: ChannelMatch, actions: SportsAc
         if (m.catchup) {
             NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_watch_from_start), icon = Icons.Filled.Replay, onClick = {
                 onDismiss()
-                val league = SportsCatalog.league(ev.leagueId)
-                val program = m.program?.takeIf { it.startMs <= ev.startMs + 30 * 60_000L }
-                    ?: EpgProgram(startMs = ev.startMs, stopMs = ev.endMs ?: (ev.startMs + (league?.minutes ?: 180) * 60_000L), title = ev.title)
-                actions.onPlayCatchup(m.channel, program)
+                actions.onPlayCatchup(m.channel, catchupProgram(ev, m))
             })
         }
         if (m.channel.sourceId != SportsAddonSource.SOURCE_ID) {

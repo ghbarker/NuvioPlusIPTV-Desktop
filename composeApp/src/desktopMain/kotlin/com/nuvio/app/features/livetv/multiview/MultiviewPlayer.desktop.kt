@@ -80,8 +80,19 @@ actual fun PlatformMultiviewSurface(player: MultiviewPlayer, modifier: Modifier)
         val frame = renderer.currentFrame ?: return@Canvas
         val width = size.width.roundToInt()
         val height = size.height.roundToInt()
-        if (width > 0 && height > 0) drawImage(frame, dstSize = IntSize(width, height))
+        // During resize the renderer can still supply a frame for the previous viewport.
+        // Fit that frame without stretching it until libmpv renders the new size.
+        if (width <= 0 || height <= 0) return@Canvas
+        val target = fitVideoFrame(frame.width, frame.height, width, height)
+        drawImage(frame, dstOffset = androidx.compose.ui.unit.IntOffset(
+            (width - target.width) / 2, (height - target.height) / 2
+        ), dstSize = target)
     }
+}
+
+internal fun fitVideoFrame(w: Int, h: Int, width: Int, height: Int): IntSize {
+    val scale = minOf(width.toFloat() / w, height.toFloat() / h)
+    return IntSize((w * scale).roundToInt().coerceAtLeast(1), (h * scale).roundToInt().coerceAtLeast(1))
 }
 
 /** All owner and UI state is confined to the Compose dispatcher; libmpv owns a separate thread. */
