@@ -136,8 +136,11 @@ internal object MediaDesk {
                         if (silentTest) options["ao"] = "null"
                         options.forEach { (name, value) -> check(api.mpv_set_option_string(player, name, value) >= 0) }
                         check(api.mpv_initialize(player) >= 0)
-                        if (generation.get() != id) return@execute
-                        check(api.mpv_command(player, arrayOf("loadfile", file.absolutePath, "replace")) >= 0)
+                        // A newer selection or Stop may arrive during native initialization.
+                        synchronized(this) {
+                            if (generation.get() != id) return@execute
+                            check(api.mpv_command(player, arrayOf("loadfile", file.absolutePath, "replace")) >= 0)
+                        }
                         var held = false
                         while (generation.get() == id) {
                             if (held != paused.value) {

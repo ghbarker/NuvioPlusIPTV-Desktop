@@ -549,12 +549,29 @@ internal object WindowsTv : TvExtensions {
             s.change("background", it)
             if (!it) MediaDesk.stop()
         }
+        if (s.music) MusicPreferences(s)
         Toggle("NuTube", s.videos) { s.change("videos", it); if (!it) MediaDesk.stop() }
         Text("Music and NuTube use YouTube in separate WebView2 windows over your Windows connection. Website sign-in and availability depend on Google.",
             style = MaterialTheme.typography.bodySmall)
         HorizontalDivider()
         Text("This PC   ·   All profiles", color = accent)
         Action("Home Assistant playback webhooks", hook)
+    }
+}
+
+@Composable private fun MusicPreferences(s: DeskSettings) {
+    Toggle("Play the next local track", s.autoplay) { s.change("autoplay", it) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Equalizer on next play", Modifier.weight(1f))
+        Action(s.tone.label + "  ›") {
+            s.changeTone(MusicTone.entries[(s.tone.ordinal + 1) % MusicTone.entries.size])
+        }
+    }
+    Toggle("Skip silence", s.skipSilence) { s.change("skip_silence", it) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Speed on next play   ·   ${s.speed}×", Modifier.weight(1f))
+        Action("Slower") { s.changeSpeed((s.speed - 0.25f).coerceAtLeast(0.5f)) }
+        Action("Faster") { s.changeSpeed((s.speed + 0.25f).coerceAtMost(2f)) }
     }
 }
 
@@ -595,19 +612,7 @@ internal object WindowsTv : TvExtensions {
                 if (sleep > 0) Action("Cancel (${sleep}m)") { MediaDesk.setSleep(0) }
             }
         }
-        Toggle("Play the next local track", s.autoplay) { s.change("autoplay", it) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Equalizer on next play", Modifier.weight(1f))
-            Action(s.tone.label + "  ›") {
-                s.changeTone(MusicTone.entries[(s.tone.ordinal + 1) % MusicTone.entries.size])
-            }
-        }
-        Toggle("Skip silence", s.skipSilence) { s.change("skip_silence", it) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Speed on next play   ·   ${s.speed}×", Modifier.weight(1f))
-            Action("Slower") { s.changeSpeed((s.speed - 0.25f).coerceAtLeast(0.5f)) }
-            Action("Faster") { s.changeSpeed((s.speed + 0.25f).coerceAtMost(2f)) }
-        }
+        MusicPreferences(s)
         Text("Local queue   ·   ${s.queue.size} tracks", color = accent)
         LazyColumn(Modifier.heightIn(max = 275.dp).fillMaxWidth()) {
             itemsIndexed(s.queue) { index, file ->
