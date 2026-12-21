@@ -5,7 +5,11 @@
 <link rel="stylesheet" href="style.css">
 <main>
   <video id="video" controls playsinline controlslist="nodownload noremoteplayback nofullscreen" disablepictureinpicture disableremoteplayback></video>
-  <nav aria-label="Player navigation"><button id="back" type="button">Back</button></nav>
+  <nav aria-label="Player navigation">
+    <button id="back" type="button">Back</button>
+    <label hidden>Audio <select id="audio" aria-label="Audio track"></select></label>
+    <label hidden>Subtitles <select id="text" aria-label="Subtitles"></select></label>
+  </nav>
   <p id="status" role="status">Opening protected stream…</p>
 </main>
 <script src="shaka-player.compiled.js"></script>

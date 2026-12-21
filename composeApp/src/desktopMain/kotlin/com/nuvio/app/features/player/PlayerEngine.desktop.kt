@@ -102,9 +102,8 @@ actual fun PlatformPlayerSurface(
     val drmScheme = playlistDrm?.scheme?.trim()?.lowercase()
     val usesWindowsEme = DesktopHostOs.current == DesktopHostOs.WINDOWS &&
         (drmScheme == "widevine" || drmScheme == "playready")
-    if (usesWindowsEme && !vpnTicket.enabled && !privateSource &&
-        (drmScheme == "widevine" || java.lang.Boolean.getBoolean("nuvio.windows.experimentalPlayReady"))
-    ) {
+    // The protected host negotiates the provider's requested system with this WebView2 runtime.
+    if (usesWindowsEme && !vpnTicket.enabled && !privateSource) {
         key(vpnTicket) {
             WindowsProtectedPlayerSurface(
                 sourceUrl = sourceUrl,

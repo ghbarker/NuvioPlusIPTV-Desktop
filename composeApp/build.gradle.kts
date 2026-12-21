@@ -1215,9 +1215,6 @@ if (windowsDesktopEnabled) {
             providers.gradleProperty("nuvio.desktop.smokePlayerUrl").orNull?.let {
                 jvmArgs += "-Dnuvio.desktop.smokePlayerUrl=$it"
             }
-            if (providers.gradleProperty("nuvio.windows.experimentalPlayReady").orNull == "true") {
-                jvmArgs += "-Dnuvio.windows.experimentalPlayReady=true"
-            }
             nativeDistributions {
                 appResourcesRootDir.set(recordingResources)
                 targetFormats(TargetFormat.Msi)

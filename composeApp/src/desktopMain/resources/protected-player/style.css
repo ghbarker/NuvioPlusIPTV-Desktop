@@ -35,3 +35,9 @@ button:focus-visible {
     text-align: center;
     pointer-events: none;
 }
+
+nav { display:flex; align-items:center; gap:12px; flex-wrap:wrap; right:16px; transition:opacity .2s; }
+nav label { padding:5px 8px; background:#13131bd9; border-radius:8px; }
+nav select { max-width:28vw; color:white; font:inherit; background:#24242a; border:0; padding:6px; }
+nav select:focus-visible { outline:3px solid #ff2148; }
+main.idle nav:not(:hover):not(:focus-within) { opacity:0; pointer-events:none; }

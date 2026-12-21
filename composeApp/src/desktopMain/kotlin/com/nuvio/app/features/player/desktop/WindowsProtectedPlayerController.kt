@@ -10,6 +10,8 @@ import javax.swing.SwingUtilities
 import javax.swing.Timer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.floatOrNull
@@ -45,6 +47,10 @@ internal class WindowsProtectedPlayerController(
     private var muted = false
     private var volume = 1f
     private var lastSnapshot = PlayerPlaybackSnapshot()
+    private var audio = emptyList<AudioTrack>()
+    private var subtitles = emptyList<SubtitleTrack>()
+    private var preferredLanguages = emptyList<String>()
+    private var choseAudio = false
     private var initialPositionReported = false
     private val releases = mutableListOf<Pair<() -> Unit, (String) -> Unit>>()
     private val timeout = Timer(5_000) {
@@ -89,7 +95,14 @@ internal class WindowsProtectedPlayerController(
                     setMuted(muted)
                     setVolume(volume)
                 }
-                "error" -> onError("The Windows protected player could not open this source.")
+                "error" -> onError(when (event["reason"]?.jsonPrimitive?.content) {
+                    "widevine" -> "Widevine is unavailable for this stream in this Windows runtime."
+                    "playready" -> "PlayReady is unavailable for this stream in this Windows runtime."
+                    "license" -> "The provider could not authorize protected playback."
+                    "network" -> "The protected manifest or a media segment could not load."
+                    else -> "The Windows protected player could not open this source."
+                })
+                "tracks" -> updateTracks(event)
                 "back" -> onAction(PlayerControlsAction.Back)
                 "snapshot" -> {
                     lastSnapshot = playbackSnapshot(event)
@@ -104,7 +117,30 @@ internal class WindowsProtectedPlayerController(
         }
     }
 
+    private fun updateTracks(event: JsonObject) {
+        val list = event["values"]?.jsonArray ?: return
+        when (event["kind"]?.jsonPrimitive?.content) {
+            "audio" -> {
+                audio = list.mapIndexed { index, entry ->
+                    val track = entry.jsonObject
+                    AudioTrack(index, "audio:$index", track.getValue("label").jsonPrimitive.content,
+                        track["language"]?.jsonPrimitive?.content, track["selected"]?.jsonPrimitive?.booleanOrNull == true)
+                }
+                applyAudioLanguagePreferences(preferredLanguages)
+            }
+            "text" -> subtitles = list.mapIndexed { index, entry ->
+                val track = entry.jsonObject
+                SubtitleTrack(index, "text:$index", track.getValue("label").jsonPrimitive.content,
+                    track["language"]?.jsonPrimitive?.content, track["selected"]?.jsonPrimitive?.booleanOrNull == true,
+                    track["forced"]?.jsonPrimitive?.booleanOrNull == true)
+            }
+        }
+    }
+
     private fun sendStart(positionMs: Long) {
+        audio = emptyList()
+        subtitles = emptyList()
+        choseAudio = false
         onError(null)
         send("start") {
             put("play", playRequested)
@@ -166,14 +202,28 @@ internal class WindowsProtectedPlayerController(
         setVolume(volume + deltaFraction)
         return true
     }
-    override fun getAudioTracks(): List<AudioTrack> = emptyList()
-    override fun getSubtitleTracks(): List<SubtitleTrack> = emptyList()
-    override fun applyAudioLanguagePreferences(languages: List<String>) = Unit
-    override fun selectAudioTrack(index: Int) = Unit
-    override fun selectSubtitleTrack(index: Int) = Unit
+    override fun getAudioTracks(): List<AudioTrack> = audio
+    override fun getSubtitleTracks(): List<SubtitleTrack> = subtitles
+    override fun applyAudioLanguagePreferences(languages: List<String>) {
+        preferredLanguages = languages
+        if (choseAudio || audio.isEmpty()) return
+        val selected = languages.firstNotNullOfOrNull { lang ->
+            audio.firstOrNull { lang.isNotBlank() && it.language?.substringBefore('-').equals(lang.substringBefore('-'), true) }
+        } ?: return
+        choseAudio = true
+        if (!selected.isSelected) selectAudioTrack(selected.index)
+    }
+    override fun selectAudioTrack(index: Int) {
+        if (index !in audio.indices) return
+        choseAudio = true
+        send("audio") { put("index", index) }
+    }
+    override fun selectSubtitleTrack(index: Int) {
+        if (index == -1 || index in subtitles.indices) send("text") { put("index", index) }
+    }
     override fun setSubtitleUri(url: String) = Unit
     override fun clearExternalSubtitle() = Unit
-    override fun clearExternalSubtitleAndSelect(trackIndex: Int) = Unit
+    override fun clearExternalSubtitleAndSelect(trackIndex: Int) = selectSubtitleTrack(trackIndex)
 
     override fun releaseBeforeNavigation(onReleased: () -> Unit, onReleaseFailed: (String) -> Unit) {
         SwingUtilities.invokeLater {
