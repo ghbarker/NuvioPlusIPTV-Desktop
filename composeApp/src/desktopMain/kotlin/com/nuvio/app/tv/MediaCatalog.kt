@@ -28,8 +28,10 @@ internal data class MediaPage(val cards: List<MediaTile> = emptyList(), val web:
 
 internal object MediaLinks {
     val videos = linkedMapOf("Home" to "/", "Subscriptions" to "/feed/subscriptions", "Channels" to "/feed/channels",
-        "Shorts" to "/shorts/", "Gaming" to "/gaming", "History" to "/feed/history", "Library" to "/feed/you")
-    val music = linkedMapOf("Home" to "/", "Explore" to "/explore", "Library" to "/library", "History" to "/history")
+        "Shorts" to "/shorts/", "Gaming" to "/gaming", "History" to "/feed/history", "Library" to "/feed/you",
+        "Playlists" to "/feed/playlists", "Watch later" to "/playlist?list=WL", "Liked" to "/playlist?list=LL")
+    val music = linkedMapOf("Home" to "/", "Explore" to "/explore", "Library" to "/library",
+        "Liked" to "/playlist?list=LM", "Playlists" to "/library/playlists", "History" to "/history")
     private val path = Regex("""/(?:watch\?v=[a-zA-Z0-9_-]{11}|shorts/[a-zA-Z0-9_-]{11}|playlist\?list=[a-zA-Z0-9_-]{2,160}|(?:channel/|browse/|@)[a-zA-Z0-9_.-]{1,160})""")
     private val image = Regex("""https://(?:i(?:[1-4])?\.ytimg\.com|yt3\.(?:ggpht|googleusercontent)\.com|lh3\.googleusercontent\.com)/[a-zA-Z0-9_./=+%-]{1,450}""")
     private val unsafe = Regex("""[\p{Cc}\u202a-\u202e\u2066-\u2069]""")
