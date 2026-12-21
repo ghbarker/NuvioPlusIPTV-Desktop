@@ -2,8 +2,9 @@
 
 ## Windows 1.1.19 (local preview)
 
-- **NuTube and Music** now have Windows tabs, search and card grids. Select a card to open a collection or play through the provider. Back restores the previous cards and selection. **Local tracks** opens your music files. Use the globe for the original page, including account and consent screens.
-- **Protected playback** checks the requested PlayReady or Widevine system in WebView2 at runtime. Audio and subtitle selectors appear when the stream offers them. A system can be present even if a provider denies a license or requires unsupported hardware.
+- **NuTube and Music** have Windows tabs, search, cards and playback controls. Select a video or song to play it in the app. Use Previous and Next to move between playable cards in the loaded list. Back restores your selection. Choose **Watch on YouTube** or **Open YouTube Music** for titles that need the original page. Use the globe on the grid for account and consent screens.
+- **Local tracks** uses the native audio player. Drag the time slider to seek or use the previous and next controls to move through your queue.
+- **Protected playback** checks the requested PlayReady or Widevine system in WebView2 at runtime. The player sends license requests only to the configured license service, including when a PlayReady message suggests another destination. Audio and subtitle selectors appear when the stream offers them. A system can be present even if a provider denies a license or requires unsupported hardware.
 - **Background recording** keeps the app in the tray during scheduled starts, active writes, network copies, conversion and commercial scans. Quit warns about scheduled or active recording work. The computer must be awake with Nuvio running. This adds no service, wake timer or automatic login item. Optional foreground-only tasks can pause until you return.
 - In the TV layout, open the gear at the bottom of the sidebar. Settings fills the page. Use the tabs across the top for **Menu & features**, **Live TV**, **TV Guides** and other categories.
 - Open **TV Guide** from the sidebar. Choose a group on the left or select **All channels** at the top when that group is enabled. The programme panel follows the highlighted listing.
@@ -54,7 +55,7 @@ This build tracks [TV dev at 0c56d98c6](https://github.com/homelessbrian/NuvioPl
 | [455](https://github.com/homelessbrian/NuvioPlusIPTV/pull/455) | Android Media3 test repair. Windows uses libmpv. |
 | [456](https://github.com/homelessbrian/NuvioPlusIPTV/pull/456) | In-player Multi-view and audible pane ownership. |
 | [457](https://github.com/homelessbrian/NuvioPlusIPTV/pull/457) | Previous and Next use the current WebView2 page. Availability depends on the site exposing those controls. |
-| [458](https://github.com/homelessbrian/NuvioPlusIPTV/pull/458) and [459](https://github.com/homelessbrian/NuvioPlusIPTV/pull/459) | Windows plays local audio directly. Online queues and video-to-audio transitions belong to YouTube Music in WebView2. |
+| [458](https://github.com/homelessbrian/NuvioPlusIPTV/pull/458) and [459](https://github.com/homelessbrian/NuvioPlusIPTV/pull/459) | Windows plays local audio directly. Online Music can advance through the loaded cards with autoplay. Switching between audio and video versions still depends on the provider. |
 
 The Windows grids read a bounded set of public display links from the active WebView2 page. Provider changes or a page that needs interaction can return you to the original site. Playback, authentication, consent and online queues remain in WebView2. The Android extractor, offline downloads from these services and a separate local video history shelf are outside this path. WebView2 uses the Windows connection and its own profile directory. The Windows shortcuts do not change the VPN coverage described below.
 
@@ -140,9 +141,10 @@ Windows opens with a TV layout in windows at least 860 × 480 logical pixels. Re
 
 ### Music and NuTube
 
-- **Music** opens the online music catalogue first. Choose **Local tracks** → **Add local files**, then select a track. The queue supports pause, resume, next, shuffle, removal, playback speed, silence skipping and optional autoplay. Speed and silence changes apply on the next play.
+- **Music** opens the online music catalogue first. Choose **Local tracks** → **Add local files**, then select a track. The queue supports pause, resume, seeking, previous, next, shuffle, removal, playback speed, silence skipping and optional autoplay. Speed and silence changes apply on the next play.
 - **NuTube** presents the supported YouTube links in a Windows grid and keeps playback inside the app. Each account and profile gets separate directories for Music and NuTube. Website sessions stay on this PC. A playback-only VPN does not cover these views or the webhook receiver. Use the Windows network settings for those connections.
-- Both websites control their own sign-in, playback and availability. Android's native media engine, media downloads, Party Mode and NuTube Continue Watching row remain platform differences. Turn on **Keep music playing while browsing** to continue listening when returning to the TV menu. Starting video playback stops the music.
+- Windows controls include play, pause, mute, skip back 10 seconds and skip ahead 30 seconds. Seeking requires a known duration. These controls work with the visible [YouTube player](https://developers.google.com/youtube/iframe_api_reference) in WebView2. Account access, availability and the stream itself remain with the provider. If embedding is unavailable, open the original page from the player header.
+- The embedded player pauses when hidden. **Keep music playing while browsing** is available for local tracks. Starting video playback stops music. Android's online media engine, downloads, Party Mode and the NuTube Continue Watching row remain platform differences.
 - Eight menu and audio preferences are available in **Profiles & Sync** under **Windows media**. Local file paths, web sessions and webhook credentials stay outside the transferable settings. Use a matching account and profile for restore. Windows-specific keys require a receiving build that understands them.
 
 ### Home Assistant

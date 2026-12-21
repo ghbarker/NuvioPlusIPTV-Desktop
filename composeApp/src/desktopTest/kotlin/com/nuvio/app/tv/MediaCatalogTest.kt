@@ -106,6 +106,7 @@ class MediaCatalogTest {
                 }
                 owner.lifecycle.currentState = Lifecycle.State.RESUMED
                 val surface = TvSurface()
+                val commands = mutableListOf<Int>()
                 val room = MediaDesk.Room("isolated", music, false)
                 val model = room.catalog
                 val list = List(18) {
@@ -116,8 +117,17 @@ class MediaCatalogTest {
                     CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalTvSurface provides surface) {
                         NuvioTheme(darkTheme = true) {
                             Column(Modifier.fillMaxSize().tvNavigation(true)) {
-                                MediaToolbar(room) {}
-                                if (!model.web) MediaGrid(room)
+                                val tile = model.playing
+                                if (tile == null) {
+                                    MediaToolbar(room) {}
+                                    if (!model.web) MediaGrid(room)
+                                } else {
+                                    NowPlayingHeader(room, tile)
+                                    Spacer(Modifier.weight(1f))
+                                    PlaybackBar(OnlineStatus(tile.videoId!!, true, 1, 45, 252, false, 0),
+                                        false, model.neighbour(-1) != null, model.neighbour(1) != null,
+                                        model::move) { commands.add(it) }
+                                }
                             }
                         }
                     }
@@ -131,11 +141,24 @@ class MediaCatalogTest {
                     settle()
                     assertTrue(model.web)
                     assertEquals(list.first().path, model.current.path)
+                    suspend fun click(x: Float) {
+                        val target = Offset(x, 608f)
+                        scene.sendPointerEvent(PointerEventType.Press, target)
+                        scene.sendPointerEvent(PointerEventType.Release, target)
+                        settle()
+                    }
+                    click(132f)
+                    click(84f)
+                    click(180f)
+                    click(1064f)
+                    assertEquals(listOf(121, 122, 123, 124), commands)
+                    click(228f)
+                    assertEquals(list[1], model.playing)
                     room.goBack()
                     settle()
                     assertFalse(model.web)
                     assertFalse(model.canReturn)
-                    assertEquals(list.first().path, model.current.selected)
+                    assertEquals(list[1].path, model.current.selected)
                     assertEquals(list, model.current.cards)
                 } finally {
                     scene.close()

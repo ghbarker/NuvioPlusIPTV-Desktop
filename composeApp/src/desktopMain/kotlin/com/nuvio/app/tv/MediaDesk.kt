@@ -47,6 +47,15 @@ internal object MediaDesk {
     val status = MutableStateFlow("")
     val current = MutableStateFlow<File?>(null)
     val paused = MutableStateFlow(false)
+    data class TrackProgress(val file: File, val position: Int, val duration: Int)
+    val progress = MutableStateFlow<TrackProgress?>(null)
+    private var pendingSeek: Float? = null
+
+    @Synchronized fun seek(file: File, fraction: Float) {
+        if (current.value == file && progress.value?.file == file && fraction.isFinite()) {
+            pendingSeek = fraction.coerceIn(0f, 1f)
+        }
+    }
     class Room(val profile: String, val music: Boolean, val background: Boolean) {
         val catalog = MediaCatalog(music)
         val attached = MutableStateFlow(0L)
@@ -96,6 +105,8 @@ internal object MediaDesk {
         if (room.value?.epoch?.let { it != 0L } == true) runCatching { NativePlayerBridge.closeMediaRoom() }
         room.value = null
         current.value = null
+        progress.value = null
+        pendingSeek = null
         paused.value = false
         status.value = ""
     }
@@ -152,6 +163,8 @@ internal object MediaDesk {
                 for (file in queue) {
                     synchronized(this) {
                         if (generation.get() != id) return@execute
+                        progress.value = null
+                        pendingSeek = null
                         current.value = file
                     }
                     if (!file.isFile) error("Missing track")
@@ -170,11 +183,34 @@ internal object MediaDesk {
                             if (generation.get() != id) return@execute
                             check(api.mpv_command(player, arrayOf("loadfile", file.absolutePath, "replace")) >= 0)
                         }
+                        fun seconds(name: String): Int? = api.mpv_get_property_string(player, name)?.let {
+                            try { it.getString(0).toDoubleOrNull()?.takeIf(Double::isFinite)?.toInt()?.coerceAtLeast(0) }
+                            finally { api.mpv_free(it) }
+                        }
+                        var nextRead = 0L
+                        var duration = 0
                         var held = false
                         while (generation.get() == id) {
                             if (held != paused.value) {
                                 held = paused.value
                                 api.mpv_set_property_string(player, "pause", if (held) "yes" else "no")
+                            }
+                            val seek = synchronized(this) {
+                                if (generation.get() != id) null else pendingSeek.also { pendingSeek = null }
+                            }
+                            if (seek != null) {
+                                api.mpv_command(player, arrayOf("seek", (seek * 100).toString(), "absolute-percent+exact"))
+                                nextRead = 0
+                            }
+                            // Sample the native clock on the existing audio worker, never on the UI thread.
+                            val now = System.nanoTime()
+                            if (now >= nextRead || nextRead == 0L) {
+                                nextRead = now + if (held) 1_000_000_000L else 350_000_000L
+                                if (duration == 0) duration = seconds("duration") ?: 0
+                                val position = seconds("time-pos")
+                                if (duration > 0 && position != null) synchronized(this) {
+                                    if (generation.get() == id) progress.value = TrackProgress(file, position, duration)
+                                }
                             }
                             val event = api.mpv_wait_event(player, 0.1) ?: continue
                             when (event.getInt(0)) {
@@ -193,6 +229,8 @@ internal object MediaDesk {
                     setSleep(0)
                     if (result.isFailure) status.value = "Could not play the selected audio file."
                     current.value = null
+                    progress.value = null
+                    pendingSeek = null
                 }
             }
         }

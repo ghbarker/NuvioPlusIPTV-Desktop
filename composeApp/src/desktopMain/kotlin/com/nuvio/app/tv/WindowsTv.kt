@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -338,7 +340,7 @@ internal object WindowsTv : TvExtensions {
                     start = when { shell == null -> 0.dp; shell.expanded -> 230.dp; else -> 64.dp })
                 room?.let { section ->
                     key(section) {
-                        EmbeddedMedia(section, inBackground, mediaBounds) {
+                        EmbeddedMedia(section, inBackground, mediaBounds, settings.autoplay) {
                             leaveMedia()
                             panel = Panel.Music
                         }
@@ -663,9 +665,22 @@ internal object WindowsTv : TvExtensions {
         val current by MediaDesk.current.collectAsState()
         val paused by MediaDesk.paused.collectAsState()
         if (current != null) {
-            Row {
+            val at = s.queue.indexOf(current)
+            val progress by MediaDesk.progress.collectAsState()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(current?.nameWithoutExtension.orEmpty(), Modifier.weight(1f), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, color = Color.White)
+                if (at > 0) IconButton({ play(at - 1) }, Modifier.tvTarget("localPrevious")) {
+                    Icon(Icons.Outlined.SkipPrevious, "Previous track")
+                }
                 Action(if (paused) "Resume" else "Pause") { MediaDesk.paused.value = !paused }
+                if (at >= 0 && at < s.queue.lastIndex) IconButton({ play(at + 1) }, Modifier.tvTarget("localNext")) {
+                    Icon(Icons.Outlined.SkipNext, "Next track")
+                }
                 Action("Stop") { MediaDesk.stop() }
+            }
+            progress?.takeIf { it.file == current }?.let { track ->
+                key(track.file) { MediaSeek(track.position, track.duration) { MediaDesk.seek(track.file, it) } }
             }
             val sleep by MediaDesk.sleepMinutes.collectAsState()
             Row(verticalAlignment = Alignment.CenterVertically) {

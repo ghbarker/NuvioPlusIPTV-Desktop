@@ -45,7 +45,7 @@ import kotlinx.coroutines.*
 @Composable
 internal fun EmbeddedMedia(
     section: MediaDesk.Room, minimized: Boolean, bounds: Modifier,
-    localTracks: () -> Unit,
+    advanceMusic: Boolean = false, localTracks: () -> Unit,
 ) {
     val host = remember(section) {
         object : Canvas() {
@@ -70,8 +70,8 @@ internal fun EmbeddedMedia(
         val append = catalog.append
         if (append) section.navigate(112)
         else if (ticket != 0 || catalog.current.path != "/") {
-            if (!NativePlayerBridge.mediaOpen(epoch, catalog.current.path)) {
-                catalog.expired(ticket, append)
+            if (!NativePlayerBridge.mediaOpen(epoch, catalog.targetPath)) {
+                if (catalog.playing != null) catalog.useProvider() else catalog.expired(ticket, append)
                 return@LaunchedEffect
             }
         }
@@ -91,7 +91,10 @@ internal fun EmbeddedMedia(
     val panel = if (minimized) Modifier.size(1.dp) else bounds.background(Color(0xff0c0c0e))
         .clickable(remember(section) { MutableInteractionSource() }, null) {}
     Column(panel) {
-        if (!minimized) MediaToolbar(section, localTracks)
+        val tile = catalog.playing
+        if (!minimized) {
+            if (tile != null) NowPlayingHeader(section, tile) else MediaToolbar(section, localTracks)
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!minimized && !catalog.web) MediaGrid(section)
             // Retain one browser instance while switching between native pages and playback.
@@ -99,6 +102,9 @@ internal fun EmbeddedMedia(
                 SwingPanel(factory = { host }, modifier = if (catalog.web && !minimized) Modifier.fillMaxSize()
                     else Modifier.size(1.dp), background = Color.Black)
             }
+        }
+        if (!minimized && tile != null) {
+            key(ticket) { OnlineTransport(section, tile, epoch, advanceMusic) }
         }
     }
 }

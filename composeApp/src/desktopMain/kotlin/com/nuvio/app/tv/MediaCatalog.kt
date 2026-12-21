@@ -18,7 +18,9 @@ import java.net.URLEncoder
 internal data class MediaTile(
     val path: String, val title: String, val author: String = "", val duration: String = "", val art: String = "",
 ) {
-    val playable get() = path.startsWith("/watch?") || path.startsWith("/shorts/")
+    val videoId: String? get() = path.removePrefix("/watch?v=").removePrefix("/shorts/")
+        .takeIf { it.length == 11 && (path == "/watch?v=$it" || path == "/shorts/$it") }
+    val playable get() = videoId != null
 }
 
 @Serializable
@@ -52,7 +54,7 @@ internal object MediaLinks {
 }
 
 internal class MediaCatalog(private val music: Boolean) {
-    class Page(val label: String, val path: String) {
+    class Page(val label: String, val path: String, val tile: MediaTile? = null) {
         var cards by mutableStateOf<List<MediaTile>>(emptyList())
         var selected by mutableStateOf<String?>(null)
         var index = 0
@@ -75,6 +77,35 @@ internal class MediaCatalog(private val music: Boolean) {
         private set
     var end by mutableStateOf(false)
         private set
+    private var originalPlayer by mutableStateOf(false)
+    val playing get() = current.tile?.takeIf { web && !originalPlayer }
+    val targetPath get() = playing?.videoId?.let { "/player/$it" } ?: current.path
+
+    fun neighbour(step: Int): MediaTile? {
+        val source = trail.lastOrNull() ?: return null
+        val item = playing ?: return null
+        if (step != 1 && step != -1) return null
+        var i = source.cards.indexOf(item)
+        if (i < 0) return null
+        while (true) {
+            i += step
+            val next = source.cards.getOrNull(i) ?: return null
+            if (next.playable) return next
+        }
+    }
+
+    fun move(step: Int) {
+        val item = neighbour(step) ?: return
+        trail.last().selected = item.path
+        open(Page(item.title, item.path, item), true)
+    }
+
+    fun useProvider() {
+        if (playing == null) return
+        originalPlayer = true
+        request++
+    }
+
     val hasHistory get() = trail.isNotEmpty()
     val canReturn get() = search || web || hasHistory
 
@@ -92,7 +123,7 @@ internal class MediaCatalog(private val music: Boolean) {
     fun select(tile: MediaTile) {
         if (current.cards.none { it == tile }) return
         current.selected = tile.path
-        push(Page(tile.title, tile.path), tile.playable)
+        push(Page(tile.title, tile.path, tile.takeIf { it.playable }), tile.playable)
     }
 
     private fun push(page: Page, site: Boolean) {
@@ -104,6 +135,7 @@ internal class MediaCatalog(private val music: Boolean) {
     private fun open(page: Page, site: Boolean) {
         current = page
         search = false
+        originalPlayer = false
         web = site
         append = false
         loading = !site

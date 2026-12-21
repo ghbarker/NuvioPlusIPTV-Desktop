@@ -1067,6 +1067,7 @@ if (windowsDesktopEnabled) {
         inputs.file(windowsPlayerBridgeSource)
         inputs.file(windowsPlayerBridgeSource.asFile.resolveSibling("protected_web_player.inc"))
         inputs.file(windowsPlayerBridgeSource.asFile.resolveSibling("media_room.inc"))
+        inputs.file(windowsPlayerBridgeSource.asFile.resolveSibling("media_player.inc"))
         if (windowsWebView2IncludeDir.exists()) {
             inputs.dir(windowsWebView2IncludeDir)
         }

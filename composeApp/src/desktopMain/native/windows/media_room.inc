@@ -36,6 +36,8 @@ bool mediaOrigin(const std::wstring& url, bool music) {
            begins(L"https://consent.youtube.com/") || begins(L"https://consent.google.com/");
 }
 
+#include "media_player.inc"
+
 struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
     // WebView2 callbacks run on this room's STA while runMediaWithHistory is on the stack.
     JNIEnv* env = nullptr;
@@ -44,6 +46,8 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
     HWND hwnd = nullptr, parent = nullptr;
     bool foreground = true, shown = false;
     int width = -1, height = -1;
+    ComPtr<ICoreWebView2Environment> runtime;
+    std::wstring frameUrl;
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> view;
     bool music = false, background = false, failed = false, initialized = false;
@@ -65,7 +69,9 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
             request = mediaRequest;
         }
         reading = true;
-        const auto hr = view->ExecuteScript(LR"CAT((() => {
+        const auto hr = view->ExecuteScript(!frameUrl.empty()
+            ? L"window.readPlayer?.()"
+            : LR"CAT((() => {
             const music = location.origin === 'https://music.youtube.com';
             if ((!music && location.origin !== 'https://www.youtube.com') ||
                 !/^\/(?:$|feed\/|results|search|explore|library|history|gaming|playlist|channel\/|@|browse\/|podcasts)/.test(location.pathname) ||
@@ -121,11 +127,43 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
             if (requestedRoom != epoch || pendingMediaPath.empty()) return;
             path.swap(pendingMediaPath);
         }
+        const auto id = path.rfind(playerPrefix, 0) == 0 ? path.substr(wcslen(playerPrefix)) : std::wstring{};
+        const bool playable = videoId(id);
+        const auto target = playable ? std::wstring(playerOrigin) + id : std::wstring(home()) + path.substr(1);
+        const auto selection = ++selectionId;
+        if (playable && !frameUrl.empty() && !navigating) {
+            LPWSTR source = nullptr;
+            const bool samePage = SUCCEEDED(view->get_Source(&source)) && source && frameUrl == source;
+            CoTaskMemFree(source);
+            if (samePage) {
+                const auto script = L"window.selectItem?.('" + id + L"')";
+                if (SUCCEEDED(view->ExecuteScript(script.c_str(), Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
+                    [weak=weak_from_this(),selection,target](HRESULT code, LPCWSTR json) -> HRESULT {
+                        auto room = weak.lock();
+                        if (room && room->hwnd && room->view && room->epoch == mediaEpoch.load() &&
+                            selection == room->selectionId && (FAILED(code) || !json || wcscmp(json, L"true") != 0))
+                            room->openPage(target, true);
+                        return S_OK;
+                    }).Get()))) return;
+            }
+        }
+        openPage(target, playable);
+    }
+    unsigned long long selectionId = 0;
+    void openPage(const std::wstring& target, bool playable) {
         navigating = true;
-        if (FAILED(view->Navigate((std::wstring(home()) + path.substr(1)).c_str()))) navigating = false;
+        frameUrl = playable ? target : std::wstring{};
+        if (FAILED(view->Navigate(target.c_str()))) navigating = false;
     }
     void command(UINT id) {
         if (!view || epoch != mediaEpoch.load()) return;
+        if ((id >= 120 && id <= 125) || (id >= 130000 && id <= 140000)) {
+            if (!frameUrl.empty() && !navigating) {
+                auto script = L"window.transport?.(" + std::to_wstring(id) + L")";
+                view->ExecuteScript(script.c_str(), nullptr);
+            }
+            return;
+        }
         if (id == 112) {
             resetMediaCards();
             view->ExecuteScript(L"if(location.hostname.endsWith('.youtube.com')) window.scrollTo(0,document.documentElement.scrollHeight)", nullptr);
@@ -171,13 +209,16 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                 controller->put_Bounds(viewport);
             }
         }
+        const bool wasVisible = shown;
         if (controller && visible != shown) {
             shown = visible;
             controller->put_IsVisible(visible);
             ShowWindow(hwnd, visible ? SW_SHOWNA : SW_HIDE);
         }
         const bool active = visible && GetForegroundWindow() == GetAncestor(parent, GA_ROOT);
-        if (!active && foreground && !background && view)
+        if (visible != wasVisible && view && !frameUrl.empty())
+            view->ExecuteScript(visible ? L"window.setActive?.(true)" : L"window.setActive?.(false)", nullptr);
+        if (!active && foreground && !background && view && frameUrl.empty())
             view->ExecuteScript(L"document.querySelectorAll('video,audio').forEach(m=>m.pause())", nullptr);
         foreground = active;
     }
@@ -227,6 +268,14 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
         settings->put_IsStatusBarEnabled(TRUE);
         EventRegistrationToken token{};
         const bool isMusic = music;
+        const std::wstring filter = std::wstring(playerOrigin) + L"*";
+        if (FAILED(view->AddWebResourceRequestedFilter(filter.c_str(), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)) ||
+            FAILED(view->add_WebResourceRequested(Callback<ICoreWebView2WebResourceRequestedEventHandler>(
+                [weak=weak_from_this()](ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
+                    auto self = weak.lock();
+                    if (!self || self->epoch != mediaEpoch.load()) return E_ABORT;
+                    return servePlayer(self->runtime.Get(), args, self->frameUrl);
+                }).Get(), &token))) return fail();
         view->add_HistoryChanged(Callback<ICoreWebView2HistoryChangedEventHandler>(
             [weak = weak_from_this()](ICoreWebView2* sender, IUnknown*) -> HRESULT {
                 auto room = weak.lock();
@@ -245,7 +294,9 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                     resetMediaCards();
                 }
                 LPWSTR uri = nullptr;
-                if (FAILED(args->get_Uri(&uri)) || !uri || !mediaOrigin(uri, isMusic)) args->put_Cancel(TRUE);
+                auto room = weak.lock();
+                if (FAILED(args->get_Uri(&uri)) || !uri || !room ||
+                    (!mediaOrigin(uri, isMusic) && (room->frameUrl.empty() || room->frameUrl != uri))) args->put_Cancel(TRUE);
                 CoTaskMemFree(uri);
                 return S_OK;
             }).Get(), &token))) return fail();
@@ -334,6 +385,7 @@ bool runRoom(const std::shared_ptr<MediaRoom>& room, const std::wstring& folder)
             [weak](HRESULT hr, ICoreWebView2Environment* env) -> HRESULT {
                 auto r = weak.lock();
                 if (!r || !r->hwnd) return S_OK;
+                r->runtime = env;
                 if (FAILED(hr) || !env || FAILED(env->CreateCoreWebView2Controller(r->hwnd,
                     Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
                     [weak](HRESULT hr2, ICoreWebView2Controller* owner) -> HRESULT {
