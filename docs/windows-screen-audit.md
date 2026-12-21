@@ -1,0 +1,73 @@
+# Windows and TV screen review
+
+December 21, 2026 · Windows 1.1.19 local preview compared with
+[Brian’s Android TV dev at f67d90a](https://github.com/homelessbrian/NuvioPlusIPTV/tree/f67d90a0195e63e2e3ee8e451f06817736613405).
+The Windows starting point was 73d04660e. This review covers the wide TV layout, with a keyboard and mouse.
+The compact desktop layout has its own navigation. Changing window size should never send a user back to their startup page.
+
+## Screen checklist
+
+The middle column describes the implementation inspected in source. The last column lists acceptance checks and differences. The test record below distinguishes exercised flows from source review.
+
+| Screen | Windows behavior and changes | Checks or remaining differences |
+|---|---|---|
+| Startup and profile choice | Apply the saved opening destination once after profile and root navigation are ready. Ignore a hidden or unavailable destination and fall back to Home. | Exercise cold sign-in, saved sessions, direct links and profile changes on Windows. |
+| Side menu | Read the TV menu order, page visibility, divider and fit preferences. Keep the Settings gear accessible. A short window scrolls instead of compressing targets below 32 logical pixels. | Hover expands temporarily. F6 opens and closes. Alt + 1 through 9 follow visible pages. Quick channels, Multi-view, playback and profile actions are outside the numbered pages. |
+| Home | TvHomeHero follows the current selection and cancels stale trailer work. The menu can now hide Home when a different startup destination is enabled. | Verify matching catalog order, layout variants, inline playback and trailer timing against a populated TV profile. |
+| Search and Discover | Choose Discover in Search, as a separate menu page, or off. Separate browsing from text entry, retaining the existing search. | Windows shares a catalog implementation between both destinations. Validate mixed addon and server content. |
+| Library, collections and details | TvLibrary has source tabs and a search header. Detail layouts and poster rows use the wide-window preferences. | Check watched states, poster expansion, different metadata sources, long names and return focus with real libraries. |
+| Calendar | Windows has a TV browse header, month grid and event layout. | Check month navigation and event artwork at both test sizes. Verify day changes, external events and reminders separately. |
+| TV Guide | Group column, time ruler and visible listing rows. Last group, Favorites and first group use the TV opening preference. Four Guide sizes now control text and row height. | Verify legacy group settings, resizing, cursor movement, scrolling and drag without tuning. TV's distinct Modern and Classic interfaces still have differences on Windows. |
+| Channels and overlay | Quick channels and live controls have Windows-specific presentation. | Simple Live TV, opening on the channels tab and detailed overlay settings lack direct equivalents in the shared Windows model. |
+| Sports and game pages | Windows uses TvSportsGame, native game rows, previews and league navigation. | Check game to league and return. The Sports settings model lacks TV's logo provider selection. Live scores and provider ranking require separate checks. |
+| On Demand | Browse categories, grids, series, and hide or restore categories. | Check scrolling and selection, including long titles and hidden categories. Provider authorization and streams need separate checks. |
+| Multi-view | Windows has a dedicated live grid and stream selection. | Check full-screen return, active pane and audio routing with live channels. No assumption that Windows and Android decoders behave identically. |
+| Recordings | TvRecordedPane includes series grouping and episode navigation. Windows uses a scheduled task for closed-app recording. | Check arrow movement in folders. Closed-app capture needs a signed-in Windows session. Do not schedule a real task as part of the screen review. |
+| Downloads | Dedicated page and Settings category. Windows paths and transfer destinations are device-specific. | Check a disposable queue and file destinations. Drive, SMB and protected content need independent credentials and capability checks. |
+| Music | Online first. Liked and Playlists are direct catalog tabs. My music opens the separate local library with its own saved songs, lists and queue. | Check Ctrl + F and Escape. Online lists depend on the provider session. The local library is distinct from the online account. |
+| NuTube | Added Playlists, Watch later and Liked next to the existing catalog tabs. Ctrl + F opens search on the native browsing surface. | Windows retains the original site when a native grid cannot be shown. Account access, site keyboard focus and online playback require separate checks. |
+| Video and audio players | TvPlaybackControls, WindowsLiveControls and the native audio queue have different control paths. | Verify keyboard seeking, stream changes, audio, subtitles and focus return separately for each path. WebView2 support and a suitable license are required for protected content. |
+
+## Settings
+
+The category reference is TV's SettingsCatalog. Windows keeps full-width settings with tabs across the top and an always-available sidebar gear.
+TV hides some categories based on profile, build, installed features and mode. A tab name alone does not establish that every control is equivalent.
+
+| TV area | Windows location and review |
+|---|---|
+| Settings search | Index the Windows panels as well as standard and Live TV rows. Desktop-only results are restricted to the wide layout. |
+| Account, Profiles & Sync, Watch Party | Existing account and sharing panels. Profile switching and party controls depend on the host. Check profile restrictions and sharing consent using disposable accounts. |
+| Appearance, Layout | Existing theme and layout controls. TV-specific poster, sidebar and animation preferences need comparison. |
+| Menu & features | Open on, order, reset, page visibility, Discover placement, divider, fit, preview and Windows layout. Arrow buttons and Alt + Up or Down reorder. |
+| Content Discovery | Existing catalog settings plus the Discover placement choice in Menu & features. |
+| Playback | Check actual support per engine. Android renderer, HDR, subtitle styling, passthrough and buffer options cannot be assumed to transfer to mpv or WebView2. |
+| Remote buttons | Keyboard & mouse lists PC shortcuts. A full remapping editor is outstanding. |
+| Live TV, TV Guides, Sports, Calendar, On Demand, Recordings, Backup | Existing grouped settings, with dedicated Guide, Recordings and Backup tabs. Guide size and opening group are searchable choices. |
+| Downloads, Music, NuTube | Separate tabs. The Music and NuTube switches change the same profile choices as the menu editor. Media services stay opt-in. |
+| VPN | A dedicated tab opens Windows VPN profiles. Existing routing, tunnel verification and failure behavior are unchanged. |
+| Integrations, Tracking | Separate integration and Trakt screens. Confirm each service and matching account scope before claiming full tracking parity. |
+| Advanced, About | Desktop update and diagnostic behavior is platform-specific. Debug-only and hidden TV categories are excluded from release-facing parity. |
+
+## How to interpret the settings inventory
+
+There are 575 TV and 455 Windows declarations in the two SharingCatalog files at these revisions. They describe settings exposed to sharing, not all controls in the app.
+For each TV declaration, compare owner, key and nested path. If there is no unique match, try key and path, a normalized leaf name, then a normalized caption.
+The result is 202 exact identifiers, 109 matching keys and paths, 14 leaf-name candidates, 68 caption candidates and 182 entries needing individual mapping.
+An exact identifier still requires behavior checks. A missing identifier can indicate a local-only setting, a different name, a different platform or a missing feature. No synchronization is needed to compare the code.
+
+The Windows LiveTvSettings constructor has 166 names in common with TV's 177. The 11 TV-only names are keepLiveOnHome, modernCardGradient, modernFlags, modernFullBar, modernInterface, modernMotion, modernSize, openLiveTvTab, overlayShowDetails, searchEverythingCatalog and simpleLiveTv. The SportsSettings constructors share 34 of TV's 35 named fields. These are source counts only.
+
+## Test record
+
+- The full Windows x64 MSI built successfully. The desktop JUnit run against the packaged classes passed 229 tests. One Unix socket cancellation test was skipped on Windows. Loading 653 shell, settings, download and music classes also succeeded.
+- Offscreen Compose guest sessions used disposable settings, a synthetic 280-channel lineup, sample listings and blocked external HTTP requests. The settings screen's online request failed as expected with this network setup. No real account was connected or synced.
+- At 1366 × 768 and 860 × 480, exercised the menu, F6, numbered shortcuts after reordering, Ctrl + comma, Guide scroll and drag without tuning, text sizes, Guide search, day paging, returning to now, Music and NuTube search and Escape. Text-entry mode declined the paging and Home shortcuts.
+- In the larger window, selected Large and Favorites in TV Guides and verified the saved choices. Checked the sidebar fit switch by clicking its label twice. The preference-store regression test reopened saved data, copied menu settings and isolated subsequent profile edits.
+- At both widths, checked the Calendar views, On Demand categories, hiding and restoring, series navigation, recording episode selection without unintentional playback, the Downloads menu link, and Sports game and league Back actions. Home, Search, Discover, Library and the additional settings screens were checked on the first build during this pass. The Guide text and keyboard refinements were then rebuilt and tested.
+- Local media checks covered album downloads, playback and seeking in the native player, auto-advance between test Navidrome and WebDAV sources, a two-guest party, and movie downloads including duplicates and a missing drive.
+- Compared the final MSI with the built distribution. All 393 common files matched by SHA-256. The MSI contains the expected application marker in place of the build-only manifest. Public client configuration was present.
+- No in-place installation, live provider sign-in, production synchronization, third-party online playback, VPN tunnel, hardware DRM or closed-app recording test was performed in this pass. No Windows performance measurements or pixel-equivalence claims are implied.
+
+## Attribution
+
+The Windows adaptations follow Brian's Nuvio + IPTV menu identifiers, opening choices and Classic Guide scale ratios. The Music and NuTube layouts draw on Nuvio One and Brian's ports. The Windows fork retains its NuvioDesktop base. Existing source notices remain in place.

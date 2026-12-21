@@ -2,6 +2,11 @@
 
 ## Windows 1.1.19 (local preview)
 
+- **Menu & features** sets the opening page, menu order, visibility, divider, automatic fit and where to find Discover. Move pages with the arrows or Alt + Up or Down. Press F6 to open or leave the menu, Alt + 1 through 9 for visible pages, or Ctrl + comma for Settings.
+- **TV Guides** offers Compact, Standard, Large and Extra large. Open on the last group, Favorites or the first available group. Ctrl + F searches channels and programmes. Ctrl + Page Up or Page Down changes the Guide day. Ctrl + Home returns to now.
+- **Music** and **NuTube** have their own Settings tabs and direct links to liked items and playlists. NuTube also has Watch later. Ctrl + F opens search in the native catalogs. Provider libraries require an appropriate site session.
+- **Settings search** includes the Windows tabs, including VPN and Keyboard & mouse. See the [screen review and remaining differences](windows-screen-audit.md).
+
 - **Sports startup** still finds Guide events and quick channels. After a Guide update and a complete search, reopening Windows can reuse the ordered matches for up to four hours on the same local day. A changed Guide, profile, channel list, ranking or schedule makes the app search again. Explicit searches and portal replay checks stay live. The local search snapshot is disposable and excluded from setup sync.
 - **Sports scrolling** waits for vertical movement to settle before starting new team and league logo requests. Existing logos stay visible. Windows keeps mouse wheel, drag and arrow navigation.
 - **Score pop-ups for other games** controls scoring alerts during Live TV. The game being watched stays quiet, including at full time. Other games can still send final scores. Hide scores still takes precedence.
