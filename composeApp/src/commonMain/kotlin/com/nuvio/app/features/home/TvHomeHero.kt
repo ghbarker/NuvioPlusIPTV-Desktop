@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
 internal val LocalHomeSelection = staticCompositionLocalOf<((MetaPreview) -> Unit)?> { null }
 
 @Composable
-internal fun TvHomeHero(item: MetaPreview?, modifier: Modifier, open: ((MetaPreview) -> Unit)?) {
+internal fun TvHomeHero(item: MetaPreview?, modifier: Modifier, open: ((MetaPreview) -> Unit)?, enableTrailers: Boolean = true) {
     val video = LocalTvSurface.current?.playing == true
     val black = Color(0xff0b0b0e)
     BoxWithConstraints(modifier.background(black)) {
@@ -41,7 +41,7 @@ internal fun TvHomeHero(item: MetaPreview?, modifier: Modifier, open: ((MetaPrev
         } else if (item != null) {
             AsyncImage(item.banner ?: item.landscapePoster ?: item.poster, null,
                 Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.73f), contentScale = ContentScale.Crop)
-            if (AppFeaturePolicy.heroTrailerPlaybackSupported && LocalScreenActive.current &&
+            if (enableTrailers && AppFeaturePolicy.heroTrailerPlaybackSupported && LocalScreenActive.current &&
                 rememberPosterCardStyleUiState().homeHeroTrailerEnabled) {
                 key(item.type, item.id) {
                     TvHeroTrailer(item, Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.73f))
