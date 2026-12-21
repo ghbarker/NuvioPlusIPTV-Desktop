@@ -337,7 +337,7 @@ val desktopHost = System.getProperty("os.name").lowercase()
 val desktopEnabled = providers.gradleProperty("nuvio.windows").orNull == "true" ||
     providers.gradleProperty("nuvio.desktop").orNull == "true"
 val windowsDesktopEnabled = desktopEnabled && desktopHost.startsWith("windows")
-val windowsVersion = "1.1.16"
+val windowsVersion = "1.1.17"
 val appVersionConfigFile = rootProject.file("iosApp/Configuration/Version.xcconfig")
 val releaseAppVersionName = providers.gradleProperty("nuvio.app.versionName").orNull
     ?: readXcconfigValue(appVersionConfigFile, "MARKETING_VERSION")
@@ -883,6 +883,26 @@ abstract class GenerateNativeRuntimeIndexTask : DefaultTask() {
 }
 
 if (windowsDesktopEnabled) {
+    // Both password and device-link sign-in use the generated public client.
+    // Keep offline development and unit tests possible without shipping a broken installer.
+    val verifyWindowsSignInConfig = tasks.register("verifyWindowsSignInConfig") {
+        group = "verification"
+        description = "Check the public Nuvio client configuration before packaging Windows."
+        val missing = listOf("NUVIO_SUPABASE_URL", "NUVIO_SUPABASE_ANON_KEY")
+            .filter { runtimeConfigValue(it).isBlank() }
+        doLast {
+            check(missing.isEmpty()) {
+                "Windows sign-in requires ${missing.joinToString()} in local.properties or the build environment."
+            }
+        }
+    }
+    generateRuntimeConfigs.configure { mustRunAfter(verifyWindowsSignInConfig) }
+    tasks.matching {
+        it.name in setOf("createDistributableImpl", "createReleaseDistributableImpl", "packageMsi", "packageReleaseMsi")
+    }.configureEach {
+        dependsOn(verifyWindowsSignInConfig)
+    }
+
     val windowsPlayerBridgeArch = when (System.getProperty("os.arch").lowercase()) {
         "aarch64", "arm64" -> "arm64"
         "x86" -> "x86"

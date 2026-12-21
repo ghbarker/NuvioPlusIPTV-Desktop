@@ -1,5 +1,9 @@
 # Nuvio + IPTV for Windows
 
+## Windows 1.1.17
+
+The 1.1.16 installer omitted the public Nuvio client configuration. Both password sign-in and creating a link could fail before reaching Nuvio. Finish any recordings and file transfers, quit the app and install 1.1.17 in place. There is no need to reset your password or clear your settings.
+
 ## Windows 1.1.16
 
 - **Recordings and reminders** can continue in the tray after closing the window. Reopen from the tray or launch the app again. When there is no more work, an ordinary launch exits after a 30-second grace period. Choosing Quit during recording asks for confirmation. If the tray is unavailable, closing the window follows the quit path.
@@ -141,13 +145,15 @@ In a clone of the fork, add `https://github.com/NuvioMedia/NuvioDesktop.git` as 
 
 ## Build on Windows x64
 
+Windows packaging requires `NUVIO_SUPABASE_URL` and `NUVIO_SUPABASE_ANON_KEY` in the build environment or the ignored root `local.properties` file. Use only the public client configuration intended for distribution. Never use a service role key. Run `:composeApp:verifyWindowsSignInConfig -Pnuvio.windows=true` for a quick check before packaging. The manual GitHub workflow reads the same two names from Actions secrets on Windows.
+
 Use JDK 21 x64, the Android SDK used by Gradle, Microsoft C++ Build Tools, and the Microsoft Edge WebView2 Runtime. Extract the Microsoft.Web.WebView2 NuGet package version 1.0.4078.44. Obtain libmpv-2.dll from the pinned NuvioDesktop commit's composeApp/src/desktopMain/native/windows/runtime directory through Git LFS. Its SHA-256 is 07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906.
 
 Prepare the optional [Windows recording tools](windows-recording-tools.md) to include HEVC conversion and commercial detection. Follow the [Windows VPN build instructions](../vpn-android/native/WINDOWS.md) and pass `-Pnuvio.windows.wireGuardDir=C:/path/to/vpn-bundle` to include VPN profile validation, connection verification, and playback routing. Include the OpenVPN companion DLL in that bundle to enable OpenVPN profiles.
 
     .\gradlew.bat :composeApp:packageMsi -Pnuvio.windows=true -Pnuvio.webview2.dir=C:/path/to/WebView2SDK -Pnuvio.windows.libmpv.runtimeDir=C:/path/to/libmpv -Pnuvio.windows.recordingToolsDir=C:/path/to/recording-tools
 
-Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. Windows Installer version 1.1.15 upgrades earlier Windows packages in the same installer family. The application displays the Windows package version. Set the existing project backend variables in ignored `local.properties` or the process environment. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
+Use `:composeApp:createDistributable` for the app image. Both outputs are under `composeApp/build/compose/binaries/main`. The installer upgrades earlier Windows packages in the same installer family. The application displays the Windows package version. Brian's Sports cache and setup sync service require the project's release configuration, including `LIVETV_APP_KEY` when the Worker requires it. Google Drive authorization uses `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
 
 ## Windows behavior
 

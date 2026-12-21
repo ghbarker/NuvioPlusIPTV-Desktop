@@ -2,7 +2,7 @@
 
 This is the Windows IPTV development branch. [Windows downloads](https://github.com/ghbarker/NuvioPlusIPTV-Desktop/releases) · [Windows features, setup and build instructions](docs/windows-preview.md)
 
-The **1.1.15 Windows build** updates Guide history, Sports channel selection, Multi-view, Continue Watching and media controls. Open **Menu & features** to enable **TV layout in wide windows**. The [Windows notes](docs/windows-preview.md) explain which VPN routes are covered and how Music and NuTube work on this platform.
+**Windows 1.1.17** restores email sign-in and device linking for 1.1.16 users. Quit Nuvio and run the new installer over the existing installation. Keep your settings and use your existing account.
 
 The shared Mobile project documentation and credits follow below. Its Android and iOS installation instructions apply to those platforms.
 
