@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioActionLabel
 import com.nuvio.app.core.ui.NuvioScreen
+import com.nuvio.app.LocalTvSurface
+import com.nuvio.app.features.livetv.ui.TvBrowseBar
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioStatusModal
@@ -117,34 +119,34 @@ fun DownloadsScreen(
 
     NuvioScreen(titleAddsStatusBar = true) {
         stickyHeader {
-            NuvioScreenHeader(
-                title = if (selectedShowId == null) {
-                    stringResource(Res.string.compose_settings_root_downloads_title)
-                } else {
-                    selectedShowTitle ?: stringResource(Res.string.downloads_show_downloads)
-                },
-                onBack = {
-                    if (selectedShowId != null) {
-                        onBackFromShow?.invoke() ?: run { selectedShowId = null }
-                    } else {
-                        onBack()
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            if (!DownloadsPlatformDownloader.openDownloadsDirectory()) {
-                                NuvioToastController.show(openDownloadsDirectoryFailedText)
-                            }
-                        },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Folder,
-                            contentDescription = stringResource(Res.string.downloads_open_directory),
-                        )
-                    }
-                },
-            )
+            val heading = if (selectedShowId == null) {
+                stringResource(Res.string.compose_settings_root_downloads_title)
+            } else {
+                selectedShowTitle ?: stringResource(Res.string.downloads_show_downloads)
+            }
+            val back: () -> Unit = {
+                if (selectedShowId != null) onBackFromShow?.invoke() ?: run { selectedShowId = null }
+                else onBack()
+            }
+            val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                IconButton(
+                    onClick = {
+                        if (!DownloadsPlatformDownloader.openDownloadsDirectory()) {
+                            NuvioToastController.show(openDownloadsDirectoryFailedText)
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Folder,
+                        contentDescription = stringResource(Res.string.downloads_open_directory),
+                    )
+                }
+            }
+            if (LocalTvSurface.current != null) {
+                androidx.compose.material3.Surface(color = MaterialTheme.nuvio.colors.background) {
+                    TvBrowseBar(heading, back, actions)
+                }
+            } else NuvioScreenHeader(title = heading, onBack = back, actions = actions)
         }
 
         val showId = selectedShowId
