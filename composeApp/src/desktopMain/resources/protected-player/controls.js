@@ -137,13 +137,18 @@
         }
     }
 
-    function installRoutes(net, licenseUrl) {
+    function installRoutes(net, licenseUrl, system) {
         net.registerRequestFilter((type, request) => {
             request.allowCrossSiteCredentials = false;
             if (type === shaka.net.NetworkingEngine.RequestType.LICENSE) {
-                if (request.uris.length !== 1 || request.uris[0] !== licenseUrl || request.method !== 'POST') {
+                if (request.uris.length !== 1 || request.method !== 'POST') throw new Error();
+                // PlayReady can supply its own destination in the license message. Never
+                // contact that address or expose saved headers to it. Only the private
+                // relay can send this request to the provider the playlist configured.
+                if (request.uris[0] !== licenseUrl && !system.startsWith('com.microsoft.playready')) {
                     throw new Error();
                 }
+                request.uris = [licenseUrl];
                 return;
             }
             // Media requests only reach the private relay. Provider URI resolution remains in
@@ -164,14 +169,33 @@
         });
     }
 
+    function failureReason(error, system) {
+        const category = shaka.util.Error.Category;
+        const code = shaka.util.Error.Code;
+        if (error?.category === category.NETWORK) return 'network';
+        if (error?.category !== category.DRM) return 'stream';
+        if (code && Number.isInteger(error.code) && [code.REQUESTED_KEY_SYSTEM_CONFIG_UNAVAILABLE, code.FAILED_TO_CREATE_CDM,
+            code.FAILED_TO_ATTACH_TO_VIDEO].includes(error.code)) {
+            return system === 'com.widevine.alpha' ? 'widevine' : 'playready';
+        }
+        return 'license';
+    }
+
     async function start() {
         const owner = ++generation;
+        let system;
         opened = false;
         failed = false;
         for (const s of Object.values(selects)) { s.parentElement.hidden = true; delete s.dataset.rows; }
         status.hidden = false;
         status.textContent = 'Opening protected stream…';
         try {
+            if (player) {
+                const old = player;
+                player = undefined;
+                await old.destroy();
+                if (owner !== generation) return;
+            }
             const response = await fetch(endpoint('bootstrap'), { credentials: 'omit', cache: 'no-store' });
             if (!response.ok) throw new Error();
             const options = await response.json();
@@ -179,21 +203,17 @@
             if (!knownSystems.has(options.keySystem)) throw new Error();
             shaka.polyfill.installAll();
             if (!shaka.Player.isBrowserSupported()) throw new Error();
-            const system = await chooseSystem(options.keySystem);
+            system = await chooseSystem(options.keySystem);
             if (owner !== generation) return;
             if (!system) {
                 announceError(options.keySystem === 'com.widevine.alpha' ? 'widevine' : 'playready');
                 return;
             }
-            if (player) await player.destroy();
-            if (owner !== generation) return;
             player = new shaka.Player();
             const currentPlayer = player;
             currentPlayer.addEventListener('error', event => {
                 if (owner !== generation || event.detail?.severity === shaka.util.Error.Severity.RECOVERABLE) return;
-                const category = event.detail?.category;
-                announceError(category === shaka.util.Error.Category.DRM ? 'license' :
-                    category === shaka.util.Error.Category.NETWORK ? 'network' : 'stream');
+                announceError(failureReason(event.detail, system));
             });
             for (const event of ['trackschanged','textchanged','variantchanged','audiotrackschanged']) {
                 currentPlayer.addEventListener(event, () => { if (owner === generation) refreshTracks(); });
@@ -201,7 +221,7 @@
             await currentPlayer.attach(video);
             if (owner !== generation) return;
             const licenseUrl = endpoint('license');
-            installRoutes(currentPlayer.getNetworkingEngine(), licenseUrl);
+            installRoutes(currentPlayer.getNetworkingEngine(), licenseUrl, system);
             currentPlayer.configure({
                 drm: {
                     servers: { [system]: licenseUrl },
@@ -226,8 +246,8 @@
             seekRequested = 0;
             applyRequestedPlayback();
             publishSnapshot();
-        } catch (_) {
-            if (owner === generation) announceError();
+        } catch (error) {
+            if (owner === generation) announceError(system ? failureReason(error, system) : 'stream');
         }
     }
 

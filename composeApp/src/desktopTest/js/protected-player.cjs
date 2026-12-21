@@ -31,7 +31,7 @@ async function exercise(requested, supported, error = null) {
             return elements.get(key);
         }
     };
-    let receive, configured;
+    let receive, configured, filter;
     const webview = {
         postMessage: json => messages.push(JSON.parse(json)),
         addEventListener: (_, fn) => { receive = data => fn({data}); }
@@ -41,8 +41,11 @@ async function exercise(requested, supported, error = null) {
         addEventListener(key, fn) { if (key === 'error') this.error = fn; }
         async attach() {}
         configure(config) { configured = config; }
-        getNetworkingEngine() { return {registerRequestFilter() {}, registerResponseFilter() {}}; }
-        async load() { if (error) this.error({ detail: { category: error, severity: 2 } }); }
+        getNetworkingEngine() { return {registerRequestFilter(fn) { filter = fn; }, registerResponseFilter() {}}; }
+        async load() {
+            if (error === 'cdm') throw {category: 6, code: 6002};
+            if (error) this.error({ detail: { category: error, severity: 2 } });
+        }
         getAudioTracks() { return [{ language: 'en', active: true }, { language: 'fr' }]; }
         getTextTracks() { return [{ language: 'es' }]; }
         selectAudioTrack(track) { selected.push(track.language); }
@@ -57,14 +60,14 @@ async function exercise(requested, supported, error = null) {
     };
     vm.runInNewContext(script, {
         window: {chrome: {webview}}, URL, document, navigator, Option: class {},
-        shaka: {polyfill: {installAll() {}}, Player,
-            util: {Error: {Severity: {RECOVERABLE: 1}, Category: {DRM: 6, NETWORK: 1}}}},
+        shaka: {net: { NetworkingEngine: {RequestType: {LICENSE: 2}} }, polyfill: {installAll() {}}, Player,
+            util: {Error: {Severity: {RECOVERABLE: 1}, Category: {DRM: 6, NETWORK: 1}, Code: {FAILED_TO_CREATE_CDM: 6002}}}},
         fetch: async () => ({ok: true, json: async () => ({keySystem: requested, manifest: 'demo.mpd'})})
     });
     receive({type: 'start', play: true});
     await new Promise(resolve => setImmediate(resolve));
     const reason = messages.find(m => m.type === 'error')?.reason;
-    return {reason, probes, configured, selected, receive, messages};
+    return {reason, probes, configured, selected, receive, messages, filter};
 }
 
 (async () => {
@@ -76,11 +79,25 @@ async function exercise(requested, supported, error = null) {
     assert.equal((await exercise('unknown', null)).probes.length, 0);
     assert.equal((await exercise(widevine, widevine, 6)).reason, 'license');
     assert.equal((await exercise(playReady, playReady, 1)).reason, 'network');
+    assert.equal((await exercise(playReady, playReady, 'cdm')).reason, 'playready');
+    assert.equal((await exercise(widevine, widevine, 'cdm')).reason, 'widevine');
     for (const system of [widevine, playReady, legacy]) {
         const run = await exercise(system === legacy ? playReady : system, system);
         assert.equal(run.reason, undefined);
         assert.deepEqual(Object.keys(run.configured.drm.servers), [system]);
         assert.equal(run.configured.drm.servers[system], 'http://127.0.0.1/fixture/license');
+        const local = 'http://127.0.0.1/fixture/license';
+        const request = {method: 'POST', uris: ['https://example.invalid/embedded'], body: new Uint8Array([1, 2])};
+        if (system === widevine) {
+            assert.throws(() => run.filter(2, request));
+            request.uris = [local];
+        }
+        run.filter(2, request);
+        assert.equal(request.uris.length, 1);
+        assert.equal(request.uris[0], local);
+        assert.equal(request.allowCrossSiteCredentials, false);
+        assert.throws(() => run.filter(2, {method: 'GET', uris: [local]}));
+        assert.throws(() => run.filter(2, {method: 'POST', uris: [local, local]}));
         assert.equal(run.messages.filter(m => m.type === 'tracks').length, 2);
         for (const [type, index] of [['audio', 1], ['audio', 99], ['text', 0], ['text', -1]]) {
             run.receive({type, index});
