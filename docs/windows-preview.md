@@ -1,5 +1,13 @@
 # Nuvio + IPTV for Windows
 
+## Windows 1.1.18
+
+- Move the pointer over the TV sidebar to read the labels. Move away to collapse it. Click the menu button to keep it open while you browse.
+- While watching a live channel, choose **Channels** or **Guide** to tune another station. The video stays visible beside the panel. **Streams** shows available alternatives for the station or game. **Game** opens stats for a matched event. **Multiview** opens the pane picker.
+- Press **Q** during live playback to open alternate streams, or Channels when there are no alternatives. For a movie or episode with sources, **Q** opens Sources.
+- In Calendar, team and league badges fit inside the day tiles. Wide windows show the month and the selected day's events side by side.
+- **Music** and **NuTube** open inside Nuvio. Choose **Local tracks** in Music for your own files. **Back** returns to the previous screen. **Previous page** moves through the website's history.
+
 ## Windows 1.1.17
 
 The 1.1.16 installer omitted the public Nuvio client configuration. Both password sign-in and creating a link could fail before reaching Nuvio. Finish any recordings and file transfers, quit the app and install 1.1.17 in place. There is no need to reset your password or clear your settings.
@@ -119,9 +127,9 @@ Windows opens with a TV layout in windows at least 860 × 480 logical pixels. Re
 
 ### Music and NuTube
 
-- **Music** opens a local queue and a link to the dedicated YouTube Music window. Choose **Add local files**, then select a track. The queue supports pause, resume, next, shuffle, removal, playback speed, silence skipping and optional autoplay. Speed and silence changes apply on the next play.
-- **NuTube** opens YouTube in a dedicated Windows WebView2 window. Each account and profile gets separate directories for Music and NuTube. Website sessions stay on this PC. A playback-only VPN does not cover these windows or the webhook receiver. Use the Windows network settings for those connections.
-- Both websites control their own sign-in, playback and availability. These windows do not reproduce Android's native media engine, media downloads, Party Mode or the NuTube Continue Watching row. Closing an online window ends that player.
+- **Music** opens YouTube Music. Choose **Local tracks** → **Add local files**, then select a track. The queue supports pause, resume, next, shuffle, removal, playback speed, silence skipping and optional autoplay. Speed and silence changes apply on the next play.
+- **NuTube** opens YouTube using WebView2 inside the app. Each account and profile gets separate directories for Music and NuTube. Website sessions stay on this PC. A playback-only VPN does not cover these views or the webhook receiver. Use the Windows network settings for those connections.
+- Both websites control their own sign-in, playback and availability. Android's native media engine, media downloads, Party Mode and NuTube Continue Watching row remain platform differences. Turn on **Keep music playing while browsing** to continue listening when returning to the TV menu. Starting video playback stops the music.
 - Eight menu and audio preferences are available in **Profiles & Sync** under **Windows media**. Local file paths, web sessions and webhook credentials stay outside the transferable settings. Use a matching account and profile for restore. Windows-specific keys require a receiving build that understands them.
 
 ### Home Assistant
