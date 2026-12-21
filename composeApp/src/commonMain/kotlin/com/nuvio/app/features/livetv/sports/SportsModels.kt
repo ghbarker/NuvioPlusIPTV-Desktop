@@ -323,6 +323,12 @@ sealed class MatchReason {
 
         /** Reads [encode] output, or an old saved record's English reason text. */
         fun decode(s: String): MatchReason {
+            // Reasons with no argument are saved without a field separator.
+            when (s) {
+                "n" -> return ChannelName
+                "p" -> return YourPick
+                "l" -> return LeagueNetwork
+            }
             if ('\u0001' in s) {
                 val parts = s.split('\u0001')
                 return when (parts[0]) {
