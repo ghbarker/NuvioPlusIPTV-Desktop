@@ -13,6 +13,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.focus.focusRequester
@@ -342,9 +344,11 @@ internal object WindowsTv : TvExtensions {
                     }
                 }
                 if (panel == Panel.Music) {
-                    Music(settings, mediaBounds, ::leaveMedia, { browse(true) }) {
-                        stopPreview()
-                        MediaDesk.play(settings.queue, it, settings.autoplay, settings.speed, settings.skipSilence, tone = settings.tone)
+                    CompositionLocalProvider(LocalContentColor provides Color.White) {
+                        Music(settings, mediaBounds, ::leaveMedia, { browse(true) }) {
+                            stopPreview()
+                            MediaDesk.play(settings.queue, it, settings.autoplay, settings.speed, settings.skipSilence, tone = settings.tone)
+                        }
                     }
                 }
                 if (error.isNotBlank() && shell != null) {
@@ -635,7 +639,9 @@ internal object WindowsTv : TvExtensions {
         .verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Action("Back", close)
+            IconButton(onClick = close) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White)
+            }
             Text("Local tracks", style = MaterialTheme.typography.headlineMedium, color = Color.White)
             Action("YouTube Music", browse)
         }
@@ -658,9 +664,6 @@ internal object WindowsTv : TvExtensions {
         if (current != null) {
             Row {
                 Action(if (paused) "Resume" else "Pause") { MediaDesk.paused.value = !paused }
-                val index = s.queue.indexOf(current)
-                if (index > 0) Action("Previous") { play(index - 1) }
-                if (index >= 0 && index < s.queue.lastIndex) Action("Next") { play(index + 1) }
                 Action("Stop") { MediaDesk.stop() }
             }
             val sleep by MediaDesk.sleepMinutes.collectAsState()
