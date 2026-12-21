@@ -49,6 +49,7 @@ internal class TvSurface {
     var recordings: () -> Unit = {}
     var onDemand: () -> Unit = {}
     var calendar: () -> Unit = {}
+    var downloads: () -> Unit = {}
     var multiview: () -> Unit = {}
     var stop: () -> Unit = {}
     var fullscreen: () -> Unit = {}

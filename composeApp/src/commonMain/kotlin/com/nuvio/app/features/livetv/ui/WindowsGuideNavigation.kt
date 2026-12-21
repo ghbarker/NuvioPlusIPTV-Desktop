@@ -52,6 +52,9 @@ import org.jetbrains.compose.resources.stringResource
  * Leave clicks, secondary actions and touch gestures with the original controls.
  */
 internal fun Modifier.guideMouse(vertical: ScrollableState?, time: ScrollState? = null): Modifier =
+    browseMouse(vertical, time)
+
+internal fun Modifier.browseMouse(vertical: ScrollableState?, time: ScrollableState?): Modifier =
     pointerInput(vertical, time) {
         val wheelStep = 48.dp.toPx()
         val slop = 4.dp.toPx()

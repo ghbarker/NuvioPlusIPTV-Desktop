@@ -1741,22 +1741,27 @@ internal fun MainAppContent(
                     .onDesktopMouseBack { mouseBackInput.backCompleted() },
             ) {
             val surface = remember(activePlaybackProfileId, authState) { TvSurface() }
+            val wideTv = tvExtensions?.useTvMode == true && maxWidth >= 860.dp && maxHeight >= 480.dp
+            val tvPage = if (wideTv) currentRoute.tvBrowsePage() else null
             val showTvTools = tvExtensions != null && (currentRoute is TabsRoute ||
-                currentRoute is LiveTvGuideRoute || currentRoute is FolderDetailRoute || currentRoute is CollectionsRoute)
-            val tvUi = surface.takeIf { showTvTools && tvExtensions?.useTvMode == true &&
-                maxWidth >= 860.dp && maxHeight >= 480.dp }
+                currentRoute is LiveTvGuideRoute || currentRoute is FolderDetailRoute ||
+                currentRoute is CollectionsRoute || tvPage != null)
+            val tvUi = surface.takeIf { showTvTools && wideTv }
+            fun openTvPage(route: AppRoute) = navController.openTvPage(route, wideTv)
             if (tvUi != null) {
                 androidx.compose.runtime.SideEffect {
+                    surface.downloads = { openTvPage(DownloadsRoute(downloadsTitle)) }
                     surface.profile = onSwitchProfile
-                    surface.recordings = { navController.navigate(LiveTvRecordingsRoute(liveTvRecordingsTitle)) }
-                    surface.onDemand = { navController.navigate(LiveTvOnDemandRoute(liveTvOnDemandTitle)) }
-                    surface.calendar = { navController.navigate(LiveTvCalendarRoute(liveTvCalendarTitle)) }
+                    surface.recordings = { openTvPage(LiveTvRecordingsRoute(liveTvRecordingsTitle)) }
+                    surface.onDemand = { openTvPage(LiveTvOnDemandRoute(liveTvOnDemandTitle)) }
+                    surface.calendar = { openTvPage(LiveTvCalendarRoute(liveTvCalendarTitle)) }
                     surface.multiview = { navController.navigate(LiveTvMultiviewRoute()) { launchSingleTop = true } }
                 }
             }
             CompositionLocalProvider(
                 LocalTvSurface provides tvUi,
-                LocalWindowsTvLayout provides (tvExtensions?.useTvMode == true && maxWidth >= 860.dp && maxHeight >= 480.dp),
+                LocalWindowsTvLayout provides wideTv,
+                LocalTvPage provides tvPage,
             ) {
             Box(Modifier.fillMaxSize().tvNavigation(tvUi != null || (currentRoute is DetailRoute && LocalWindowsTvLayout.current))) {
             Box(
@@ -2336,7 +2341,7 @@ internal fun MainAppContent(
                         }
                         handleRootTabClick(target)
                     },
-                    { navController.navigate(LiveTvGuideRoute(liveTvGuideTitle)) },
+                    { openTvPage(LiveTvGuideRoute(liveTvGuideTitle)) },
                     { channel -> openLiveChannel(channel, null) }
                 )
             }

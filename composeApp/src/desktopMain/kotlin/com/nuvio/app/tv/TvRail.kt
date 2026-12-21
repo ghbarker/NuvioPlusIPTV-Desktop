@@ -75,6 +75,7 @@ internal fun TvRail(
         }
     }
     com.nuvio.app.core.ui.PlatformBackHandler(enabled = expanded) { dismiss() }
+    val active = LocalTvPage.current.takeIf { mediaMusic == null }
     val items = buildList {
         fun page(icon: ImageVector, label: String, target: AppScreenTab) {
             add(Destination(icon, label, mediaMusic == null && tab == target) { navigate(target) })
@@ -86,13 +87,18 @@ internal fun TvRail(
             if (live.showInSidebar || guide) {
                 add(Destination(LiveTv, "TV Guide", (guide || tab == AppScreenTab.LiveTv) && mediaMusic == null, openGuide))
             }
-            if (sports.showInSidebar) page(SportsSoccer, "Sports", AppScreenTab.Sports)
-            if (live.onDemandEnabled && live.onDemandInSidebar) add(Destination(Movie, "On Demand", action = surface.onDemand))
-            if (live.recordingsInSidebar) add(Destination(FiberManualRecord, "Recordings", action = surface.recordings))
+            if (sports.showInSidebar) add(Destination(SportsSoccer, "Sports",
+                mediaMusic == null && (tab == AppScreenTab.Sports || active == TvBrowsePage.Sports)) {
+                navigate(AppScreenTab.Sports)
+            })
+            if (live.onDemandEnabled && live.onDemandInSidebar) add(Destination(Movie, "On Demand", active == TvBrowsePage.OnDemand, action = surface.onDemand))
+            if (live.recordingsInSidebar) add(Destination(FiberManualRecord, "Recordings", active == TvBrowsePage.Recordings, action = surface.recordings))
+            if (com.nuvio.app.core.build.AppFeaturePolicy.downloadsEnabled)
+                add(Destination(Download, "Downloads", active == TvBrowsePage.Downloads, surface.downloads))
             if (music != null) add(Destination(MusicNote, "Music", mediaMusic == true, music))
             if (videos != null) add(Destination(SmartDisplay, "NuTube", mediaMusic == false, videos))
             if (live.showInSidebar) {
-                add(Destination(DateRange, "Calendar", action = surface.calendar))
+                add(Destination(DateRange, "Calendar", active == TvBrowsePage.Calendar, action = surface.calendar))
                 add(Destination(GridView, "Multiview", action = surface.multiview))
                 if (tab != AppScreenTab.Sports) add(Destination(ViewList, "Quick channels", action = quick))
             }
