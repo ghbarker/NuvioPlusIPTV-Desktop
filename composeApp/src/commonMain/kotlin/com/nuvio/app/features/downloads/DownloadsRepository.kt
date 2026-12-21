@@ -188,6 +188,8 @@ object DownloadsRepository {
             return DownloadEnqueueResult.UnsupportedFormat
         }
 
+        // Windows snapshots the chosen folder when the job is created, including across a restart.
+        val destination = folder ?: if (torrentSource == null) com.nuvio.app.tvExtensions?.movieFolder() else null
         val now = DownloadsClock.nowEpochMs()
         val logicalKey = buildLogicalKey(
             parentMetaId = parentMetaId,
@@ -199,7 +201,7 @@ object DownloadsRepository {
         val currentItems = _uiState.value.items.toMutableList()
         val existing = currentItems.firstOrNull { it.logicalContentKey == logicalKey }
         if (existing != null) {
-            if (folder != null || existing.folder != null) return DownloadEnqueueResult.AlreadySaved
+            if (destination != null || existing.folder != null) return DownloadEnqueueResult.AlreadySaved
             replacedExisting = true
             activeHandles.remove(existing.id)?.cancel()
             DownloadsPlatformDownloader.removeFile(playableLocalFileUri(existing) ?: existing.localFileUri)
@@ -255,7 +257,7 @@ object DownloadsRepository {
             errorMessage = null,
             createdAtEpochMs = now,
             updatedAtEpochMs = now,
-            folder = folder,
+            folder = destination,
             playlistSource = playlistSource,
             vodCategory = vodCategory ?: playlistSource?.categoryUid,
         )

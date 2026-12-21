@@ -120,7 +120,8 @@ internal actual object DownloadsPlatformDownloader {
     }
 
     actual fun openDownloadsDirectory(): Boolean {
-        val directory = downloadsDir
+        val selected = playlistDownloadFolder(com.nuvio.app.features.profiles.ProfileRepository.activeProfileId)
+        val directory = if (selected == null) downloadsDir else writableDesktopDownloadFolder(selected)?.toFile() ?: return false
         val desktop = runCatching { Desktop.getDesktop() }.getOrNull()
 
         if (desktop != null && Desktop.isDesktopSupported() && desktop.isSupported(Desktop.Action.OPEN)) {

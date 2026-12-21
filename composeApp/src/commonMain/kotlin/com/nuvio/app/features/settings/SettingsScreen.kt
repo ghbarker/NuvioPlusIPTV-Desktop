@@ -986,19 +986,22 @@ private fun TabletSettingsScreen(
 
     val saveableStateHolder = rememberSaveableStateHolder()
 
+    var folders by rememberSaveable { mutableStateOf(false) }
     var windows by rememberSaveable { mutableStateOf(false) }
     val showWindows = tv != null && windows && page == SettingsPage.Root
     LaunchedEffect(page, tv) { if (page != SettingsPage.Root || tv == null) windows = false }
     PlatformBackHandler(enabled = showWindows && LocalScreenActive.current) { windows = false }
     Column(Modifier.fillMaxSize()) {
         if (tv != null) {
-            fun selectTab(target: SettingsPage, section: TvGuideSection, device: Boolean) {
+            fun selectTab(target: SettingsPage, section: TvGuideSection, device: Boolean, downloads: Boolean = false) {
                 if (page == SettingsPage.Sharing && sharingState.busy) return
+                folders = downloads
                 windows = device
                 guideSection = section
                 openInlinePage(target)
             }
-            TvSettingsTabs(page, guideSection, showWindows,
+            TvSettingsTabs(page, guideSection, showWindows, folders = folders,
+                downloads = { selectTab(SettingsPage.Root, TvGuideSection.All, true, true) },
                 open = { target, section -> selectTab(target, section, false) },
                 menu = { selectTab(SettingsPage.Root, TvGuideSection.All, true) },
                 profile = onSwitchProfile, party = watchPartyRow(onWatchPartyClick))
@@ -1006,14 +1009,17 @@ private fun TabletSettingsScreen(
         if (showWindows) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                com.nuvio.app.TvSectionTitle("Menu & features")
+                com.nuvio.app.TvSectionTitle(if (folders) "Downloads" else "Menu & features")
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     shape = MaterialTheme.shapes.extraLarge,
                 ) {
-                    Box(Modifier.padding(20.dp)) { tv?.windowsOptions?.invoke() }
+                    Box(Modifier.padding(20.dp)) {
+                        if (folders) com.nuvio.app.LocalTvDownloads.current?.Options()
+                        else tv.windowsOptions?.invoke()
+                    }
                 }
             }
             return@Column

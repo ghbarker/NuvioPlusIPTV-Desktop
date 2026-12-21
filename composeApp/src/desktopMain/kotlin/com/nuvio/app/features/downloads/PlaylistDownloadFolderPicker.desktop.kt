@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,17 +26,28 @@ import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
 import kotlin.coroutines.resume
 
+private val folderChanges = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
+internal fun resetPlaylistDownloadFolder(profile: Int) {
+    if (profile != ProfileRepository.activeProfileId) return
+    DesktopStorage.store("playlist_download_folders").removeAll(listOf("uri_$profile", "label_$profile"))
+    folderChanges.value++
+}
+
+internal fun playlistDownloadFolder(profileId: Int): DownloadFolder? {
+    val store = DesktopStorage.store("playlist_download_folders")
+    val uri = store.rawGet("uri_$profileId") ?: return null
+    return DownloadFolder(uri, store.rawGet("label_$profileId") ?: return null)
+}
+
 @Composable
 internal actual fun rememberPlaylistDownloadFolderPicker(
     profileId: Int,
     onResult: (DownloadFolder?) -> Unit,
 ): PlaylistDownloadFolderPicker? {
     val store = remember { DesktopStorage.store("playlist_download_folders") }
-    var folder by remember(profileId) {
-        mutableStateOf(store.rawGet("uri_$profileId")?.let { uri ->
-            store.rawGet("label_$profileId")?.let { DownloadFolder(uri, it) }
-        })
-    }
+    val revision by folderChanges.collectAsState()
+    val folder = remember(profileId, revision) { playlistDownloadFolder(profileId) }
     var choosing by remember(profileId) { mutableStateOf(false) }
     val callback by rememberUpdatedState(onResult)
     val scope = rememberCoroutineScope()
@@ -67,7 +79,7 @@ internal actual fun rememberPlaylistDownloadFolderPicker(
                     when {
                         choice.isFailure -> NuvioToastController.show(pickerFailed)
                         choice.getOrNull() != null && selected == null -> NuvioToastController.show(denied)
-                        selected != null -> folder = selected
+                        selected != null -> folderChanges.value++
                     }
                     callback(selected)
                 } finally {
@@ -78,7 +90,7 @@ internal actual fun rememberPlaylistDownloadFolderPicker(
     }
 }
 
-private suspend fun pickDesktopDownloadFolder(current: DownloadFolder?, failureText: String): Result<File?> =
+internal suspend fun pickDesktopDownloadFolder(current: DownloadFolder?, failureText: String): Result<File?> =
     suspendCancellableCoroutine { continuation ->
         SwingUtilities.invokeLater {
             if (!continuation.isActive) return@invokeLater

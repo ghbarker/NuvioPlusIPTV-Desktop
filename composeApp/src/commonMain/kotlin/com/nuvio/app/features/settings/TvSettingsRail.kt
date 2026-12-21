@@ -43,6 +43,7 @@ internal val LocalGuideSection = staticCompositionLocalOf { TvGuideSection.All }
 internal fun TvSettingsTabs(
     page: SettingsPage, section: TvGuideSection, windows: Boolean,
     open: (SettingsPage, TvGuideSection) -> Unit,
+    folders: Boolean, downloads: () -> Unit,
     menu: () -> Unit, profile: (() -> Unit)?, party: (() -> Unit)?
 ) {
     val scroll = rememberScrollState()
@@ -77,13 +78,15 @@ internal fun TvSettingsTabs(
                     modifier = Modifier.bringIntoViewRequester(anchor), click = action)
             }
             entry(SettingsPage.Root, glyph = Icons.Outlined.Search)
-            entry(SettingsPage.Layout, label = "Menu & features", glyph = Icons.Outlined.Tune, selected = windows, action = menu)
+            entry(SettingsPage.Layout, label = "Menu & features", glyph = Icons.Outlined.Tune, selected = windows && !folders, action = menu)
             entry(SettingsPage.LiveTv, glyph = Icons.Outlined.LiveTv)
             entry(SettingsPage.LiveTv, TvGuideSection.Guide, stringResource(Res.string.livetv_section_guides), Icons.Outlined.ViewWeek)
             entry(SettingsPage.LiveTv, TvGuideSection.Demand, stringResource(Res.string.livetv_section_on_demand), Icons.Outlined.Movie)
             entry(SettingsPage.LiveTv, TvGuideSection.Sports, stringResource(Res.string.livetv_sports), Icons.Outlined.SportsSoccer)
             entry(SettingsPage.LiveTv, TvGuideSection.Calendar, stringResource(Res.string.livetv_ui_calendar), Icons.Outlined.DateRange)
             entry(SettingsPage.LiveTv, TvGuideSection.Recordings, stringResource(Res.string.livetv_section_recordings), Icons.Outlined.FiberManualRecord)
+            entry(SettingsPage.Layout, label = "Downloads", glyph = Icons.Outlined.Download,
+                selected = windows && folders, action = downloads)
             entry(SettingsPage.LiveTv, TvGuideSection.Backup, stringResource(Res.string.livetv_section_backup), Icons.Outlined.Backup)
             entry(SettingsPage.Account)
             if (profile != null) TvChoice("Profiles", false, Icons.Outlined.Person, click = profile)

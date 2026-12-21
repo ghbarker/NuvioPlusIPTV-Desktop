@@ -52,11 +52,9 @@ import java.io.File
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import javax.swing.JFileChooser
-import javax.swing.filechooser.FileNameExtensionFilter
 import kotlinx.coroutines.*
 
-private class DeskSettings(val id: String, val profile: Int) {
+internal class DeskSettings(val id: String, val profile: Int) {
     private val local = DesktopStorage.store("windows-menu-$id")
     private val store = DesktopStorage.store("windows_tv_menu")
     private fun read(key: String, fallback: Boolean = false) = store.getBoolean("${key}_$profile") ?: fallback
@@ -121,6 +119,21 @@ private val tile = Color(0xff1c222e)
 private val accent = Color(0xff87dcfb)
 
 internal object WindowsTv : TvExtensions {
+    override fun movieFolder() = com.nuvio.app.features.downloads.playlistDownloadFolder(
+        com.nuvio.app.features.profiles.ProfileRepository.activeProfileId)
+
+    @Composable override fun rememberDownloads(account: String, profile: Int): TvDownloads = key(account, profile) {
+        val settings = remember { DeskSettings(mediaProfile(account, profile), profile) }
+        LaunchedEffect(settings) {
+            com.nuvio.app.features.sharing.SharingPlatform.changes.collect { settings.refresh() }
+        }
+        val library = if (settings.music) remember { MusicLibrary(settings.id, settings.queue) } else null
+        DisposableEffect(library) {
+            onDispose { library?.close() }
+        }
+        remember(settings, library) { WindowsDownloads(settings, library) }
+    }
+
     override val sportsSearch by lazy { com.nuvio.app.features.livetv.sports.WindowsSportsSearch() }
     override fun canPlayExternally(request: com.nuvio.app.features.player.ExternalPlayerPlaybackRequest, playerId: String?): Boolean =
         com.nuvio.app.features.player.ExternalPlayerPlatform.buildIntent(request, playerId) is
@@ -167,13 +180,9 @@ internal object WindowsTv : TvExtensions {
         account: String, profile: Int, guide: Boolean, tab: AppScreenTab?,
         navigate: (AppScreenTab) -> Unit, openGuide: () -> Unit, play: (LiveChannel) -> Unit
     ) {
+        val host = LocalTvDownloads.current as? WindowsDownloads ?: return
         key(account, profile) {
-            val settings = remember { DeskSettings(mediaProfile(account, profile), profile) }
-            LaunchedEffect(settings) {
-                com.nuvio.app.features.sharing.SharingPlatform.changes.collect {
-                    settings.refresh()
-                }
-            }
+            val settings = host.settings
             DisposableEffect(settings) {
                 owner = settings
                 ownerProfile = profile
@@ -347,11 +356,21 @@ internal object WindowsTv : TvExtensions {
                         }
                     }
                 }
-                if (panel == Panel.Music) {
+                if (panel == Panel.Music && host.library != null) {
                     CompositionLocalProvider(LocalContentColor provides Color.White) {
-                        Music(settings, mediaBounds, ::leaveMedia, { browse(true) }) {
-                            stopPreview()
-                            MediaDesk.play(settings.queue, it, settings.autoplay, settings.speed, settings.skipSilence, tone = settings.tone)
+                        Column(mediaBounds.background(ink).clickable(remember { MutableInteractionSource() }, null) {}
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = ::leaveMedia) {
+                                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White)
+                                }
+                                Text("My music", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                                Action("YouTube Music") { browse(true) }
+                                Spacer(Modifier.weight(1f))
+                                Action("Add local files") { host.chooseMusic() }
+                            }
+                            host.Library()
                         }
                     }
                 }
@@ -359,7 +378,7 @@ internal object WindowsTv : TvExtensions {
                     Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp), color = tile, shape = RoundedCornerShape(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(error, Modifier.padding(14.dp), color = Color.White)
-                            if (settings.music) Action("Local tracks") { MediaDesk.stop(); panel = Panel.Music }
+                            if (settings.music) Action("My music") { MediaDesk.stop(); panel = Panel.Music }
                             Action("Dismiss") { MediaDesk.stop() }
                         }
                     }
@@ -367,7 +386,7 @@ internal object WindowsTv : TvExtensions {
                 if (shell != null) {
                     TvRail(shell, tab, guide, navigate, { if (!guide) openGuide() },
                         { expanded = !expanded },
-                        if (settings.music) ({ browse(true) }) else null,
+                        if (settings.music) ({ if (current != null) panel = Panel.Music else browse(true) }) else null,
                         if (settings.videos) ({ browse(false) }) else null,
                         if (current != null) ({ MediaDesk.paused.value = !paused }) else null, paused,
                         if (current != null || online) ({ MediaDesk.stop() }) else null,
@@ -622,7 +641,7 @@ internal object WindowsTv : TvExtensions {
     }
 }
 
-@Composable private fun MusicPreferences(s: DeskSettings) {
+@Composable internal fun MusicPreferences(s: DeskSettings) {
     Toggle("Play the next local track", s.autoplay) { s.change("autoplay", it) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Equalizer on next play", Modifier.weight(1f))
@@ -638,51 +657,34 @@ internal object WindowsTv : TvExtensions {
     }
 }
 
-@Composable private fun Music(s: DeskSettings, bounds: Modifier, close: () -> Unit, browse: () -> Unit, play: (Int) -> Unit) {
-    Column(bounds.background(ink).clickable(remember { MutableInteractionSource() }, null) {}
-        .verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+@Composable internal fun MusicTransport(s: DeskSettings, titles: Map<String?, String>, play: (Int) -> Unit) {
+    val current by MediaDesk.current.collectAsState()
+    val paused by MediaDesk.paused.collectAsState()
+    if (current != null) {
+        val at = s.queue.indexOf(current)
+        val progress by MediaDesk.progress.collectAsState()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = close) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White)
+            Text(titles[current?.path] ?: current?.nameWithoutExtension.orEmpty(), Modifier.weight(1f), maxLines = 1,
+                overflow = TextOverflow.Ellipsis, color = Color.White)
+            if (at > 0) IconButton({ play(at - 1) }, Modifier.tvTarget("localPrevious")) {
+                Icon(Icons.Outlined.SkipPrevious, "Previous track")
             }
-            Text("Local tracks", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-            Action("YouTube Music", browse)
+            Action(if (paused) "Resume" else "Pause") { MediaDesk.paused.value = !paused }
+            if (at >= 0 && at < s.queue.lastIndex) IconButton({ play(at + 1) }, Modifier.tvTarget("localNext")) {
+                Icon(Icons.Outlined.SkipNext, "Next track")
+            }
+            Action("Stop") { MediaDesk.stop() }
         }
-        Row {
-            Action("Add local files") {
-                val picker = JFileChooser().apply {
-                    isMultiSelectionEnabled = true
-                    fileFilter = FileNameExtensionFilter("Music", "mp3", "wav", "flac", "aac", "ogg", "opus", "m4a", "wma", "aiff")
-                }
-                if (picker.showOpenDialog(null) == JFileChooser.APPROVE_OPTION)
-                    s.replaceQueue(s.queue + picker.selectedFiles)
-            }
-            if (s.queue.isNotEmpty()) {
-                Action("Shuffle") { s.replaceQueue(s.queue.shuffled()); play(0) }
-                Action("Clear") { MediaDesk.stop(); s.replaceQueue(emptyList()) }
-            }
+        progress?.takeIf { it.file == current }?.let { track ->
+            key(track.file) { MediaSeek(track.position, track.duration) { MediaDesk.seek(track.file, it) } }
         }
-        val current by MediaDesk.current.collectAsState()
-        val paused by MediaDesk.paused.collectAsState()
+    }
+}
+
+@Composable internal fun MusicOptions(s: DeskSettings) {
+    val current by MediaDesk.current.collectAsState()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (current != null) {
-            val at = s.queue.indexOf(current)
-            val progress by MediaDesk.progress.collectAsState()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(current?.nameWithoutExtension.orEmpty(), Modifier.weight(1f), maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, color = Color.White)
-                if (at > 0) IconButton({ play(at - 1) }, Modifier.tvTarget("localPrevious")) {
-                    Icon(Icons.Outlined.SkipPrevious, "Previous track")
-                }
-                Action(if (paused) "Resume" else "Pause") { MediaDesk.paused.value = !paused }
-                if (at >= 0 && at < s.queue.lastIndex) IconButton({ play(at + 1) }, Modifier.tvTarget("localNext")) {
-                    Icon(Icons.Outlined.SkipNext, "Next track")
-                }
-                Action("Stop") { MediaDesk.stop() }
-            }
-            progress?.takeIf { it.file == current }?.let { track ->
-                key(track.file) { MediaSeek(track.position, track.duration) { MediaDesk.seek(track.file, it) } }
-            }
             val sleep by MediaDesk.sleepMinutes.collectAsState()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Sleep timer", Modifier.weight(1f))
@@ -691,11 +693,23 @@ internal object WindowsTv : TvExtensions {
             }
         }
         MusicPreferences(s)
+    }
+}
+
+@Composable internal fun MusicQueue(s: DeskSettings, titles: Map<String?, String>, play: (Int) -> Unit) {
+    val current by MediaDesk.current.collectAsState()
+    Column {
+        Row {
+            if (s.queue.isNotEmpty()) {
+                Action("Shuffle") { s.replaceQueue(s.queue.shuffled()); play(0) }
+                Action("Clear") { MediaDesk.stop(); s.replaceQueue(emptyList()) }
+            }
+        }
         Text("Local queue   ·   ${s.queue.size} tracks", color = accent)
-        LazyColumn(Modifier.heightIn(max = 275.dp).fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxSize()) {
             itemsIndexed(s.queue) { index, file ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(file.nameWithoutExtension, Modifier.weight(1f).clickable { play(index) }.padding(10.dp),
+                    Text(titles[file.path] ?: file.nameWithoutExtension, Modifier.weight(1f).clickable { play(index) }.padding(10.dp),
                         maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current == file) accent else Color.White)
                     Action("Remove") {
                         if (current == file) MediaDesk.stop()

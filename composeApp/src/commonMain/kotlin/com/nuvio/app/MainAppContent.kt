@@ -1740,6 +1740,9 @@ internal fun MainAppContent(
                     .background(MaterialTheme.nuvio.colors.background)
                     .onDesktopMouseBack { mouseBackInput.backCompleted() },
             ) {
+            val downloadsHost = tvExtensions?.rememberDownloads(
+                (authState as? AuthState.Authenticated)?.userId.orEmpty(), activePlaybackProfileId
+            )
             val surface = remember(activePlaybackProfileId, authState) { TvSurface() }
             val wideTv = tvExtensions?.useTvMode == true && maxWidth >= 860.dp && maxHeight >= 480.dp
             val tvPage = if (wideTv) currentRoute.tvBrowsePage() else null
@@ -1760,6 +1763,7 @@ internal fun MainAppContent(
             }
             CompositionLocalProvider(
                 LocalTvSurface provides tvUi,
+                LocalTvDownloads provides downloadsHost,
                 LocalWindowsTvLayout provides wideTv,
                 LocalTvPage provides tvPage,
             ) {

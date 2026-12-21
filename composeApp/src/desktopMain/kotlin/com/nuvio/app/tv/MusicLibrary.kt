@@ -136,7 +136,7 @@ internal class MusicLibrary(
     }
 
     fun played(file: File) = modify { old ->
-        val item = old.tracks.values.firstOrNull { it.path == file.path } ?: return@modify old
+        val item = old.tracks.values.firstOrNull { it.source == file.path || it.copy == file.path } ?: return@modify old
         old.copy(tracks = old.tracks + (item.id to item.copy(plays = item.plays + 1, lastPlayed = System.currentTimeMillis())))
     }
 

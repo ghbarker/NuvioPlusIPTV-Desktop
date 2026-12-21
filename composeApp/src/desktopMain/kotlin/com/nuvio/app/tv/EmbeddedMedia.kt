@@ -141,7 +141,7 @@ internal fun MediaToolbar(section: MediaDesk.Room, localTracks: () -> Unit) {
                 catalog.tabs.forEach { (label, path) ->
                     TvChoice(label, catalog.current.path == path) { catalog.tab(label) }
                 }
-                if (section.music) TvChoice("Local tracks", false, Icons.Outlined.LibraryMusic, click = localTracks)
+                if (section.music) TvChoice("My music", false, Icons.Outlined.LibraryMusic, click = localTracks)
             }
             IconButton({ if (catalog.web) catalog.back() else catalog.original() }, Modifier.tvTarget("mediaView")) {
                 Icon(if (catalog.web) Icons.Outlined.GridView else Icons.Outlined.Language,

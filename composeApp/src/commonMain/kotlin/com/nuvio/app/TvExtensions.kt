@@ -17,7 +17,17 @@ import com.nuvio.app.features.player.skip.SkipInterval
 /** Installed by the Windows launcher before composition. Other hosts keep their own shell. */
 internal var tvExtensions: TvExtensions? = null
 
+internal interface TvDownloads {
+    val hasMusic: Boolean
+    @Composable fun Options()
+    @Composable fun Songs()
+}
+
+internal val LocalTvDownloads = androidx.compose.runtime.staticCompositionLocalOf<TvDownloads?> { null }
+
 internal interface TvExtensions {
+    @Composable fun rememberDownloads(account: String, profile: Int): TvDownloads? = null
+    fun movieFolder(): com.nuvio.app.features.downloads.DownloadFolder? = null
     val sportsSearch: com.nuvio.app.features.livetv.sports.SportsSearchCache? get() = null
     fun canPlayExternally(request: com.nuvio.app.features.player.ExternalPlayerPlaybackRequest, playerId: String?): Boolean = false
     val useTvMode: Boolean get() = false

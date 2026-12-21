@@ -1,6 +1,9 @@
 package com.nuvio.app.features.downloads
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +85,10 @@ fun DownloadsScreen(
     onNavigateToShow: ((showId: String, title: String) -> Unit)? = null,
     onBackFromShow: (() -> Unit)? = null,
 ) {
+    val desktop = com.nuvio.app.LocalTvDownloads.current.takeIf { LocalTvSurface.current != null }
+    var options by remember(desktop) { mutableStateOf(false) }
+    var music by remember(desktop) { mutableStateOf(false) }
+    val songs = desktop?.hasMusic == true && music && initialShowId == null
     val uiState by remember {
         DownloadsRepository.ensureLoaded()
         DownloadsRepository.shownState
@@ -93,8 +101,8 @@ fun DownloadsScreen(
         WatchedRepository.ensureLoaded()
         WatchedRepository.uiState
     }.collectAsStateWithLifecycle()
-    LaunchedEffect(uiState.completedItems.size) {
-        DownloadsRepository.markCompletedSeen()
+    LaunchedEffect(uiState.completedItems.size, songs) {
+        if (!songs) DownloadsRepository.markCompletedSeen()
     }
 
     var selectedShowId by rememberSaveable(initialShowId) { mutableStateOf(initialShowId) }
@@ -117,6 +125,32 @@ fun DownloadsScreen(
         selectedShowId = null
     }
 
+    @Composable fun sections() {
+        if (desktop == null || selectedShowId != null) return
+        if (desktop.hasMusic) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            com.nuvio.app.TvChoice("Movies & shows", !songs) { music = false }
+            com.nuvio.app.TvChoice("Music", songs) { music = true }
+        }
+        IconButton({ options = true }) { Icon(Icons.Rounded.Settings, "Download settings") }
+    }
+    if (options && desktop != null) {
+        PlatformBackHandler(enabled = true) { options = false }
+        Column {
+            TvBrowseBar("Download settings", { options = false })
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
+                desktop.Options()
+            }
+        }
+        return
+    }
+    if (songs) {
+        Column {
+            TvBrowseBar(stringResource(Res.string.compose_settings_root_downloads_title), onBack, actions = { sections() })
+            desktop.Songs()
+        }
+        return
+    }
+
     NuvioScreen(titleAddsStatusBar = true) {
         stickyHeader {
             val heading = if (selectedShowId == null) {
@@ -129,6 +163,7 @@ fun DownloadsScreen(
                 else onBack()
             }
             val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                sections()
                 IconButton(
                     onClick = {
                         if (!DownloadsPlatformDownloader.openDownloadsDirectory()) {
@@ -154,7 +189,8 @@ fun DownloadsScreen(
             if (picker != null) item(key = "playlist_destination") {
                 TextButton(onClick = picker.choose) {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = NuvioTokens.Space.s12)) {
-                        Text(stringResource(Res.string.playlist_download_folder), style = MaterialTheme.typography.labelLarge)
+                        Text(if (desktop == null) stringResource(Res.string.playlist_download_folder) else "Movie & show folder",
+                            style = MaterialTheme.typography.labelLarge)
                         Text(picker.folder?.label ?: stringResource(Res.string.playlist_download_choose),
                             style = MaterialTheme.typography.bodyMedium)
                     }

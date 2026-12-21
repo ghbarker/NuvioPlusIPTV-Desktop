@@ -90,6 +90,7 @@ class MusicLibraryTest {
             lib.save(lib.shelf.value.tracks.values.toList())
             lib.finish()
             val copy = File(lib.shelf.value.tracks.getValue(id).copy!!)
+            lib.played(file).join()
             assertEquals("usb", copy.parentFile.name)
             assertContentEquals(payload, copy.readBytes())
         }
@@ -100,7 +101,7 @@ class MusicLibraryTest {
         library().use { lib ->
             assertTrue(lib.ready.await())
             val entry = lib.shelf.value.list("Trip").single()
-            assertEquals(1, entry.plays)
+            assertEquals(2, entry.plays)
             assertTrue(entry.liked)
             lib.removeCopies(listOf(entry.copy(copy = file.path))).join()
             assertTrue(File(entry.copy!!).isFile)
