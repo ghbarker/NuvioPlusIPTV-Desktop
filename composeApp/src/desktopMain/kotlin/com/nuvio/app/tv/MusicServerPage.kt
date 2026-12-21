@@ -26,11 +26,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.nuvio.app.core.ui.PlatformBackHandler
 
 @Composable
-internal fun MusicServerPage(lib: MusicLibrary, play: (List<LibraryTrack>, Int) -> Unit) {
+internal fun MusicServerPage(lib: MusicLibrary, play: (List<LibraryTrack>, Int) -> Unit, stream: StartMusicStream) {
     val server by lib.server.collectAsState()
     val scope = rememberCoroutineScope()
-    val shelf by lib.shelf.collectAsState()
-    val pending by lib.pending.collectAsState()
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var playlist by remember { mutableStateOf(false) }
@@ -133,23 +131,41 @@ internal fun MusicServerPage(lib: MusicLibrary, play: (List<LibraryTrack>, Int) 
             }
         }
     } else {
-        val offline = songs.mapNotNull { shelf.tracks[it.song.id] }
-        val missing = songs.filter { shelf.tracks[it.song.id] == null && it.song.id !in pending }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TvChoice(if (playlist) "Playlists" else "Albums", false) { selected = null }
-            Text(selection.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (offline.isNotEmpty()) TvChoice("Play saved", false) { play(offline, 0) }
-            if (missing.isNotEmpty()) TvChoice("Download all", false, Icons.Outlined.Download) { lib.save(active, missing) }
-        }
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(songs) { track ->
-                val saved = shelf.tracks[track.song.id]
-                val job = pending[track.song.id]
-                if (job != null) TransferRow(job, lib)
-                else MusicLine(track.song.title, track.song.byline) {
-                    if (saved != null) TvChoice("Play", false) { play(offline, offline.indexOf(saved)) }
-                    else TvChoice("Download", false) { lib.save(active, listOf(track)) }
-                }
+        RemoteSongs(lib, active, selection.name, songs, play, stream, if (playlist) "Playlists" else "Albums",
+            up = { selected = null })
+    }
+}
+
+internal typealias StartMusicStream = (MusicSource, List<ServerTrack>, Int) -> Unit
+
+@Composable internal fun RemoteSongs(
+    lib: MusicLibrary, source: MusicSource, name: String, songs: List<ServerTrack>,
+    play: (List<LibraryTrack>, Int) -> Unit, stream: StartMusicStream, parent: String?,
+    up: () -> Unit, directories: LazyListScope.() -> Unit = {}
+) {
+    val shelf by lib.shelf.collectAsState()
+    val pending by lib.pending.collectAsState()
+    val current by MediaDesk.current.collectAsState()
+    val offline = songs.mapNotNull { shelf.tracks[it.song.id] }
+    val missing = songs.filter { shelf.tracks[it.song.id] == null && it.song.id !in pending }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (parent != null) TvChoice(parent, false, click = up)
+        Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (songs.isNotEmpty()) TvChoice("Play all", false, Icons.Outlined.PlayArrow) { stream(source, songs, 0) }
+        if (offline.isNotEmpty()) TvChoice("Play saved", false) { play(offline, 0) }
+        if (missing.isNotEmpty()) TvChoice("Download all", false, Icons.Outlined.Download) { lib.save(source, missing) }
+    }
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        directories()
+        itemsIndexed(songs) { index, track ->
+            val saved = shelf.tracks[track.song.id]
+            val job = pending[track.song.id]
+            if (job != null) TransferRow(job, lib)
+            else MusicLine(track.song.title, track.song.byline, current?.remote?.song?.id == track.song.id,
+                open = { stream(source, songs, index) }) {
+                TvChoice("Play", false) { stream(source, songs, index) }
+                if (saved != null) TvChoice("Play saved", false) { play(offline, offline.indexOf(saved)) }
+                else TvChoice("Download", false) { lib.save(source, listOf(track)) }
             }
         }
     }

@@ -12,6 +12,9 @@ import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.features.player.desktop.NativePlayerBridge
 import com.nuvio.app.features.trailer.desktop.LibMpv
 import java.io.File
+import com.nuvio.app.features.vpn.WindowsPlaybackVpn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
@@ -45,14 +48,21 @@ internal object MediaDesk {
     private val tracks = worker("local-audio")
     private val generation = AtomicLong()
     val status = MutableStateFlow("")
-    val current = MutableStateFlow<File?>(null)
+    val streaming = MutableStateFlow<List<MusicEntry>>(emptyList())
+    val current = MutableStateFlow<MusicEntry?>(null)
+    private var pendingOpen: Job? = null
     val paused = MutableStateFlow(false)
-    data class TrackProgress(val file: File, val position: Int, val duration: Int)
+    data class TrackProgress(val item: MusicEntry, val position: Int, val duration: Int) {
+        val file get() = item.file
+    }
     val progress = MutableStateFlow<TrackProgress?>(null)
     private var pendingSeek: Float? = null
 
     @Synchronized fun seek(file: File, fraction: Float) {
-        if (current.value == file && progress.value?.file == file && fraction.isFinite()) {
+        current.value?.takeIf { it.file == file }?.let { seek(it, fraction) }
+    }
+    @Synchronized fun seek(track: MusicEntry, fraction: Float) {
+        if (current.value === track && progress.value?.item === track && fraction.isFinite()) {
             pendingSeek = fraction.coerceIn(0f, 1f)
         }
     }
@@ -102,8 +112,11 @@ internal object MediaDesk {
     @Synchronized fun stop() {
         setSleep(0)
         generation.incrementAndGet()
+        pendingOpen?.cancel()
+        pendingOpen = null
         if (room.value?.epoch?.let { it != 0L } == true) runCatching { NativePlayerBridge.closeMediaRoom() }
         room.value = null
+        streaming.value = emptyList()
         current.value = null
         progress.value = null
         pendingSeek = null
@@ -154,35 +167,66 @@ internal object MediaDesk {
     @Synchronized fun play(files: List<File>, start: Int, autoplay: Boolean = true, speed: Float = 1f,
                            skipSilence: Boolean = false, silentTest: Boolean = false, tone: MusicTone = MusicTone.Flat,
                            started: (File) -> Unit = {}) {
+        playEntries(files.mapIndexed { index, file -> MusicEntry(file, index) }, start,
+            autoplay, speed, skipSilence, silentTest, tone) { item -> item.file?.let(started) }
+    }
+
+    @Synchronized fun playEntries(
+        entries: List<MusicEntry>, start: Int, autoplay: Boolean = true, speed: Float = 1f,
+        skipSilence: Boolean = false, silentTest: Boolean = false, tone: MusicTone = MusicTone.Flat,
+        completed: (() -> Unit)? = null, started: (MusicEntry) -> Unit = {}
+    ) {
         stop()
-        if (start !in files.indices) return
+        if (start !in entries.indices) return
         val id = generation.get()
-        val queue = files.drop(start).filter(::supportedAudio).let { if (autoplay) it else it.take(1) }
+        val queue = entries.drop(start).take(if (autoplay) entries.size else 1)
+        val ticket = if (queue.any { it.source != null }) WindowsPlaybackVpn.current() else null
+        if (ticket != null) streaming.value = entries
+        current.value = queue.first()
         tracks.execute {
             val result = runCatching {
                 val api = checkNotNull(LibMpv.instance)
-                for (file in queue) {
+                for (item in queue) {
                     synchronized(this) {
                         if (generation.get() != id) return@execute
                         progress.value = null
                         pendingSeek = null
-                        current.value = file
+                        current.value = item
                     }
-                    if (!file.isFile) error("Missing track")
+                    val local = item.file
+                    if (local != null) check(supportedAudio(local) && local.isFile)
                     val player = checkNotNull(api.mpv_create())
+                    var stream: com.nuvio.app.features.vpn.WindowsPreparedMedia? = null
                     try {
+                        if (local == null) {
+                            val opening = Job()
+                            synchronized(this) {
+                                if (generation.get() != id) return@execute
+                                pendingOpen = opening
+                            }
+                            try {
+                                runBlocking(opening) { stream = item.prepare(checkNotNull(ticket)) }
+                            } finally {
+                                opening.complete()
+                                synchronized(this) { if (pendingOpen === opening) pendingOpen = null }
+                            }
+                        }
                         val options = mutableMapOf("config" to "no", "video" to "no", "ytdl" to "no",
                             "audio-display" to "no", "sub-auto" to "no", "idle" to "yes",
                             "load-scripts" to "no", "audio-file-auto" to "no")
                         options["speed"] = speed.coerceIn(0.5f, 2f).toString()
                         tone.filters(skipSilence)?.let { options["af"] = it }
+                        if (local == null) {
+                            options["stream-lavf-o"] = "http_proxy="
+                            options["load-unsafe-playlists"] = "no"
+                        }
                         if (silentTest) options["ao"] = "null"
                         options.forEach { (name, value) -> check(api.mpv_set_option_string(player, name, value) >= 0) }
                         check(api.mpv_initialize(player) >= 0)
                         // A newer selection or Stop may arrive during native initialization.
                         synchronized(this) {
                             if (generation.get() != id) return@execute
-                            check(api.mpv_command(player, arrayOf("loadfile", file.absolutePath, "replace")) >= 0)
+                            check(api.mpv_command(player, arrayOf("loadfile", local?.absolutePath ?: checkNotNull(stream).url, "replace")) >= 0)
                         }
                         fun seconds(name: String): Int? = api.mpv_get_property_string(player, name)?.let {
                             try { it.getString(0).toDoubleOrNull()?.takeIf(Double::isFinite)?.toInt()?.coerceAtLeast(0) }
@@ -193,6 +237,7 @@ internal object MediaDesk {
                         var duration = 0
                         var held = false
                         while (generation.get() == id) {
+                            if (local == null) WindowsPlaybackVpn.requireCurrent(checkNotNull(ticket))
                             if (held != paused.value) {
                                 held = paused.value
                                 api.mpv_set_property_string(player, "pause", if (held) "yes" else "no")
@@ -212,10 +257,10 @@ internal object MediaDesk {
                                 val position = seconds("time-pos")
                                 if (position != null && !reported && generation.get() == id) {
                                     reported = true
-                                    started(file)
+                                    started(item)
                                 }
                                 if (duration > 0 && position != null) synchronized(this) {
-                                    if (generation.get() == id) progress.value = TrackProgress(file, position, duration)
+                                    if (generation.get() == id) progress.value = TrackProgress(item, position, duration)
                                 }
                             }
                             val event = api.mpv_wait_event(player, 0.1) ?: continue
@@ -227,14 +272,22 @@ internal object MediaDesk {
                                 }
                             }
                         }
-                    } finally { api.mpv_terminate_destroy(player) }
+                    } finally {
+                        try { stream?.close() } finally { api.mpv_terminate_destroy(player) }
+                    }
                 }
             }
             synchronized(this) {
                 if (id == generation.get()) {
                     setSleep(0)
-                    if (result.isFailure) status.value = "Could not play the selected audio file."
-                    current.value = null
+                    if (result.isFailure) status.value = "Could not play this track. Check the file, server or connection."
+                    streaming.value = emptyList()
+                    if (result.isSuccess && completed != null) java.awt.EventQueue.invokeLater {
+                        if (generation.get() == id) {
+                            completed()
+                            synchronized(this) { if (generation.get() == id) current.value = null }
+                        }
+                    } else current.value = null
                     progress.value = null
                     pendingSeek = null
                 }

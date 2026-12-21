@@ -10,6 +10,7 @@ package com.nuvio.app.tv
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -57,6 +58,19 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
         }
     }
 
+    private fun playStream(source: MusicSource, list: List<ServerTrack>, index: Int) {
+        stream(index, list.mapIndexed { position, track -> MusicEntry(source, track, position) })
+    }
+
+    private fun stream(index: Int, streaming: List<MusicEntry> = MediaDesk.streaming.value) {
+        val lib = library ?: return
+        val source = streaming.getOrNull(index)?.source ?: return
+        if (source !== lib.server.value && source !== lib.dav.value) return
+        WindowsTv.stopPreview()
+        MediaDesk.playEntries(streaming, index, settings.autoplay, settings.speed, settings.skipSilence,
+            tone = settings.tone)
+    }
+
     private fun play(index: Int) {
         WindowsTv.stopPreview()
         MediaDesk.play(settings.queue, index, settings.autoplay, settings.speed, settings.skipSilence,
@@ -87,10 +101,22 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
                 }
             }
         }
-        MusicTransport(settings, titles, ::play)
+        val current by MediaDesk.current.collectAsState()
+        val streaming by MediaDesk.streaming.collectAsState()
+        MusicTransport(settings, titles, streaming.size) { index ->
+            if (current?.source == null) play(index) else stream(index)
+        }
         LibraryMessage(lib)
-        MusicBrowser(lib, downloadsOnly, ::playTracks,
-            queue = { MusicQueue(settings, titles, ::play) },
+        MusicBrowser(lib, downloadsOnly, ::playTracks, ::playStream,
+            queue = {
+                if (current?.source != null && streaming.isNotEmpty()) {
+                    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        itemsIndexed(streaming) { index, row ->
+                            MusicLine(row.title, row.remote?.song?.byline.orEmpty(), current === row, { stream(index) })
+                        }
+                    }
+                } else MusicQueue(settings, titles, ::play)
+            },
             options = { MusicOptions(settings) },
             remove = { songs ->
                 lib.removeCopies(songs, onRemoved = { removed ->

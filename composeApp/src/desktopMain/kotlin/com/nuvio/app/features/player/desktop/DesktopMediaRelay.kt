@@ -34,6 +34,9 @@ internal class DesktopMediaRelay private constructor(
         @Volatile var rangeAllowed = false
     }
 
+    // Personal music servers supply one audio file. Never follow nested playlist references
+    // or accept a seek response until the first open validated that file.
+    private val singleAudio = streamType == "single-audio"
     private val token = UUID.randomUUID().toString()
     private val running = AtomicBoolean(true)
     private val server = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 16)
@@ -139,6 +142,8 @@ internal class DesktopMediaRelay private constructor(
 
                 val prefix = reply.peekBody(2048).bytes()
                 val playlist = isPlaylist(resource, finalUrl, type) || prefix.decodeToString().trimStart('\uFEFF', ' ', '\r', '\n', '\t').startsWith("#EXTM3U")
+                if (singleAudio && (playlist || type.startsWith("text/") ||
+                    type == "application/json" || type == "application/xml")) return reject(exchange, 415)
                 if (playlist) {
                     if (reply.code != 200) return reject(exchange, 415)
                     val bytes = body.byteStream().readNBytes(MAX_PLAYLIST_BYTES + 1)
@@ -149,7 +154,9 @@ internal class DesktopMediaRelay private constructor(
 
                 // A playlist-driven byte-range may start inside a fragmented MP4/CMAF file.
                 // Ordinary seek requests must either have a prior validated open or identify a media format.
-                val approved = resource.kind == Kind.ENCRYPTED || looksLikeMedia(prefix) || (reply.code == 206 && resource.rangeAllowed)
+                val approved = resource.kind == Kind.ENCRYPTED ||
+                    (if (singleAudio) looksLikeAudio(prefix) else looksLikeMedia(prefix)) ||
+                    (reply.code == 206 && resource.rangeAllowed)
                 if (!approved) return reject(exchange, 415)
                 resource.rangeAllowed = true
                 exchange.responseHeaders.set("Content-Type", "application/octet-stream")
@@ -285,6 +292,18 @@ internal class DesktopMediaRelay private constructor(
             val first = parts[1].toLongOrNull()
             val last = parts[2].toLongOrNull()
             return if (first == null) last != null && last > 0 else last == null || last >= first
+        }
+
+        private fun looksLikeAudio(bytes: ByteArray): Boolean {
+            if (bytes.size < 12) return false
+            val magic = bytes.decodeToString(0, 4)
+            return magic in setOf("OggS", "fLaC") || magic.startsWith("ID3") ||
+                magic == "RIFF" && bytes.decodeToString(8, 12) == "WAVE" ||
+                magic == "FORM" && bytes.decodeToString(8, 12) in setOf("AIFF", "AIFC") ||
+                bytes.decodeToString(4, 8) in setOf("ftyp", "moov") ||
+                bytes[0] == 0xff.toByte() && (bytes[1].toInt() and 0xe0) == 0xe0 ||
+                bytes[0] == 0x30.toByte() && bytes[1] == 0x26.toByte() &&
+                    bytes[2] == 0xb2.toByte() && bytes[3] == 0x75.toByte()
         }
 
         private fun looksLikeMedia(bytes: ByteArray): Boolean {

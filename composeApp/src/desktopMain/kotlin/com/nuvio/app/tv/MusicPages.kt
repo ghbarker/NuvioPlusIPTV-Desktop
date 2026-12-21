@@ -33,14 +33,15 @@ import com.nuvio.app.features.livetv.ui.browseMouse
 // Library sections and album-based offline browsing follow Nuvio One and Brian's TV fork.
 private enum class LibraryPage(val label: String) {
     Songs("Songs"), Albums("Albums"), Artists("Artists"), Playlists("Playlists"), Liked("Liked"),
-    History("History"), Downloads("Downloads"), Server("Navidrome"), Queue("Queue"), Playback("Playback")
+    History("History"), Downloads("Downloads"), Server("Navidrome"), WebDav("WebDAV"), Queue("Queue"), Playback("Playback")
 }
 private enum class SongOrder(val label: String) { Recent("Recently added"), Title("A–Z"), Plays("Most played") }
 
 @Composable
 internal fun MusicBrowser(
     library: MusicLibrary, downloadsOnly: Boolean,
-    play: (List<LibraryTrack>, Int) -> Unit, queue: @Composable () -> Unit,
+    play: (List<LibraryTrack>, Int) -> Unit, stream: StartMusicStream,
+    queue: @Composable () -> Unit,
     options: @Composable () -> Unit, remove: (List<LibraryTrack>) -> Unit
 ) {
     val shelf by library.shelf.collectAsState()
@@ -69,7 +70,8 @@ internal fun MusicBrowser(
     when (page) {
         LibraryPage.Playback -> { options(); return }
         LibraryPage.Queue -> { queue(); return }
-        LibraryPage.Server -> { MusicServerPage(library, play); return }
+        LibraryPage.Server -> { MusicServerPage(library, play, stream); return }
+        LibraryPage.WebDav -> { WebDavBrowser(library, play, stream); return }
         else -> Unit
     }
     val saved = page == LibraryPage.Downloads
@@ -164,7 +166,7 @@ internal fun MusicBrowser(
                 }
             } else {
                 itemsIndexed(visible, key = { _, song -> "song-" + song.id }) { index, song ->
-                    MusicLine(song.title, song.byline, current?.path == song.path, { play(visible, index) }) {
+                    MusicLine(song.title, song.byline, current?.file?.path == song.path, { play(visible, index) }) {
                         IconButton(onClick = { library.like(song.id) }) {
                             Icon(if (song.liked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
                                 if (song.liked) "Unlike" else "Like")

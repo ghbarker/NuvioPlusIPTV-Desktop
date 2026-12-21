@@ -303,7 +303,7 @@ internal object WindowsTv : TvExtensions {
                         if (settings.music) Action("Music") { browse(true) }
                         if (settings.videos) Action("NuTube") { browse(false) }
                         if (current != null) {
-                            Text(current?.nameWithoutExtension.orEmpty(), Modifier.widthIn(max = 220.dp),
+                            Text(current?.title.orEmpty(), Modifier.widthIn(max = 220.dp),
                                 color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Action(if (paused) "Resume" else "Pause") { MediaDesk.paused.value = !paused }
                         }
@@ -657,26 +657,26 @@ internal object WindowsTv : TvExtensions {
     }
 }
 
-@Composable internal fun MusicTransport(s: DeskSettings, titles: Map<String?, String>, play: (Int) -> Unit) {
+@Composable internal fun MusicTransport(s: DeskSettings, titles: Map<String?, String>, remoteCount: Int, play: (Int) -> Unit) {
     val current by MediaDesk.current.collectAsState()
     val paused by MediaDesk.paused.collectAsState()
     if (current != null) {
-        val at = s.queue.indexOf(current)
+        val at = if (current?.remote != null || current?.index == -1) current?.index ?: -1 else s.queue.indexOf(current?.file)
         val progress by MediaDesk.progress.collectAsState()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(titles[current?.path] ?: current?.nameWithoutExtension.orEmpty(), Modifier.weight(1f), maxLines = 1,
+            Text(titles[current?.path] ?: current?.title.orEmpty(), Modifier.weight(1f), maxLines = 1,
                 overflow = TextOverflow.Ellipsis, color = Color.White)
             if (at > 0) IconButton({ play(at - 1) }, Modifier.tvTarget("localPrevious")) {
                 Icon(Icons.Outlined.SkipPrevious, "Previous track")
             }
             Action(if (paused) "Resume" else "Pause") { MediaDesk.paused.value = !paused }
-            if (at >= 0 && at < s.queue.lastIndex) IconButton({ play(at + 1) }, Modifier.tvTarget("localNext")) {
+            if (at >= 0 && at < (if (current?.remote != null) remoteCount - 1 else s.queue.lastIndex)) IconButton({ play(at + 1) }, Modifier.tvTarget("localNext")) {
                 Icon(Icons.Outlined.SkipNext, "Next track")
             }
             Action("Stop") { MediaDesk.stop() }
         }
-        progress?.takeIf { it.file == current }?.let { track ->
-            key(track.file) { MediaSeek(track.position, track.duration) { MediaDesk.seek(track.file, it) } }
+        progress?.takeIf { it.item === current }?.let { track ->
+            key(track.item) { MediaSeek(track.position, track.duration) { MediaDesk.seek(track.item, it) } }
         }
     }
 }
@@ -710,9 +710,9 @@ internal object WindowsTv : TvExtensions {
             itemsIndexed(s.queue) { index, file ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(titles[file.path] ?: file.nameWithoutExtension, Modifier.weight(1f).clickable { play(index) }.padding(10.dp),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current == file) accent else Color.White)
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current?.file == file) accent else Color.White)
                     Action("Remove") {
-                        if (current == file) MediaDesk.stop()
+                        if (current?.file == file) MediaDesk.stop()
                         s.replaceQueue(s.queue - file)
                     }
                 }

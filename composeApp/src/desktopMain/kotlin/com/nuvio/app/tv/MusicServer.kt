@@ -29,7 +29,7 @@ internal enum class MusicQuality(val label: String, val rate: Int) {
 
 internal data class ServerTrack(val song: LibraryTrack, val remoteId: String, val suffix: String)
 
-internal class MusicServer(address: String, private val user: String, private val password: String) {
+internal class MusicServer(address: String, private val user: String, private val password: String) : MusicSource {
     private val base = address.trim().trimEnd('/').toHttpUrl().also {
         require(it.isHttps || it.host == "127.0.0.1" || it.host == "::1" || it.host == "localhost")
         require(it.username.isEmpty() && it.password.isEmpty() && it.query == null && it.fragment == null)
@@ -41,7 +41,7 @@ internal class MusicServer(address: String, private val user: String, private va
         .followRedirects(false).followSslRedirects(false)
         .readTimeout(30, TimeUnit.SECONDS).build()
 
-    private fun request(method: String, vararg args: Pair<String, String>): Call {
+    private fun signed(method: String, vararg args: Pair<String, String>): Request {
         val salt = UUID.randomUUID().toString().replace("-", "")
         // Subsonic token authentication, with a new salt for each request.
         val token = MessageDigest.getInstance("MD5").digest((password + salt).encodeToByteArray())
@@ -50,11 +50,11 @@ internal class MusicServer(address: String, private val user: String, private va
             .addQueryParameter("u", user).addQueryParameter("t", token).addQueryParameter("s", salt)
             .addQueryParameter("v", "1.16.1").addQueryParameter("c", "NuvioDesktop").addQueryParameter("f", "json")
         args.forEach { (key, value) -> url.addQueryParameter(key, value) }
-        return client.newCall(Request.Builder().url(url.build()).build())
+        return Request.Builder().url(url.build()).build()
     }
 
     private fun query(method: String, vararg args: Pair<String, String>): JsonObject {
-        return request(method, *args).execute().use { response ->
+        return client.newCall(signed(method, *args)).execute().use { response ->
             check(response.code == 200)
             val bytes = response.body.byteStream().readNBytes(8 * 1024 * 1024)
             check(bytes.size < 8 * 1024 * 1024)
@@ -97,13 +97,15 @@ internal class MusicServer(address: String, private val user: String, private va
         }
     }
 
-    fun audio(track: ServerTrack, quality: MusicQuality): Call {
+    override fun playback(track: ServerTrack) = signed("stream", "id" to track.remoteId, "format" to "raw")
+
+    override fun audio(track: ServerTrack, quality: MusicQuality): Call {
         val id = "id" to track.remoteId
-        return if (quality == MusicQuality.Original) request("download", id)
-        else request("stream", id, "format" to "mp3", "maxBitRate" to quality.rate.toString())
+        return client.newCall(if (quality == MusicQuality.Original) signed("download", id)
+            else signed("stream", id, "format" to "mp3", "maxBitRate" to quality.rate.toString()))
     }
 
-    fun protectedLogin(): String {
+    override fun protectedLogin(): String {
         val bytes = Json.encodeToString(listOf(base.toString(), user, password)).encodeToByteArray()
         return Base64.getEncoder().encodeToString(Crypt32Util.cryptProtectData(bytes))
     }

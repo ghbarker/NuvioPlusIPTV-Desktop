@@ -55,7 +55,7 @@ internal enum class MusicTransferState { Queued, Saving, Paused, Failed }
 
 internal data class MusicTransfer(
     val track: LibraryTrack, val quality: MusicQuality, val folder: File,
-    val server: MusicServer?, val remote: ServerTrack?,
+    val server: MusicSource?, val remote: ServerTrack?,
     val state: MusicTransferState = MusicTransferState.Queued, val percent: Int? = null
 )
 
@@ -76,19 +76,34 @@ internal class MusicLibrary(
     val pending = MutableStateFlow<Map<String, MusicTransfer>>(emptyMap())
     val problem = MutableStateFlow<String?>(null)
     val server = MutableStateFlow<MusicServer?>(null)
-    fun connect(server: MusicServer?, remember: Boolean = false) {
-        this.server.value = server
-        if (server == null) pending.value.values.filter { it.server != null }.forEach { cancel(it.track.id) }
+    val dav = MutableStateFlow<MusicWebDav?>(null)
+    fun connect(server: MusicServer?, remember: Boolean = false) =
+        changeServer("server", this.server, server, remember)
+    fun connectDav(server: MusicWebDav?, remember: Boolean = false) =
+        changeServer("webdav", dav, server, remember)
+
+    @Synchronized private fun <T : MusicSource> changeServer(key: String, state: MutableStateFlow<T?>, next: T?, remember: Boolean) {
+        val old = state.value
+        state.value = next
+        if (old != null && old !== next) {
+            if (MediaDesk.current.value?.source === old) MediaDesk.stop()
+            pending.value.values.filter { it.server === old }.forEach { cancel(it.track.id) }
+        }
         io.launch(logins) {
             runCatching {
-                val saved = if (remember) server?.protectedLogin() else null
-                store.updateRaw(guard = { ensureActive() }) { if (saved == null) it.remove("server") else it["server"] = saved }
+                val saved = if (remember) next?.protectedLogin() else null
+                store.updateRaw(guard = { ensureActive() }) { if (saved == null) it.remove(key) else it[key] = saved }
             }.onFailure { problem.value = "Could not update the saved server on this PC." }
         }
     }
+
     val ready = io.async {
         try {
             store.rawGet("shelf")?.let { shelf.value = json.decodeFromString<MusicShelf>(it) }
+            store.rawGet("webdav")?.let { saved ->
+                runCatching { dav.compareAndSet(null, MusicWebDav.restore(saved)) }
+                    .onFailure { problem.value = "Please reconnect your WebDAV folder." }
+            }
             store.rawGet("server")?.let { saved ->
                 runCatching { server.compareAndSet(null, MusicServer.restore(saved)) }
                     .onFailure { problem.value = "Please reconnect your music server." }
@@ -158,13 +173,13 @@ internal class MusicLibrary(
 
     fun quality(value: MusicQuality) = modify { it.copy(quality = value) }
 
-    fun save(server: MusicServer, songs: List<ServerTrack>) = songs.forEach { enqueue(it.song, server, it) }
+    fun save(server: MusicSource, songs: List<ServerTrack>) = songs.forEach { enqueue(it.song, server, it) }
     fun save(songs: List<LibraryTrack>) = songs.filter { it.source != null }.forEach { enqueue(it, null, null) }
 
-    @Synchronized private fun enqueue(song: LibraryTrack, server: MusicServer?, remote: ServerTrack?) {
+    @Synchronized private fun enqueue(song: LibraryTrack, server: MusicSource?, remote: ServerTrack?) {
         val old = shelf.value
         if (old.tracks[song.id]?.copy != null || song.id in pending.value || tasks.containsKey(song.id)) return
-        val transfer = MusicTransfer(song, old.quality, old.folder?.let(::File) ?: defaultFolder, server, remote)
+        val transfer = MusicTransfer(song, if (server is MusicServer) old.quality else MusicQuality.Original, old.folder?.let(::File) ?: defaultFolder, server, remote)
         pending.update { it + (song.id to transfer) }
         resume(song.id)
     }
@@ -288,7 +303,7 @@ internal class MusicLibrary(
             val song = replacements[item.id] ?: continue
             val file = song.copy?.takeIf { it == item.copy }?.let(::File) ?: continue
             if (!supportedAudio(file) || !file.name.startsWith("nuvio-$owner-" + song.id + "-") ||
-                file == MediaDesk.current.value || runCatching { Files.deleteIfExists(file.toPath()) }.isFailure) {
+                file == MediaDesk.current.value?.file || runCatching { Files.deleteIfExists(file.toPath()) }.isFailure) {
                 problem.value = "Could not remove a track. Stop playback and check the folder."
                 continue
             }
