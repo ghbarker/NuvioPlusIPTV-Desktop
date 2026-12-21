@@ -2,10 +2,12 @@
 
 ## Windows 1.1.19 (local preview)
 
+- **NuTube and Music** now have Windows tabs, search and card grids. Select a card to open a collection or play through the provider. Back restores the previous cards and selection. **Local tracks** opens your music files. Use the globe for the original page, including account and consent screens.
+- **Protected playback** checks the requested PlayReady or Widevine system in WebView2 at runtime. Audio and subtitle selectors appear when the stream offers them. A system can be present even if a provider denies a license or requires unsupported hardware.
+- **Background recording** keeps the app in the tray during scheduled starts, active writes, network copies, conversion and commercial scans. Quit warns about scheduled or active recording work. The computer must be awake with Nuvio running. This adds no service, wake timer or automatic login item. Optional foreground-only tasks can pause until you return.
 - In the TV layout, open the gear at the bottom of the sidebar. Settings fills the page. Use the tabs across the top for **Menu & features**, **Live TV**, **TV Guides** and other categories.
 - Open **TV Guide** from the sidebar. Choose a group on the left or select **All channels** at the top when that group is enabled. The programme panel follows the highlighted listing.
 - Roll the wheel over channel names or listings to scroll the channels. Roll over the group list to move just those groups. To browse earlier or later times, use Shift + wheel, scroll over the clock ruler, drag horizontally or use the arrows beside the day. Dragging vertically scrolls without playing a channel.
-- In Music and NuTube, a back arrow appears when there is a previous page. Use the sidebar to leave. **Local tracks** still opens your music files.
 - The sidebar stays available in Calendar, On Demand, Recordings, Downloads and Sports details. Opening another sidebar section replaces the previous section. Back still returns through detail pages inside a section.
 - In Calendar, choose Agenda, Week or Month. Scroll across a date in Agenda, or pick a day in Week or Month to see its cards. A narrower window puts the filters in a dropdown.
 - In Recordings, select a series on the left to browse episodes. Press Enter on an episode to watch it, or Left to return to the series. Right-click a series or recording for more options.
@@ -54,7 +56,7 @@ This build tracks [TV dev at 0c56d98c6](https://github.com/homelessbrian/NuvioPl
 | [457](https://github.com/homelessbrian/NuvioPlusIPTV/pull/457) | Previous and Next use the current WebView2 page. Availability depends on the site exposing those controls. |
 | [458](https://github.com/homelessbrian/NuvioPlusIPTV/pull/458) and [459](https://github.com/homelessbrian/NuvioPlusIPTV/pull/459) | Windows plays local audio directly. Online queues and video-to-audio transitions belong to YouTube Music in WebView2. |
 
-WebView2 supplies the online views on Windows. Android’s native NuTube cards, local video history shelf, extractor retries, Music video lookup, Explore cover layout and Search focus behavior do not run there. WebView2 uses the Windows connection and its own profile directory. The Windows shortcuts do not change the VPN coverage described below.
+The Windows grids read a bounded set of public display links from the active WebView2 page. Provider changes or a page that needs interaction can return you to the original site. Playback, authentication, consent and online queues remain in WebView2. The Android extractor, offline downloads from these services and a separate local video history shelf are outside this path. WebView2 uses the Windows connection and its own profile directory. The Windows shortcuts do not change the VPN coverage described below.
 
 ## Windows 1.1.14 preview
 
@@ -138,8 +140,8 @@ Windows opens with a TV layout in windows at least 860 × 480 logical pixels. Re
 
 ### Music and NuTube
 
-- **Music** opens YouTube Music. Choose **Local tracks** → **Add local files**, then select a track. The queue supports pause, resume, next, shuffle, removal, playback speed, silence skipping and optional autoplay. Speed and silence changes apply on the next play.
-- **NuTube** opens YouTube using WebView2 inside the app. Each account and profile gets separate directories for Music and NuTube. Website sessions stay on this PC. A playback-only VPN does not cover these views or the webhook receiver. Use the Windows network settings for those connections.
+- **Music** opens the online music catalogue first. Choose **Local tracks** → **Add local files**, then select a track. The queue supports pause, resume, next, shuffle, removal, playback speed, silence skipping and optional autoplay. Speed and silence changes apply on the next play.
+- **NuTube** presents the supported YouTube links in a Windows grid and keeps playback inside the app. Each account and profile gets separate directories for Music and NuTube. Website sessions stay on this PC. A playback-only VPN does not cover these views or the webhook receiver. Use the Windows network settings for those connections.
 - Both websites control their own sign-in, playback and availability. Android's native media engine, media downloads, Party Mode and NuTube Continue Watching row remain platform differences. Turn on **Keep music playing while browsing** to continue listening when returning to the TV menu. Starting video playback stops the music.
 - Eight menu and audio preferences are available in **Profiles & Sync** under **Windows media**. Local file paths, web sessions and webhook credentials stay outside the transferable settings. Use a matching account and profile for restore. Windows-specific keys require a receiving build that understands them.
 
@@ -187,8 +189,8 @@ Use `:composeApp:createDistributable` for the app image. Both outputs are under 
 - Profiles & Sync can copy supported preferences across profiles and share portable settings. Live TV settings and the backup comparison cache use the current Windows user's data protection key. Use the app's backup export to move a setup between devices.
 
 - VPN profiles support import, selection, removal, and Android-compatible setup backups. Windows seals saved profiles using DPAPI. The built-in player, Multiview, Sports checks, and live recording can start WireGuard or OpenVPN 3 automatically when a supported stream needs the tunnel. Enter OpenVPN service credentials in VPN profiles if the configuration requires them. HTTP-only mode routes HTTPS media directly. HTTP and HTTPS mode keeps both schemes in the tunnel. The protection mode is local to this device.
-- Windows can play ClearKey MP4 and DASH with one distinct content key. DASH also accepts an authorized ClearKey license response. Supported Widevine streams play through WebView2 with the playback VPN off. Setup Sync applies saved options after the matching account and profile load.
+- Windows can play ClearKey MP4 and DASH with one distinct content key. DASH also accepts an authorized ClearKey license response. Eligible PlayReady and Widevine streams use WebView2 with the playback VPN off. A private portal or protected VPN route cannot fall through to a direct connection. Setup Sync applies saved options after the matching account and profile load.
 
 ## Remaining platform work
 
-The app web option does not route every process or socket. The playback relay supports HLS, MPEG-TS, and progressive sources. Protected mode blocks DASH, remote subtitle URLs, and external player handoff. Builds with `-Pnuvio.windows.experimentalPlayReady=true` can exercise the experimental WebView2 path for authorized PlayReady sources with VPN off. The DNS resolver setting applies to Windows playlist, guide, Xtream, and Stalker requests. Native libmpv playback uses Windows DNS. Windows uses a temporary player file for optional disk rewind. Android uses a different rolling buffer. Live cloud sync verification requires the release service configuration and a signed-in session. Provider and network storage verification needs representative services and an SMB share.
+The app web option does not route every process or socket. The playback relay supports HLS, MPEG-TS, and progressive sources. Protected mode blocks DASH, remote subtitle URLs, and external player handoff. The DNS resolver setting applies to Windows playlist, guide, Xtream, and Stalker requests. Native libmpv playback uses Windows DNS. Windows uses a temporary player file for optional disk rewind. Android uses a different rolling buffer. Live cloud sync verification requires the release service configuration and a signed-in session. Provider and network storage verification needs representative services and an SMB share.
