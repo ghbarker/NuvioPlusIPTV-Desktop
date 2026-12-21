@@ -46,7 +46,7 @@ class DesktopRecordingLifecycleTest {
     @Test fun obsoleteCalendarEditsCannotReplaceTheValidTimerAndOverdueWorkFiresOnce() {
         var saved: String? = null
         val delivered = LinkedBlockingQueue<String>()
-        fun alarms(now: Long) = DesktopRecordingAlarms({ saved }, { saved = it }, { delivered.add(it) }, { now })
+        fun alarms(now: Long) = DesktopRecordingAlarms({ saved }, { saved = it }, { delivered.add(it); null }, { now })
         alarms(5).use {
             assertTrue(it.scheduleIfCurrent("game", 100) { true })
             assertFalse(it.scheduleIfCurrent("game", 10) { false })

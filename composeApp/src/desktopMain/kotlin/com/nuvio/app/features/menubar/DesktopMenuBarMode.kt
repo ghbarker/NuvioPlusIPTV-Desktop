@@ -120,7 +120,7 @@ internal object DesktopMenuBarMode {
         if (store.getBoolean(EXPLAINED_KEY) == true) return
         store.putBoolean(EXPLAINED_KEY, true)
         val where = if (DesktopHostOs.current == DesktopHostOs.MACOS) "the menu bar" else "the system tray"
-        val why = if (work.recordings.isNotEmpty() || work.writers > 0 || work.movingRecordings) "to finish your recordings" else "for your recordings and reminders"
+        val why = if (work.recordings.isNotEmpty() || work.activeFiles || work.starting > 0) "to finish your recordings" else "for your recordings and reminders"
         RecordingPlatform.notify("menubar-explained", TrayMenuModel.APP_NAME, "${TrayMenuModel.APP_NAME} is still running in $where $why.")
     }
 
@@ -139,24 +139,31 @@ internal object DesktopMenuBarMode {
      * false when the person chose to keep recording.
      */
     fun requestQuit(quitApp: () -> Unit = { quit?.invoke() }): Boolean {
-        val recording = LiveTvRecorder.recordings.value.count { it.isRecording }
-        val decision = DesktopMenuBarPolicy.quitDecision(recording, MacosPowerOff.willPowerOff, asking != null)
+        val work = DesktopPendingWork.read()
+        val recording = work.recordings.size
+        val decision = DesktopMenuBarPolicy.quitDecision(if (work.quitWarning) maxOf(1, recording) else 0, MacosPowerOff.willPowerOff, asking != null)
         if (decision == DesktopMenuBarPolicy.QuitDecision.KEEP_ASKING) {
             asking?.let { javax.swing.SwingUtilities.getWindowAncestor(it)?.toFront() }
             return false
         }
-        if (decision == DesktopMenuBarPolicy.QuitDecision.ASK && !confirmQuit(recording)) return false
+        if (decision == DesktopMenuBarPolicy.QuitDecision.ASK && !confirmQuit(work)) return false
         // System shutdown or an already finished recording can dismiss the question.
         asking?.let { it.value = QUIT_CHOICE; javax.swing.SwingUtilities.getWindowAncestor(it)?.isVisible = false }
         quitApp()
         return true
     }
 
-    private fun confirmQuit(recording: Int): Boolean {
-        val message = if (recording == 1) "A recording is in progress. Quitting stops it and saves what's been recorded so far."
+    private fun confirmQuit(work: PendingWork): Boolean {
+        val recording = work.recordings.size
+        val message = if (recording == 0 && (work.starting > 0 || work.activeFiles))
+            "Nuvio is still starting or saving a recording. Quitting may interrupt it."
+        else if (recording == 0)
+            "Scheduled recordings cannot start while Nuvio is closed. Keep it running in the system tray?"
+        else if (recording == 1) "A recording is in progress. Quitting stops it and saves what's been recorded so far."
         else "$recording recordings are in progress. Quitting stops them and saves what's been recorded so far."
+        val keep = if (recording == 0) "Keep running" else "Keep recording"
         val pane = JOptionPane(message, JOptionPane.WARNING_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null,
-            arrayOf<Any>(QUIT_CHOICE, "Keep recording"), "Keep recording")
+            arrayOf<Any>(QUIT_CHOICE, keep), keep)
         val dialog = pane.createDialog(null, "Quit ${TrayMenuModel.APP_NAME}?").apply { isAlwaysOnTop = true }
         // A logout or shutdown that starts while the question is up answers it with Quit.
         val watch = javax.swing.Timer(500) {

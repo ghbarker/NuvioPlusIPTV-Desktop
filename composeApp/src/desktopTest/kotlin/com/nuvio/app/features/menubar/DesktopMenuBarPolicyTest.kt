@@ -6,6 +6,26 @@ import com.nuvio.app.features.menubar.DesktopMenuBarPolicy.CloseAction
 import kotlin.test.*
 
 class DesktopMenuBarPolicyTest {
+    @Test fun keepRecordingThroughDispatchSaveAndUploadButNeverStopCompletedFiles() {
+        val timer = DesktopMenuBarPolicy.AutoQuit(graceMs = 10)
+        val steps = listOf(PendingWork(starting = 1), PendingWork(writers = 1),
+            PendingWork(converting = true), PendingWork(scanning = true), PendingWork(uploading = true))
+        steps.forEachIndexed { i, work ->
+            assertEquals(DesktopMenuBarPolicy.CloseAction.HIDE, DesktopMenuBarPolicy.closeAction(work, true, false))
+            assertTrue(work.quitWarning)
+            assertFalse(timer.update(true, false, work, i * 60_000L))
+            val tray = TrayMenuModel.build(work, 0) { "" }
+            assertTrue(tray.recordingLines.isNotEmpty())
+            assertTrue(tray.stopItems.isEmpty())
+        }
+        assertFalse(timer.update(true, false, PendingWork(), 250_000))
+        assertTrue(timer.update(true, false, PendingWork(), 250_010))
+        assertFalse(PendingWork().quitWarning)
+        fun queued(kind: UpcomingItem.Kind) = PendingWork(upcoming = listOf(UpcomingItem(kind, "Game", null, 42)))
+        assertTrue(queued(UpcomingItem.Kind.RECORDING).quitWarning)
+        assertFalse(queued(UpcomingItem.Kind.REMINDER).quitWarning)
+    }
+
     private val nothing = PendingWork()
     private val recording = PendingWork(recordings = listOf(ActiveRecording("rec1", "News", "BBC One", 2_000L)))
     private val finalising = PendingWork(writers = 1)

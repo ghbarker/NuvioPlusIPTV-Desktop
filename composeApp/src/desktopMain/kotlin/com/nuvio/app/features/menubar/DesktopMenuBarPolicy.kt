@@ -95,8 +95,15 @@ internal data class PendingWork(
     /** A followed game is on now, so score alerts are coming. */
     val liveGames: Int = 0,
     val movingRecordings: Boolean = false,
+    val starting: Int = 0,
+    val uploading: Boolean = false,
+    val converting: Boolean = false,
+    val scanning: Boolean = false,
 ) {
-    val hasWork: Boolean get() = recordings.isNotEmpty() || writers > 0 || movingRecordings || upcoming.isNotEmpty() || liveGames > 0
+    val activeFiles: Boolean get() = writers > 0 || movingRecordings || uploading || converting || scanning
+    val scheduled: Boolean get() = upcoming.any { it.kind == UpcomingItem.Kind.RECORDING }
+    val hasWork: Boolean get() = recordings.isNotEmpty() || starting > 0 || activeFiles || upcoming.isNotEmpty() || liveGames > 0
+    val quitWarning: Boolean get() = recordings.isNotEmpty() || starting > 0 || activeFiles || scheduled
 }
 
 internal data class ActiveRecording(val id: String, val title: String, val channel: String, val endsAtMs: Long)
@@ -123,6 +130,16 @@ internal data class TrayMenuModel(
                 val ends = if (r.endsAtMs > nowMs) " · until ${time(r.endsAtMs)}" else ""
                 Line(r.id, "● ${r.title} · ${r.channel}$ends")
             }
+            val status = when {
+                work.starting > 0 -> "Starting scheduled recording…"
+                work.uploading -> "Saving recording to network folder…"
+                work.movingRecordings -> "Moving recordings…"
+                work.converting -> "Converting recording…"
+                work.scanning -> "Checking for commercial breaks…"
+                work.writers > 0 && recordingLines.isEmpty() -> "Saving recording…"
+                else -> null
+            }
+            val lines = if (status == null) recordingLines else recordingLines + Line("", status)
             val next = work.upcoming.filter { it.atMs >= nowMs - 60_000L }.minByOrNull { it.atMs }?.let { item ->
                 val label = when (item.kind) {
                     UpcomingItem.Kind.RECORDING -> "Next recording"
@@ -141,7 +158,7 @@ internal data class TrayMenuModel(
                 work.recordings.size > 1 -> "$APP_NAME · ${work.recordings.size} recordings"
                 else -> APP_NAME
             }
-            return TrayMenuModel(tooltip, recordingLines, next, stopItems, work.recordings.isNotEmpty())
+            return TrayMenuModel(tooltip, lines, next, stopItems, work.recordings.isNotEmpty() || work.starting > 0)
         }
     }
 }

@@ -15,13 +15,17 @@ internal object LiveTvAlarms {
     const val LIVE = "live:"
 
     /** An alarm went off (or the app started and a time had passed). */
-    fun fire(id: String) {
+    fun fire(id: String) { dispatch(id) }
+
+    /** Desktop keeps the app alive until a due recording has actually handed off to a writer. */
+    fun dispatch(id: String): kotlinx.coroutines.Job? {
         when {
             id.startsWith(SPORTS) -> SportsReminders.fire(id.removePrefix(SPORTS))
             id.startsWith(LIVE) -> SportsLiveWatch.fromAlarm(id.removePrefix(LIVE))
             id.startsWith(REMINDER) -> com.nuvio.app.features.livetv.reminders.LiveTvReminders.fire(id.removePrefix(REMINDER))
-            else -> LiveTvRecordingScheduler.fire(id)
+            else -> return LiveTvRecordingScheduler.fire(id)
         }
+        return null
     }
 
     /** The phone restarted: every alarm set again. */

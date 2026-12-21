@@ -30,12 +30,13 @@ internal actual object RecordingPlatform {
     private val alarms = DesktopRecordingAlarms(
         load = { LiveTvFiles.readSmall(LiveTvDirs.STATE, ALARMS) },
         save = { LiveTvFiles.writeSmall(LiveTvDirs.STATE, ALARMS, it) },
-        fire = LiveTvAlarms::fire,
+        fire = LiveTvAlarms::dispatch,
     )
 
     fun start() = alarms.start()
     /** Every Live TV alarm still waiting (recordings, reminders, sports), read by the menu-bar mode. */
     val queuedAlarms get() = alarms.queued
+    val startingAlarms get() = alarms.starting
     fun stopAlarms() = alarms.close()
     fun close() {
         stopAlarms()

@@ -3,6 +3,10 @@
 package com.nuvio.app.features.menubar
 
 import com.nuvio.app.features.livetv.record.RecordingMoves
+import com.nuvio.app.features.livetv.record.NetworkUploads
+import com.nuvio.app.features.livetv.record.RecordingCommercialDetection
+import com.nuvio.app.features.livetv.record.RecordingOptimization
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.nuvio.app.features.livetv.LiveTvAlarms
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.model.LiveTvClock
@@ -27,12 +31,18 @@ internal object DesktopPendingWork {
     private const val TICK_MS = 15_000L
 
     fun read(nowMs: Long = LiveTvClock.nowMs()): PendingWork = PendingWork(
+        // Follow ownership in handoff order so a retiring alarm cannot hide a new writer.
+        upcoming = RecordingPlatform.queuedAlarms.value.map { (id, at) -> describe(id, at) },
+        starting = RecordingPlatform.startingAlarms.value,
         recordings = LiveTvRecorder.recordings.value.filter { it.isRecording }.map {
             ActiveRecording(it.id, it.title, it.channelName, it.stopAtMs)
         },
         writers = LiveTvRecorder.writerCount.value,
         movingRecordings = RecordingMoves.busy,
-        upcoming = RecordingPlatform.queuedAlarms.value.mapNotNull { (id, at) -> describe(id, at) },
+        // Paused work and a failed network copy must not pin a hidden app forever.
+        converting = RecordingOptimization.state.value.values.any { it.phase == "CONVERTING" },
+        scanning = RecordingCommercialDetection.state.value.phase == "SCANNING",
+        uploading = NetworkUploads.busy,
         liveGames = runCatching {
             SportsLiveWatch.games(SportsRepository.events.value, SportsRepository.follows.value, SportsRepository.settings.value, nowMs).size
         }.getOrDefault(0),
@@ -43,7 +53,11 @@ internal object DesktopPendingWork {
         LiveTvRecorder.recordings,
         LiveTvRecorder.writerCount,
         RecordingPlatform.queuedAlarms,
-        RecordingMoves.state,
+        combine(RecordingMoves.state, RecordingPlatform.startingAlarms, NetworkUploads.state,
+            RecordingOptimization.state, RecordingCommercialDetection.state) { move, starting, upload, conversions, scan ->
+            listOf(move.active, starting > 0, upload.copyingId != null,
+                conversions.values.any { it.phase == "CONVERTING" }, scan.phase == "SCANNING")
+        }.distinctUntilChanged(),
         flow { while (true) { emit(Unit); delay(TICK_MS) } },
     ) { _, _, _, _, _ -> read() }
 

@@ -2,6 +2,8 @@
 // https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/desktopMain/kotlin/com/nuvio/app/features/livetv/record/DesktopRecordingAlarms.kt
 package com.nuvio.app.features.livetv.record
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +16,7 @@ import java.util.concurrent.TimeUnit
 internal class DesktopRecordingAlarms(
     load: () -> String?,
     private val save: (String) -> Unit,
-    private val fire: (String) -> Unit,
+    private val fire: (String) -> Job?,
     private val now: () -> Long = System::currentTimeMillis,
 ) : AutoCloseable {
     private val pending = runCatching {
@@ -23,6 +25,10 @@ internal class DesktopRecordingAlarms(
     private val _queued = MutableStateFlow(pending.toMap())
     /** Alarm id -> wall-clock time, for the menu-bar mode's "is anything still to do" check. */
     val queued: StateFlow<Map<String, Long>> = _queued.asStateFlow()
+    // Count before withdrawing from the queue. A provider or guide lookup can take
+    // longer than the tray grace period. Never block later alarms waiting for it.
+    private val dispatching = MutableStateFlow(0)
+    val starting = dispatching.asStateFlow()
     private val timer = ScheduledThreadPoolExecutor(1) { work -> Thread(work, "Nuvio Live TV alarms").apply { isDaemon = true } }
         .apply { removeOnCancelPolicy = true }
     private var wake: ScheduledFuture<*>? = null
@@ -74,10 +80,13 @@ internal class DesktopRecordingAlarms(
                 val at = now()
                 val item = pending.entries.filter { it.value <= at }.minByOrNull { it.value }
                 if (item == null) { arm(); return }
+                dispatching.update { it + 1 }
                 item.key.also { pending.remove(it); runCatching { persist() } }
             }
             // Shared handlers own missed-show/game policy; the timer does not discard stale dates.
-            runCatching { fire(due) }
+            val job = runCatching { fire(due) }.getOrNull()
+            if (job == null) dispatching.update { it - 1 }
+            else job.invokeOnCompletion { dispatching.update { it - 1 } }
         }
     }
 

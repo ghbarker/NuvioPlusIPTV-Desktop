@@ -802,8 +802,8 @@ internal object LiveTvRecordingScheduler {
     }
 
     /** An alarm went off (or a time already passed): start the recording or the download. */
-    fun fire(id: String) {
-        scope.launch {
+    fun fire(id: String): kotlinx.coroutines.Job {
+        return scope.launch {
             if (!loadedOnce) load()
             val pending = _schedules.value.firstOrNull { it.id == id } ?: run { LiveTvRecorder.stopServiceIfIdle(); return@launch }
             val s = resolveGuide(pending)

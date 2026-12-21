@@ -5,12 +5,41 @@ package com.nuvio.app.features.livetv.record
 import java.nio.file.Files
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit.SECONDS
+import kotlinx.coroutines.flow.first
 import kotlin.test.*
 
 class DesktopRecordingAlarmTest {
+    @Test fun dispatchKeepsAppAliveWithoutBlockingOtherAlarms() {
+        val delivered = LinkedBlockingQueue<String>()
+        val first = kotlinx.coroutines.Job()
+        val second = kotlinx.coroutines.Job()
+        DesktopRecordingAlarms({ null }, {}, { id ->
+            delivered.add(id)
+            when (id) {
+                "first" -> first
+                "second" -> second
+                else -> error("dispatch failed")
+            }
+        }, { 100L }).use { alarms ->
+            alarms.schedule("first", 1L)
+            alarms.schedule("failed", 2L)
+            alarms.schedule("second", 3L)
+            alarms.start()
+            assertEquals(listOf("first", "failed", "second"), List(3) { delivered.poll(3, SECONDS) })
+            assertTrue(alarms.queued.value.isEmpty())
+            assertEquals(2, alarms.starting.value)
+            first.complete()
+            second.cancel()
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeout(3_000) { alarms.starting.first { it == 0 } }
+            }
+            assertEquals(0, alarms.starting.value)
+        }
+    }
+
     @Test fun schedulesReplacesAndCancelsPendingAlarms() {
         val fired = LinkedBlockingQueue<String>()
-        DesktopRecordingAlarms({ null }, {}, { fired.add(it) }).use { alarms ->
+        DesktopRecordingAlarms({ null }, {}, { fired.add(it); null }).use { alarms ->
             val now = System.currentTimeMillis()
             alarms.schedule("cancelled", now + 25)
             alarms.cancel("cancelled")
@@ -28,7 +57,7 @@ class DesktopRecordingAlarmTest {
         val file = root.resolve("alarms.json")
         val fired = LinkedBlockingQueue<String>()
         fun session() = DesktopRecordingAlarms({ file.takeIf { it.isFile }?.readText() },
-            { atomicRecordingText(file, it) }, { fired.add(it) })
+            { atomicRecordingText(file, it) }, { fired.add(it); null })
         try {
             val now = System.currentTimeMillis()
             session().use {
