@@ -30,11 +30,53 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nuvio.app.*
+import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.features.livetv.model.ChannelGroup
+import com.nuvio.app.features.livetv.ui.LiveGroupSection
+import com.nuvio.app.features.livetv.ui.WindowsGuideGroups
 import com.nuvio.app.features.livetv.ui.guideMouse
 import kotlin.test.*
 import kotlinx.coroutines.*
 
 class TvSurfaceTest {
+    @Test
+    fun guidePinsAllAboveScrolledGroupsAndRespectsTheVisibilitySetting() = runBlocking {
+        withContext(Dispatchers.Main) {
+            val groups = (1..20).map { LiveGroupSection(ChannelGroup("g$it", "Group $it", 1), emptyList()) }
+            val choices = mutableListOf<String>()
+            var allowAll by mutableStateOf(true)
+            val scene = ImageComposeScene(width = 182, height = 400, density = Density(1f)) {
+                NuvioTheme(darkTheme = true) {
+                    WindowsGuideGroups(groups, "g18", allowAll, true,
+                        remember { ScrollState(0) }, 96, "Today", 52.dp) { choices += it }
+                }
+            }
+            try {
+                suspend fun render() = repeat(5) {
+                    scene.render(System.nanoTime()).close()
+                    yield()
+                }
+                suspend fun pickTop() {
+                    val point = Offset(60f, 65f)
+                    scene.sendPointerEvent(PointerEventType.Press, point)
+                    scene.sendPointerEvent(PointerEventType.Release, point)
+                    render()
+                }
+                render()
+                scene.sendPointerEvent(PointerEventType.Scroll, Offset(75f, 240f),
+                    scrollDelta = Offset(0f, -3f), type = PointerType.Mouse)
+                render()
+                pickTop()
+                assertEquals(listOf(ChannelGroup.ALL), choices)
+                allowAll = false
+                render()
+                pickTop()
+                assertEquals(2, choices.size)
+                assertTrue(groups.any { it.group.id == choices.last() })
+            } finally { scene.close() }
+        }
+    }
+
     @Test
     fun guideUsesOneAxisPerGestureAndNeverTunesWhenDragging() = runBlocking {
         withContext(Dispatchers.Main) {
