@@ -6,6 +6,10 @@
 - Open **TV Guide** from the sidebar. Choose a group on the left or select **All channels** at the top when that group is enabled. The programme panel follows the highlighted listing.
 - Roll the wheel over channel names or listings to scroll the channels. Roll over the group list to move just those groups. To browse earlier or later times, use Shift + wheel, scroll over the clock ruler, drag horizontally or use the arrows beside the day. Dragging vertically scrolls without playing a channel.
 - In Music and NuTube, a back arrow appears when there is a previous page. Use the sidebar to leave. **Local tracks** still opens your music files.
+- The sidebar stays available in Calendar, On Demand, Recordings, Downloads and Sports details. Opening another sidebar section replaces the previous section. Back still returns through detail pages inside a section.
+- In Calendar, choose Agenda, Week or Month. Scroll across a date in Agenda, or pick a day in Week or Month to see its cards. A narrower window puts the filters in a dropdown.
+- In Recordings, select a series on the left to browse episodes. Press Enter on an episode to watch it, or Left to return to the series. Right-click a series or recording for more options.
+- In On Demand, point at a poster or highlight it with the keyboard to see its details. Switching between Movies and Series, hiding a category or changing profiles clears the previous selection.
 
 ## Windows 1.1.18
 
