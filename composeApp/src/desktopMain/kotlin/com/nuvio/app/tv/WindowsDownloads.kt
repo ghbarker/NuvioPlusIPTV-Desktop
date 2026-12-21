@@ -153,6 +153,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
         }
         if (shelf.folder != null) TvChoice("Use default", false) { lib.destination(null) }
     }
+    MusicCopyOptions(lib)
     Text("Download quality", style = MaterialTheme.typography.titleMedium)
     Text("New Navidrome downloads use the selected quality if the server supports conversion. Local copies keep the original format.")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

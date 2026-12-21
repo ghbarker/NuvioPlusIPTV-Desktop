@@ -74,6 +74,31 @@ internal class MusicLibrary(
     private val json = Json { ignoreUnknownKeys = true }
     val shelf = MutableStateFlow(MusicShelf())
     val party = MutableStateFlow<MusicParty?>(null)
+    val export = MutableStateFlow<MusicCopyProgress?>(null)
+    val exporting = MutableStateFlow(false)
+    private var copying: Job? = null
+    @Synchronized fun exportTo(songs: List<LibraryTrack>, folder: File) {
+        if (!exporting.compareAndSet(false, true)) return
+        export.value = MusicCopyProgress(songs.size)
+        copying = io.launch {
+            try {
+                copyMusic(songs, folder) { export.value = it }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                problem.value = "Could not copy music. Check the destination folder."
+                export.value = export.value?.let { it.copy(failed = it.failed + it.total - it.done) }
+            }
+        }.apply {
+            invokeOnCompletion { error ->
+                if (error is CancellationException) export.value = export.value?.copy(cancelled = true)
+                exporting.value = false
+            }
+        }
+    }
+
+    @Synchronized fun cancelExport() { copying?.cancel() }
+
     private var hosting: Job? = null
 
     @Synchronized fun startParty(address: java.net.Inet4Address) {

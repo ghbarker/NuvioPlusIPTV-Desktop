@@ -146,6 +146,25 @@ class MusicStreamingTest {
         assertFails { send("state") }
     }
 
+    @Test fun stoppingCopyKeepsCompletedTracksAndDoesNotStartTheNextFile() {
+        val root = Files.createTempDirectory("music-cancel").toFile()
+        try {
+            val songs = (1..3).map { LibraryTrack.local(File(root, "$it.wav").apply { writeText("audio") }) }
+            runBlocking {
+                val transfer = launch {
+                    copyMusic(songs, root) { if (it.done == 1) cancel() }
+                }
+                transfer.join()
+                assertTrue(transfer.isCancelled)
+                val first = File(root, "Nuvio Music").listFiles()!!.single()
+                assertTrue(first.name.endsWith(".wav"))
+                val resumed = copyMusic(songs, root)
+                assertEquals(1, resumed.unchanged)
+                assertEquals(2, resumed.copied)
+            }
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun leavingProfileClosesItsGuestLink() {
         val root = Files.createTempDirectory("party-close")
         try {
@@ -162,5 +181,28 @@ class MusicStreamingTest {
             assertNull(lib.party.value)
             assertFails { client.newCall(Request.Builder().url(party.url).build()).execute().close() }
         } finally { root.toFile().deleteRecursively() }
+    }
+
+    @Test fun copyIsExplicitRepeatableAndNeverOverwritesChangedOrMissingFiles() {
+        val root = Files.createTempDirectory("music-export").toFile()
+        try {
+            val song = File(root, "first.wav").apply { writeText("original") }
+            val original = LibraryTrack.local(song).copy(title = "../folder/name?")
+            val songs = listOf(original, original.copy(source = File(root, "missing.wav").path))
+            val dest = File(root, "Nuvio Music")
+            runBlocking {
+                val copied = copyMusic(songs, root)
+                assertEquals(1, copied.copied)
+                assertEquals(1, copied.failed)
+                val file = dest.listFiles()!!.single()
+                assertEquals("original", file.readText())
+                assertEquals(1, copyMusic(songs, root).unchanged)
+                file.writeText("modified")
+                assertEquals(1, copyMusic(songs, root).conflicts)
+                assertEquals("modified", file.readText())
+                assertEquals("original", song.readText())
+                assertEquals(1, dest.listFiles()!!.size)
+            }
+        } finally { root.deleteRecursively() }
     }
 }
