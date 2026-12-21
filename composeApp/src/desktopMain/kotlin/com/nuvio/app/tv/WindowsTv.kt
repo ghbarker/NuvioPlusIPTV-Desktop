@@ -111,7 +111,7 @@ private class DeskSettings(val id: String, val profile: Int) {
     }
 }
 
-private enum class Panel { Settings, Hook, Music }
+private enum class Panel { Settings, Hook, InlineHook, Music }
 private val ink = Color(0xff10131a)
 private val tile = Color(0xff1c222e)
 private val accent = Color(0xff87dcfb)
@@ -238,14 +238,15 @@ internal object WindowsTv : TvExtensions {
                 leaveMedia()
             }
             var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-            DisposableEffect(shell) {
+            DisposableEffect(shell, settings) {
+                shell?.windowsOptions = { MenuContent(settings) { panel = Panel.InlineHook } }
                 onDispose {
                     shell?.playing = false
                     shell?.previewChannel = null
                     wideGuide = false
                     shell?.menu = false
                     shell?.previous = null
-                    shell?.options = {}
+                    shell?.windowsOptions = null
                     shell?.stop = {}
                     shell?.fullscreen = {}
                 }
@@ -262,7 +263,6 @@ internal object WindowsTv : TvExtensions {
                 shell?.sportsHero = settings.sportsHero
                 shell?.sportsClock = settings.sportsClock
                 shell?.previewChannel = channel?.key
-                shell?.options = { panel = Panel.Settings }
                 shell?.stop = ::stopPreview
                 shell?.fullscreen = { if (channel != null) tune(channel) }
             }
@@ -356,7 +356,7 @@ internal object WindowsTv : TvExtensions {
                 }
                 if (shell != null) {
                     TvRail(shell, tab, guide, navigate, { if (!guide) openGuide() },
-                        { expanded = !expanded }, { panel = Panel.Settings },
+                        { expanded = !expanded },
                         if (settings.music) ({ browse(true) }) else null,
                         if (settings.videos) ({ browse(false) }) else null,
                         if (current != null) ({ MediaDesk.paused.value = !paused }) else null, paused,
@@ -367,6 +367,7 @@ internal object WindowsTv : TvExtensions {
             when (panel) {
                 Panel.Settings -> Menu(settings, { panel = null }, { panel = Panel.Hook })
                 Panel.Hook -> Hooks { panel = Panel.Settings }
+                Panel.InlineHook -> Hooks { panel = null }
                 Panel.Music, null -> Unit
             }
         }
@@ -555,6 +556,12 @@ internal object WindowsTv : TvExtensions {
 
 @Composable private fun Menu(s: DeskSettings, close: () -> Unit, hook: () -> Unit) {
     PanelWindow("Menu & features", close) {
+        MenuContent(s, hook)
+    }
+}
+
+@Composable private fun MenuContent(s: DeskSettings, hook: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("This profile", color = accent)
         Toggle("TV layout in wide windows", WindowsTv.useTvMode) { WindowsTv.setLayout(it) }
         Toggle("Modern navigation shortcuts", s.modern) { s.change("modern", it) }

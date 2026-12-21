@@ -41,7 +41,7 @@ internal class TvSurface {
     var slotOwner: Any? = null
     var playing by mutableStateOf(false)
     var previewChannel by mutableStateOf<String?>(null)
-    var options: () -> Unit = {}
+    var windowsOptions by mutableStateOf<(@Composable () -> Unit)?>(null)
     var profile: () -> Unit = {}
     var recordings: () -> Unit = {}
     var onDemand: () -> Unit = {}

@@ -5,6 +5,8 @@ import com.nuvio.app.features.livetv.ui.nuTubeSettingsContent
 import com.nuvio.app.phoneMenuSettingsContent
 import com.nuvio.app.core.build.AppFeaturePolicy
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -983,20 +985,33 @@ private fun TabletSettingsScreen(
 
     val saveableStateHolder = rememberSaveableStateHolder()
 
-    Row(modifier = Modifier.fillMaxSize()) {
+    var windows by rememberSaveable { mutableStateOf(false) }
+    val showWindows = tv != null && windows && page == SettingsPage.Root
+    LaunchedEffect(page, tv) { if (page != SettingsPage.Root || tv == null) windows = false }
+    PlatformBackHandler(enabled = showWindows && LocalScreenActive.current) { windows = false }
+    Column(Modifier.fillMaxSize()) {
         if (tv != null) {
-            TvSettingsRail(page, activeCategory, guideSection, chooseGroup = {
-                if (page != SettingsPage.Sharing || !sharingState.busy) {
-                    selectedCategory = it.name
-                    if (page != SettingsPage.Root) onPageChange(SettingsPage.Root)
-                }
-            }, open = { target, section ->
-                if (page != SettingsPage.Sharing || !sharingState.busy) {
-                    guideSection = section
-                    openInlinePage(target)
-                }
-            }, menu = { tv.options() }, profile = onSwitchProfile, party = watchPartyRow(onWatchPartyClick))
-        } else Surface(
+            fun selectTab(target: SettingsPage, section: TvGuideSection, device: Boolean) {
+                if (page == SettingsPage.Sharing && sharingState.busy) return
+                windows = device
+                guideSection = section
+                openInlinePage(target)
+            }
+            TvSettingsTabs(page, guideSection, showWindows,
+                open = { target, section -> selectTab(target, section, false) },
+                menu = { selectTab(SettingsPage.Root, TvGuideSection.All, true) },
+                profile = onSwitchProfile, party = watchPartyRow(onWatchPartyClick))
+        }
+        if (showWindows) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                com.nuvio.app.TvSectionTitle("Menu & features")
+                tv?.windowsOptions?.invoke()
+            }
+            return@Column
+        }
+        Row(modifier = Modifier.fillMaxSize()) {
+        if (tv == null) Surface(
             modifier = Modifier
                 .width(280.dp)
                 .fillMaxSize(),
@@ -1110,7 +1125,7 @@ private fun TabletSettingsScreen(
                         val previousPage = page.previousPage()
                         TabletPageHeader(
                             title = if (pane != TvGuideSection.All) stringResource(pane.label()) else if(page==SettingsPage.Sharing) sharingState.title() else if (page == SettingsPage.Root) {
-                                if (settingsSearchQuery.isBlank()) {
+                                if (tv == null && settingsSearchQuery.isBlank()) {
                                     stringResource(activeCategory.labelRes)
                                 } else {
                                     stringResource(Res.string.compose_settings_page_root)
@@ -1151,7 +1166,7 @@ private fun TabletSettingsScreen(
                                 onPageClick = ::openInlinePage,
                                 onSwitchProfileClick = onSwitchProfile,
                                 onWatchPartyClick = watchPartyRowClick,
-                                category = activeCategory,
+                                category = activeCategory.takeIf { tv == null },
                             )
                         }
                     }
@@ -1323,6 +1338,7 @@ private fun TabletSettingsScreen(
             }
             }
         }
+    }
     }
     }
 }

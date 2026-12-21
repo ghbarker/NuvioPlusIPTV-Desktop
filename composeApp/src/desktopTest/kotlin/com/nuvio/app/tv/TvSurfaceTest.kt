@@ -30,6 +30,38 @@ import kotlinx.coroutines.*
 
 class TvSurfaceTest {
     @Test
+    fun settingsStaysPinnedBelowOverflowingDestinations() = runBlocking {
+        withContext(Dispatchers.Main) {
+            val surface = TvSurface()
+            val visits = mutableListOf<AppScreenTab>()
+            val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            val scene = ImageComposeScene(width = 860, height = 480, density = Density(1f)) {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    TvRail(surface, AppScreenTab.Home, false, { visits.add(it) },
+                        {}, {}, {}, {}, {}, false, {})
+                }
+            }
+            try {
+                fun render() = repeat(3) { scene.render(System.nanoTime()).close() }
+                render()
+                val p = Offset(32f, 445f)
+                scene.sendPointerEvent(PointerEventType.Move, p, type = PointerType.Mouse)
+                render()
+                assertTrue(surface.railHovered)
+                scene.sendPointerEvent(PointerEventType.Press, p)
+                scene.sendPointerEvent(PointerEventType.Release, p)
+                render()
+                assertEquals(listOf(AppScreenTab.Settings), visits)
+                assertFalse(surface.menu)
+            } finally {
+                scene.close()
+                owner.lifecycle.currentState = Lifecycle.State.DESTROYED
+            }
+        }
+    }
+
+    @Test
     fun hoverExpandsTheWholeRailWithoutPinningOrNavigating() = runBlocking {
         withContext(Dispatchers.Main) {
             val surface = TvSurface()
@@ -41,7 +73,7 @@ class TvSurfaceTest {
                 CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
                     Box(Modifier.fillMaxSize()) {
                         TvRail(surface, AppScreenTab.Home, false, { fail("hover navigated") },
-                            {}, {}, {}, null, null, null, false, null)
+                            {}, {}, null, null, null, false, null)
                     }
                 }
             }

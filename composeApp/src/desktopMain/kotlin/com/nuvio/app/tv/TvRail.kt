@@ -51,7 +51,7 @@ private class Destination(val icon: ImageVector, val label: String, val selected
 @Composable
 internal fun TvRail(
     surface: TvSurface, tab: AppScreenTab?, guide: Boolean, navigate: (AppScreenTab) -> Unit,
-    openGuide: () -> Unit, quick: () -> Unit, options: () -> Unit,
+    openGuide: () -> Unit, quick: () -> Unit,
     music: (() -> Unit)?, videos: (() -> Unit)?, pause: (() -> Unit)?, paused: Boolean, stop: (() -> Unit)?,
     mediaMusic: Boolean? = null, leaveMedia: () -> Unit = {}
 ) {
@@ -84,8 +84,7 @@ internal fun TvRail(
             page(Home, "Home", AppScreenTab.Home)
             page(VideoLibrary, "Library", AppScreenTab.Library)
             if (live.showInSidebar || guide) {
-                add(Destination(LiveTv, "TV Guide", guide && mediaMusic == null, openGuide))
-                page(Tv, "Live TV", AppScreenTab.LiveTv)
+                add(Destination(LiveTv, "TV Guide", (guide || tab == AppScreenTab.LiveTv) && mediaMusic == null, openGuide))
             }
             if (sports.showInSidebar) page(SportsSoccer, "Sports", AppScreenTab.Sports)
             if (live.onDemandEnabled && live.onDemandInSidebar) add(Destination(Movie, "On Demand", action = surface.onDemand))
@@ -99,9 +98,8 @@ internal fun TvRail(
             }
             if (pause != null) add(Destination(if (paused) PlayArrow else Pause, if (paused) "Resume" else "Pause", action = pause))
             if (stop != null) add(Destination(Stop, "Stop playback", action = stop))
-            page(Settings, "Settings", AppScreenTab.Settings)
-            add(Destination(Tune, "Menu & features", action = options))
             add(Destination(Person, "Switch profile", action = surface.profile))
+            page(Settings, "Settings", AppScreenTab.Settings)
         }
     }
     val selected = items.indexOfFirst { it.selected }.coerceAtLeast(0)
@@ -120,13 +118,13 @@ internal fun TvRail(
                 dismiss()
                 true
             } else false
-        }.verticalScroll(scroll).padding(horizontal = 9.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+        }.padding(horizontal = 9.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
         IconButton(onClick = { if (surface.menu) dismiss() else surface.menu = true },
             modifier = Modifier.width(46.dp).height(40.dp)) {
             Icon(Icons.Outlined.Menu, "Navigation menu", tint = Color.White)
         }
-        items.forEachIndexed { i, item ->
+        @Composable fun destination(i: Int, item: Destination) {
             key(item.label) {
                 val events = remember { MutableInteractionSource() }
                 val hovered by events.collectIsHoveredAsState()
@@ -156,5 +154,11 @@ internal fun TvRail(
                 }
             }
         }
+        Column(Modifier.weight(1f).verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+            for (i in 0 until items.lastIndex) destination(i, items[i])
+        }
+        // Settings stays reachable even when the playlist tools fill the menu.
+        destination(items.lastIndex, items.last())
     }
 }
