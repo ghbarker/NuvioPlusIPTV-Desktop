@@ -692,6 +692,7 @@ kotlin {
                     implementation(project(":vpn-core"))
                     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.kotlinx.coroutines.get()}")
                     implementation("com.google.re2j:re2j:1.8")
+                    implementation("com.google.zxing:core:3.5.3")
                     implementation("io.ktor:ktor-client-cio:${libs.versions.ktor.get()}")
                     implementation(libs.ktor.client.okhttp)
                     implementation("com.squareup.okhttp3:okhttp:4.12.0")

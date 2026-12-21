@@ -88,4 +88,79 @@ class MusicStreamingTest {
             }
         } finally { http.stop(0) }
     }
+
+    @Test fun guestsCannotTakeOverPlaybackOrReadLocalPaths() {
+        val songs = (1..3).associate { num ->
+            "$num" to LibraryTrack("$num", "Song $num", "Guest artist", source = "private-path/$num.wav")
+        }
+        var playing: MusicEntry? = null
+        var complete: (() -> Unit)? = null
+        val party = MusicParty(local, { songs }) { item, end -> playing = item; complete = end }
+        fun send(path: String, post: Boolean = false, origin: String? = null, mark: Boolean = true): Pair<Int, String> {
+            val request = Request.Builder().url(party.url + path)
+            if (post) {
+                request.post(ByteArray(0).toRequestBody())
+                if (mark) request.header("X-Party", "1")
+            }
+            if (origin != null) request.header("Origin", origin)
+            return client.newCall(request.build()).execute().use { it.code to it.body.string() }
+        }
+        party.use {
+            assertTrue(send("").second.contains("Music party"))
+            val listing = send("state?q=Song+1").second
+            assertTrue(listing.contains("Song 1"))
+            assertFalse(listing.contains("Song 2"))
+            assertFalse(listing.contains("private-path"))
+            assertEquals(403, send("state", origin = "http://other.test").first)
+            assertEquals(404, send("request?id=1").first)
+            assertEquals(404, send("request?id=1", true, mark = false).first)
+            assertEquals(409, send("request?id=bad", true).first)
+            assertEquals(200, send("request?id=1", true).first)
+            assertEquals(409, send("request?id=1", true).first)
+            val first = party.state.value.requests.single()
+            assertFalse(first.approved)
+            party.next()
+            assertNull(playing)
+            party.review(first, true)
+            party.lock(true)
+            assertEquals(409, send("request?id=2", true).first)
+            assertFalse(send("state").second.contains("Song 2"))
+            party.lock(false)
+            party.approval(false)
+            assertEquals(200, send("request?id=2", true).first)
+            assertEquals(200, send("request?id=3", true).first)
+            assertEquals(200, send("withdraw?id=3", true).first)
+            party.next()
+            assertEquals("1.wav", playing?.file?.name)
+            assertEquals(200, send("vote?id=1", true).first)
+            assertEquals(409, send("vote?id=1", true).first)
+            val old = checkNotNull(complete)
+            old()
+            assertEquals("2.wav", playing?.file?.name)
+            old()
+            assertEquals("2", party.state.value.playing?.id)
+            assertTrue(party.state.value.votes.isEmpty())
+        }
+        complete?.invoke()
+        assertNull(party.state.value.playing)
+        assertFails { send("state") }
+    }
+
+    @Test fun leavingProfileClosesItsGuestLink() {
+        val root = Files.createTempDirectory("party-close")
+        try {
+            val lib = MusicLibrary("guest-test", store = com.nuvio.app.core.storage.DesktopStorage.Store(
+                "fixture", root.resolve("party.properties")), defaultFolder = root.toFile())
+            val party = lib.use {
+                assertNull(it.party.value)
+                it.startParty(local)
+                runBlocking { withTimeout(5000) {
+                    while (it.party.value == null) delay(10)
+                    checkNotNull(it.party.value)
+                } }
+            }
+            assertNull(lib.party.value)
+            assertFails { client.newCall(Request.Builder().url(party.url).build()).execute().close() }
+        } finally { root.toFile().deleteRecursively() }
+    }
 }

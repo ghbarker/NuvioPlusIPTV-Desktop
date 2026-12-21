@@ -73,6 +73,37 @@ internal class MusicLibrary(
     private val calls = ConcurrentHashMap<String, Call>()
     private val json = Json { ignoreUnknownKeys = true }
     val shelf = MutableStateFlow(MusicShelf())
+    val party = MutableStateFlow<MusicParty?>(null)
+    private var hosting: Job? = null
+
+    @Synchronized fun startParty(address: java.net.Inet4Address) {
+        if (party.value != null || hosting?.isActive == true) return
+        hosting = io.launch {
+            try {
+                val session = MusicParty(address, { shelf.value.tracks }) { track, ended ->
+                    WindowsTv.stopPreview()
+                    MediaDesk.playEntries(listOf(track), 0, completed = ended) { entry ->
+                        entry.file?.let { played(it) }
+                    }
+                }
+                synchronized(this@MusicLibrary) {
+                    if (isActive) {
+                        party.value = session
+                        launch { MediaDesk.current.collect { session.observe(it) } }
+                    } else session.close()
+                }
+            } catch (_: Exception) {
+                problem.value = "Could not start the party. Check this PC’s network connection."
+            }
+        }
+    }
+
+    @Synchronized fun endParty() {
+        hosting?.cancel()
+        party.value?.close()
+        party.value = null
+    }
+
     val pending = MutableStateFlow<Map<String, MusicTransfer>>(emptyMap())
     val problem = MutableStateFlow<String?>(null)
     val server = MutableStateFlow<MusicServer?>(null)
@@ -315,6 +346,7 @@ internal class MusicLibrary(
 
     override fun close() {
         io.cancel()
+        endParty()
         calls.values.forEach(Call::cancel)
     }
 }

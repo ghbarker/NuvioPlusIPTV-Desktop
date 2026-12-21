@@ -33,7 +33,7 @@ import com.nuvio.app.features.livetv.ui.browseMouse
 // Library sections and album-based offline browsing follow Nuvio One and Brian's TV fork.
 private enum class LibraryPage(val label: String) {
     Songs("Songs"), Albums("Albums"), Artists("Artists"), Playlists("Playlists"), Liked("Liked"),
-    History("History"), Downloads("Downloads"), Server("Navidrome"), WebDav("WebDAV"), Queue("Queue"), Playback("Playback")
+    History("History"), Downloads("Downloads"), Server("Navidrome"), WebDav("WebDAV"), Party("Party"), Queue("Queue"), Playback("Playback")
 }
 private enum class SongOrder(val label: String) { Recent("Recently added"), Title("A–Z"), Plays("Most played") }
 
@@ -71,6 +71,7 @@ internal fun MusicBrowser(
         LibraryPage.Playback -> { options(); return }
         LibraryPage.Queue -> { queue(); return }
         LibraryPage.Server -> { MusicServerPage(library, play, stream); return }
+        LibraryPage.Party -> { MusicPartyPage(library); return }
         LibraryPage.WebDav -> { WebDavBrowser(library, play, stream); return }
         else -> Unit
     }
