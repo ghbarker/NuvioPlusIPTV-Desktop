@@ -149,10 +149,20 @@ Windows opens with a TV layout in windows at least 860 × 480 logical pixels. Re
 
 ### Music and NuTube
 
-- **Music** opens the online music catalogue first. Choose **Local tracks** → **Add local files**, then select a track. The queue supports pause, resume, seeking, previous, next, shuffle, removal, playback speed, silence skipping and optional autoplay. Speed and silence changes apply on the next play.
+- **Music** opens the online music catalogue first. Choose **My music** → **Add local files**, then select a track. The queue supports pause, resume, seeking, previous, next, shuffle, removal, playback speed, silence skipping and optional autoplay. Speed and silence changes apply on the next play.
 - **NuTube** presents the supported YouTube links in a Windows grid and keeps playback inside the app. Each account and profile gets separate directories for Music and NuTube. Website sessions stay on this PC. A playback-only VPN does not cover these views or the webhook receiver. Use the Windows network settings for those connections.
 - Windows controls include play, pause, mute, skip back 10 seconds and skip ahead 30 seconds. Seeking requires a known duration. These controls work with the visible [YouTube player](https://developers.google.com/youtube/iframe_api_reference) in WebView2. Account access, availability and the stream itself remain with the provider. If embedding is unavailable, open the original page from the player header.
-- The embedded player pauses when hidden. **Keep music playing while browsing** is available for local tracks. Starting video playback stops music. Android's online media engine, downloads, Party Mode and the NuTube Continue Watching row remain platform differences.
+- The embedded player pauses when hidden. **Keep music playing while browsing** is available for local tracks. Starting video playback stops music. Android's online media engine, offline YouTube and NuTube downloads, Party Mode and the NuTube Continue Watching row remain platform differences.
+
+### My music and Downloads
+
+- In the TV layout, open **Settings → Downloads** or use the gear in **Downloads**. Choosing a folder applies to new direct movie, episode and On Demand file downloads. A folder transfer starts the file again after a pause. Existing downloads keep their location. Reconnect the drive if it is unavailable. Torrent transfers use their own storage.
+- Turn on Music under **Settings → Menu & features** to see **Downloads → Music** and extra folder and quality choices. The music folder is independent of the video folder. Use a local or mounted drive with write access.
+- **Music → My music** has songs, albums, artists, playlists, likes, history and the playback queue. Local files use the folder as the album name and read an artist from filenames like Artist - Title.flac. Saving a local file offline creates a separate copy. Remove in Downloads only targets those copies and files retrieved from the music server.
+- **My music → Navidrome** accepts an HTTPS Subsonic server, or plain HTTP on this PC's loopback address. Sign-in is temporary unless you select **Remember on this PC**. Windows protects saved credentials. Disconnect removes them. Server details, playlists, library, folders and download quality stay local to the profile.
+- Choose **Download all** on an album or playlist or save individual tracks. Original keeps the source format for supported audio. The 128, 192 and 320 kbps choices request MP3 conversion from the server. Actual conversion depends on server support.
+- Transfers run one track at a time while the app and profile stay open. Check **Downloads → Music** to pause, cancel or retry. Resume starts that track again. Changing profiles, disabling Music or quitting stops pending transfers. Saved tracks remain available offline. Downloading an album again skips saved tracks.
+- The Windows offline library does not save files from the online Music or NuTube players, sync to Google Drive, or connect to WebDAV. Navidrome playback currently requires downloading a track first.
 - Eight menu and audio preferences are available in **Profiles & Sync** under **Windows media**. Local file paths, web sessions and webhook credentials stay outside the transferable settings. Use a matching account and profile for restore. Windows-specific keys require a receiving build that understands them.
 
 ### Home Assistant
