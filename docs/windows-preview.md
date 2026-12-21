@@ -1,5 +1,12 @@
 # Nuvio + IPTV for Windows
 
+## Windows 1.1.19 (local preview)
+
+- In the TV layout, open the gear at the bottom of the sidebar. Settings fills the page. Use the tabs across the top for **Menu & features**, **Live TV**, **TV Guides** and other categories.
+- Open **TV Guide** from the sidebar. Choose a group on the left or select **All channels** at the top when that group is enabled. The programme panel follows the highlighted listing.
+- Roll the wheel over channel names or listings to scroll the channels. Roll over the group list to move just those groups. To browse earlier or later times, use Shift + wheel, scroll over the clock ruler, drag horizontally or use the arrows beside the day. Dragging vertically scrolls without playing a channel.
+- In Music and NuTube, a back arrow appears when there is a previous page. Use the sidebar to leave. **Local tracks** still opens your music files.
+
 ## Windows 1.1.18
 
 - Move the pointer over the TV sidebar to read the labels. Move away to collapse it. Click the menu button to keep it open while you browse.
