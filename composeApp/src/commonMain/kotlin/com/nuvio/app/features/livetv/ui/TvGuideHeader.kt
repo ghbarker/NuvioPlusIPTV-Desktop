@@ -22,6 +22,15 @@ import coil3.compose.AsyncImage
 import com.nuvio.app.*
 import com.nuvio.app.features.livetv.model.*
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
+import com.nuvio.app.features.livetv.data.LiveTvRepository
+import com.nuvio.app.features.livetv.record.matchesGuideAiring
+import com.nuvio.app.features.livetv.record.optionalGuideDetails
+import com.nuvio.app.features.livetv.sports.SportsDates
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun TvGuideHeader(
@@ -29,40 +38,81 @@ internal fun TvGuideHeader(
     details: () -> Unit, controls: @Composable RowScope.() -> Unit
 ) {
     val settings by LiveTvPreferences.settings.collectAsState()
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        val height = if (!settings.showPreview && !settings.showProgramDetails) 48.dp else (maxWidth * .18f).coerceIn(134.dp, 222.dp).coerceAtMost(maxHeight * .34f)
-        Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("‹  Guide", Modifier.tvTarget("guide", first = true).background(Color.White, RoundedCornerShape(24.dp))
-                        .clickable(onClick = back).padding(horizontal = 16.dp, vertical = 8.dp),
-                        color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    controls()
-                    Text(formatClock(now), fontSize = 15.sp, color = Color.LightGray)
+    val generation by LiveTvRepository.guideGeneration.collectAsState()
+    val profile by LiveTvPreferences.activeProfileGenerationFlow.collectAsState()
+    // Guide rows are light projections. Look up just the settled programme and
+    // discard late results when the profile, channel, airing or guide changes.
+    var full by remember(profile, generation, channel?.key, program) { mutableStateOf<EpgProgram?>(null) }
+    LaunchedEffect(profile, generation, channel?.key, program, settings.showProgramDetails) {
+        if (!settings.showProgramDetails || channel == null || program == null ||
+            program.eventScheduleEstimatedEnd != null) return@LaunchedEffect
+        delay(250)
+        full = optionalGuideDetails { LiveTvRepository.programDetails(channel.key, program.startMs) }
+            ?.takeIf { program.matchesGuideAiring(it) }
+    }
+    val show = full ?: program
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+        val height = if (!settings.showPreview && !settings.showProgramDetails) 44.dp
+            else (maxWidth * .15f).coerceIn(136.dp, 176.dp).coerceAtMost(maxHeight * .31f)
+        Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (settings.showProgramDetails && channel != null && this@BoxWithConstraints.maxWidth >= 880.dp &&
+                (settings.showPosters || settings.showChannelLogos)) {
+                val poster = show?.icon?.takeIf { settings.showPosters && it.isNotBlank() }
+                val logo = channel.logo?.takeIf { settings.showChannelLogos && it.isNotBlank() }
+                Box(Modifier.fillMaxHeight().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = .075f)), contentAlignment = Alignment.Center) {
+                    when {
+                        poster != null -> AsyncImage(poster, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        logo != null -> AsyncImage(logo, null, Modifier.fillMaxSize().padding(9.dp), contentScale = ContentScale.Fit)
+                        else -> Text(channel.name.take(3).uppercase(), fontSize = 22.sp, color = Color.LightGray, fontWeight = FontWeight.Bold)
+                    }
                 }
-                Spacer(Modifier.height(10.dp))
-                if (settings.showProgramDetails && channel != null) Row(Modifier.fillMaxWidth().tvTarget(channel.key, first = true)
-                    .clickable(enabled = program != null, onClick = details).padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (settings.showChannelLogos && !channel.logo.isNullOrBlank()) AsyncImage(channel.logo, null, Modifier.size((height * .45f))
-                        .background(Color.White.copy(alpha = .09f), RoundedCornerShape(12.dp)).padding(8.dp))
-                    Column {
-                        val label = if (settings.showPlaylistInInfo && channel.sourceName.isNotBlank()) {
-                            "${channel.name}  ·  ${channel.sourceName}"
-                        } else channel.name
-                        Text(label, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, lineHeight = 18.sp, color = Color.LightGray, maxLines = 1)
-                        Text(program?.title ?: "No listings", fontSize = 23.sp, lineHeight = 28.sp,
-                            fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (program != null) {
-                            Text(formatClock(program.startMs) + " – " + formatClock(program.stopMs),
-                                fontSize = 14.sp, lineHeight = 19.sp, color = Color.White)
-                            if (program.startMs <= now && now < program.stopMs) {
-                                val progress = (now - program.startMs).toFloat() / (program.stopMs - program.startMs)
-                                Box(Modifier.padding(vertical = 4.dp).width(240.dp).height(3.dp).background(Color.DarkGray)) {
-                                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(tvRed))
-                                }
+            }
+            Column(Modifier.weight(1f)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = back, modifier = Modifier.size(36.dp).tvTarget("guide", first = true)) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White)
+                    }
+                    val label = if (settings.showProgramDetails && channel != null) buildList {
+                        if (settings.phoneChannelNumbers) add(channel.number.toString())
+                        add(channel.name)
+                        if (settings.showPlaylistInInfo && channel.sourceName.isNotBlank()) add(channel.sourceName)
+                    }.joinToString("  ·  ") else "TV Guide"
+                    Text(label.uppercase(), Modifier.weight(1f).padding(horizontal = 6.dp),
+                        overflow = TextOverflow.Ellipsis, fontSize = 13.sp, lineHeight = 17.sp,
+                        color = Color.LightGray, maxLines = 1, fontWeight = FontWeight.Bold)
+                    controls()
+                    Text(formatClock(now), fontSize = 14.sp, color = Color.White, maxLines = 1,
+                        modifier = Modifier.padding(start = 4.dp))
+                }
+                if (settings.showProgramDetails && channel != null) {
+                    Column(Modifier.fillMaxWidth().tvTarget(channel.key, first = true)
+                        .clickable(enabled = program != null, onClick = details).padding(horizontal = 6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(show?.title ?: "No listings", Modifier.weight(1f, fill = false),
+                                fontSize = 23.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold,
+                                color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (channel.catchup != null) Text("CATCH-UP",
+                                Modifier.padding(start = 8.dp).background(Color.White.copy(alpha = .12f),
+                                    RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                                fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (show != null) {
+                            val time = buildString {
+                                if (SportsDates.dayKey(now) != SportsDates.dayKey(show.startMs))
+                                    append(SportsDates.dayLabel(show.startMs) + "  ·  ")
+                                append(formatClock(show.startMs) + " – " + formatClock(show.stopMs))
+                                if (show.isLive(now)) append("  ·  " + ((show.stopMs - now + 59999) / 60000) + " min left")
+                                show.category?.takeIf { it.isNotBlank() }?.let { append("  ·  " + it) }
                             }
-                            if (height >= 165.dp) Text(program.descriptionText.orEmpty(), maxLines = if (height >= 195.dp) 2 else 1,
+                            Text(time, fontSize = 14.sp, lineHeight = 19.sp, color = Color.LightGray,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (show.isLive(now)) Box(Modifier.padding(vertical = 5.dp).width(300.dp)
+                                .height(4.dp).background(Color.DarkGray, RoundedCornerShape(2.dp))) {
+                                Box(Modifier.fillMaxWidth(show.progress(now).coerceIn(0f, 1f))
+                                    .fillMaxHeight().background(tvRed, RoundedCornerShape(2.dp)))
+                            }
+                            Text(show.descriptionText.orEmpty(), maxLines = if (height >= 145.dp) 2 else 1,
                                 overflow = TextOverflow.Ellipsis, fontSize = 14.sp, lineHeight = 18.sp, color = Color.LightGray)
                         }
                     }

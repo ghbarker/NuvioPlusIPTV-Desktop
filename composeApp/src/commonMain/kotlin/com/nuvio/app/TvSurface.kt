@@ -16,6 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
@@ -76,6 +79,17 @@ internal fun TvPreviewSlot(modifier: Modifier) {
 internal fun Modifier.tvTarget(
     identity: Any?, first: Boolean = false, last: Boolean = false,
     onHighlight: () -> Unit = {}
+): Modifier = tvHighlight(identity, first, last, guide = false, onHighlight = onHighlight)
+
+@Composable
+internal fun Modifier.guideTarget(
+    identity: Any?, first: Boolean = false, onHighlight: () -> Unit = {}
+): Modifier = tvHighlight(identity, first, last = false, guide = true, onHighlight = onHighlight)
+
+@Composable
+private fun Modifier.tvHighlight(
+    identity: Any?, first: Boolean, last: Boolean, guide: Boolean,
+    onHighlight: () -> Unit = {}
 ): Modifier {
     val surface = LocalTvSurface.current ?: return this
     val requester = remember { FocusRequester() }
@@ -101,7 +115,15 @@ internal fun Modifier.tvTarget(
                 last && it.key == Key.DirectionRight -> true
                 else -> false
             }
-        }.then(if (focused || hover) Modifier.border(3.dp, tvRed, RoundedCornerShape(12.dp)) else Modifier)
+        }.then(when {
+            !focused && !hover -> Modifier
+            guide -> Modifier.drawWithContent {
+                drawContent()
+                drawRect(Color.White.copy(alpha = .12f))
+                drawRect(tvRed, Offset(0f, size.height * .2f), Size(4.dp.toPx(), size.height * .6f))
+            }
+            else -> Modifier.border(3.dp, tvRed, RoundedCornerShape(12.dp))
+        })
 }
 
 
