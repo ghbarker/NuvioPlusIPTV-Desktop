@@ -8,6 +8,7 @@ import com.nuvio.app.core.build.AppFeaturePolicy
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -1006,7 +1007,14 @@ private fun TabletSettingsScreen(
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 com.nuvio.app.TvSectionTitle("Menu & features")
-                tv?.windowsOptions?.invoke()
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = MaterialTheme.shapes.extraLarge,
+                ) {
+                    Box(Modifier.padding(20.dp)) { tv?.windowsOptions?.invoke() }
+                }
             }
             return@Column
         }
