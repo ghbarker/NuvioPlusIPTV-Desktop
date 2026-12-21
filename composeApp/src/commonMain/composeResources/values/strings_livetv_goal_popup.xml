@@ -6,4 +6,6 @@
     <string name="livetv_score_title">%1$s score!</string>
     <string name="livetv_goal_table_place">Live table: %1$s now #%2$d</string>
     <string name="livetv_goal_tap">Tap for the game panel</string>
+    <string name="livetv_windows_other_scores">Score pop-ups for other games</string>
+    <string name="livetv_windows_other_scores_description">While watching Live TV, show scoring alerts from other games. Final scores for those games still appear when this is off.</string>
 </resources>

@@ -7,6 +7,7 @@ import com.nuvio.app.features.livetv.sports.SportsEvent
 import com.nuvio.app.features.livetv.sports.TeamInfo
 import com.nuvio.app.features.livetv.sports.SportsCatalog
 import com.nuvio.app.features.livetv.sports.SportsLive
+import com.nuvio.app.features.livetv.sports.SportsAlertPlayback
 import com.nuvio.app.features.livetv.sports.Sport
 import nuvio.composeapp.generated.resources.livetv_goal_title
 import nuvio.composeapp.generated.resources.livetv_score_title
@@ -270,15 +271,20 @@ internal fun LiveTvPlayerOverlay(
     // Goal pop-up: the game being watched scores (its score went up since we last saw it), with
     // the team's place in the live table when its league has one. Tap: the game panel.
     val watchedGame = remember(backups.eventId, sportsEvents) { backups.eventId?.let { id -> sportsEvents.firstOrNull { it.id == id } } }
-    // No scoring alerts for the game in the player (alerts for other games still come).
-    DisposableEffect(backups.eventId) {
-        val id = backups.eventId
-        SportsLive.watching.value = id
-        onDispose { if (SportsLive.watching.value == id) SportsLive.watching.value = null }
+    var lastGame by remember(currentKey) { mutableStateOf<String?>(null) }
+    val watchedId = if (windows == null) backups.eventId else
+        SportsAlertPlayback.watchedId(currentKey, backups.eventId, lastGame, pickedGame)
+    if (windows != null && backups.eventId != null) SideEffect { lastGame = backups.eventId }
+    val otherScores = windows == null || sportsSettings.goalPopups
+    DisposableEffect(watchedId, otherScores) {
+        val release = SportsLive.playback.watch(watchedId, otherScores)
+        onDispose { release() }
     }
     var goalNote by remember { mutableStateOf<GoalNote?>(null) }
     var lastScores by remember { mutableStateOf<Pair<String, Map<String, Double>>?>(null) }
-    LaunchedEffect(watchedGame?.id, watchedGame?.away?.score, watchedGame?.home?.score) {
+    LaunchedEffect(watchedGame?.id, watchedGame?.away?.score, watchedGame?.home?.score, windows != null) {
+        // Windows receives other games from SportsReminders. Never announce the game on screen.
+        if (windows != null) return@LaunchedEffect
         val g = watchedGame
         if (g == null) { goalNote = null; return@LaunchedEffect }
         val scores = g.sides.mapNotNull { s -> s.score?.toDoubleOrNull()?.let { s.team.id to it } }.toMap()
@@ -403,7 +409,7 @@ internal fun LiveTvPlayerOverlay(
         }
 
         AnimatedVisibility(
-            visible = goalNote != null && !panelOpen && enabled,
+            visible = windows == null && goalNote != null && !panelOpen && enabled,
             enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(NuvioTokens.Space.s16),
         ) {

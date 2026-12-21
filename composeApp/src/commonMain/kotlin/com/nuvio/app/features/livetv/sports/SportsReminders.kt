@@ -58,7 +58,7 @@ internal object SportsReminders {
         }
         scope.launch {
             // Checked again here: a game you started watching after its alert was sent stays quiet.
-            SportsLive.alerts.collect { a -> if (a.event.id != SportsLive.watching.value) runCatching { noticeScore(a) } }
+            SportsLive.alerts.collect { a -> if (SportsLive.playback.allows(a.event.id, a.final)) runCatching { noticeScore(a) } }
         }
         SportsLiveWatch.start()
     }
@@ -206,6 +206,8 @@ internal object SportsReminders {
         }
         val heading = if (a.final) (if (sport == Sport.FOOTBALL || sport == Sport.HANDBALL) getString(Res.string.livetv_sports_alert_full_time) else getString(Res.string.livetv_sports_alert_final)) else "$what · ${a.team.name}"
         val text = if (a.final) score else score + (ev.displayStatusText()?.let { " · $it" } ?: "")
+        // String lookups can suspend across a channel switch or a settings change.
+        if (repo.settings.value.hideScores || !SportsLive.playback.allows(ev.id, a.final)) return
         NuvioToastController.show("$heading  $text", durationMillis = 4_000L)
         RecordingPlatform.notifyReminder("sport-alert:${ev.id}", heading, text, LiveTvDeepLinks.sportsGameUrl(ev.id), important = false)
     }

@@ -2764,10 +2764,10 @@ object SportsLive {
     private val _alerts = MutableSharedFlow<SportsAlert>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val alerts: SharedFlow<SportsAlert> = _alerts
     /** The game being watched in the player: no scoring alerts for it (you're already seeing it). */
-    val watching = MutableStateFlow<String?>(null)
+    internal val playback = SportsAlertPlayback()
     val pins = MutableStateFlow(ScorePins())
     fun toggleScore(profile: Int, event: String) { pins.value = pins.value.toggle(profile, event) }
-    fun alert(a: SportsAlert) { if (a.event.id != watching.value) _alerts.tryEmit(a) }
+    fun alert(a: SportsAlert) { if (playback.allows(a.event.id, a.final)) _alerts.tryEmit(a) }
 }
 
 /** A completed one-game search can also be an empty result. Leave it and newer live rows alone. */

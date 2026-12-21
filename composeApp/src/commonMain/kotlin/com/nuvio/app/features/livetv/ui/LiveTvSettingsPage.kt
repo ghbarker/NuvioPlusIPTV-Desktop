@@ -489,6 +489,8 @@ import nuvio.composeapp.generated.resources.livetv_audio_sync_reset_all
 import nuvio.composeapp.generated.resources.livetv_group_duplicate_channels
 import nuvio.composeapp.generated.resources.livetv_group_duplicate_channels_description
 import nuvio.composeapp.generated.resources.livetv_goal_popups_description
+import nuvio.composeapp.generated.resources.livetv_windows_other_scores
+import nuvio.composeapp.generated.resources.livetv_windows_other_scores_description
 import nuvio.composeapp.generated.resources.livetv_vod_hide_non_english
 import nuvio.composeapp.generated.resources.livetv_vod_hide_non_english_description
 import nuvio.composeapp.generated.resources.livetv_vod_merge_duplicates_description
@@ -1582,8 +1584,8 @@ internal fun LiveTvSettingsBody(
                 if (!sports.hideScores) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
-                        title = stringResource(Res.string.livetv_goal_popups),
-                        description = stringResource(Res.string.livetv_goal_popups_description),
+                        title = stringResource(if (com.nuvio.app.isDesktop) Res.string.livetv_windows_other_scores else Res.string.livetv_goal_popups),
+                        description = stringResource(if (com.nuvio.app.isDesktop) Res.string.livetv_windows_other_scores_description else Res.string.livetv_goal_popups_description),
                         checked = sports.goalPopups,
                         isTablet = isTablet,
                         onCheckedChange = { on -> SportsRepository.updateSettings { it.copy(goalPopups = on) } },
