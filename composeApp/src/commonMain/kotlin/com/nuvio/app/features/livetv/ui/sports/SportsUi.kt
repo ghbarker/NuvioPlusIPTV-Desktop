@@ -321,10 +321,10 @@ internal fun TeamLogo(team: TeamInfo?, size: Dp) {
         contentAlignment = Alignment.Center,
     ) {
         val original = team?.logo?.takeIf { it.isNotBlank() }
-        val logo by key(team?.id, team?.leagueId, original) {
-            produceState(original) {
+        val logo = key(team?.id, team?.leagueId, original) {
+            if (sportsLogoReady()) produceState(original) {
                 if (team != null) value = SportsArtwork.crest?.invoke(team) ?: original
-            }
+            }.value else null
         }
         if (logo != null) {
             AsyncImage(model = logo, contentDescription = null, modifier = Modifier.fillMaxSize().padding(size / 8), contentScale = ContentScale.Fit)
@@ -343,10 +343,10 @@ internal fun TeamLogo(team: TeamInfo?, size: Dp) {
 @Composable
 internal fun LeagueMark(league: League?, size: Dp) {
     val original = league?.let { SportsFeeds.leagueLogos[it.id] }
-    val logo by key(league?.id, original) {
-        produceState(original) {
+    val logo = key(league?.id, original) {
+        if (sportsLogoReady()) produceState(original) {
             if (league != null) value = SportsArtwork.league?.invoke(league, original) ?: original
-        }
+        }.value else null
     }
     Box(
         modifier = Modifier.size(size).clip(RoundedCornerShape(NuvioTokens.Radius.sm)).background(leagueColor(league)),

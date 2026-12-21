@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -404,7 +403,7 @@ private fun MySportsTab(
         return
     }
     val tvMode = LocalTvSurface.current != null
-    var selection by remember { mutableStateOf<String?>(null) }
+    var selection by rememberSaveable { mutableStateOf<String?>(null) }
     if (tvMode && LocalTvSurface.current?.sportsHero != false) {
         val game = remember(page, selection) {
             selection?.let { id -> page.rows.firstNotNullOfOrNull { row -> row.events.firstOrNull { it.id == id } } }
@@ -414,7 +413,7 @@ private fun MySportsTab(
             true, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).height(150.dp)
                 .tvTarget(game.id, first = true), { onHighlights(game) }) { actions.onOpenGame(game) }
     }
-    LazyColumn(
+    SportsColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = NuvioTokens.Space.s8, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s18),
@@ -683,7 +682,7 @@ private fun AllEventsTab(
         val empty = all.isEmpty()
         val pickedLeague = pick?.let { id -> sportLeagues.firstOrNull { it.id == id } }
         val dayName = if (day == 0) stringResource(Res.string.livetv_sports_day_today) else if (day == 1) stringResource(Res.string.livetv_sports_day_tomorrow) else if (day == -1) stringResource(Res.string.livetv_sports_day_yesterday) else stringResource(Res.string.livetv_sports_day_on, SportsDates.dayLabel(dayStart + 12 * 3_600_000L))
-        LazyColumn(
+        SportsColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, top = NuvioTokens.Space.s8, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
