@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -313,8 +315,27 @@ internal fun CalendarScreen(
                         label = localizedShortMonthName(CivilTime.at(first, LiveTvTimeZones.SYSTEM).month) + " " + y,
                         onPrev = { monthOffset -= 1 }, onNext = { monthOffset += 1 },
                     )
-                    MonthGrid(lead, count, first, byDay, today, selectedDay, firstWeekday) { selectedDay = it }
-                    DayAgenda(byDay[selectedDay].orEmpty(), selectedDay, today, now, open, hold)
+                    val month: @Composable () -> Unit = {
+                        MonthGrid(lead, count, first, byDay, today, selectedDay, firstWeekday) { selectedDay = it }
+                    }
+                    val entries = byDay[selectedDay].orEmpty()
+                    if (com.nuvio.app.isWindows) {
+                        // A phone's seven portrait columns grow taller as a desktop window widens.
+                        // Keep all six weeks reachable, even in a short or scaled window.
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            if (maxWidth >= 900.dp) {
+                                Row(Modifier.fillMaxSize()) {
+                                    LazyColumn(Modifier.weight(1f)) { item { month() } }
+                                    Box(Modifier.weight(1f)) { DayAgenda(entries, selectedDay, today, now, open, hold) }
+                                }
+                            } else {
+                                DayAgenda(entries, selectedDay, today, now, open, hold, header = month)
+                            }
+                        }
+                    } else {
+                        month()
+                        DayAgenda(entries, selectedDay, today, now, open, hold)
+                    }
                 }
             }
             CalTab.AIRING -> AiringTab(airing.entries, airing.loading, airing.problem, settings.calendarSkipNewsTalk, open, hold) { skip ->
@@ -409,12 +430,14 @@ private fun DateBadge(day: Long, today: Long, modifier: Modifier = Modifier) {
 private fun DayAgenda(
     list: List<CalendarEntry>, day: Long, today: Long, now: Long,
     open: (CalendarEntry) -> Unit, hold: (CalendarEntry) -> Unit,
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
     ) {
+        if (header != null) item { header() }
         item { DayHeader(day, today) }
         if (list.isEmpty()) item { EmptyNote(stringResource(Res.string.livetv_calendar_empty)) }
         items(list.size, key = { "a" + list[it].key }) { i -> CalendarRow(list[i], open, hold) }
@@ -496,36 +519,55 @@ private fun DayCell(day: Long, list: List<CalendarEntry>, today: Long, selected:
     val shape = RoundedCornerShape(10.dp)
     val top = list.firstOrNull { it.kind != CalendarKind.GAME } ?: list.firstOrNull()
     val art = top?.let { e -> if (e.kind == CalendarKind.GAME) e.poster else (if (e.spoiler) null else e.poster) ?: e.background ?: e.poster }
+    val badge = com.nuvio.app.isWindows && top?.kind == CalendarKind.GAME
     Box(
         modifier = Modifier.fillMaxWidth()
-            .then(if (tall) Modifier.aspectRatio(0.72f) else Modifier.height(52.dp))
+            .then(when {
+                !tall -> Modifier.height(52.dp)
+                com.nuvio.app.isWindows -> Modifier.height(64.dp)
+                else -> Modifier.aspectRatio(0.72f)
+            })
             .clip(shape)
             .background(colors.surfaceCard)
             .then(if (day == selected) Modifier.border(2.dp, colors.accent, shape) else Modifier)
             .clickable { onPick(day) },
     ) {
-        if (art != null) {
-            AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(modifier = Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.65f), 0.55f to Color.Transparent)))
-        }
-        val isToday = day == today
-        Text(
-            text = label ?: t.day.toString(),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (isToday) FontWeight.Bold else FontWeight.SemiBold,
-            color = if (isToday) colors.onAccent else colors.textPrimary,
-            modifier = Modifier.align(Alignment.TopStart).padding(4.dp)
-                .then(if (isToday) Modifier.clip(RoundedCornerShape(50)).background(colors.accent) else Modifier)
-                .padding(horizontal = if (isToday) 5.dp else 2.dp),
-        )
-        if (list.size > 1) {
+        val dateAndCount: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
+            val isToday = day == today
             Text(
-                text = "+${list.size - 1}",
+                text = label ?: t.day.toString(),
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp).clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 4.dp),
+                fontWeight = if (isToday) FontWeight.Bold else FontWeight.SemiBold,
+                color = if (isToday) colors.onAccent else colors.textPrimary,
+                modifier = Modifier.align(Alignment.TopStart).padding(4.dp)
+                    .then(if (isToday) Modifier.clip(RoundedCornerShape(50)).background(colors.accent) else Modifier)
+                    .padding(horizontal = if (isToday) 5.dp else 2.dp),
             )
+            if (list.size > 1) {
+                Text(
+                    text = "+${list.size - 1}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White,
+                    modifier = Modifier.align(if (badge) Alignment.BottomStart else Alignment.BottomEnd)
+                        .padding(3.dp).clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 4.dp),
+                )
+            }
+        }
+        if (badge && art != null) {
+            // CalendarGames supplies a team or league badge. Measure the text first so
+            // neither the date nor the event count can cover the badge on narrow days.
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxHeight(), content = dateAndCount)
+                AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Fit,
+                    modifier = Modifier.weight(1f).fillMaxHeight().padding(vertical = 5.dp).padding(end = 5.dp))
+            }
+        } else {
+            if (art != null) {
+                AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Box(modifier = Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.65f), 0.55f to Color.Transparent)))
+            }
+            dateAndCount()
         }
     }
 }
