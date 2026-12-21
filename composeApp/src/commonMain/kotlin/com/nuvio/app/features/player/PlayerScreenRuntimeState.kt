@@ -225,6 +225,7 @@ internal class PlayerScreenRuntime(
     var playerControllerSourceUrl by mutableStateOf<String?>(null)
     var livePlaybackGeneration by mutableStateOf(0)
     var liveGrid by mutableStateOf<WindowsLiveGrid?>(null)
+    val windowsLiveControls = if (com.nuvio.app.isWindows) WindowsLiveControls() else null
     val liveEndRecovery = LiveTvEndRecovery()
     var liveEndReconnectJob: Job? = null
     var errorMessage by mutableStateOf<String?>(null)

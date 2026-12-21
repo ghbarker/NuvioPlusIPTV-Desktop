@@ -1,6 +1,7 @@
 const root = document.getElementById("playerRoot");
 const seek = document.getElementById("seek");
 const goLiveButton = document.getElementById("goLiveButton");
+const liveTools = document.querySelectorAll(".live-tool");
 const positionLabel = document.getElementById("position");
 const durationLabel = document.getElementById("duration");
 const timeLabel = document.getElementById("timeLabel");
@@ -2927,6 +2928,9 @@ const renderChrome = () => {
   setVisible(submitIntroButton, Boolean(state.showSubmitIntro));
   setVisible(videoSettingsButton, Boolean(state.showVideoSettings));
   setVisible(sourcesButton, Boolean(state.showSources));
+  for (const button of liveTools) {
+    setVisible(button, !state.isInPip && Boolean(state.liveButtons?.includes(button.dataset.command)));
+  }
   setVisible(episodesButton, Boolean(state.showEpisodes));
   const hasChapters = Array.isArray(state.chapters) && state.chapters.length > 0;
   setVisible(chaptersButton, hasChapters);
@@ -4539,6 +4543,13 @@ document.addEventListener("keydown", event => {
   }
   if (event.code === "KeyQ") {
     event.preventDefault();
+    if (!state.showSources) {
+      if (!activeModal && !state.isInPip) {
+        if (state.liveButtons?.includes("liveStreams")) send("liveStreams");
+        else if (state.liveButtons?.includes("liveChannels")) send("liveChannels");
+      }
+      return;
+    }
     if (activeModal === "sources") {
       closePlayerModal(true);
     } else {

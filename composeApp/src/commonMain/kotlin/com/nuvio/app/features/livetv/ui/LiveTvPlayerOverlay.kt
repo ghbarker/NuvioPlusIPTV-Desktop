@@ -25,6 +25,17 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import com.nuvio.app.features.player.TvPlayerFocus
+import com.nuvio.app.tvNavigation
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -64,6 +75,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import com.nuvio.app.features.player.WindowsLiveControls
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -142,6 +155,7 @@ internal fun LiveTvPlayerOverlay(
     matchCenterEnabled: Boolean = false,
     bufferStarting: Boolean = false,
     onGoLive: (() -> Unit)? = null,
+    windows: WindowsLiveControls? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val state by remember { LiveTvRepository.ensureLoaded(); LiveTvViewState.list }.collectAsStateWithLifecycle()
@@ -195,17 +209,24 @@ internal fun LiveTvPlayerOverlay(
     // then the same channel from your other playlists.
     val displayChannels by LiveTvRepository.displayChannels.collectAsStateWithLifecycle()
     val sportsMatches by SportsRepository.matches.collectAsStateWithLifecycle()
+    val sportsEvents by SportsRepository.events.collectAsStateWithLifecycle()
+    val pickedGame = if (windows != null) SportsLive.picked.collectAsStateWithLifecycle().value else null
     val sportsSettings by SportsRepository.settings.collectAsStateWithLifecycle()
     val user by LiveTvPreferences.userState.collectAsStateWithLifecycle()
     val liveSettings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
     val addons by AddonRepository.uiState.collectAsStateWithLifecycle()
     val unlocked by ParentalControls.unlocked.collectAsStateWithLifecycle()
-    val backups = remember(currentKey, displayChannels, sportsMatches, sportsSettings, user, liveSettings, addons, unlocked, now / 60_000) {
+    val backups = remember(currentKey, displayChannels, sportsMatches, sportsSettings, user, liveSettings, addons, unlocked,
+        pickedGame, if (windows != null) sportsEvents else null, now / 60_000) {
         val key = currentKey ?: return@remember PlayerBackups.NONE
         val rules = SportsWatchRules(user, liveSettings, sportsSettings,
             addons.addons.filter { it.isActive }.mapTo(HashSet()) { "addon:${it.manifestUrl.hashCode().toUInt().toString(16)}:" }, unlocked)
         val game = runCatching { SportsRepository.liveGameOn(key) }.getOrNull()
-        val gameRows = game?.channels.orEmpty().asSequence()
+        // Explicitly picking a game in Sports is stronger evidence than inferring it from
+        // the station alone. Offer its other ranked feeds for a manual switch only.
+        val selectedGame = pickedGame?.takeIf { it.first == key && it.second == game?.event?.id }
+        val candidates = selectedGame?.let { sportsMatches[it.second] } ?: game?.channels.orEmpty()
+        val gameRows = candidates.asSequence()
             .filter { it.channel.key != key }
             .mapNotNull { m ->
                 if (m.channel.sourceId == SportsAddonSource.SOURCE_ID) m.channel.takeIf(rules::permitsAddon)?.let { it to m.how }
@@ -248,7 +269,6 @@ internal fun LiveTvPlayerOverlay(
 
     // Goal pop-up: the game being watched scores (its score went up since we last saw it), with
     // the team's place in the live table when its league has one. Tap: the game panel.
-    val sportsEvents by SportsRepository.events.collectAsStateWithLifecycle()
     val watchedGame = remember(backups.eventId, sportsEvents) { backups.eventId?.let { id -> sportsEvents.firstOrNull { it.id == id } } }
     // No scoring alerts for the game in the player (alerts for other games still come).
     DisposableEffect(backups.eventId) {
@@ -305,6 +325,50 @@ internal fun LiveTvPlayerOverlay(
     LaunchedEffect(enabled) { if (!enabled) panelOpen = false }
     PlatformBackHandler(enabled = panelOpen) { panelOpen = false }
 
+    fun openChannels(guide: Boolean? = null) {
+        if (liveSettings.panelRowLists.isNotEmpty() && liveSettings.panelRow != "OFF") {
+            val available = sections.mapTo(HashSet()) { it.group.id }
+            groupId = openingShortcut(liveSettings, available)
+        }
+        if (guide != null) showGuide = guide
+        panel = OverlayPanel.CHANNELS
+        panelOpen = true
+        onPanelOpened()
+    }
+    if (windows != null) {
+        DisposableEffect(windows, owner) { onDispose { windows.clear() } }
+        LaunchedEffect(owner, enabled, matchCenterEnabled, backups.isEmpty) {
+            if (!enabled || !matchCenterEnabled || (panel == OverlayPanel.BACKUPS && backups.isEmpty)) panelOpen = false
+        }
+        SideEffect {
+            val buttons = buildMap<String, () -> Unit> {
+                if (!enabled || !matchCenterEnabled) return@buildMap
+                if (sections.isNotEmpty()) {
+                    put("liveChannels") { openChannels(false) }
+                    put("liveGuide") { openChannels(true) }
+                }
+                if (!backups.isEmpty) put("liveStreams") {
+                    panel = OverlayPanel.BACKUPS
+                    panelOpen = true
+                    onPanelOpened()
+                }
+                if (matchId != null) put("liveGame") {
+                    openedMatchId = matchId
+                    openedMatchChannel = currentKey
+                    panel = OverlayPanel.MATCH_CENTER
+                    panelOpen = true
+                    onPanelOpened()
+                }
+                if (onOpenMultiview != null) put("liveMultiview") {
+                    panelOpen = false
+                    onPanelOpened()
+                    onOpenMultiview()
+                }
+            }
+            windows.bind(buttons, if (panelOpen) ({ panelOpen = false }) else null)
+        }
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val tablet = minOf(maxWidth, maxHeight) >= 600.dp
         val landscape = maxWidth > maxHeight
@@ -358,7 +422,7 @@ internal fun LiveTvPlayerOverlay(
         }
 
         AnimatedVisibility(
-            visible = controlsVisible && !panelOpen && enabled,
+            visible = windows == null && controlsVisible && !panelOpen && enabled,
             enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.align(Alignment.CenterEnd).safeDrawingPadding().padding(end = NuvioTokens.Space.s16),
         ) {
@@ -391,13 +455,7 @@ internal fun LiveTvPlayerOverlay(
                     }
                 }
                 OverlayAction(Icons.Filled.LiveTv, stringResource(Res.string.livetv_player_channels)) {
-                    if (liveSettings.panelRowLists.isNotEmpty() && liveSettings.panelRow != "OFF") {
-                        val available = sections.mapTo(HashSet()) { it.group.id }
-                        groupId = openingShortcut(liveSettings, available)
-                    }
-                    panel = OverlayPanel.CHANNELS
-                    panelOpen = true
-                    onPanelOpened()
+                    openChannels()
                 }
             }
         }
@@ -411,14 +469,18 @@ internal fun LiveTvPlayerOverlay(
                 ) { panelOpen = false },
             )
         }
-        val sideways = landscape && !tablet
+        val sideways = windows != null || (landscape && !tablet)
         val panelTop: Dp = when {
             sideways -> 0.dp
             landscape -> maxHeight * 0.52f
             // Upright: under the video (16:9, centred), leaving at least the lower 45% for channels.
             else -> (maxHeight / 2 + maxWidth * (9f / 32f)).coerceAtMost(maxHeight * 0.55f)
         }
-        val panelWidth: Dp = if (sideways) minOf(maxWidth * 0.5f, 420.dp) else maxWidth
+        val panelWidth: Dp = when {
+            windows != null -> maxWidth * 0.4f
+            sideways -> minOf(maxWidth * 0.5f, 420.dp)
+            else -> maxWidth
+        }
         AnimatedVisibility(
             visible = panelOpen,
             enter = if (sideways) slideInHorizontally { it } else slideInVertically { it },
@@ -427,6 +489,22 @@ internal fun LiveTvPlayerOverlay(
         ) {
             val shape = if (sideways) RoundedCornerShape(topStart = NuvioTokens.Radius.xl, bottomStart = NuvioTokens.Radius.xl)
             else RoundedCornerShape(topStart = NuvioTokens.Radius.xl, topEnd = NuvioTokens.Radius.xl)
+            val navigation = if (windows == null || !panelOpen) Modifier else {
+                val target = remember { FocusRequester() }
+                DisposableEffect(target) {
+                    onDispose { if (TvPlayerFocus.owner === target) TvPlayerFocus.owner = null }
+                }
+                LaunchedEffect(panel) { target.requestFocus() }
+                Modifier.focusRequester(target).onFocusChanged {
+                    if (it.hasFocus) TvPlayerFocus.owner = target
+                    else if (TvPlayerFocus.owner === target) TvPlayerFocus.owner = null
+                }.focusGroup().onPreviewKeyEvent {
+                    if (it.key == Key.Escape && it.type == KeyEventType.KeyDown && !editGroups) {
+                        panelOpen = false
+                        true
+                    } else false
+                }.tvNavigation(true)
+            }
             Column(
                 modifier = Modifier
                     .width(panelWidth)
@@ -434,6 +512,7 @@ internal fun LiveTvPlayerOverlay(
                     .clip(shape)
                     .background(tokens.colors.background.copy(alpha = 0.95f))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .then(navigation)
                     .safeDrawingPadding()
                     .padding(top = NuvioTokens.Space.s8),
             ) {
@@ -449,6 +528,7 @@ internal fun LiveTvPlayerOverlay(
                     }
                 } else if (panel == OverlayPanel.BACKUPS) {
                     BackupsPanel(backups, backupSections, currentKey, onClose = { panelOpen = false }) { c ->
+                        if (windows != null && !liveSettings.overlayKeepOpen) panelOpen = false
                         onSwitch(c, if (c.sourceId == SportsAddonSource.SOURCE_ID) backups.gameTitle else nowTitle(c))
                     }
                 } else {

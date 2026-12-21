@@ -583,7 +583,9 @@ internal class NativePlayerController(
             ),
         )
         currentVolumeLevel = stateWithVolume.volumeLevel ?: currentVolumeLevel
+        val panelChanged = controlsState.livePanelOpen != stateWithVolume.livePanelOpen
         controlsState = stateWithVolume
+        if (panelChanged) requestKeyboardFocus()
         val isFullscreen = isDesktopAppFullscreen(SwingUtilities.getWindowAncestor(host))
         val seekThumbnail = seekThumbnailPositionMs?.let { position ->
             SeekThumbsPlatform.nativeFrame(position)?.let { NativeSeekThumbnail(position, it) }
@@ -646,6 +648,11 @@ internal class NativePlayerController(
                 return@invokeLater
             }
             if (!isHostDisplayable()) return@invokeLater
+            if (controlsState.livePanelOpen) {
+                val window = SwingUtilities.getWindowAncestor(host) ?: return@invokeLater
+                if (window.isActive) com.nuvio.app.core.ui.composeKeyTarget(window)?.requestFocusInWindow()
+                return@invokeLater
+            }
             host.requestFocusInWindow()
             NativePlayerBridge.requestFocus(current)
         }
@@ -2040,6 +2047,8 @@ private fun PlayerControlsState.toControlsJson(
         appendJsonField("showVideoSettings", showVideoSettings)
         append(',')
         appendJsonField("showSources", showSources)
+        append(',')
+        appendJsonArrayField("liveButtons", liveButtons) { append(it.toJsonString()) }
         append(',')
         appendJsonField("showEpisodes", showEpisodes)
         append(',')

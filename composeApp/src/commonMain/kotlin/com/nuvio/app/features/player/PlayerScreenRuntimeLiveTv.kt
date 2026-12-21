@@ -14,6 +14,7 @@ import com.nuvio.app.features.livetv.multiview.isMultiviewSupported
 import com.nuvio.app.features.livetv.player.LiveTvPlayback
 import com.nuvio.app.features.livetv.sports.SportsGameChannels
 import com.nuvio.app.features.livetv.sports.SportsLive
+import com.nuvio.app.features.livetv.sports.SportsRepository
 import com.nuvio.app.features.livetv.sports.measuredSportsQuality
 import com.nuvio.app.features.livetv.sports.sportsFeedFailures
 import com.nuvio.app.features.livetv.ui.LiveTvPlayerOverlay
@@ -129,6 +130,10 @@ internal fun PlayerScreenRuntime.switchLiveChannel(channel: LiveChannel, nowTitl
     cancelLiveEndReconnect(resetAttempts = true)
     adaptiveBackupJob?.cancel()
     credentialRefreshJob?.cancel()
+    val picked = SportsLive.picked.value?.takeIf { (playing, event) ->
+        windowsLiveControls != null && playing == activeVideoId &&
+            SportsRepository.matches.value[event]?.any { it.channel.key == channel.key } == true
+    }
     credentialRefreshJob = scope.launch {
         try {
             val req = LiveTvPlayback.switchTo(channel)
@@ -150,6 +155,7 @@ internal fun PlayerScreenRuntime.switchLiveChannel(channel: LiveChannel, nowTitl
             activeProviderName = channel.sourceName
             activeProviderAddonId = LiveTvPlayback.PROVIDER_ID
             activeVideoId = channel.key
+            if (picked != null) SportsLive.picked.compareAndSet(picked, channel.key to picked.second)
             activeInitialPositionMs = 0L
             activeInitialProgressFraction = null
         } catch (cancelled: CancellationException) { throw cancelled }
@@ -262,6 +268,7 @@ internal fun PlayerScreenRuntime.RenderLiveTvChannels() {
     val localBuffer = if (playbackSnapshot.isOpening && playerControllerSourceUrl != activeSourceUrl) null
         else playerController?.liveTimeshiftState()
     LiveTvPlayerOverlay(
+        windows = windowsLiveControls,
         currentKey = activeVideoId,
         controlsVisible = controlsVisible,
         enabled = !isInPip && !playerControlsLocked,

@@ -56,16 +56,16 @@ private fun resolveComposeInputComponent(): java.awt.Component? {
         ?: java.awt.Window.getWindows().lastOrNull { it.isShowing && it.isFocusableWindow }
         ?: return null
 
-    fun deepestKeyTarget(component: java.awt.Component): java.awt.Component? {
-        if (component is java.awt.Container) {
-            component.components.forEach { child ->
-                deepestKeyTarget(child)?.let { return it }
-            }
-        }
-        return component.takeIf { it.isVisible && it.isFocusable && it.keyListeners.isNotEmpty() }
-    }
+    return composeKeyTarget(window) ?: window
+}
 
-    return deepestKeyTarget(window) ?: window
+internal fun composeKeyTarget(component: java.awt.Component): java.awt.Component? {
+    if (component is java.awt.Container) {
+        component.components.forEach { child ->
+            composeKeyTarget(child)?.let { return it }
+        }
+    }
+    return component.takeIf { it.isVisible && it.isFocusable && it.keyListeners.isNotEmpty() }
 }
 
 /**

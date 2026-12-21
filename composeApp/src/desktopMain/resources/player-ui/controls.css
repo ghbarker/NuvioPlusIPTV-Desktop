@@ -3984,6 +3984,28 @@ svg {
 .player.tv-layout .action.playback-action:is(:focus-visible,.focused) {outline-color: white;}
 .player.tv-layout.tv-expanded #tvMore {background: var(--theme-accent);color: var(--theme-on-accent);}
 .player.tv-layout .playback-status {align-self: flex-end; min-height: 44px;}
+.player:not(.pip-mode) .action-pill {flex-wrap: wrap;}
+.player:not(.pip-mode) .action.live-tool {
+  width: auto;
+  min-width: max-content;
+  padding: 0 14px;
+  min-height: 38px;
+  font-size: clamp(14px, 1.15vw, 18px);
+  font-weight: 600;
+  background: rgba(60,60,65,.8);
+}
+.player .action.live-tool:is(:hover, .focused, :focus-visible) {
+  background: var(--theme-accent);
+  color: var(--theme-on-accent);
+}
+@media (max-width: 760px) {
+  .player:not(.pip-mode) .action-row {flex-wrap: wrap; gap: 8px;}
+  .player:not(.pip-mode) .action-pill {gap: 4px; padding: 4px;}
+  .player:not(.pip-mode) :is(#sourcesButton, #episodesButton, #goLiveButton):not([hidden]) {display: flex;}
+  .player:not(.pip-mode) .action {padding: 8px; min-width: 34px;}
+  .player:not(.pip-mode) .action span {display: none;}
+  .player:not(.pip-mode) .live-tool {padding: 0 10px;}
+}
 @media (max-width: 1120px) {
   .player.tv-layout .volume-slider {width: 82px;}
   .player.tv-layout .playback-status {gap: 10px;}

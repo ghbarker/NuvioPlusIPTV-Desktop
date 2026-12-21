@@ -294,6 +294,8 @@ data class PlayerControlsState(
     val showSubmitIntro: Boolean = false,
     val showVideoSettings: Boolean = false,
     val showSources: Boolean = false,
+    val liveButtons: List<String> = emptyList(),
+    val livePanelOpen: Boolean = false,
     val showEpisodes: Boolean = false,
     val showExternalPlayer: Boolean = false,
     val durationMs: Long = 0L,

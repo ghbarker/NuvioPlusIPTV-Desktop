@@ -8,6 +8,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -144,7 +145,12 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val grid = liveGrid
     val gestureCallbacks = rememberSurfaceGestureCallbacks()
     val fold = LocalFold.current?.takeIf { !isInPip }
-    val videoModifier = if (fold != null) Modifier.fillMaxWidth().height(fold.top) else Modifier.fillMaxSize()
+    val videoModifier = when {
+        fold != null -> Modifier.fillMaxWidth().height(fold.top)
+        !isInPip && isLiveTv && windowsLiveControls?.open == true ->
+            Modifier.fillMaxWidth(0.6f).fillMaxHeight()
+        else -> Modifier.fillMaxSize()
+    }
     val panelModifier = if (fold != null) Modifier.fillMaxSize().padding(top = fold.bottom) else Modifier.fillMaxSize()
     val playbackGesturesEnabled = grid == null && initialLoadCompleted && errorMessage == null
     val keyFocusRequester = remember { FocusRequester() }
@@ -969,6 +975,7 @@ internal fun releaseRetainedPlayerBeforeNavigation(
 
 
 internal fun PlayerScreenRuntime.requestBack() {
+    if (windowsLiveControls?.dismiss() == true) return
     liveGrid?.let { grid ->
         if (grid.returnToOriginal()) {
             playerController?.setMuted(false)

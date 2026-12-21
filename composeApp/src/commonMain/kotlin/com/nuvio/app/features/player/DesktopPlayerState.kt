@@ -422,6 +422,9 @@ internal fun PlayerScreenRuntime.desktopPlayerState(): PlayerControlsState {
             !activeSubmitIntroImdbId().isNullOrBlank(),
         showVideoSettings = isIos,
         showSources = !isLiveTv && activeVideoId != null,
+        liveButtons = if (isLiveTv && !isInPip && !playerControlsLocked && liveGrid == null)
+            windowsLiveControls?.buttons.orEmpty() else emptyList(),
+        livePanelOpen = !isInPip && liveGrid == null && windowsLiveControls?.open == true,
         showEpisodes = !isLiveTv && isSeries,
         showExternalPlayer = if (isDesktop) canOpenExternalPlayer() else args.onOpenInExternalPlayer != null,
         durationMs = playbackSnapshot.durationMs,
@@ -607,6 +610,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsAction(action: PlayerContro
 }
 
 internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: Double): Boolean {
+    if (isLiveTv && !playerControlsLocked && liveGrid == null && windowsLiveControls?.press(type) == true) return true
     if (type.shouldLogPlayerControlsEvent()) {
         playerControlsLog.d { "event type=$type value=$value ${playerControlLogContext()}" }
     }
@@ -1004,6 +1008,12 @@ private fun PlayerScreenRuntime.enableP2pForPlayerControls() {
 }
 
 private fun PlayerScreenRuntime.prepareSourcesForPlayerControls(forceRefresh: Boolean = false) {
+    if (isLiveTv && windowsLiveControls != null) {
+        if (!playerControlsLocked && liveGrid == null && !windowsLiveControls.press("liveStreams")) {
+            windowsLiveControls.press("liveChannels")
+        }
+        return
+    }
     val vid = activeVideoId
     if (vid == null) {
         return
