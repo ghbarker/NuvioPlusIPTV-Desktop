@@ -152,7 +152,8 @@ internal object MediaDesk {
     }
 
     @Synchronized fun play(files: List<File>, start: Int, autoplay: Boolean = true, speed: Float = 1f,
-                           skipSilence: Boolean = false, silentTest: Boolean = false, tone: MusicTone = MusicTone.Flat) {
+                           skipSilence: Boolean = false, silentTest: Boolean = false, tone: MusicTone = MusicTone.Flat,
+                           started: (File) -> Unit = {}) {
         stop()
         if (start !in files.indices) return
         val id = generation.get()
@@ -187,6 +188,7 @@ internal object MediaDesk {
                             try { it.getString(0).toDoubleOrNull()?.takeIf(Double::isFinite)?.toInt()?.coerceAtLeast(0) }
                             finally { api.mpv_free(it) }
                         }
+                        var reported = false
                         var nextRead = 0L
                         var duration = 0
                         var held = false
@@ -208,6 +210,10 @@ internal object MediaDesk {
                                 nextRead = now + if (held) 1_000_000_000L else 350_000_000L
                                 if (duration == 0) duration = seconds("duration") ?: 0
                                 val position = seconds("time-pos")
+                                if (position != null && !reported && generation.get() == id) {
+                                    reported = true
+                                    started(file)
+                                }
                                 if (duration > 0 && position != null) synchronized(this) {
                                     if (generation.get() == id) progress.value = TrackProgress(file, position, duration)
                                 }
