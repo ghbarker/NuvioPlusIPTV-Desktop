@@ -246,6 +246,9 @@ internal fun RecordingsScreen(
     onOpenSettings: () -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
+    val tv = com.nuvio.app.LocalTvSurface.current != null
+    val profile by LiveTvPreferences.activeProfile.collectAsStateWithLifecycle()
+    var selectedRecording by rememberSaveable(profile) { mutableStateOf<String?>(null) }
     RememberRecordingStorageScreen()
     val moveState by RecordingMoves.state.collectAsStateWithLifecycle()
     val recordings by remember { LiveTvRecordingScheduler.start(); LiveTvRecorder.recordings }.collectAsStateWithLifecycle()
@@ -357,7 +360,17 @@ internal fun RecordingsScreen(
             },
         )
     } else Column(modifier = modifier.fillMaxSize().background(tokens.colors.background).statusBarsPadding().liveTvSideInsets()) {
-        NuvioScreenHeader(
+        if (tv) {
+            TvBrowseBar(stringResource(Res.string.livetv_recordings), onBack, actions = {
+                androidx.compose.material3.IconButton(onClick = onOpenSettings) {
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.livetv_ui_rec_settings), tint = tokens.colors.textPrimary)
+                }
+            }) {
+                com.nuvio.app.TvChoice(tabLabel(stringResource(Res.string.livetv_rec_recorded), recorded.size), tab == TAB_RECORDED) { pickedTab = TAB_RECORDED }
+                com.nuvio.app.TvChoice(tabLabel(stringResource(Res.string.livetv_rec_scheduled), schedules.size), tab == TAB_SCHEDULED) { pickedTab = TAB_SCHEDULED }
+                com.nuvio.app.TvChoice(tabLabel(stringResource(Res.string.livetv_rec_rules), series.size + repeats.size), tab == TAB_SERIES) { pickedTab = TAB_SERIES }
+            }
+        } else NuvioScreenHeader(
             title = stringResource(Res.string.livetv_recordings),
             topPadding = MaterialTheme.nuvio.spacing.screenTop,
             onBack = onBack,
@@ -396,7 +409,7 @@ internal fun RecordingsScreen(
                 recordingNow.forEach { r -> RecordingRow(r, now, title = recordingDisplayTitle(r.title) + (r.episode?.let { "  ·  $it" } ?: ""), onClick = { play(r) }, onLongClick = { sheet = r }) }
             }
         }
-        Row(
+        if (!tv) Row(
             modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s8),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         ) {
@@ -404,8 +417,30 @@ internal fun RecordingsScreen(
             Chip(label = tabLabel(stringResource(Res.string.livetv_rec_scheduled), schedules.size), selected = tab == TAB_SCHEDULED, onClick = { pickedTab = TAB_SCHEDULED })
             Chip(label = tabLabel(stringResource(Res.string.livetv_rec_rules), series.size + repeats.size), selected = tab == TAB_SERIES, onClick = { pickedTab = TAB_SERIES })
         }
+        fun openRecording(r: LiveTvRecording) {
+            if (r.status == RecordingStatus.DONE || entryFor(r).source in downloads.ready) play(r) else sheet = r
+        }
         when (tab) {
-            TAB_RECORDED -> if (recorded.isEmpty()) EmptyTab(stringResource(Res.string.livetv_rec_none_recorded)) else LazyVerticalGrid(
+            TAB_RECORDED -> if (recorded.isNotEmpty() && tv) {
+                TvRecordedPane(entries, selectedRecording, { selectedRecording = it },
+                    { openShowKey = it.key }, ::openRecording, { sheet = it }) { rec, inSeries, highlighted, target ->
+                    val spot = spots[rec.id]
+                    val progress = when {
+                        spot?.watched == true -> stringResource(Res.string.livetv_rec_watched)
+                        spot?.inProgress == true -> stringResource(Res.string.livetv_rec_min_left, spot.minutesLeft)
+                        else -> null
+                    }
+                    val name = if (inSeries) rememberRecordingEpisodeName(rec) else null
+                    val status = sourceLines[recordingEntryKey(rec)]
+                        ?: optimizations[rec.id]?.takeUnless { NetworkLibrary.isNetwork(rec) }?.let { optimizationDisplayText(it) }
+                    RecordingRow(rec, now, { openRecording(rec) }, { sheet = rec },
+                        title = name ?: if (inSeries) recordingEpisodeLabel(rec) else recordingDisplayTitle(rec.title),
+                        statusLine = listOfNotNull(status, progress).joinToString("  ·  ").takeIf { it.isNotEmpty() },
+                        synopsis = if (highlighted) rememberRecordingAbout(rec) else null,
+                        titleExtra = rec.episode?.takeIf { name != null },
+                        modifier = target)
+                }
+            } else if (recorded.isEmpty()) EmptyTab(stringResource(Res.string.livetv_rec_none_recorded)) else LazyVerticalGrid(
                 columns = GridCells.Adaptive(POSTER_MIN_WIDTH),
                 state = recordedGridState,
                 modifier = Modifier.fillMaxSize(),
@@ -451,7 +486,7 @@ internal fun RecordingsScreen(
                             minLeft ?: RecordingRules.durationLabel(r.durationSec).takeIf { r.durationSec >= 60 },
                         ).joinToString(" · "),
                         lineIsError = failed || source in downloads.failed || optimization?.phase == "FAILED",
-                        onClick = { if (r.status == RecordingStatus.DONE || source in downloads.ready) play(r) else sheet = r },
+                        onClick = { openRecording(r) },
                         onLongClick = { sheet = r },
                     )
                 }
@@ -615,6 +650,7 @@ internal fun RecordingRow(
     synopsis: String? = null,
     /** Shown smaller after [title] (an episode's number when the title is its name). */
     titleExtra: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
     val liveSeconds = if (rec.isRecording && !rec.fromCatchup) ((now - rec.startedAtMs) / 1000.0).coerceAtLeast(rec.durationSec) else rec.durationSec
@@ -625,7 +661,7 @@ internal fun RecordingRow(
         RecordingRules.sizeLabel(rec.sizeBytes).takeIf { rec.sizeBytes > 0 },
     ).joinToString("  ·  ")
     Row(
-        modifier = Modifier.fillMaxWidth().clip(tokens.shapes.card).background(tokens.colors.surface)
+        modifier = modifier.fillMaxWidth().clip(tokens.shapes.card).background(tokens.colors.surface)
             .onDesktopSecondaryClick(onLongClick)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s10),
@@ -930,7 +966,7 @@ private fun daysLabelText(days: Set<Int>): String = when (RecordingRules.daysKin
 
 /** A recording's title in the current language: untitled recordings were stored as "Recording". */
 @Composable
-private fun recordingDisplayTitle(title: String): String =
+internal fun recordingDisplayTitle(title: String): String =
     if (title == "Recording") stringResource(Res.string.livetv_rec_notification_fallback) else title
 
 @OptIn(ExperimentalMaterial3Api::class)

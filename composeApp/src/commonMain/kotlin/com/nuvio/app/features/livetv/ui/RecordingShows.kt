@@ -186,7 +186,7 @@ internal fun RecordedShowPage(
     }
 }
 
-private fun recordingEpisodeLabel(rec: LiveTvRecording): String =
+internal fun recordingEpisodeLabel(rec: LiveTvRecording): String =
     rec.episode?.takeIf { it.isNotBlank() } ?: recordingTitleRest(rec.title) ?: SportsDates.dayLabel(recordingAiredMs(rec))
 
 @Composable
