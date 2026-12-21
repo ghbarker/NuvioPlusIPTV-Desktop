@@ -170,6 +170,8 @@ internal object NativePlayerBridge {
     external fun closeMediaRoom(): Long
     external fun runMediaWithHistory(epoch: Long, parent: Long, directory: String, music: Boolean, background: Boolean,
         onHistory: java.util.function.IntConsumer): Boolean
+    external fun mediaOpen(epoch: Long, path: String): Boolean
+    external fun mediaCards(epoch: Long): String?
     external fun mediaCommand(epoch: Long, action: Int): Boolean
     external fun setWindowsDisplaySleepInhibited(inhibited: Boolean): Boolean
 

@@ -11,6 +11,22 @@ namespace {
 std::atomic<jlong> mediaEpoch{0};
 std::atomic<HWND> mediaWindow{nullptr};
 constexpr UINT mediaCommand = WM_APP + 121;
+constexpr UINT mediaBrowse = WM_APP + 122;
+constexpr UINT mediaRead = WM_APP + 123;
+
+// One room owns the WebView. Only its STA touches COM. Coalesce rapid section changes and
+// discard late results from an older document, profile or player.
+std::mutex mediaLock;
+std::wstring pendingMediaPath, mediaResult;
+jlong requestedRoom = 0;
+unsigned long long mediaRequest = 0;
+
+void resetMediaCards() {
+    std::lock_guard<std::mutex> guard(mediaLock);
+    ++mediaRequest;
+    mediaResult.clear();
+}
+
 
 bool mediaOrigin(const std::wstring& url, bool music) {
     const auto begins = [&](const wchar_t* prefix) { return url.rfind(prefix, 0) == 0; };
@@ -38,8 +54,83 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
     const wchar_t* home() const {
         return music ? L"https://music.youtube.com/" : L"https://www.youtube.com/";
     }
+    // Only use links and labels already presented by this browsing page. Never access
+    // account fields, cookies, internal APIs, player state or media/license URLs.
+    void readCards() {
+        if (!view || epoch != mediaEpoch.load() || reading) return;
+        unsigned long long request;
+        {
+            std::lock_guard<std::mutex> guard(mediaLock);
+            if (!pendingMediaPath.empty() || navigating) return;
+            request = mediaRequest;
+        }
+        reading = true;
+        const auto hr = view->ExecuteScript(LR"CAT((() => {
+            const music = location.origin === 'https://music.youtube.com';
+            if ((!music && location.origin !== 'https://www.youtube.com') ||
+                !/^\/(?:$|feed\/|results|search|explore|library|history|gaming|playlist|channel\/|@|browse\/|podcasts)/.test(location.pathname) ||
+                document.querySelector('form[action*="consent"],ytd-consent-bump-v2-lightbox,dialog[open],[role=dialog][aria-modal=true]')) return {web:true};
+            const cards = [], seen = new Set();
+            const clean = s => (s || '').replace(/\s+/g,' ').trim().slice(0,170);
+            const rows = music ?
+                'ytmusic-responsive-list-item-renderer,ytmusic-two-row-item-renderer,ytmusic-playlist-shelf-renderer ytmusic-playlist-panel-video-renderer' :
+                'ytd-rich-item-renderer,ytd-video-renderer,ytd-grid-video-renderer,ytd-playlist-video-renderer,ytd-playlist-renderer,ytd-channel-renderer,ytd-reel-item-renderer,yt-lockup-view-model';
+            for (const row of document.querySelectorAll(rows)) {
+                if (cards.length >= 240) break;
+                if (row.getClientRects().length === 0 || row.closest('[hidden],[aria-hidden="true"]')) continue;
+                let link = row.querySelector('a[href*="/watch?"],a[href*="/shorts/"],a[href*="/playlist?"]') ||
+                    row.querySelector('a[href*="/channel/"],a[href*="/@"],a[href*="/browse/"]');
+                if (!link) continue;
+                const dest = new URL(link.href,location.href);
+                if (dest.origin !== location.origin) continue;
+                let path = dest.pathname;
+                if (path === '/watch' || path === '/playlist') {
+                    const k = path === '/watch' ? 'v' : 'list';
+                    path += '?' + k + '=' + (dest.searchParams.get(k) || '');
+                }
+                if (seen.has(path) || path.length > 192) continue;
+                const label = row.querySelector('#video-title,.yt-lockup-metadata-view-model__title,.title,#title,h3');
+                const title = clean(label?.textContent || label?.title || link.title || link.textContent || link.getAttribute('aria-label'));
+                if (!title) continue;
+                const author = clean(row.querySelector('#channel-name,.secondary-flex-columns,.subtitle,#byline-container,.yt-content-metadata-view-model__metadata-row')?.textContent);
+                const duration = clean(row.querySelector('ytd-thumbnail-overlay-time-status-renderer,.fixed-column,.yt-badge-shape__text')?.textContent);
+                const img = row.querySelector('img');
+                const art = (img?.currentSrc || img?.src || '').split('?')[0].slice(0,480);
+                seen.add(path);
+                cards.push({path,title,author,duration,art});
+            }
+            return {cards};
+        })())CAT", Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
+            [weak=weak_from_this(),request](HRESULT code, LPCWSTR json) -> HRESULT {
+                auto r = weak.lock();
+                if (!r) return S_OK;
+                r->reading = false;
+                if (!r->hwnd || FAILED(code) || !json || wcslen(json) > 262144) return S_OK;
+                std::lock_guard<std::mutex> guard(mediaLock);
+                if (r->epoch == mediaEpoch.load() && request == mediaRequest) mediaResult.assign(json);
+                return S_OK;
+            }).Get());
+        if (FAILED(hr)) reading = false;
+    }
+    bool reading = false, navigating = false;
+    void browse() {
+        if (!view || epoch != mediaEpoch.load()) return;
+        std::wstring path;
+        {
+            std::lock_guard<std::mutex> guard(mediaLock);
+            if (requestedRoom != epoch || pendingMediaPath.empty()) return;
+            path.swap(pendingMediaPath);
+        }
+        navigating = true;
+        if (FAILED(view->Navigate((std::wstring(home()) + path.substr(1)).c_str()))) navigating = false;
+    }
     void command(UINT id) {
-        if (!view || epoch != mediaEpoch.load() || !shown) return;
+        if (!view || epoch != mediaEpoch.load()) return;
+        if (id == 112) {
+            resetMediaCards();
+            view->ExecuteScript(L"if(location.hostname.endsWith('.youtube.com')) window.scrollTo(0,document.documentElement.scrollHeight)", nullptr);
+            return;
+        }
         switch (id) {
         case Back: view->GoBack(); break;
         case Forward: view->GoForward(); break;
@@ -61,7 +152,7 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                     else if (location.hostname === 'www.youtube.com') document.querySelector('.ytp-prev-button:not([aria-disabled=true])')?.click();)JS", nullptr);
             break;
         }
-        if (controller) controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+        if (shown && controller) controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
     }
 
     void fail() { failed = true; PostMessageW(hwnd, WM_CLOSE, 0, 0); }
@@ -74,7 +165,11 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
             width = rect.right;
             height = rect.bottom;
             SetWindowPos(hwnd, nullptr, 0, 0, width, height, SWP_NOACTIVATE | SWP_NOZORDER);
-            if (controller) controller->put_Bounds(rect);
+            if (controller) {
+                // A collapsed browser still lays out a desktop document for native browsing.
+                RECT viewport = width <= 2 ? RECT{0, 0, 1280, 720} : rect;
+                controller->put_Bounds(viewport);
+            }
         }
         if (controller && visible != shown) {
             shown = visible;
@@ -95,6 +190,12 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                 if (room->epoch != mediaEpoch.load() || !IsWindow(room->parent)) DestroyWindow(h);
                 else if (w == 2 && !room->initialized) room->fail();
                 else room->resize();
+                return 0;
+            case mediaBrowse:
+                if (static_cast<jlong>(l) == room->epoch) room->browse();
+                return 0;
+            case mediaRead:
+                if (static_cast<jlong>(l) == room->epoch) room->readCards();
                 return 0;
             case mediaCommand:
                 if (static_cast<jlong>(l) == room->epoch) room->command(static_cast<UINT>(w));
@@ -138,12 +239,21 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                 return S_OK;
             }).Get(), &token);
         if (FAILED(view->add_NavigationStarting(Callback<ICoreWebView2NavigationStartingEventHandler>(
-            [isMusic](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
+            [isMusic, weak=weak_from_this()](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
+                if (auto r=weak.lock(); r && r->epoch == mediaEpoch.load()) {
+                    r->navigating = true;
+                    resetMediaCards();
+                }
                 LPWSTR uri = nullptr;
                 if (FAILED(args->get_Uri(&uri)) || !uri || !mediaOrigin(uri, isMusic)) args->put_Cancel(TRUE);
                 CoTaskMemFree(uri);
                 return S_OK;
             }).Get(), &token))) return fail();
+        view->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>(
+            [weak=weak_from_this()](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs*) -> HRESULT {
+                if (auto r=weak.lock(); r && r->epoch == mediaEpoch.load()) r->navigating = false;
+                return S_OK;
+            }).Get(), &token);
         if (FAILED(view->add_NewWindowRequested(Callback<ICoreWebView2NewWindowRequestedEventHandler>(
             [](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT {
                 return args->put_Handled(TRUE);
@@ -193,7 +303,8 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
             })())JS", nullptr);
         }
 
-        if (FAILED(view->Navigate(home()))) return fail();
+        browse();
+        if (!navigating && FAILED(view->Navigate(home()))) return fail();
         initialized = true;
         KillTimer(hwnd, 2);
 
@@ -250,7 +361,44 @@ bool runRoom(const std::shared_ptr<MediaRoom>& room, const std::wstring& folder)
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_closeMediaRoom(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> guard(mediaLock);
+    pendingMediaPath.clear();
+    mediaResult.clear();
+    ++mediaRequest;
     return ++mediaEpoch;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_mediaOpen(
+    JNIEnv* env, jobject, jlong epoch, jstring target
+) {
+    if (!target || env->GetStringLength(target) > 2048) return JNI_FALSE;
+    std::wstring path = toWide(jstringToUtf8(env, target));
+    if (path.empty() || path.front() != '/' || path.find(L"//") != std::wstring::npos ||
+        path.find_first_of(L"\\\r\n") != std::wstring::npos) return JNI_FALSE;
+    std::lock_guard<std::mutex> guard(mediaLock);
+    if (epoch != mediaEpoch.load()) return JNI_FALSE;
+    ++mediaRequest;
+    requestedRoom = epoch;
+    pendingMediaPath = std::move(path);
+    mediaResult.clear();
+    if (HWND h = mediaWindow.load()) PostMessageW(h, mediaBrowse, 0, epoch);
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_mediaCards(JNIEnv* env, jobject, jlong epoch) {
+    auto h = mediaWindow.load();
+    if (!h || epoch != mediaEpoch.load()) return nullptr;
+    std::wstring result;
+    {
+        std::lock_guard<std::mutex> guard(mediaLock);
+        if (epoch != mediaEpoch.load()) return nullptr;
+        result.swap(mediaResult);
+    }
+    PostMessageW(h, mediaRead, 0, epoch);
+    return result.empty() ? nullptr : env->NewString(reinterpret_cast<const jchar*>(result.data()),
+        static_cast<jsize>(result.size()));
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

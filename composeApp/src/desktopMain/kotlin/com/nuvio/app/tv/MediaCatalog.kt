@@ -1,0 +1,152 @@
+/*
+ * Copyright (C) 2026 ghbarker
+ * Originally developed for Nuvio + IPTV
+ * https://github.com/ghbarker/NuvioPlusIPTV-Desktop
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+package com.nuvio.app.tv
+
+import androidx.compose.runtime.*
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.net.URLEncoder
+
+// Windows presentation of NuTube and Music, inspired by Nuvio One and Brian's TV layouts.
+// Keep only this window's navigation in memory. Never copy web sessions to profile sync.
+@Serializable
+internal data class MediaTile(
+    val path: String, val title: String, val author: String = "", val duration: String = "", val art: String = "",
+) {
+    val playable get() = path.startsWith("/watch?") || path.startsWith("/shorts/")
+}
+
+@Serializable
+internal data class MediaPage(val cards: List<MediaTile> = emptyList(), val web: Boolean = false)
+
+internal object MediaLinks {
+    val videos = linkedMapOf("Home" to "/", "Subscriptions" to "/feed/subscriptions", "Channels" to "/feed/channels",
+        "Shorts" to "/shorts/", "Gaming" to "/gaming", "History" to "/feed/history", "Library" to "/feed/you")
+    val music = linkedMapOf("Home" to "/", "Explore" to "/explore", "Library" to "/library", "History" to "/history")
+    private val path = Regex("""/(?:watch\?v=[a-zA-Z0-9_-]{11}|shorts/[a-zA-Z0-9_-]{11}|playlist\?list=[a-zA-Z0-9_-]{2,160}|(?:channel/|browse/|@)[a-zA-Z0-9_.-]{1,160})""")
+    private val image = Regex("""https://(?:i(?:[1-4])?\.ytimg\.com|yt3\.(?:ggpht|googleusercontent)\.com|lh3\.googleusercontent\.com)/[a-zA-Z0-9_./=+%-]{1,450}""")
+    private val unsafe = Regex("""[\p{Cc}\u202a-\u202e\u2066-\u2069]""")
+
+    fun search(music: Boolean, text: String): String? {
+        val q = text.trim().take(160).takeIf { it.isNotBlank() } ?: return null
+        return (if (music) "/search?q=" else "/results?search_query=") + URLEncoder.encode(q, Charsets.UTF_8)
+    }
+
+    fun decode(text: String): MediaPage? {
+        if (text.length > 262144) return null
+        val page = runCatching { Json.decodeFromString<MediaPage>(text) }.getOrNull() ?: return null
+        if (page.web) return MediaPage(web = true)
+        val cards = page.cards.asSequence().filter { it.path.matches(path) && it.title.isNotBlank() }
+            .distinctBy { it.path }.take(240).map {
+                it.copy(title = it.title.replace(unsafe, "").take(170), author = it.author.replace(unsafe, "").take(100),
+                    duration = it.duration.replace(unsafe, "").take(16),
+                    art = it.art.takeIf(image::matches).orEmpty())
+            }.toList()
+        return MediaPage(cards)
+    }
+}
+
+internal class MediaCatalog(private val music: Boolean) {
+    class Page(val label: String, val path: String) {
+        var cards by mutableStateOf<List<MediaTile>>(emptyList())
+        var selected by mutableStateOf<String?>(null)
+        var index = 0
+        var offset = 0
+    }
+
+    val tabs = if (music) MediaLinks.music else MediaLinks.videos
+    private val trail = mutableStateListOf<Page>()
+    var current by mutableStateOf(Page("Home", "/"))
+        private set
+    var web by mutableStateOf(false)
+        private set
+    var search by mutableStateOf(false)
+    var term by mutableStateOf("")
+    var request by mutableIntStateOf(0)
+        private set
+    var append = false
+        private set
+    var loading by mutableStateOf(true)
+        private set
+    var end by mutableStateOf(false)
+        private set
+    val hasHistory get() = trail.isNotEmpty()
+    val canReturn get() = search || web || hasHistory
+
+    fun tab(label: String) {
+        val path = tabs[label] ?: return
+        trail.clear()
+        open(Page(label, path), label == "Shorts")
+    }
+
+    fun submit() {
+        val path = MediaLinks.search(music, term) ?: return
+        push(Page(term.trim(), path), false)
+    }
+
+    fun select(tile: MediaTile) {
+        if (current.cards.none { it == tile }) return
+        current.selected = tile.path
+        push(Page(tile.title, tile.path), tile.playable)
+    }
+
+    private fun push(page: Page, site: Boolean) {
+        if (trail.size >= 8) trail.removeAt(0)
+        trail.add(current)
+        open(page, site)
+    }
+
+    private fun open(page: Page, site: Boolean) {
+        current = page
+        search = false
+        web = site
+        append = false
+        loading = !site
+        end = false
+        request++
+    }
+
+    fun original() { search = false; web = true; loading = false }
+    fun reload() = open(Page(current.label, current.path), false)
+    fun back(): Boolean {
+        when {
+            search -> search = false
+            trail.isNotEmpty() -> open(trail.removeAt(trail.lastIndex), false)
+            web -> tab("Home")
+            else -> return false
+        }
+        return true
+    }
+
+    fun more() { if (!loading && !end) { append = true; loading = true; request++ } }
+
+    fun receive(id: Int, page: MediaPage, append: Boolean): Boolean {
+        if (id != request || web) return false
+        if (page.web) { original(); return true }
+        if (page.cards.isEmpty()) return false
+        val cards = if (append) (current.cards + page.cards).distinctBy { it.path }.take(240) else page.cards
+        if (append && cards.size == current.cards.size) return false
+        // A restored page can already include several batches. Keep its position
+        // until a fresh response covers the selected item or the user reloads.
+        if (!append && current.selected != null && cards.none { it.path == current.selected } && current.cards.isNotEmpty()) {
+            loading = false
+            end = true
+            return true
+        }
+        current.cards = cards
+        loading = false
+        end = cards.size >= 240
+        return true
+    }
+
+    fun expired(id: Int, append: Boolean) {
+        if (request != id || web) return
+        loading = false
+        if (append) end = true else original()
+    }
+}

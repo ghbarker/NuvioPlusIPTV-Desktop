@@ -238,7 +238,8 @@ internal object WindowsTv : TvExtensions {
             val mediaMusic = if (panel == Panel.Music) true else visibleRoom?.music
             com.nuvio.app.core.ui.PlatformBackHandler(enabled = mediaMusic != null && shell?.expanded != true) {
                 val currentRoom = visibleRoom
-                if (panel != Panel.Music && currentRoom?.canGoBack?.value == true) currentRoom.goBack()
+                if (panel != Panel.Music && currentRoom != null &&
+                    currentRoom.catalog.canReturn) currentRoom.goBack()
                 else leaveMedia()
             }
             var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }

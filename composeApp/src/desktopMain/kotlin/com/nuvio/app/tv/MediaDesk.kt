@@ -48,9 +48,14 @@ internal object MediaDesk {
     val current = MutableStateFlow<File?>(null)
     val paused = MutableStateFlow(false)
     class Room(val profile: String, val music: Boolean, val background: Boolean) {
+        val catalog = MediaCatalog(music)
+        val attached = MutableStateFlow(0L)
         @Volatile var epoch = 0L
         val canGoBack = MutableStateFlow(false)
-        fun goBack() { if (canGoBack.value) navigate(100) }
+        fun goBack() {
+            if (catalog.web && !catalog.search && !catalog.hasHistory && canGoBack.value) navigate(100)
+            else catalog.back()
+        }
         fun navigate(action: Int) {
             if (epoch != 0L) NativePlayerBridge.mediaCommand(epoch, action)
         }
@@ -121,6 +126,7 @@ internal object MediaDesk {
                     NativePlayerBridge.closeMediaRoom().also { section.epoch = it }
                 }
                 section.canGoBack.value = false
+                section.attached.value = epoch
                 NativePlayerBridge.runMediaWithHistory(epoch, parent, directory.toString(), section.music, section.background) {
                     if (section.epoch == epoch && room.value === section) section.canGoBack.value = it != 0
                 }
