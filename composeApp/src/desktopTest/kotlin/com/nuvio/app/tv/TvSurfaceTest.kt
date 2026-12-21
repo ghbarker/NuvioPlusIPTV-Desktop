@@ -29,9 +29,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
 import com.nuvio.app.*
+import com.nuvio.app.navigation.*
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.features.livetv.model.ChannelGroup
+import com.nuvio.app.features.livetv.record.LiveTvRecording
+import com.nuvio.app.features.livetv.record.RecordingStatus
+import com.nuvio.app.features.livetv.record.RecordedShow
+import com.nuvio.app.features.livetv.ui.TvRecordedPane
 import com.nuvio.app.features.livetv.ui.LiveGroupSection
 import com.nuvio.app.features.livetv.ui.WindowsGuideGroups
 import com.nuvio.app.features.livetv.ui.guideMouse
@@ -39,6 +46,109 @@ import kotlin.test.*
 import kotlinx.coroutines.*
 
 class TvSurfaceTest {
+    @Test
+    fun keepsSectionSelectedInDetailsButNeverOverVideo() {
+        val pages = mapOf(
+            LiveTvGuideRoute() to TvBrowsePage.Guide,
+            LiveTvCalendarRoute() to TvBrowsePage.Calendar,
+            LiveTvRecordingsRoute() to TvBrowsePage.Recordings,
+            LiveTvRecordingSettingsRoute() to TvBrowsePage.Recordings,
+            LiveTvSportsRoute() to TvBrowsePage.Sports,
+            LiveTvSportsLeagueRoute("league") to TvBrowsePage.Sports,
+            LiveTvSportsGameRoute("fixture") to TvBrowsePage.Sports,
+            LiveTvOnDemandRoute() to TvBrowsePage.OnDemand,
+            LiveTvOnDemandSeeAllRoute("MOVIE") to TvBrowsePage.OnDemand,
+            DownloadsRoute() to TvBrowsePage.Downloads,
+        )
+        pages.forEach { (route, section) -> assertEquals(section, route.tvBrowsePage()) }
+        assertNull(TabsRoute.tvBrowsePage())
+        assertNull(PlayerRoute(12L).tvBrowsePage())
+        assertNull(LiveTvMultiviewRoute().tvBrowsePage())
+    }
+
+    @Test
+    fun switchingWindowsSidebarSectionsKeepsOneRootAndPreservesDetailBack() {
+        val stack = NavBackStack<NavKey>().apply { add(TabsRoute) }
+        val nav = NuvioNavigator(stack)
+        repeat(8) {
+            nav.openTvPage(LiveTvCalendarRoute(), wideTv = true)
+            nav.openTvPage(LiveTvGuideRoute(), wideTv = true)
+            nav.openTvPage(LiveTvOnDemandRoute(), wideTv = true)
+            nav.openTvPage(LiveTvOnDemandRoute(), wideTv = true)
+            assertEquals(2, stack.size)
+            nav.navigate(LiveTvOnDemandSeeAllRoute("MOVIE"))
+            assertTrue(nav.popBackStack())
+            assertEquals(LiveTvOnDemandRoute(), nav.currentRoute)
+        }
+        assertTrue(nav.popBackStack())
+        assertEquals(TabsRoute, nav.currentRoute)
+        assertFalse(nav.popBackStack())
+        nav.openTvPage(LiveTvCalendarRoute(), wideTv = false)
+        nav.openTvPage(LiveTvGuideRoute(), wideTv = false)
+        assertTrue(nav.popBackStack())
+        assertEquals(LiveTvCalendarRoute(), nav.currentRoute)
+    }
+
+    @Test
+    fun folderSelectionMovesFocusToEpisodesAndLeftReturnsToTheSameShow() = runBlocking {
+        withContext(Dispatchers.Main) {
+            val owner = object : LifecycleOwner {
+                override val lifecycle = LifecycleRegistry.createUnsafe(this)
+            }
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            val surface = TvSurface()
+            // Empty titles keep poster lookup offline. The two folders have distinct episode IDs.
+            val entries = listOf("one", "two").map { folder ->
+                RecordedShow(folder, "", (1..3).map { number ->
+                    LiveTvRecording("$folder-$number", "station", "Channel", null, "", "S01E0$number",
+                        "", 1000L, 61000L, 1000L, 61000L, 61000L, RecordingStatus.DONE, 60.0, 128L, dir = "")
+                })
+            }
+            var selection by mutableStateOf("one")
+            val played = mutableListOf<String>()
+            val scene = ImageComposeScene(width = 900, height = 450, density = Density(1f)) {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalTvSurface provides surface) {
+                    NuvioTheme(darkTheme = true) {
+                        Box(Modifier.fillMaxSize().tvNavigation(true)) {
+                            TvRecordedPane(entries, selection, { selection = it }, { fail() }, { fail() }, { fail() }) {
+                                rec, _, _, target ->
+                                Box(target.fillMaxWidth().height(72.dp).clickable { played += rec.id })
+                            }
+                        }
+                    }
+                }
+            }
+            try {
+                suspend fun render() = repeat(6) { scene.render(System.nanoTime()).close(); delay(12) }
+                suspend fun press(key: Key) {
+                    scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown))
+                    scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp))
+                    render()
+                }
+                render()
+                val second = Offset(130f, 170f)
+                scene.sendPointerEvent(PointerEventType.Press, second)
+                scene.sendPointerEvent(PointerEventType.Release, second)
+                render()
+                assertEquals("two", selection)
+                assertTrue(played.isEmpty())
+                press(Key.DirectionDown)
+                press(Key.Enter)
+                assertEquals(listOf("two-2"), played)
+                press(Key.DirectionLeft)
+                assertFalse(surface.menu)
+                press(Key.Enter)
+                assertEquals("two", selection)
+                assertEquals(1, played.size)
+                press(Key.Enter)
+                assertEquals(listOf("two-2", "two-1"), played)
+            } finally {
+                scene.close()
+                owner.lifecycle.currentState = Lifecycle.State.DESTROYED
+            }
+        }
+    }
+
     @Test
     fun guidePinsAllAboveScrolledGroupsAndRespectsTheVisibilitySetting() = runBlocking {
         withContext(Dispatchers.Main) {
