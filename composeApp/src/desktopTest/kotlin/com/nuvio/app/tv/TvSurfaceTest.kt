@@ -16,12 +16,61 @@ import androidx.compose.ui.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nuvio.app.*
 import kotlin.test.*
 import kotlinx.coroutines.*
 
 class TvSurfaceTest {
+    @Test
+    fun hoverExpandsTheWholeRailWithoutPinningOrNavigating() = runBlocking {
+        withContext(Dispatchers.Main) {
+            val surface = TvSurface()
+            val lifecycleOwner = object : LifecycleOwner {
+                override val lifecycle = LifecycleRegistry.createUnsafe(this)
+            }
+            lifecycleOwner.lifecycle.currentState = Lifecycle.State.RESUMED
+            val scene = ImageComposeScene(width = 1080, height = 640, density = Density(1f)) {
+                CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+                    Box(Modifier.fillMaxSize()) {
+                        TvRail(surface, AppScreenTab.Home, false, { fail("hover navigated") },
+                            {}, {}, {}, null, null, null, false, null)
+                    }
+                }
+            }
+            try {
+                fun move(x: Float) {
+                    scene.sendPointerEvent(PointerEventType.Move, Offset(x, 122f), type = PointerType.Mouse)
+                    repeat(3) { scene.render(System.nanoTime()).close() }
+                }
+                scene.render(System.nanoTime()).close()
+                move(400f)
+                assertFalse(surface.expanded)
+                move(28f)
+                assertTrue(surface.expanded)
+                assertFalse(surface.menu)
+                move(208f)
+                assertTrue(surface.expanded)
+                move(400f)
+                assertFalse(surface.expanded)
+                surface.menu = true
+                move(28f)
+                move(400f)
+                assertTrue(surface.menu)
+            } finally {
+                scene.close()
+                lifecycleOwner.lifecycle.currentState = Lifecycle.State.DESTROYED
+            }
+        }
+    }
+
     @Test
     fun rowEndsAndMenuRestore() = runBlocking {
         withContext(Dispatchers.Main) {

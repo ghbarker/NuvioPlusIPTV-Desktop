@@ -21,6 +21,9 @@ import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,11 +47,13 @@ internal object TvKeyboard {
 
 private class Destination(val icon: ImageVector, val label: String, val selected: Boolean = false, val action: () -> Unit)
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun TvRail(
     surface: TvSurface, tab: AppScreenTab?, guide: Boolean, navigate: (AppScreenTab) -> Unit,
     openGuide: () -> Unit, quick: () -> Unit, options: () -> Unit,
-    music: (() -> Unit)?, videos: (() -> Unit)?, pause: (() -> Unit)?, paused: Boolean, stop: (() -> Unit)?
+    music: (() -> Unit)?, videos: (() -> Unit)?, pause: (() -> Unit)?, paused: Boolean, stop: (() -> Unit)?,
+    mediaMusic: Boolean? = null, leaveMedia: () -> Unit = {}
 ) {
     TvKeyboard.Bind()
     val live by LiveTvPreferences.settings.collectAsState()
@@ -56,7 +61,12 @@ internal fun TvRail(
     val manager = LocalFocusManager.current
     val start = remember { FocusRequester() }
     val scroll = rememberScrollState()
+    // Mouse expansion is temporary. Only a deliberate menu action should move focus.
+    DisposableEffect(surface) { onDispose { surface.railHovered = false } }
+    val expanded = surface.expanded
     fun dismiss() {
+        surface.railHovered = false
+        if (!surface.menu) return
         surface.menu = false
         val back = surface.previous
         surface.previous = null
@@ -64,24 +74,24 @@ internal fun TvRail(
             manager.moveFocus(FocusDirection.Right)
         }
     }
-    com.nuvio.app.core.ui.PlatformBackHandler(enabled = surface.menu) { dismiss() }
+    com.nuvio.app.core.ui.PlatformBackHandler(enabled = expanded) { dismiss() }
     val items = buildList {
         fun page(icon: ImageVector, label: String, target: AppScreenTab) {
-            add(Destination(icon, label, tab == target) { navigate(target) })
+            add(Destination(icon, label, mediaMusic == null && tab == target) { navigate(target) })
         }
         with(Icons.Outlined) {
             page(Search, "Search", AppScreenTab.Search)
             page(Home, "Home", AppScreenTab.Home)
             page(VideoLibrary, "Library", AppScreenTab.Library)
             if (live.showInSidebar || guide) {
-                add(Destination(LiveTv, "TV Guide", guide, openGuide))
+                add(Destination(LiveTv, "TV Guide", guide && mediaMusic == null, openGuide))
                 page(Tv, "Live TV", AppScreenTab.LiveTv)
             }
             if (sports.showInSidebar) page(SportsSoccer, "Sports", AppScreenTab.Sports)
             if (live.onDemandEnabled && live.onDemandInSidebar) add(Destination(Movie, "On Demand", action = surface.onDemand))
             if (live.recordingsInSidebar) add(Destination(FiberManualRecord, "Recordings", action = surface.recordings))
-            if (music != null) add(Destination(MusicNote, "Music", action = music))
-            if (videos != null) add(Destination(SmartDisplay, "NuTube", action = videos))
+            if (music != null) add(Destination(MusicNote, "Music", mediaMusic == true, music))
+            if (videos != null) add(Destination(SmartDisplay, "NuTube", mediaMusic == false, videos))
             if (live.showInSidebar) {
                 add(Destination(DateRange, "Calendar", action = surface.calendar))
                 add(Destination(GridView, "Multiview", action = surface.multiview))
@@ -100,7 +110,11 @@ internal fun TvRail(
     }
     if (surface.menu) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .5f))
         .clickable(remember { MutableInteractionSource() }, null) { dismiss() })
-    Column(Modifier.width(if (surface.menu) 230.dp else 64.dp).fillMaxHeight()
+    Column(Modifier.width(if (expanded) 230.dp else 64.dp).fillMaxHeight()
+        .onPointerEvent(PointerEventType.Enter) { event ->
+            if (event.changes.any { it.type == PointerType.Mouse }) surface.railHovered = true
+        }
+        .onPointerEvent(PointerEventType.Exit) { surface.railHovered = false }
         .background(Color(0xff0c0c0e)).onPreviewKeyEvent {
             if (it.type == KeyEventType.KeyDown && it.key in listOf(Key.Escape, Key.DirectionRight, Key.Back)) {
                 dismiss()
@@ -128,15 +142,17 @@ internal fun TvRail(
                     .onFocusChanged { if (it.isFocused) surface.menu = true }
                     .background(background, RoundedCornerShape(24.dp))
                     .clickable(events, null) {
+                        surface.railHovered = false
                         surface.menu = false
                         surface.previous = null
                         manager.clearFocus()
+                        if (mediaMusic != null && item.action !== music && item.action !== videos) leaveMedia()
                         item.action()
                     }, verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(46.dp), contentAlignment = Alignment.Center) {
                         Icon(item.icon, item.label, Modifier.size(23.dp), tint = tint)
                     }
-                    if (surface.menu) Text(item.label, color = tint, fontSize = 16.sp, maxLines = 1)
+                    if (expanded) Text(item.label, color = tint, fontSize = 16.sp, maxLines = 1)
                 }
             }
         }

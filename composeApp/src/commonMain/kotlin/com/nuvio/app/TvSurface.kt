@@ -34,6 +34,8 @@ internal class TvSurface {
     var sportsHero by mutableStateOf(true)
     var sportsClock by mutableStateOf(true)
     var menu by mutableStateOf(false)
+    var railHovered by mutableStateOf(false)
+    val expanded get() = menu || railHovered
     var previous: FocusRequester? = null
     var slot by mutableStateOf<Rect?>(null)
     var slotOwner: Any? = null
