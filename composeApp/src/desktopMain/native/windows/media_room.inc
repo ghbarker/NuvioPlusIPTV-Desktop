@@ -9,6 +9,8 @@
 // Separate STA and user data for each media account. No access to the player controls bridge.
 namespace {
 std::atomic<jlong> mediaEpoch{0};
+std::atomic<HWND> mediaWindow{nullptr};
+constexpr UINT mediaCommand = WM_APP + 121;
 
 bool mediaOrigin(const std::wstring& url, bool music) {
     const auto begins = [&](const wchar_t* prefix) { return url.rfind(prefix, 0) == 0; };
@@ -19,7 +21,9 @@ bool mediaOrigin(const std::wstring& url, bool music) {
 }
 
 struct MediaRoom {
-    HWND hwnd = nullptr;
+    HWND hwnd = nullptr, parent = nullptr;
+    bool foreground = true, shown = false;
+    int width = -1, height = -1;
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> view;
     bool music = false, background = false, failed = false, initialized = false;
@@ -30,29 +34,8 @@ struct MediaRoom {
     const wchar_t* home() const {
         return music ? L"https://music.youtube.com/" : L"https://www.youtube.com/";
     }
-    void installMenu() {
-        HMENU menu = CreateMenu();
-        if (!menu) return;
-        const auto item = [menu](Command id, const wchar_t* text) { AppendMenuW(menu, MF_STRING, id, text); };
-        item(Back, L"&Back");
-        item(Forward, L"&Forward");
-        item(Home, L"&Home");
-        if (music) {
-            item(Explore, L"&Explore");
-            item(Library, L"&Library");
-        } else {
-            item(Subscriptions, L"&Subscriptions");
-            item(Channels, L"&Channels");
-            item(Shorts, L"Sh&orts");
-            item(Gaming, L"&Gaming");
-        }
-        item(History, L"H&istory");
-        item(Previous, L"&Previous");
-        item(Next, L"&Next");
-        if (!SetMenu(hwnd, menu)) DestroyMenu(menu);
-    }
     void command(UINT id) {
-        if (!view || epoch != mediaEpoch.load()) return;
+        if (!view || epoch != mediaEpoch.load() || !shown) return;
         switch (id) {
         case Back: view->GoBack(); break;
         case Forward: view->GoForward(); break;
@@ -80,7 +63,24 @@ struct MediaRoom {
     void fail() { failed = true; PostMessageW(hwnd, WM_CLOSE, 0, 0); }
     void resize() {
         RECT rect{};
-        if (controller && GetClientRect(hwnd, &rect)) controller->put_Bounds(rect);
+        if (!GetClientRect(parent, &rect)) return;
+        // The Compose host becomes one pixel while Music is playing in the background.
+        const bool visible = rect.right > 2 && rect.bottom > 2 && IsWindowVisible(parent);
+        if (width != rect.right || height != rect.bottom) {
+            width = rect.right;
+            height = rect.bottom;
+            SetWindowPos(hwnd, nullptr, 0, 0, width, height, SWP_NOACTIVATE | SWP_NOZORDER);
+            if (controller) controller->put_Bounds(rect);
+        }
+        if (controller && visible != shown) {
+            shown = visible;
+            controller->put_IsVisible(visible);
+            ShowWindow(hwnd, visible ? SW_SHOWNA : SW_HIDE);
+        }
+        const bool active = visible && GetForegroundWindow() == GetAncestor(parent, GA_ROOT);
+        if (!active && foreground && !background && view)
+            view->ExecuteScript(L"document.querySelectorAll('video,audio').forEach(m=>m.pause())", nullptr);
+        foreground = active;
     }
 
     static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
@@ -88,17 +88,13 @@ struct MediaRoom {
         if (room) {
             switch (msg) {
             case WM_TIMER:
-                if (room->epoch != mediaEpoch.load()) DestroyWindow(h);
+                if (room->epoch != mediaEpoch.load() || !IsWindow(room->parent)) DestroyWindow(h);
                 else if (w == 2 && !room->initialized) room->fail();
+                else room->resize();
                 return 0;
-            case WM_SIZE: room->resize(); break;
-            case WM_ACTIVATE:
-                if (LOWORD(w) == WA_INACTIVE && !room->background && room->view)
-                    room->view->ExecuteScript(L"document.querySelectorAll('video,audio').forEach(m=>m.pause())", nullptr);
-                break;
-            case WM_COMMAND:
-                if (!l) { room->command(LOWORD(w)); return 0; }
-                break;
+            case mediaCommand:
+                if (static_cast<jlong>(l) == room->epoch) room->command(static_cast<UINT>(w));
+                return 0;
             case WM_APPCOMMAND:
                 if (room->view && GET_APPCOMMAND_LPARAM(l) == APPCOMMAND_BROWSER_BACKWARD) {
                     room->view->GoBack();
@@ -148,8 +144,9 @@ struct MediaRoom {
                     return args->put_Cancel(TRUE);
                 }).Get(), &token);
         }
+        width = height = -1;
+        controller->put_IsVisible(FALSE);
         resize();
-        controller->put_IsVisible(TRUE);
         ComPtr<ICoreWebView2_8> audio;
         if (SUCCEEDED(view.As(&audio))) {
             audio->add_IsDocumentPlayingAudioChanged(
@@ -180,13 +177,11 @@ struct MediaRoom {
                 }, true);
             })())JS", nullptr);
         }
-        installMenu();
-        resize();
+
         if (FAILED(view->Navigate(home()))) return fail();
         initialized = true;
         KillTimer(hwnd, 2);
-        ShowWindow(hwnd, SW_SHOW);
-        controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+
     }
 };
 
@@ -198,9 +193,12 @@ bool runRoom(const std::shared_ptr<MediaRoom>& room, const std::wstring& folder)
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hbrBackground = reinterpret_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
-    auto h = CreateWindowExW(0, wc.lpszClassName, room->music ? L"Nuvio + IPTV  |  YouTube Music" : L"Nuvio + IPTV  |  NuTube",
-        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1120, 730, nullptr, nullptr, wc.hInstance, nullptr);
+    DWORD pid = 0;
+    if (!GetWindowThreadProcessId(room->parent, &pid) || pid != GetCurrentProcessId()) return false;
+    auto h = CreateWindowExW(0, wc.lpszClassName, L"", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+        0, 0, 1, 1, room->parent, nullptr, wc.hInstance, nullptr);
     if (!h) return false;
+    mediaWindow.store(h);
     room->hwnd = h;
     SetWindowLongPtrW(h, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(room.get()));
     std::weak_ptr<MediaRoom> weak = room;
@@ -227,6 +225,7 @@ bool runRoom(const std::shared_ptr<MediaRoom>& room, const std::wstring& folder)
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    mediaWindow.store(nullptr);
     if (room->controller) room->controller->Close();
     SetThreadExecutionState(ES_CONTINUOUS);
     if (room->hwnd) DestroyWindow(room->hwnd);
@@ -240,8 +239,16 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_closeMediaRoom(JNI
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_runMediaRoom(
-    JNIEnv* env, jobject, jlong epoch, jstring directory, jboolean music, jboolean background
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_mediaCommand(
+    JNIEnv*, jobject, jlong epoch, jint action
+) {
+    HWND h = mediaWindow.load();
+    return h && mediaEpoch.load() == epoch && PostMessageW(h, mediaCommand, action, epoch);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_runEmbeddedMediaRoom(
+    JNIEnv* env, jobject, jlong epoch, jlong parent, jstring directory, jboolean music, jboolean background
 ) {
     if (epoch != mediaEpoch.load()) return JNI_TRUE;
     if (FAILED(OleInitialize(nullptr))) return JNI_FALSE;
@@ -251,6 +258,7 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_runMediaRoom(
         room->music = music;
         room->background = music && background;
         room->epoch = epoch;
+        room->parent = reinterpret_cast<HWND>(parent);
         ok = runRoom(room, toWide(jstringToUtf8(env, directory)));
     } catch (...) { ok = false; }
     OleUninitialize();

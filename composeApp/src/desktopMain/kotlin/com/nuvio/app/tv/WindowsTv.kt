@@ -180,13 +180,19 @@ internal object WindowsTv : TvExtensions {
                 }
             }
             val scope = rememberCoroutineScope()
-            LaunchedEffect(settings.music, settings.videos) {
-                if (!settings.music && MediaDesk.current.value != null) MediaDesk.stop()
-            }
             var panel by remember { mutableStateOf<Panel?>(null) }
+            LaunchedEffect(settings.music, settings.videos) {
+                if (!settings.music) {
+                    if (panel == Panel.Music) panel = null
+                    if (MediaDesk.current.value != null) MediaDesk.stop()
+                }
+            }
             var expanded by remember(tab, guide) { mutableStateOf(false) }
             val current by MediaDesk.current.collectAsState()
-            val online by MediaDesk.online.collectAsState()
+            val room by MediaDesk.room.collectAsState()
+            val online = room != null
+            var inBackground by remember { mutableStateOf(false) }
+            val visibleRoom = room?.takeUnless { inBackground }
             val error by MediaDesk.status.collectAsState()
             val paused by MediaDesk.paused.collectAsState()
             val lineup by LiveTvViewState.list.collectAsState()
@@ -196,9 +202,23 @@ internal object WindowsTv : TvExtensions {
             }
             fun browse(music: Boolean) {
                 stopPreview()
+                inBackground = false
                 expanded = false
                 panel = null
                 MediaDesk.browse(settings.id, music, settings.background)
+            }
+            fun leaveMedia() {
+                if (visibleRoom?.background == true && settings.background) inBackground = true
+                else if (visibleRoom != null) MediaDesk.stop()
+                if (panel == Panel.Music) {
+                    if (!settings.background && current != null) MediaDesk.paused.value = true
+                    panel = null
+                }
+            }
+            LaunchedEffect(room, settings.music, settings.videos, settings.background) {
+                val active = room ?: return@LaunchedEffect
+                if ((active.music && !settings.music) || (!active.music && !settings.videos) ||
+                    (active.background && !settings.background)) MediaDesk.stop()
             }
             fun tune(selected: LiveChannel) {
                 if (!permitted(selected)) return
@@ -213,6 +233,10 @@ internal object WindowsTv : TvExtensions {
                 }
             }
             val shell = LocalTvSurface.current
+            val mediaMusic = if (panel == Panel.Music) true else visibleRoom?.music
+            com.nuvio.app.core.ui.PlatformBackHandler(enabled = mediaMusic != null && shell?.expanded != true) {
+                leaveMedia()
+            }
             var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
             DisposableEffect(shell) {
                 onDispose {
@@ -259,7 +283,7 @@ internal object WindowsTv : TvExtensions {
                         if (tab == AppScreenTab.Home && settings.firstClick && !expanded) {
                             HomeChannels(profile, lineup, channel, ::tune)
                         }
-                        if (settings.music) Action("Music") { panel = Panel.Music }
+                        if (settings.music) Action("Music") { browse(true) }
                         if (settings.videos) Action("NuTube") { browse(false) }
                         if (current != null) {
                             Text(current?.nameWithoutExtension.orEmpty(), Modifier.widthIn(max = 220.dp),
@@ -305,23 +329,45 @@ internal object WindowsTv : TvExtensions {
                         }
                     }
                 }
+                val mediaBounds = Modifier.fillMaxSize().padding(
+                    start = when { shell == null -> 0.dp; shell.expanded -> 230.dp; else -> 64.dp })
+                room?.let { section ->
+                    key(section) {
+                        EmbeddedMedia(section, inBackground, mediaBounds, ::leaveMedia) {
+                            leaveMedia()
+                            panel = Panel.Music
+                        }
+                    }
+                }
+                if (panel == Panel.Music) {
+                    Music(settings, mediaBounds, ::leaveMedia, { browse(true) }) {
+                        stopPreview()
+                        MediaDesk.play(settings.queue, it, settings.autoplay, settings.speed, settings.skipSilence, tone = settings.tone)
+                    }
+                }
+                if (error.isNotBlank() && shell != null) {
+                    Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp), color = tile, shape = RoundedCornerShape(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(error, Modifier.padding(14.dp), color = Color.White)
+                            if (settings.music) Action("Local tracks") { MediaDesk.stop(); panel = Panel.Music }
+                            Action("Dismiss") { MediaDesk.stop() }
+                        }
+                    }
+                }
                 if (shell != null) {
                     TvRail(shell, tab, guide, navigate, { if (!guide) openGuide() },
                         { expanded = !expanded }, { panel = Panel.Settings },
-                        if (settings.music) ({ panel = Panel.Music }) else null,
+                        if (settings.music) ({ browse(true) }) else null,
                         if (settings.videos) ({ browse(false) }) else null,
                         if (current != null) ({ MediaDesk.paused.value = !paused }) else null, paused,
-                        if (current != null || online) ({ MediaDesk.stop() }) else null)
+                        if (current != null || online) ({ MediaDesk.stop() }) else null,
+                        mediaMusic = mediaMusic, leaveMedia = ::leaveMedia)
                 }
             }
             when (panel) {
                 Panel.Settings -> Menu(settings, { panel = null }, { panel = Panel.Hook })
                 Panel.Hook -> Hooks { panel = Panel.Settings }
-                Panel.Music -> Music(settings, { panel = null }, { browse(true) }, {
-                    stopPreview()
-                    MediaDesk.play(settings.queue, it, settings.autoplay, settings.speed, settings.skipSilence, tone = settings.tone)
-                })
-                null -> Unit
+                Panel.Music, null -> Unit
             }
         }
     }
@@ -551,7 +597,7 @@ internal object WindowsTv : TvExtensions {
         }
         if (s.music) MusicPreferences(s)
         Toggle("NuTube", s.videos) { s.change("videos", it); if (!it) MediaDesk.stop() }
-        Text("Music and NuTube use YouTube in separate WebView2 windows over your Windows connection. Website sign-in and availability depend on Google.",
+        Text("Music and NuTube use YouTube inside Nuvio over your Windows connection. Website sign-in and availability depend on Google.",
             style = MaterialTheme.typography.bodySmall)
         HorizontalDivider()
         Text("This PC   ·   All profiles", color = accent)
@@ -575,12 +621,15 @@ internal object WindowsTv : TvExtensions {
     }
 }
 
-@Composable private fun Music(s: DeskSettings, close: () -> Unit, browse: () -> Unit, play: (Int) -> Unit) {
-    PanelWindow("Music", {
-        if (!s.background && MediaDesk.current.value != null) MediaDesk.paused.value = true
-        close()
-    }) {
-        Button(onClick = browse) { Text("Open YouTube Music") }
+@Composable private fun Music(s: DeskSettings, bounds: Modifier, close: () -> Unit, browse: () -> Unit, play: (Int) -> Unit) {
+    Column(bounds.background(ink).clickable(remember { MutableInteractionSource() }, null) {}
+        .verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Action("Back", close)
+            Text("Local tracks", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+            Action("YouTube Music", browse)
+        }
         Row {
             Action("Add local files") {
                 val picker = JFileChooser().apply {

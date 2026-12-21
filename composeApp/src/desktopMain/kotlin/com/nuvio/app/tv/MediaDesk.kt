@@ -47,7 +47,13 @@ internal object MediaDesk {
     val status = MutableStateFlow("")
     val current = MutableStateFlow<File?>(null)
     val paused = MutableStateFlow(false)
-    val online = MutableStateFlow(false)
+    class Room(val profile: String, val music: Boolean, val background: Boolean) {
+        @Volatile var epoch = 0L
+        fun navigate(action: Int) {
+            if (epoch != 0L) NativePlayerBridge.mediaCommand(epoch, action)
+        }
+    }
+    val room = MutableStateFlow<Room?>(null)
 
     private val timer = Executors.newSingleThreadScheduledExecutor { task ->
         Thread(task, "music-sleep").apply { isDaemon = true }
@@ -80,31 +86,43 @@ internal object MediaDesk {
     @Synchronized fun stop() {
         setSleep(0)
         generation.incrementAndGet()
-        if (online.value) runCatching { NativePlayerBridge.closeMediaRoom() }
-        online.value = false
+        if (room.value?.epoch?.let { it != 0L } == true) runCatching { NativePlayerBridge.closeMediaRoom() }
+        room.value = null
         current.value = null
         paused.value = false
         status.value = ""
     }
 
     @Synchronized fun browse(profile: String, music: Boolean, background: Boolean) {
+        if (room.value?.let { it.profile == profile && it.music == music && it.background == (music && background) } == true) return
         stop()
-        val epoch = runCatching {
-            NativePlayerBridge.ensureLoaded()
-            NativePlayerBridge.closeMediaRoom()
-        }.getOrElse { status.value = "The Windows media player is unavailable."; return }
-        val id = generation.get()
-        val directory = DesktopStorage.rootDir.resolve("media").resolve(profile)
-            .resolve(if (music) "music" else "videos")
-        online.value = true
+        room.value = Room(profile, music, music && background)
+    }
+
+    @Synchronized fun attach(section: Room, parent: Long) {
+        if (room.value !== section) return
+        if (parent == 0L) {
+            stop()
+            status.value = "Could not attach this section to Nuvio."
+            return
+        }
+        val directory = DesktopStorage.rootDir.resolve("media").resolve(section.profile)
+            .resolve(if (section.music) "music" else "videos")
+        val id = generation.incrementAndGet()
+        if (section.epoch != 0L) NativePlayerBridge.closeMediaRoom()
         rooms.execute {
             val success = runCatching {
+                NativePlayerBridge.ensureLoaded()
                 java.nio.file.Files.createDirectories(directory)
-                NativePlayerBridge.runMediaRoom(epoch, directory.toString(), music, background)
+                val epoch = synchronized(this) {
+                    if (id != generation.get() || room.value !== section) return@execute
+                    NativePlayerBridge.closeMediaRoom().also { section.epoch = it }
+                }
+                NativePlayerBridge.runEmbeddedMediaRoom(epoch, parent, directory.toString(), section.music, section.background)
             }.getOrDefault(false)
             synchronized(this) {
                 if (id == generation.get()) {
-                    online.value = false
+                    room.value = null
                     if (!success) status.value = "Could not open this section. Check WebView2 Runtime."
                 }
             }

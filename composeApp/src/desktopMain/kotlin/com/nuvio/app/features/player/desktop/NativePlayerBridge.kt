@@ -168,7 +168,8 @@ internal object NativePlayerBridge {
     external fun warmupWebView2(controlsPageUrl: String): Boolean
     external fun shutdownWebView2Warmup()
     external fun closeMediaRoom(): Long
-    external fun runMediaRoom(epoch: Long, directory: String, music: Boolean, background: Boolean): Boolean
+    external fun runEmbeddedMediaRoom(epoch: Long, parent: Long, directory: String, music: Boolean, background: Boolean): Boolean
+    external fun mediaCommand(epoch: Long, action: Int): Boolean
     external fun setWindowsDisplaySleepInhibited(inhibited: Boolean): Boolean
 
     val controlsPageUrl: String by lazy {

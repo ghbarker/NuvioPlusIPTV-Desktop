@@ -14,6 +14,28 @@ import java.io.File
 import kotlin.test.*
 
 class WindowsMediaTest {
+    @Test fun movingBetweenEmbeddedSectionsInvalidatesTheOldHost() {
+        val profile = mediaProfile("test", 1)
+        try {
+            MediaDesk.browse(profile, music = true, background = true)
+            val first = assertNotNull(MediaDesk.room.value)
+            assertTrue(first.background)
+            MediaDesk.browse(profile, music = true, background = true)
+            assertSame(first, MediaDesk.room.value)
+            MediaDesk.browse(profile, music = false, background = true)
+            val second = assertNotNull(MediaDesk.room.value)
+            assertFalse(second.background)
+            MediaDesk.attach(first, 0)
+            assertSame(second, MediaDesk.room.value)
+            MediaDesk.stop()
+            MediaDesk.attach(second, 0)
+            assertNull(MediaDesk.room.value)
+            assertEquals("", MediaDesk.status.value)
+        } finally {
+            MediaDesk.stop()
+        }
+    }
+
     @Test fun webSessionsAreScopedToAccountAndProfile() {
         val profile = mediaProfile("some-account", 1)
         assertEquals(32, profile.length)
