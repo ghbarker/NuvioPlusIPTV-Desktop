@@ -33,6 +33,8 @@ internal val tvRed = Color(0xffed1742)
 
 @Stable
 internal class TvSurface {
+    var discoverPlace by mutableStateOf(DiscoverPlace.Search)
+    var exploring by mutableStateOf(false)
     var sportsRows by mutableStateOf(true)
     var sportsHero by mutableStateOf(true)
     var sportsClock by mutableStateOf(true)
@@ -44,7 +46,9 @@ internal class TvSurface {
     var slotOwner: Any? = null
     var playing by mutableStateOf(false)
     var previewChannel by mutableStateOf<String?>(null)
-    var windowsOptions by mutableStateOf<(@Composable () -> Unit)?>(null)
+    var windowsOptions by mutableStateOf<(@Composable (TvOption) -> Unit)?>(null)
+    var shortcut: (KeyEvent) -> Boolean = { false }
+    var guideShortcut: ((Key) -> Boolean)? = null
     var profile: () -> Unit = {}
     var recordings: () -> Unit = {}
     var onDemand: () -> Unit = {}
@@ -134,7 +138,8 @@ private fun Modifier.tvHighlight(
 internal fun Modifier.tvNavigation(enabled: Boolean): Modifier {
     if (!enabled) return this
     val manager = LocalFocusManager.current
-    return onKeyEvent {
+    val shell = LocalTvSurface.current
+    return onPreviewKeyEvent { shell?.shortcut?.invoke(it) == true }.onKeyEvent {
         if (it.type != KeyEventType.KeyDown || it.isAltPressed || it.isCtrlPressed || it.isMetaPressed) return@onKeyEvent false
         when (it.key) {
             Key.DirectionLeft -> manager.moveFocus(FocusDirection.Left)

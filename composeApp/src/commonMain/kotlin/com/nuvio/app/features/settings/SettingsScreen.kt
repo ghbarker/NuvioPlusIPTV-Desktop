@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.key
+import com.nuvio.app.TvOption
 import com.nuvio.app.features.livetv.ui.musicSettingsContent
 import com.nuvio.app.features.livetv.ui.nuTubeSettingsContent
 import com.nuvio.app.phoneMenuSettingsContent
@@ -606,6 +608,7 @@ private fun MobileSettingsScreen(
         }
         fun openSearchTarget(target: SettingsSearchTarget) {
             when (target) {
+                is SettingsSearchTarget.Desktop -> Unit // The compact layout has no TV toolbar.
                 is SettingsSearchTarget.Row -> onSearchRow(target)
                 is SettingsSearchTarget.Page -> when (target.page) {
                     SettingsPage.Account -> onAccountClick()
@@ -986,39 +989,41 @@ private fun TabletSettingsScreen(
 
     val saveableStateHolder = rememberSaveableStateHolder()
 
-    var folders by rememberSaveable { mutableStateOf(false) }
-    var windows by rememberSaveable { mutableStateOf(false) }
-    val showWindows = tv != null && windows && page == SettingsPage.Root
-    LaunchedEffect(page, tv) { if (page != SettingsPage.Root || tv == null) windows = false }
-    PlatformBackHandler(enabled = showWindows && LocalScreenActive.current) { windows = false }
+    var tools by rememberSaveable { mutableStateOf<TvOption?>(null) }
+    val option = tools.takeIf { tv != null && page == SettingsPage.Root }
+    LaunchedEffect(page, tv) { if (page != SettingsPage.Root || tv == null) tools = null }
+    PlatformBackHandler(enabled = option != null && LocalScreenActive.current) { tools = null }
     Column(Modifier.fillMaxSize()) {
         if (tv != null) {
-            fun selectTab(target: SettingsPage, section: TvGuideSection, device: Boolean, downloads: Boolean = false) {
+            fun selectTab(target: SettingsPage, section: TvGuideSection, tool: TvOption? = null) {
                 if (page == SettingsPage.Sharing && sharingState.busy) return
-                folders = downloads
-                windows = device
+                tools = tool
                 guideSection = section
                 openInlinePage(target)
             }
-            TvSettingsTabs(page, guideSection, showWindows, folders = folders,
-                downloads = { selectTab(SettingsPage.Root, TvGuideSection.All, true, true) },
-                open = { target, section -> selectTab(target, section, false) },
-                menu = { selectTab(SettingsPage.Root, TvGuideSection.All, true) },
+            TvSettingsTabs(page, guideSection, option,
+                open = { target, section -> selectTab(target, section) },
+                choose = { selectTab(SettingsPage.Root, TvGuideSection.All, it) },
                 profile = onSwitchProfile, party = watchPartyRow(onWatchPartyClick))
         }
-        if (showWindows) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                com.nuvio.app.TvSectionTitle(if (folders) "Downloads" else "Menu & features")
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = MaterialTheme.shapes.extraLarge,
-                ) {
-                    Box(Modifier.padding(20.dp)) {
-                        if (folders) com.nuvio.app.LocalTvDownloads.current?.Options()
-                        else tv.windowsOptions?.invoke()
+        if (option != null && tv != null) {
+            key(option) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    com.nuvio.app.TvSectionTitle(option.title)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ) {
+                        Box(Modifier.padding(20.dp)) {
+                            when (option) {
+                                TvOption.Downloads -> com.nuvio.app.LocalTvDownloads.current?.Options()
+                                TvOption.Vpn -> Column { PlatformVpnProfilesRow(isTablet = true) }
+                                else -> tv.windowsOptions?.invoke(option)
+                            }
+                        }
                     }
                 }
             }
@@ -1075,6 +1080,7 @@ private fun TabletSettingsScreen(
             val hapticScope = rememberCoroutineScope()
             fun openSearchTarget(target: SettingsSearchTarget) {
                 when (target) {
+                    is SettingsSearchTarget.Desktop -> tools = target.panel
                     is SettingsSearchTarget.Row -> onSearchRow(target)
                     is SettingsSearchTarget.Page -> {
                         if (target.page.isEnabledByPolicy()) {
@@ -1166,7 +1172,7 @@ private fun TabletSettingsScreen(
                                     liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                                     switchProfileAvailable = onSwitchProfile != null,
                                     checkForUpdatesAvailable = onCheckForUpdatesClick != null,
-                                )
+                                ) + if (tv != null) tvSearchEntries() else emptyList()
                             },
                             isTablet = true,
                             showSearchField = tv != null || rootSearchVisible,

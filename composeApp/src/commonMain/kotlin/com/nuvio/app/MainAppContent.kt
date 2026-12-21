@@ -1751,6 +1751,30 @@ internal fun MainAppContent(
                 currentRoute is CollectionsRoute || tvPage != null)
             val tvUi = surface.takeIf { showTvTools && wideTv }
             fun openTvPage(route: AppRoute) = navController.openTvPage(route, wideTv)
+            // Only consume the launch choice on first entry. Never redirect an existing
+            // page after a resize, a settings edit, a restore or an explicit deep link.
+            var launchHandled by rememberSaveable(activePlaybackProfileId) { mutableStateOf(false) }
+            if (tvExtensions != null && !launchHandled) {
+                val prefs = com.nuvio.app.features.livetv.data.LiveTvPreferences
+                val loadedProfile by prefs.activeProfile.collectAsStateWithLifecycle()
+                LaunchedEffect(activePlaybackProfileId, loadedProfile, rootContentReady, currentRoute, selectedTab, wideTv) {
+                    if (!wideTv || !ownsAppRuntime || initialTab != AppScreenTab.Home ||
+                        currentRoute !is TabsRoute || selectedTab != AppScreenTab.Home || navBackStack.size != 1) {
+                        launchHandled = true
+                    } else if (rootContentReady && loadedProfile == activePlaybackProfileId) {
+                        launchHandled = true
+                        when (TvMenu(prefs.currentSettings(), prefs.sportsShowInSidebarNow()).start) {
+                            TvPage.Search -> activateTab(AppScreenTab.Search)
+                            TvPage.Library -> activateTab(AppScreenTab.Library)
+                            TvPage.Sports -> activateTab(AppScreenTab.Sports)
+                            TvPage.Guide -> openTvPage(LiveTvGuideRoute(liveTvGuideTitle))
+                            TvPage.Calendar -> openTvPage(LiveTvCalendarRoute(liveTvCalendarTitle))
+                            TvPage.Demand -> openTvPage(LiveTvOnDemandRoute(liveTvOnDemandTitle))
+                            else -> Unit
+                        }
+                    }
+                }
+            }
             if (tvUi != null) {
                 androidx.compose.runtime.SideEffect {
                     surface.downloads = { openTvPage(DownloadsRoute(downloadsTitle)) }

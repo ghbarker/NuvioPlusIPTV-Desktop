@@ -34,16 +34,23 @@ import com.nuvio.app.features.livetv.sports.SportsRepository
 // The AWT keyboard bridge runs before Compose. Route arrows to the same
 // focus owner as clicks while the TV layout is mounted.
 internal object TvKeyboard {
-    @Volatile var active = false
-        private set
+    @Volatile private var owner: TvSurface? = null
+    val active: Boolean get() = owner != null
+
+    // A mouse click may leave Compose with no focused child. Accept unhandled
+    // shortcuts from the window too, without sending a second navigation event.
+    fun unhandled(event: KeyEvent): Boolean = owner?.shortcut?.invoke(event) == true
+
     @Composable
-    fun Bind() {
-        DisposableEffect(Unit) {
-            active = true
-            onDispose { active = false }
+    fun Bind(surface: TvSurface) {
+        DisposableEffect(surface) {
+            owner = surface
+            onDispose { if (owner === surface) owner = null }
         }
     }
 }
+
+private val shortcutKeys = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine)
 
 private class Destination(val icon: ImageVector, val label: String, val selected: Boolean = false, val action: () -> Unit)
 
@@ -53,16 +60,16 @@ internal fun TvRail(
     surface: TvSurface, tab: AppScreenTab?, guide: Boolean, navigate: (AppScreenTab) -> Unit,
     openGuide: () -> Unit, quick: () -> Unit,
     music: (() -> Unit)?, videos: (() -> Unit)?, pause: (() -> Unit)?, paused: Boolean, stop: (() -> Unit)?,
-    mediaMusic: Boolean? = null, leaveMedia: () -> Unit = {}
+    mediaMusic: Boolean? = null, leaveMedia: () -> Unit = {}, searchMedia: (() -> Unit)? = null
 ) {
-    TvKeyboard.Bind()
+    TvKeyboard.Bind(surface)
     val live by LiveTvPreferences.settings.collectAsState()
     val sports by SportsRepository.settings.collectAsState()
     val manager = LocalFocusManager.current
     val start = remember { FocusRequester() }
     val scroll = rememberScrollState()
     // Mouse expansion is temporary. Only a deliberate menu action should move focus.
-    DisposableEffect(surface) { onDispose { surface.railHovered = false } }
+    DisposableEffect(surface) { onDispose { surface.railHovered = false; surface.shortcut = { false } } }
     val expanded = surface.expanded
     fun dismiss() {
         surface.railHovered = false
@@ -76,29 +83,46 @@ internal fun TvRail(
     }
     com.nuvio.app.core.ui.PlatformBackHandler(enabled = expanded) { dismiss() }
     val active = LocalTvPage.current.takeIf { mediaMusic == null }
+    var dividerAt = -1
     val items = buildList {
         fun page(icon: ImageVector, label: String, target: AppScreenTab) {
             add(Destination(icon, label, mediaMusic == null && tab == target) { navigate(target) })
         }
         with(Icons.Outlined) {
-            page(Search, "Search", AppScreenTab.Search)
-            page(Home, "Home", AppScreenTab.Home)
-            page(VideoLibrary, "Library", AppScreenTab.Library)
-            if (live.showInSidebar || guide) {
-                add(Destination(LiveTv, "TV Guide", (guide || tab == AppScreenTab.LiveTv) && mediaMusic == null, openGuide))
+            val menu = TvMenu(live, sports.showInSidebar, music != null, videos != null,
+                com.nuvio.app.core.build.AppFeaturePolicy.downloadsEnabled, surface.discoverPlace)
+            for (entry in menu.pages) {
+                if (!menu.visible(entry) && !(guide && entry == TvPage.Guide)) continue
+                if (live.sideMenuLine && dividerAt < 0 && entry.liveFamily) dividerAt = size
+                val label = entry.title
+                when (entry) {
+                    TvPage.Home -> page(Home, label, AppScreenTab.Home)
+                    TvPage.Search -> add(Destination(Search, label,
+                        mediaMusic == null && tab == AppScreenTab.Search && !surface.exploring) {
+                        surface.exploring = false
+                        navigate(AppScreenTab.Search)
+                    })
+                    TvPage.Library -> page(VideoLibrary, label, AppScreenTab.Library)
+                    TvPage.Calendar -> add(Destination(DateRange, label, active == TvBrowsePage.Calendar, surface.calendar))
+                    TvPage.Guide -> add(Destination(LiveTv, label,
+                        (guide || tab == AppScreenTab.LiveTv) && mediaMusic == null, openGuide))
+                    TvPage.Sports -> add(Destination(SportsSoccer, label,
+                        mediaMusic == null && (tab == AppScreenTab.Sports || active == TvBrowsePage.Sports)) {
+                        navigate(AppScreenTab.Sports)
+                    })
+                    TvPage.Demand -> add(Destination(Movie, label, active == TvBrowsePage.OnDemand, surface.onDemand))
+                    TvPage.Recordings -> add(Destination(FiberManualRecord, label, active == TvBrowsePage.Recordings, surface.recordings))
+                    TvPage.Downloads -> add(Destination(Download, label, active == TvBrowsePage.Downloads, surface.downloads))
+                    TvPage.Videos -> if (videos != null) add(Destination(SmartDisplay, label, mediaMusic == false, videos))
+                    TvPage.Music -> if (music != null) add(Destination(MusicNote, label, mediaMusic == true, music))
+                    TvPage.Discover -> add(Destination(Explore, label,
+                        mediaMusic == null && tab == AppScreenTab.Search && surface.exploring) {
+                        surface.exploring = true
+                        navigate(AppScreenTab.Search)
+                    })
+                }
             }
-            if (sports.showInSidebar) add(Destination(SportsSoccer, "Sports",
-                mediaMusic == null && (tab == AppScreenTab.Sports || active == TvBrowsePage.Sports)) {
-                navigate(AppScreenTab.Sports)
-            })
-            if (live.onDemandEnabled && live.onDemandInSidebar) add(Destination(Movie, "On Demand", active == TvBrowsePage.OnDemand, action = surface.onDemand))
-            if (live.recordingsInSidebar) add(Destination(FiberManualRecord, "Recordings", active == TvBrowsePage.Recordings, action = surface.recordings))
-            if (com.nuvio.app.core.build.AppFeaturePolicy.downloadsEnabled)
-                add(Destination(Download, "Downloads", active == TvBrowsePage.Downloads, surface.downloads))
-            if (music != null) add(Destination(MusicNote, "Music", mediaMusic == true, music))
-            if (videos != null) add(Destination(SmartDisplay, "NuTube", mediaMusic == false, videos))
             if (live.showInSidebar) {
-                add(Destination(DateRange, "Calendar", active == TvBrowsePage.Calendar, action = surface.calendar))
                 add(Destination(GridView, "Multiview", action = surface.multiview))
                 if (tab != AppScreenTab.Sports) add(Destination(ViewList, "Quick channels", action = quick))
             }
@@ -108,63 +132,104 @@ internal fun TvRail(
             page(Settings, "Settings", AppScreenTab.Settings)
         }
     }
+    fun choose(item: Destination) {
+        surface.railHovered = false
+        surface.menu = false
+        surface.previous = null
+        manager.clearFocus()
+        if (mediaMusic != null && item.action !== music && item.action !== videos) leaveMedia()
+        item.action()
+    }
+    val pageCount = items.takeWhile { item -> TvPage.entries.any { it.title == item.label } }.size
+    SideEffect {
+        surface.shortcut = { event ->
+            val index = shortcutKeys.indexOf(event.key)
+            when {
+                event.type != KeyEventType.KeyDown || event.isMetaPressed || event.isShiftPressed -> false
+                event.key == Key.F6 && !event.isCtrlPressed && !event.isAltPressed -> {
+                    if (surface.menu) dismiss() else surface.menu = true
+                    true
+                }
+                event.isCtrlPressed && !event.isAltPressed && event.key == Key.F && searchMedia != null -> {
+                    dismiss()
+                    searchMedia()
+                    true
+                }
+                event.isCtrlPressed && !event.isAltPressed && event.key == Key.Comma -> {
+                    choose(items.last())
+                    true
+                }
+                guide && mediaMusic == null && event.isCtrlPressed && !event.isAltPressed && !surface.menu ->
+                    surface.guideShortcut?.invoke(event.key) == true
+                event.isAltPressed && !event.isCtrlPressed && index in 0 until pageCount -> {
+                    choose(items[index])
+                    true
+                }
+                else -> false
+            }
+        }
+    }
     val selected = items.indexOfFirst { it.selected }.coerceAtLeast(0)
     LaunchedEffect(surface.menu) {
         if (surface.menu) runCatching { start.requestFocus() }
     }
     if (surface.menu) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .5f))
         .clickable(remember { MutableInteractionSource() }, null) { dismiss() })
-    Column(Modifier.width(if (expanded) 230.dp else 64.dp).fillMaxHeight()
-        .onPointerEvent(PointerEventType.Enter) { event ->
-            if (event.changes.any { it.type == PointerType.Mouse }) surface.railHovered = true
-        }
-        .onPointerEvent(PointerEventType.Exit) { surface.railHovered = false }
-        .background(Color(0xff0c0c0e)).onPreviewKeyEvent {
-            if (it.type == KeyEventType.KeyDown && it.key in listOf(Key.Escape, Key.DirectionRight, Key.Back)) {
-                dismiss()
-                true
-            } else false
-        }.padding(horizontal = 9.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        IconButton(onClick = { if (surface.menu) dismiss() else surface.menu = true },
-            modifier = Modifier.width(46.dp).height(40.dp)) {
-            Icon(Icons.Outlined.Menu, "Navigation menu", tint = Color.White)
-        }
-        @Composable fun destination(i: Int, item: Destination) {
-            key(item.label) {
-                val events = remember { MutableInteractionSource() }
-                val hovered by events.collectIsHoveredAsState()
-                val focused by events.collectIsFocusedAsState()
-                val background = when {
-                    focused || hovered -> tvRed
-                    item.selected -> Color.White
-                    else -> Color.Transparent
-                }
-                val tint = if (background == Color.White) Color.Black else if (focused || hovered) Color.White else Color(0xffb7b8be)
-                Row(Modifier.fillMaxWidth().height(44.dp)
-                    .then(if (i == selected) Modifier.focusRequester(start) else Modifier)
-                    .onFocusChanged { if (it.isFocused) surface.menu = true }
-                    .background(background, RoundedCornerShape(24.dp))
-                    .clickable(events, null) {
-                        surface.railHovered = false
-                        surface.menu = false
-                        surface.previous = null
-                        manager.clearFocus()
-                        if (mediaMusic != null && item.action !== music && item.action !== videos) leaveMedia()
-                        item.action()
-                    }, verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(46.dp), contentAlignment = Alignment.Center) {
-                        Icon(item.icon, item.label, Modifier.size(23.dp), tint = tint)
+    BoxWithConstraints(Modifier.fillMaxHeight()) {
+        val divider = dividerAt > 0
+        val buttonHeight = menuButtonHeight(maxHeight.value, items.size, live.sideMenuFit, divider).dp
+        Column(Modifier.width(if (expanded) 230.dp else 64.dp).fillMaxHeight()
+            .onPointerEvent(PointerEventType.Enter) { event ->
+                if (event.changes.any { it.type == PointerType.Mouse }) surface.railHovered = true
+            }
+            .onPointerEvent(PointerEventType.Exit) { surface.railHovered = false }
+            .background(Color(0xff0c0c0e)).onPreviewKeyEvent {
+                if (it.type == KeyEventType.KeyDown && it.key in listOf(Key.Escape, Key.DirectionRight, Key.Back)) {
+                    dismiss()
+                    true
+                } else false
+            }.padding(horizontal = 9.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            IconButton(onClick = { if (surface.menu) dismiss() else surface.menu = true },
+                modifier = Modifier.width(46.dp).height(40.dp)) {
+                Icon(Icons.Outlined.Menu, "Navigation menu", tint = Color.White)
+            }
+            @Composable fun destination(i: Int, item: Destination) {
+                key(item.label) {
+                    val events = remember { MutableInteractionSource() }
+                    val hovered by events.collectIsHoveredAsState()
+                    val focused by events.collectIsFocusedAsState()
+                    val background = when {
+                        focused || hovered -> tvRed
+                        item.selected -> Color.White
+                        else -> Color.Transparent
                     }
-                    if (expanded) Text(item.label, color = tint, fontSize = 16.sp, maxLines = 1)
+                    val tint = if (background == Color.White) Color.Black else if (focused || hovered) Color.White else Color(0xffb7b8be)
+                    Row(Modifier.fillMaxWidth().height(buttonHeight)
+                        .then(if (i == selected) Modifier.focusRequester(start) else Modifier)
+                        .onFocusChanged { if (it.isFocused) surface.menu = true }
+                        .background(background, RoundedCornerShape(24.dp))
+                        .clickable(events, null) { choose(item) }, verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(46.dp), contentAlignment = Alignment.Center) {
+                            Icon(item.icon, item.label, Modifier.size(23.dp), tint = tint)
+                        }
+                        if (expanded) {
+                            Text(item.label, Modifier.weight(1f), color = tint, fontSize = 16.sp, maxLines = 1)
+                            if (i < pageCount && i < 9) Text("Alt " + (i + 1), Modifier.padding(end = 10.dp),
+                                color = tint.copy(alpha = .82f), fontSize = 12.sp)
+                        }
+                    }
                 }
             }
+            Column(Modifier.weight(1f).verticalScroll(scroll),
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+                for (i in 0 until items.lastIndex) {
+                    if (divider && i == dividerAt) HorizontalDivider(color = Color.White.copy(alpha = .24f))
+                    destination(i, items[i])
+                }
+            }
+            // Settings stays reachable even when the playlist tools fill the menu.
+            destination(items.lastIndex, items.last())
         }
-        Column(Modifier.weight(1f).verticalScroll(scroll),
-            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-            for (i in 0 until items.lastIndex) destination(i, items[i])
-        }
-        // Settings stays reachable even when the playlist tools fill the menu.
-        destination(items.lastIndex, items.last())
     }
 }

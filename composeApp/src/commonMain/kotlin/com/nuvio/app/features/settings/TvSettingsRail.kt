@@ -41,10 +41,9 @@ internal val LocalGuideSection = staticCompositionLocalOf { TvGuideSection.All }
 /** TV's Horizon layout keeps the active page full width. No second navigation drawer. */
 @Composable
 internal fun TvSettingsTabs(
-    page: SettingsPage, section: TvGuideSection, windows: Boolean,
+    page: SettingsPage, section: TvGuideSection, option: TvOption?,
     open: (SettingsPage, TvGuideSection) -> Unit,
-    folders: Boolean, downloads: () -> Unit,
-    menu: () -> Unit, profile: (() -> Unit)?, party: (() -> Unit)?
+    choose: (TvOption) -> Unit, profile: (() -> Unit)?, party: (() -> Unit)?
 ) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -70,36 +69,67 @@ internal fun TvSettingsTabs(
             .horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             @Composable fun entry(target: SettingsPage, group: TvGuideSection = TvGuideSection.All,
                                   label: String = stringResource(target.titleRes), glyph: ImageVector = target.icon,
-                                  selected: Boolean = !windows && root == target && (target != SettingsPage.LiveTv || section == group),
+                                  selected: Boolean = option == null && root == target && (target != SettingsPage.LiveTv || section == group),
                                   action: () -> Unit = { open(target, group) }) {
                 val anchor = remember { BringIntoViewRequester() }
                 LaunchedEffect(selected) { if (selected) anchor.bringIntoView() }
                 TvChoice(label, selected, glyph, first = target == SettingsPage.Root, last = target == SettingsPage.About,
                     modifier = Modifier.bringIntoViewRequester(anchor), click = action)
             }
-            entry(SettingsPage.Root, glyph = Icons.Outlined.Search)
-            entry(SettingsPage.Layout, label = "Menu & features", glyph = Icons.Outlined.Tune, selected = windows && !folders, action = menu)
-            entry(SettingsPage.LiveTv, glyph = Icons.Outlined.LiveTv)
-            entry(SettingsPage.LiveTv, TvGuideSection.Guide, stringResource(Res.string.livetv_section_guides), Icons.Outlined.ViewWeek)
-            entry(SettingsPage.LiveTv, TvGuideSection.Demand, stringResource(Res.string.livetv_section_on_demand), Icons.Outlined.Movie)
-            entry(SettingsPage.LiveTv, TvGuideSection.Sports, stringResource(Res.string.livetv_sports), Icons.Outlined.SportsSoccer)
-            entry(SettingsPage.LiveTv, TvGuideSection.Calendar, stringResource(Res.string.livetv_ui_calendar), Icons.Outlined.DateRange)
-            entry(SettingsPage.LiveTv, TvGuideSection.Recordings, stringResource(Res.string.livetv_section_recordings), Icons.Outlined.FiberManualRecord)
-            entry(SettingsPage.Layout, label = "Downloads", glyph = Icons.Outlined.Download,
-                selected = windows && folders, action = downloads)
-            entry(SettingsPage.LiveTv, TvGuideSection.Backup, stringResource(Res.string.livetv_section_backup), Icons.Outlined.Backup)
+            @Composable fun extra(value: TvOption) {
+                entry(SettingsPage.Layout, label = value.title, glyph = value.glyph,
+                    selected = option == value, action = { choose(value) })
+            }
+            entry(SettingsPage.Root, label = "Search settings", glyph = Icons.Outlined.Search)
             entry(SettingsPage.Account)
-            if (profile != null) TvChoice("Profiles", false, Icons.Outlined.Person, click = profile)
             entry(SettingsPage.Sharing)
+            if (profile != null) TvChoice("Profiles", false, Icons.Outlined.Person, click = profile)
             if (party != null) TvChoice("Watch Party", false, Icons.Outlined.Groups, click = party)
             entry(SettingsPage.Appearance)
             entry(SettingsPage.Layout)
+            extra(TvOption.Menu)
             entry(SettingsPage.ContentDiscovery)
             entry(SettingsPage.Playback)
+            extra(TvOption.Controls)
+            entry(SettingsPage.LiveTv, glyph = Icons.Outlined.LiveTv)
+            entry(SettingsPage.LiveTv, TvGuideSection.Guide, stringResource(Res.string.livetv_section_guides), Icons.Outlined.ViewWeek)
+            entry(SettingsPage.LiveTv, TvGuideSection.Demand, stringResource(Res.string.livetv_section_on_demand), Icons.Outlined.Movie)
+            if (com.nuvio.app.core.build.AppFeaturePolicy.downloadsEnabled) extra(TvOption.Downloads)
+            entry(SettingsPage.LiveTv, TvGuideSection.Sports, stringResource(Res.string.livetv_sports), Icons.Outlined.SportsSoccer)
+            extra(TvOption.Music)
+            extra(TvOption.NuTube)
+            entry(SettingsPage.LiveTv, TvGuideSection.Calendar, stringResource(Res.string.livetv_ui_calendar), Icons.Outlined.DateRange)
+            entry(SettingsPage.LiveTv, TvGuideSection.Recordings, stringResource(Res.string.livetv_section_recordings), Icons.Outlined.FiberManualRecord)
+            entry(SettingsPage.LiveTv, TvGuideSection.Backup, stringResource(Res.string.livetv_section_backup), Icons.Outlined.Backup)
+            extra(TvOption.Vpn)
             entry(SettingsPage.Integrations)
+            entry(SettingsPage.TraktAuthentication)
             entry(SettingsPage.Advanced)
             entry(SettingsPage.About)
         }
         arrow(true)
     }
+}
+
+internal val TvOption.glyph: ImageVector get() = when (this) {
+    TvOption.Menu -> Icons.Outlined.Tune
+    TvOption.Downloads -> Icons.Outlined.Download
+    TvOption.Music -> Icons.Outlined.MusicNote
+    TvOption.NuTube -> Icons.Outlined.SmartDisplay
+    TvOption.Controls -> Icons.Outlined.Keyboard
+    TvOption.Vpn -> Icons.Outlined.Shield
+}
+
+internal fun tvSearchEntries(): List<SettingsSearchEntry> = TvOption.entries.mapNotNull { option ->
+    if (option == TvOption.Downloads && !com.nuvio.app.core.build.AppFeaturePolicy.downloadsEnabled) return@mapNotNull null
+    val description = when (option) {
+        TvOption.Menu -> "Open on, startup page, sidebar order, fit side menu, divider line, show or hide pages, preview and layout"
+        TvOption.Downloads -> "Movie and music folders, copy to Drive, audio download quality"
+        TvOption.Music -> "Music library, liked songs, playlists, play while browsing, autoplay, equalizer, speed and skip silence"
+        TvOption.NuTube -> "Show NuTube, YouTube, liked videos, playlists and watch later"
+        TvOption.Controls -> "Shortcuts, keys, navigation, mouse wheel and guide scrolling"
+        TvOption.Vpn -> "VPN profiles, WireGuard, OpenVPN, protection and routing"
+    }
+    SettingsSearchEntry("windows-" + option.name, option.title, description, option.title,
+        "", "Windows", option.glyph, SettingsSearchTarget.Desktop(option))
 }

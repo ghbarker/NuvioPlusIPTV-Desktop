@@ -48,6 +48,7 @@ import com.nuvio.app.features.livetv.parental.ParentalControls
 import com.nuvio.app.features.livetv.ui.*
 import com.nuvio.app.features.livetv.ui.sports.SportsChannelPreview
 import com.nuvio.app.features.livetv.ui.sports.stopSportsChannelPreview
+import androidx.compose.foundation.selection.toggleable
 import java.io.File
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -68,6 +69,15 @@ internal class DeskSettings(val id: String, val profile: Int) {
     var sportsClock by mutableStateOf(read("sports_clock", true))
     var tvDetails by mutableStateOf(read("tv_details", true))
     var modern by mutableStateOf(read("modern"))
+    var discoverPlace by mutableStateOf(readDiscovery())
+        private set
+    private fun readDiscovery() = DiscoverPlace.entries.find {
+        it.name == store.getString("discover_$profile")
+    } ?: DiscoverPlace.Search
+    fun placeDiscover(place: DiscoverPlace) {
+        store.putString("discover_$profile", place.name)
+        discoverPlace = place
+    }
     var autoplay by mutableStateOf(read("autoplay", true))
     var skipSilence by mutableStateOf(read("skip_silence"))
     var speed by mutableStateOf(readSpeed())
@@ -92,6 +102,7 @@ internal class DeskSettings(val id: String, val profile: Int) {
         sportsClock = read("sports_clock", true)
         tvDetails = read("tv_details", true)
         modern = read("modern")
+        discoverPlace = readDiscovery()
         autoplay = read("autoplay", true)
         skipSilence = read("skip_silence")
         speed = readSpeed()
@@ -256,7 +267,14 @@ internal object WindowsTv : TvExtensions {
             }
             var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
             DisposableEffect(shell, settings) {
-                shell?.windowsOptions = { MenuContent(settings) { panel = Panel.InlineHook } }
+                shell?.windowsOptions = { option ->
+                    when (option) {
+                        TvOption.Menu -> MenuContent(settings) { panel = Panel.InlineHook }
+                        TvOption.Music, TvOption.NuTube -> WindowsMediaOptions(settings, option)
+                        TvOption.Controls -> WindowsControls()
+                        else -> Unit
+                    }
+                }
                 onDispose {
                     shell?.playing = false
                     shell?.previewChannel = null
@@ -276,6 +294,9 @@ internal object WindowsTv : TvExtensions {
             SideEffect {
                 wideGuide = inWideGuide
                 shell?.playing = channel != null
+                shell?.discoverPlace = settings.discoverPlace
+                if (settings.discoverPlace != DiscoverPlace.Sidebar || tab != null && tab != AppScreenTab.Search)
+                    shell?.exploring = false
                 shell?.sportsRows = settings.sportsRows
                 shell?.sportsHero = settings.sportsHero
                 shell?.sportsClock = settings.sportsClock
@@ -390,7 +411,9 @@ internal object WindowsTv : TvExtensions {
                         if (settings.videos) ({ browse(false) }) else null,
                         if (current != null) ({ MediaDesk.paused.value = !paused }) else null, paused,
                         if (current != null || online) ({ MediaDesk.stop() }) else null,
-                        mediaMusic = mediaMusic, leaveMedia = ::leaveMedia)
+                        mediaMusic = mediaMusic, leaveMedia = ::leaveMedia,
+                        searchMedia = visibleRoom?.catalog?.takeIf { panel == null && it.playing == null && !it.web }
+                            ?.let { catalog -> { catalog.search = true } })
                 }
             }
             when (panel) {
@@ -576,10 +599,11 @@ internal object WindowsTv : TvExtensions {
     }
 }
 
-@Composable private fun Toggle(label: String, value: Boolean, set: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { set(!value) }, verticalAlignment = Alignment.CenterVertically) {
+@Composable internal fun Toggle(label: String, value: Boolean, set: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().tvTarget(label).toggleable(value, role = androidx.compose.ui.semantics.Role.Switch,
+        onValueChange = set).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        Switch(value, set)
+        Switch(value, null)
     }
 }
 
@@ -591,6 +615,7 @@ internal object WindowsTv : TvExtensions {
 
 @Composable private fun MenuContent(s: DeskSettings, hook: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (LocalTvSurface.current != null) TvMenuEditor(s)
         Text("This profile", color = accent)
         Toggle("TV layout in wide windows", WindowsTv.useTvMode) { WindowsTv.setLayout(it) }
         Toggle("Modern navigation shortcuts", s.modern) { s.change("modern", it) }
@@ -626,15 +651,10 @@ internal object WindowsTv : TvExtensions {
                 LiveTvPreferences.updateSettings { it.copy(markPlayingChannel = on) }
             }
         }
-        Toggle("Music", s.music) { s.change("music", it); if (!it) MediaDesk.stop() }
-        if (s.music) Toggle("Keep music playing while browsing", s.background) {
-            s.change("background", it)
-            if (!it) MediaDesk.stop()
+        if (LocalTvSurface.current == null) {
+            WindowsMediaOptions(s, TvOption.Music)
+            WindowsMediaOptions(s, TvOption.NuTube)
         }
-        if (s.music) MusicPreferences(s)
-        Toggle("NuTube", s.videos) { s.change("videos", it); if (!it) MediaDesk.stop() }
-        Text("Music and NuTube use YouTube inside Nuvio over your Windows connection. Website sign-in and availability depend on Google.",
-            style = MaterialTheme.typography.bodySmall)
         HorizontalDivider()
         Text("This PC   ·   All profiles", color = accent)
         Action("Home Assistant playback webhooks", hook)

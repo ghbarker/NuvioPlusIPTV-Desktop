@@ -241,6 +241,7 @@ private fun launchDesktopApp(args: Array<String>, arrivals: Channel<Array<String
 
         if (DesktopMenuBarMode.windowOpen.value) SwingWindow(
             onCloseRequest = closeWindow,
+            onKeyEvent = com.nuvio.app.tv.TvKeyboard::unhandled,
             title = if (smokePlayerUrl == null) "Nuvio + IPTV" else "Nuvio Player Smoke",
             state = windowState,
             icon = painterResource(appIconState.selected.transparentPreviewResource),

@@ -444,6 +444,7 @@ internal object SharingCatalog {
         SharingField("native:nuvio_player_settings","still_watching_episode_threshold","Ask after (episodes)",SharingCategory.PLAYBACK,"Player preferences",true,false,null,emptyList(),false,"player_settings",null,false),
         SharingField("native:nuvio_home_catalog_settings","catalog_settings_payload","Follow addon order",SharingCategory.HOME,"Home & discovery",true,false,null,listOf("followAddonsOrder"),false,"home_catalog_settings",null,false),
     ) + if (com.nuvio.app.isWindows) listOf(
+        SharingField("native:windows_tv_menu", "discover", "Discover location", SharingCategory.HOME, "Windows media", profiled = true, valueType = "str"),
         SharingField("native:windows_tv_menu", "music", "Show Music", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
         SharingField("native:windows_tv_menu", "videos", "Show NuTube", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),
         SharingField("native:windows_tv_menu", "background", "Keep music playing while browsing", SharingCategory.HOME, "Windows media", profiled = true, valueType = "b"),

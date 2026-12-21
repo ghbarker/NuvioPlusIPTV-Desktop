@@ -45,6 +45,7 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 internal sealed class SettingsSearchTarget {
+    data class Desktop(val panel: com.nuvio.app.TvOption) : SettingsSearchTarget()
     data class Page(val page: SettingsPage) : SettingsSearchTarget()
     data class Row(val page: SettingsPage, val title: String) : SettingsSearchTarget()
     object Collections : SettingsSearchTarget()
@@ -54,6 +55,7 @@ internal sealed class SettingsSearchTarget {
 
 internal val SettingsSearchTarget.icon: ImageVector
     get() = when (this) {
+        is SettingsSearchTarget.Desktop -> panel.glyph
         is SettingsSearchTarget.Page -> page.icon
         is SettingsSearchTarget.Row -> page.icon
         SettingsSearchTarget.Collections -> Icons.Default.CollectionsBookmark

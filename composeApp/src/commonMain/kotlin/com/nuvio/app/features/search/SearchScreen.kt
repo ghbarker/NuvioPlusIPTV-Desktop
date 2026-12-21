@@ -103,6 +103,9 @@ fun SearchScreen(
     searchFocusRequestCount: Int = 0,
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
 ) {
+    val surface = LocalTvSurface.current
+    val exploring = surface?.exploring == true
+    val includeDiscover = exploring || surface == null || surface.discoverPlace == com.nuvio.app.DiscoverPlace.Search
     val focusRequester = remember { FocusRequester() }
     var isSearchFocused by remember { mutableStateOf(false) }
 
@@ -113,8 +116,8 @@ fun SearchScreen(
         }
     }
 
-    ScreenActivityEffect(searchFocusRequestCount) { screenActive ->
-        if (screenActive && searchFocusRequestCount > 0) {
+    ScreenActivityEffect(searchFocusRequestCount, exploring) { screenActive ->
+        if (screenActive && !exploring && searchFocusRequestCount > 0) {
             focusRequester.requestFocus()
         }
     }
@@ -136,7 +139,8 @@ fun SearchScreen(
     val watchedUiState by WatchedRepository.uiState.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
-    var query by rememberSaveable { mutableStateOf("") }
+    var enteredQuery by rememberSaveable { mutableStateOf("") }
+    val query = if (exploring) "" else enteredQuery
     val liveTvSettings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
     var lastRequestedQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var observedOfflineState by remember { mutableStateOf(false) }
@@ -158,8 +162,8 @@ fun SearchScreen(
     }
     val addonManifestsLoading = addonsUiState.addons.hasPendingEnabledManifests()
 
-    ScreenActivityEffect(addonRefreshKey, homeCatalogSettingsUiState.hideUnreleasedContent) { screenActive ->
-        if (!screenActive) return@ScreenActivityEffect
+    ScreenActivityEffect(addonRefreshKey, homeCatalogSettingsUiState.hideUnreleasedContent, includeDiscover) { screenActive ->
+        if (!screenActive || !includeDiscover) return@ScreenActivityEffect
         SearchRepository.refreshDiscover(addonsUiState.addons)
     }
 
@@ -179,8 +183,8 @@ fun SearchScreen(
         }
     }
 
-    ScreenActivityEffect(listState, query, discoverUiState.canLoadMore, discoverUiState.isLoading) { screenActive ->
-        if (!screenActive || query.isNotBlank()) return@ScreenActivityEffect
+    ScreenActivityEffect(listState, query, discoverUiState.canLoadMore, discoverUiState.isLoading, includeDiscover) { screenActive ->
+        if (!screenActive || !includeDiscover || query.isNotBlank()) return@ScreenActivityEffect
 
         snapshotFlow { listState.layoutInfo }
             .map { layoutInfo ->
@@ -203,7 +207,7 @@ fun SearchScreen(
         SearchHistoryRepository.recordSearch(normalizedQuery)
     }
 
-    ScreenActivityEffect(networkStatusUiState.condition, query, addonRefreshKey) { screenActive ->
+    ScreenActivityEffect(networkStatusUiState.condition, query, addonRefreshKey, includeDiscover) { screenActive ->
         if (!screenActive) return@ScreenActivityEffect
         when (networkStatusUiState.condition) {
             NetworkCondition.NoInternet,
@@ -218,6 +222,7 @@ fun SearchScreen(
 
                 val normalizedQuery = query.trim()
                 if (normalizedQuery.isBlank()) {
+                    if (!includeDiscover) return@ScreenActivityEffect
                     SearchRepository.refreshDiscover(
                         addons = addonsUiState.addons,
                         forceRefresh = true,
@@ -250,7 +255,7 @@ fun SearchScreen(
         val available = liveTvSearchSources(liveTvSettings, LiveTvSearchOrigin.GLOBAL)
         var scopeName by rememberSaveable { mutableStateOf("") }
         val selectedSource = if (tv) available.firstOrNull { it.name == scopeName } else null
-        androidx.compose.runtime.LaunchedEffect(query, selectedSource) {
+        androidx.compose.runtime.LaunchedEffect(query, selectedSource, exploring) {
             if (tv) {
                 if (query.isBlank()) scopeName = ""
                 listState.requestScrollToItem(0)
@@ -277,7 +282,8 @@ fun SearchScreen(
                         .background(MaterialTheme.colorScheme.background)
                         .nuvioConsumePointerEvents(),
                 )
-                if (tv) TvSearchInput(query, { query = it }, focusRequester, { isSearchFocused = it },
+                if (exploring) com.nuvio.app.TvSectionTitle(stringResource(Res.string.compose_search_discover_title), Modifier.padding(horizontal = 28.dp, vertical = 18.dp))
+                else if (tv) TvSearchInput(query, { enteredQuery = it }, focusRequester, { isSearchFocused = it },
                     available, selectedSource) { scopeName = it?.name.orEmpty() }
                 else androidx.compose.foundation.layout.Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -290,7 +296,7 @@ fun SearchScreen(
                     androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         NuvioInputField(
                             value = query,
-                            onValueChange = { query = it },
+                            onValueChange = { enteredQuery = it },
                             placeholder = stringResource(Res.string.compose_search_placeholder),
                             textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                             shape = RoundedCornerShape(NuvioTokens.Radius.xl),
@@ -299,7 +305,7 @@ fun SearchScreen(
                                 .onFocusChanged { isSearchFocused = it.isFocused },
                             trailingContent = if (query.isNotBlank()) {
                                 {
-                                    IconButton(onClick = { query = "" }) {
+                                    IconButton(onClick = { enteredQuery = "" }) {
                                         Icon(
                                             imageVector = Icons.Rounded.Close,
                                             contentDescription = stringResource(Res.string.compose_search_clear),
@@ -318,18 +324,18 @@ fun SearchScreen(
         }
 
         if (query.isBlank()) {
-            if ((tv || isSearchFocused) && recentSearches.isNotEmpty()) {
+            if (!exploring && (tv || isSearchFocused) && recentSearches.isNotEmpty()) {
                 item(key = "recent_searches") {
-                    if (tv) TvRecentSearches(recentSearches, { query = it }, SearchHistoryRepository::removeSearch,
+                    if (tv) TvRecentSearches(recentSearches, { enteredQuery = it }, SearchHistoryRepository::removeSearch,
                         SearchHistoryRepository::clearSearches)
                     else SearchRecentSection(
                         recentSearches = recentSearches,
-                        onSearchPress = { recentQuery -> query = recentQuery },
+                        onSearchPress = { recentQuery -> enteredQuery = recentQuery },
                         onRemoveSearch = SearchHistoryRepository::removeSearch,
                     )
                 }
             }
-                discoverContent(
+                if (includeDiscover) discoverContent(
                     state = discoverUiState,
                     isSourceLoading = addonManifestsLoading,
                     columns = discoverColumns,
