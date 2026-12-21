@@ -126,14 +126,18 @@ fun SportsLeagueScreen(
     val followed = leagueId in follows.pins || leagueId in follows.leagues
 
     Column(modifier = modifier.fillMaxSize().background(tokens.colors.background).statusBarsPadding().liveTvSideInsets()) {
-        NuvioScreenHeader(
-            title = league?.name ?: leagueId,
+        val heading = league?.name ?: leagueId
+        val follow = if (followed) stringResource(Res.string.livetv_sports_following) else stringResource(Res.string.livetv_sports_follow)
+        if (com.nuvio.app.LocalTvSurface.current != null) {
+            com.nuvio.app.features.livetv.ui.TvBrowseBar(heading, onBack, actions = {
+                com.nuvio.app.TvChoice(follow, followed) { repo.togglePin(leagueId) }
+            })
+        } else NuvioScreenHeader(
+            title = heading,
             topPadding = MaterialTheme.nuvio.spacing.screenTop,
             onBack = onBack,
             modifier = Modifier.padding(horizontal = NuvioTokens.Space.s8),
-            actions = {
-                Chip(label = if (followed) stringResource(Res.string.livetv_sports_following) else stringResource(Res.string.livetv_sports_follow), selected = followed, onClick = { repo.togglePin(leagueId) })
-            },
+            actions = { Chip(label = follow, selected = followed, onClick = { repo.togglePin(leagueId) }) },
         )
         if (league != null && ((league.guideOnly && (SportsEventListings.hasSourceChoice(league) ||
                 league.id in scheduledLeagues)) || league.id in follows.listingSources)) {
