@@ -2,6 +2,13 @@
 
 ## Windows 1.1.19 (local preview)
 
+- **Sports startup** still finds Guide events and quick channels. After a Guide update and a complete search, reopening Windows can reuse the ordered matches for up to four hours on the same local day. A changed Guide, profile, channel list, ranking or schedule makes the app search again. Explicit searches and portal replay checks stay live. The local search snapshot is disposable and excluded from setup sync.
+- **Sports scrolling** waits for vertical movement to settle before starting new team and league logo requests. Existing logos stay visible. Windows keeps mouse wheel, drag and arrow navigation.
+- **Score pop-ups for other games** controls scoring alerts during Live TV. The game being watched stays quiet, including at full time. Other games can still send final scores. Hide scores still takes precedence.
+- **Saved channel labels** now show Channel name, Your pick and League network after a restart.
+
+These Windows adaptations draw on [Brian’s startup search change](https://github.com/homelessbrian/NuvioPlusIPTV/commit/f67d90a0195e63e2e3ee8e451f06817736613405), [watched-game alerts](https://github.com/homelessbrian/NuvioPlusIPTV/pull/466) and [Sports scrolling](https://github.com/homelessbrian/NuvioPlusIPTV/pull/468).
+
 - **NuTube and Music** have Windows tabs, search, cards and playback controls. Select a video or song to play it in the app. Use Previous and Next to move between playable cards in the loaded list. Back restores your selection. Choose **Watch on YouTube** or **Open YouTube Music** for titles that need the original page. Use the globe on the grid for account and consent screens.
 - **Local tracks** uses the native audio player. Drag the time slider to seek or use the previous and next controls to move through your queue.
 - **Protected playback** checks the requested PlayReady or Widevine system in WebView2 at runtime. The player sends license requests only to the configured license service, including when a PlayReady message suggests another destination. Audio and subtitle selectors appear when the stream offers them. A system can be present even if a provider denies a license or requires unsupported hardware.
