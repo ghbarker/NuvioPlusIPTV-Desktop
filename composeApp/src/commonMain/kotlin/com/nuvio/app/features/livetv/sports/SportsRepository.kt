@@ -1687,7 +1687,11 @@ internal object SportsRepository {
             // Your channels (any added, removed or renamed in a playlist update).
             liveRepo.sportsDisplayChannels.map { list ->
                 var h = 17L
-                for (c in list) h = h * 31 + c.key.hashCode()
+                for (c in list) {
+                    h = h * 31 + c.key.hashCode()
+                    h = h * 31 + c.name.hashCode()
+                    h = h * 31 + c.group.hashCode()
+                }
                 list.size to h
             }.distinctUntilChanged(),
             combine(
@@ -1720,10 +1724,16 @@ internal object SportsRepository {
         }
         // Last time's matches straight away, so the page isn't empty while the new round runs.
         scope.launch {
-            val saved = LiveTvFiles.readSmall(DIR, "matches.json")
+            val profile = prefs.activeProfileGeneration
+            val saved = LiveTvFiles.readSmall(DIR, matchesFile())
             if (saved != null) {
                 val all = liveRepo.sportsDisplayChannels.first { it.isNotEmpty() }
-                runCatching { restoreMatches(saved, all) }
+                if (profile == prefs.activeProfileGeneration) runCatching {
+                    val allowed = if (com.nuvio.app.isWindows) matchingChannels(
+                        all, prefs.currentSettings(), prefs.currentUserState(), SportsPickedChannels.resolve(settings.value, all)
+                    ) else all
+                    restoreMatches(saved, allowed)
+                }
             }
             val pendingWrite = synchronized(publishLock) {
                 initialMatchesRead = true
@@ -1787,6 +1797,7 @@ internal object SportsRepository {
                 if (!foreground.value && viewers.value == 0) { matchMissed = true; return@collect }
                 awaitNotWatching()
             }
+            val canReuse = lastFullKey == null && !picked && !pickPending
             lastFullKey = key
             lastFullKick = kick
             lastFullAt = LiveTvClock.nowMs()
@@ -1796,10 +1807,15 @@ internal object SportsRepository {
             val why = kickReason ?: "games, channels or settings changed"
             kickReason = null
             val t0 = LiveTvClock.nowMs()
-            runCatching { runMatch() }.onFailure { LiveTvLoadReport.add("Sports matching failed (${it.message?.take(120) ?: it::class.simpleName})") }
+            val search = runCatching { runMatch(allowReuse = canReuse) }.onFailure { LiveTvLoadReport.add("Sports matching failed (${it.message?.take(120) ?: it::class.simpleName})") }
             val took = LiveTvClock.nowMs() - t0
             if (took > 2_000) LiveTvLoadReport.add("Sports matching took ${LiveTvLoadReport.seconds(took)} s (page open: ${viewers.value > 0}; for: $why)")
-            lastMatchAt = LiveTvClock.nowMs()
+            search.getOrNull()?.reusedFrom?.let {
+                // A restart must not reset either the safety round or the minimum interval.
+                lastFullAt = it
+                lastRun = it
+            }
+            lastMatchAt = search.getOrNull()?.reusedFrom ?: LiveTvClock.nowMs()
             runCatching { saveMatches() }
         }
     }
@@ -1825,9 +1841,13 @@ internal object SportsRepository {
         LiveTvLoadReport.add("Sports matching waited ${(LiveTvClock.nowMs() - t0) / 1000} s while video was playing")
     }
 
+    // The early preview predates signed-in desktop profiles. Never show another profile's
+    // picks while waiting for the full, validated scan. Older shared previews are ignored.
+    private fun matchesFile() = if (com.nuvio.app.isWindows) "matches-${prefs.activeProfile.value}.json" else "matches.json"
     private val saveMatchLock = SynchronizedObject()
     private fun saveMatches() = synchronized(saveMatchLock) {
         if (!initialMatchesRead) return@synchronized
+        val file = matchesFile()
         val arr = JSONArray()
         for ((id, list) in _matches.value) {
             val o = JSONObject().put("id", id)
@@ -1839,7 +1859,7 @@ internal object SportsRepository {
             }
             arr.put(o.put("m", items))
         }
-        LiveTvFiles.writeSmall(DIR, "matches.json", arr.toString())
+        LiveTvFiles.writeSmall(DIR, file, arr.toString())
     }
 
     private fun restoreMatches(text: String, all: List<LiveChannel>) {
@@ -1935,7 +1955,10 @@ internal object SportsRepository {
         }
     }
 
-    private suspend fun runMatch(quickOnly: Boolean = false) = withContext(Dispatchers.Default) {
+    private suspend fun runMatch(quickOnly: Boolean = false, allowReuse: Boolean = false): SportsMatcher.Result? = withContext(Dispatchers.Default) {
+        val profileGeneration = prefs.activeProfileGeneration
+        val profile = prefs.activeProfile.value
+        val guideGeneration = liveRepo.guideGeneration.value
         val requested = synchronized(publishLock) { recentSearches.toMap() }
         val live = prefs.currentSettings()
         val ranking = BackupOrder.ranking(live)
@@ -1944,7 +1967,7 @@ internal object SportsRepository {
         val saved = settings.value
         val s = SportsPickedChannels.resolve(saved, all)
         val channels = matchingChannels(all, live, user, s)
-        if (channels.isEmpty()) return@withContext
+        if (channels.isEmpty()) return@withContext null
         _matching.value = true
         try {
             val now = LiveTvClock.nowMs()
@@ -1965,6 +1988,7 @@ internal object SportsRepository {
                     shiftMs = shift, settings = s, now = now, readGuide = false, networksUntil = now + 3 * HOUR,
                     excludedGuideTitles = excluded, channelRanking = ranking, byKey = keys))
             }.onSuccess { quick ->
+                if (profileGeneration != prefs.activeProfileGeneration) return@withContext null
                 if (!quickOnly) LiveTvLoadReport.add("Sports quick channels: ${quick.matches.size} games in ${LiveTvClock.nowMs() - quickAt} ms")
                 if (quick.matches.isNotEmpty()) {
                     synchronized(publishLock) {
@@ -1974,7 +1998,7 @@ internal object SportsRepository {
                     rebuildLiveScores()
                 }
             }
-            if (quickOnly) return@withContext
+            if (quickOnly || profileGeneration != prefs.activeProfileGeneration) return@withContext null
             val days = HashMap<Long, List<SportsMatcher.GuideCandidate>>()
             for (offset in -1..1) {
                 val start = dayStart(offset)
@@ -1982,6 +2006,7 @@ internal object SportsRepository {
                     matcher.guideCandidates(start, dayStart(offset + 1), guideLeagues, f.words, keys, shift)
                 }.getOrDefault(emptyList())
             }
+            if (profileGeneration != prefs.activeProfileGeneration) return@withContext null
             guideCandidates.value = days
             // This round's guide hits (the published copy catches up a moment later).
             val scheduled = listingMatchEvents(now) { days.values.flatMap { matcher.guideEvents(it, excluded, now) } }
@@ -1989,22 +2014,28 @@ internal object SportsRepository {
                 val missing = requested.keys - scheduled.map { it.id }.toSet()
                 known.value.filter { it.id in missing }
             }
-            val result = matcher.match(
-                SportsMatcher.Input(
-                    events = scheduled + extra,
-                    requestedIds = requested.keys,
-                    channels = channels,
-                    quality = user.channelQuality,
-                    shiftMs = shift,
-                    settings = s,
-                    now = now,
-                    // Nobody is looking at the Sports page: take short breaks so the phone stays smooth.
-                    excludedGuideTitles = excluded,
-                    gentle = viewers.value == 0,
-                    channelRanking = ranking,
-                    byKey = keys,
-                )
+            val cache = com.nuvio.app.tvExtensions?.sportsSearch?.takeIf {
+                requested.isEmpty() && !liveRepo.status.value.loading && !pickPending &&
+                    guideGeneration == liveRepo.guideGeneration.value
+            }
+            val input = SportsMatcher.Input(
+                events = scheduled + extra,
+                requestedIds = requested.keys,
+                channels = channels,
+                quality = user.channelQuality,
+                shiftMs = shift,
+                settings = s,
+                now = now,
+                // Nobody is looking at the Sports page: take short breaks so navigation stays smooth.
+                excludedGuideTitles = excluded,
+                gentle = viewers.value == 0,
+                channelRanking = ranking,
+                byKey = keys,
+                requireCompleteGuide = cache != null,
             )
+            val result = cache?.search(input, profile, f.excludedGuideTitles, allowReuse) { matcher.match(input) }
+                ?: matcher.match(input)
+            if (profileGeneration != prefs.activeProfileGeneration) return@withContext null
             synchronized(publishLock) {
                 val refreshed = keepPicksMadeMeanwhile(result.matches, saved).toMutableMap()
                 for ((id, search) in recentSearches) if (search != requested[id]) {
@@ -2016,6 +2047,7 @@ internal object SportsRepository {
             }
             LiveTvLoadReport.add(result.summary)
             rebuildLiveScores()
+            result
         } finally {
             _matching.value = false
         }

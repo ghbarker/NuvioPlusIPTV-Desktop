@@ -144,7 +144,23 @@ internal actual object EpgStore {
         }
     }
 
+    // A partial guide update can keep the same playlist fingerprint. Change the desktop
+    // search revision inside the transaction so a rollback also rolls back the revision.
+    private fun markSportsChange(db: SQLiteDatabase) {
+        if (com.nuvio.app.isDesktop) {
+            db.execSQL("INSERT OR REPLACE INTO meta(k,v) VALUES('sports_revision',lower(hex(randomblob(16))))")
+        }
+    }
+
+    internal fun sportsRevision(): String? {
+        val db = readable ?: return null
+        return db.rawQuery("SELECT v FROM meta WHERE k = 'sports_revision'", null).use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }
+
     private fun putFingerprint(db: SQLiteDatabase, fingerprint: String) {
+        markSportsChange(db)
         db.insertWithOnConflict("meta", null, ContentValues().apply { put("k", "fingerprint"); put("v", fingerprint) }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
@@ -411,6 +427,7 @@ internal actual object EpgStore {
         if (channels.isEmpty()) return
         val db = writable
         tx(db, changesAutoMatches = true) {
+            markSportsChange(db)
             channels.forEach { ch ->
                 db.delete("programs", "ch = ?", arrayOf(ch))
                 db.delete("auto", "ch = ?", arrayOf(ch))
@@ -420,7 +437,11 @@ internal actual object EpgStore {
 
     actual fun purgeOlderThan(beforeMs: Long): Int {
         val db = writable
-        return tx(db) { db.delete("programs", "stop < ?", arrayOf(beforeMs.toString())) }
+        return tx(db) {
+            db.delete("programs", "stop < ?", arrayOf(beforeMs.toString())).also {
+                if (it > 0) markSportsChange(db)
+            }
+        }
     }
 
     actual fun compact() {

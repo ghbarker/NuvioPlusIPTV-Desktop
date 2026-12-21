@@ -121,6 +121,7 @@ private val tile = Color(0xff1c222e)
 private val accent = Color(0xff87dcfb)
 
 internal object WindowsTv : TvExtensions {
+    override val sportsSearch by lazy { com.nuvio.app.features.livetv.sports.WindowsSportsSearch() }
     override fun canPlayExternally(request: com.nuvio.app.features.player.ExternalPlayerPlaybackRequest, playerId: String?): Boolean =
         com.nuvio.app.features.player.ExternalPlayerPlatform.buildIntent(request, playerId) is
             com.nuvio.app.features.player.ExternalPlayerIntentResult.Success

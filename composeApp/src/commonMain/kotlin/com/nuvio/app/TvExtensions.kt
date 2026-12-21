@@ -18,6 +18,7 @@ import com.nuvio.app.features.player.skip.SkipInterval
 internal var tvExtensions: TvExtensions? = null
 
 internal interface TvExtensions {
+    val sportsSearch: com.nuvio.app.features.livetv.sports.SportsSearchCache? get() = null
     fun canPlayExternally(request: com.nuvio.app.features.player.ExternalPlayerPlaybackRequest, playerId: String?): Boolean = false
     val useTvMode: Boolean get() = false
     fun fitDetails(profile: Int): Boolean = true

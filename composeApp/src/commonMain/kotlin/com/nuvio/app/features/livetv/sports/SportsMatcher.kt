@@ -45,9 +45,15 @@ internal class SportsMatcher(private val db: GuideSearch = GuideSearch.Store) {
         val channelRanking: BackupOrder.Ranking? = null,
         /** [channels] by key, when the caller already has it (saves building another one each search). */
         val byKey: Map<String, LiveChannel>? = null,
+        val requireCompleteGuide: Boolean = false,
     )
 
-    class Result(val matches: Map<String, List<ChannelMatch>>, val summary: String)
+    class Result(
+        val matches: Map<String, List<ChannelMatch>>,
+        val summary: String,
+        val complete: Boolean = true,
+        val reusedFrom: Long? = null,
+    )
 
     private class Found(val key: String, var score: Int, var how: MatchReason, var program: EpgProgram?)
 
@@ -260,9 +266,11 @@ internal class SportsMatcher(private val db: GuideSearch = GuideSearch.Store) {
                 words = words
             )
         }
+        var complete = true
         val slotHits = if (!input.readGuide) guideSlots.map { emptyList() }
             else if (input.onlyEventId != null) guideHitsBySlot(guideSlots, input.gentle, requireComplete = true)
-            else runCatching { guideHitsBySlot(guideSlots, input.gentle) }.getOrDefault(guideSlots.map { emptyList() })
+            else runCatching { guideHitsBySlot(guideSlots, input.gentle, requireComplete = input.requireCompleteGuide) }
+                .getOrElse { complete = false; guideSlots.map { emptyList() } }
         // A show's cleaned-up text, worked out once however many half-hours and channels it turns up in
         // (null: studio shows, replays and the like, which never count). Kept by a 64-bit fingerprint of
         // its title, description and category, so the memo holds the results, not the original text.
@@ -431,7 +439,11 @@ internal class SportsMatcher(private val db: GuideSearch = GuideSearch.Store) {
             val onNow: Map<String, EpgProgram?> = runCatching {
                 db.showsOnAt(at - input.shiftMs, keys)
                     .mapValues { (_, p) -> p?.let { it.copy(startMs = it.startMs + input.shiftMs, stopMs = it.stopMs + input.shiftMs) } }
-            }.getOrElse { if (input.onlyEventId != null) throw it else emptyMap() }
+            }.getOrElse {
+                if (input.onlyEventId != null) throw it
+                complete = false
+                emptyMap()
+            }
             for (ev in slot) {
                 val league = SportsCatalog.league(ev.leagueId) ?: continue
                 val sporty = sportyByLeague.getOrPut(league.id) { (league.guideWords + SPORT_WORDS).map { norm(it).trim() } }
@@ -537,7 +549,7 @@ internal class SportsMatcher(private val db: GuideSearch = GuideSearch.Store) {
             "(guide $byGuide, channel names $byName, networks $byNetwork) · ${input.channels.size} channels searched in " +
             "${(tEnd - tStart) / 1000} s (guide ${(tGuide - tStart) / 1000}, names ${(tNames - tGuide) / 1000}, networks ${(tEnd - tNames) / 1000})" +
             (if (multi.isNotEmpty()) " · multi-day: $multi" else "")
-        return Result(out, summary)
+        return Result(out, summary, complete)
     }
 
     /**
