@@ -235,7 +235,9 @@ internal object WindowsTv : TvExtensions {
             val shell = LocalTvSurface.current
             val mediaMusic = if (panel == Panel.Music) true else visibleRoom?.music
             com.nuvio.app.core.ui.PlatformBackHandler(enabled = mediaMusic != null && shell?.expanded != true) {
-                leaveMedia()
+                val currentRoom = visibleRoom
+                if (panel != Panel.Music && currentRoom?.canGoBack?.value == true) currentRoom.goBack()
+                else leaveMedia()
             }
             var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
             DisposableEffect(shell, settings) {
@@ -333,7 +335,7 @@ internal object WindowsTv : TvExtensions {
                     start = when { shell == null -> 0.dp; shell.expanded -> 230.dp; else -> 64.dp })
                 room?.let { section ->
                     key(section) {
-                        EmbeddedMedia(section, inBackground, mediaBounds, ::leaveMedia) {
+                        EmbeddedMedia(section, inBackground, mediaBounds) {
                             leaveMedia()
                             panel = Panel.Music
                         }

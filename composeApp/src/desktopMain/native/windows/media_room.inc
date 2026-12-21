@@ -20,7 +20,11 @@ bool mediaOrigin(const std::wstring& url, bool music) {
            begins(L"https://consent.youtube.com/") || begins(L"https://consent.google.com/");
 }
 
-struct MediaRoom {
+struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
+    // WebView2 callbacks run on this room's STA while runMediaWithHistory is on the stack.
+    JNIEnv* env = nullptr;
+    jobject history = nullptr;
+    jmethodID publishHistory = nullptr;
     HWND hwnd = nullptr, parent = nullptr;
     bool foreground = true, shown = false;
     int width = -1, height = -1;
@@ -122,6 +126,17 @@ struct MediaRoom {
         settings->put_IsStatusBarEnabled(TRUE);
         EventRegistrationToken token{};
         const bool isMusic = music;
+        view->add_HistoryChanged(Callback<ICoreWebView2HistoryChangedEventHandler>(
+            [weak = weak_from_this()](ICoreWebView2* sender, IUnknown*) -> HRESULT {
+                auto room = weak.lock();
+                if (!room || !room->hwnd || room->epoch != mediaEpoch.load()) return S_OK;
+                BOOL back = FALSE;
+                if (SUCCEEDED(sender->get_CanGoBack(&back))) {
+                    room->env->CallVoidMethod(room->history, room->publishHistory, static_cast<jint>(back));
+                    if (room->env->ExceptionCheck()) room->env->ExceptionClear();
+                }
+                return S_OK;
+            }).Get(), &token);
         if (FAILED(view->add_NavigationStarting(Callback<ICoreWebView2NavigationStartingEventHandler>(
             [isMusic](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
                 LPWSTR uri = nullptr;
@@ -247,14 +262,20 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_mediaCommand(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_runEmbeddedMediaRoom(
-    JNIEnv* env, jobject, jlong epoch, jlong parent, jstring directory, jboolean music, jboolean background
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_runMediaWithHistory(
+    JNIEnv* env, jobject, jlong epoch, jlong parent, jstring directory, jboolean music, jboolean background, jobject history
 ) {
     if (epoch != mediaEpoch.load()) return JNI_TRUE;
+    if (!history) return JNI_FALSE;
+    auto accept = env->GetMethodID(env->GetObjectClass(history), "accept", "(I)V");
+    if (!accept) return JNI_FALSE;
     if (FAILED(OleInitialize(nullptr))) return JNI_FALSE;
     bool ok = false;
     try {
         auto room = std::make_shared<MediaRoom>();
+        room->env = env;
+        room->history = history;
+        room->publishHistory = accept;
         room->music = music;
         room->background = music && background;
         room->epoch = epoch;
