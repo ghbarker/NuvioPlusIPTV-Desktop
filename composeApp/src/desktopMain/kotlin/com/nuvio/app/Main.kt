@@ -3,6 +3,8 @@
 package com.nuvio.app
 
 import com.nuvio.app.features.livetv.record.RecordingMoves
+import com.nuvio.app.features.livetv.record.WindowsRecordingWake
+import com.nuvio.app.features.livetv.record.WindowsRecordingSession
 import com.nuvio.app.core.deeplink.isDesktopAppUrl
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.core.auth.DesktopAccountRelaunch
@@ -79,23 +81,34 @@ fun main(args: Array<String>) {
         return
     }
     if (!DesktopAccountRelaunch.waitForPreviousInstance(args)) return
+    val wake = args.any { it.startsWith(WindowsRecordingWake.PREFIX) }
     val root = DesktopStorage.appDataDir
     val lock = DesktopStorage.acquireInstanceLock()
     if (lock == null) {
-        DesktopLaunchLinks.forward(root, DesktopMenuBarMode.forwardedArgs(args))
+        // The running instance owns all timers. A Windows alarm must never
+        // forward an open-window request or interrupt playback.
+        if (!wake) DesktopLaunchLinks.forward(root, DesktopMenuBarMode.forwardedArgs(args))
         return
     }
     lock.use {
         val arrivals = Channel<Array<String>>(Channel.BUFFERED)
-        DesktopLaunchLinks(root) { arrivals.trySend(it).isSuccess }.use {
-            DesktopStorage.completePendingSignOut()
-            try { launchDesktopApp(args, arrivals) } finally { RecordingPlatform.close() }
+        DesktopLaunchLinks(root) { arrivals.trySend(it).isSuccess }.use links@{
+            if (wake && (args.size != 1 || WindowsRecordingWake.installed?.accept(args.single()) != true)) return
+            if (!wake) DesktopStorage.completePendingSignOut()
+            try {
+                if (wake) {
+                    val open = WindowsRecordingSession.awaitOpen(arrivals) ?: return@links
+                    launchDesktopApp(open, arrivals, recordingSession = true)
+                } else launchDesktopApp(args, arrivals)
+            } finally { RecordingPlatform.close() }
         }
     }
+    // A completed scheduled session has no Compose window to terminate the JVM.
+    if (wake) kotlin.system.exitProcess(0)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-private fun launchDesktopApp(args: Array<String>, arrivals: Channel<Array<String>>) {
+private fun launchDesktopApp(args: Array<String>, arrivals: Channel<Array<String>>, recordingSession: Boolean = false) {
     DesktopCrashReports.install()
     com.nuvio.app.core.storage.DesktopJnaBootstrap.configure()
     // On Linux, initialize GTK BEFORE AWT/Compose/Skia to prevent GdkDisplayManager
@@ -106,9 +119,9 @@ private fun launchDesktopApp(args: Array<String>, arrivals: Channel<Array<String
     val databaseContext = com.nuvio.app.features.livetv.db.StoreContext(
         com.nuvio.app.core.storage.DesktopStorage.rootDir.resolve("databases")
     )
-    com.nuvio.app.features.livetv.data.WindowsLiveTvPreferences.initialize()
+    if (!recordingSession) com.nuvio.app.features.livetv.data.WindowsLiveTvPreferences.initialize()
     if (System.getProperty("os.name").startsWith("Windows")) tvExtensions = com.nuvio.app.tv.WindowsTv
-    com.nuvio.app.features.livetv.data.EpgStore.initialize(databaseContext)
+    if (!recordingSession) com.nuvio.app.features.livetv.data.EpgStore.initialize(databaseContext)
     com.nuvio.app.features.livetv.ondemand.OnDemandStore.initialize(databaseContext)
     applyDesktopRendererPreference()
     SentryInitializer.start()
@@ -191,7 +204,7 @@ private fun launchDesktopApp(args: Array<String>, arrivals: Channel<Array<String
                         LiveTvRecorder.writerCount.first { it == 0 }
                         RecordingMoves.state.first { !it.active }
                     }
-                    RecordingPlatform.close()
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecordingPlatform.close() }
                     P2pStreamingEngine.shutdown()
                     DiscordPresenceManager.shutdown()
                     com.nuvio.app.features.vpn.WindowsPlaybackVpn.shutdown()

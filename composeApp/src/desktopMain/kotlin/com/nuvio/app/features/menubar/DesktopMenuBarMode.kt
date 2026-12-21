@@ -89,7 +89,7 @@ internal object DesktopMenuBarMode {
      * menu bar; false when the caller should quit as before.
      */
     fun onCloseRequested(): Boolean {
-        val work = DesktopPendingWork.read()
+        val work = workRequiringApp(DesktopPendingWork.read())
         val supported = traySupported()
         if (!supported) log.i { "no system tray: closing quits" }
         if (DesktopMenuBarPolicy.closeAction(work, supported, resident) == DesktopMenuBarPolicy.CloseAction.QUIT) return false
@@ -139,7 +139,7 @@ internal object DesktopMenuBarMode {
      * false when the person chose to keep recording.
      */
     fun requestQuit(quitApp: () -> Unit = { quit?.invoke() }): Boolean {
-        val work = DesktopPendingWork.read()
+        val work = workRequiringApp(DesktopPendingWork.read())
         val recording = work.recordings.size
         val decision = DesktopMenuBarPolicy.quitDecision(if (work.quitWarning) maxOf(1, recording) else 0, MacosPowerOff.willPowerOff, asking != null)
         if (decision == DesktopMenuBarPolicy.QuitDecision.KEEP_ASKING) {
@@ -153,12 +153,19 @@ internal object DesktopMenuBarMode {
         return true
     }
 
+    // A confirmed Windows task can take over future recordings. Reminders,
+    // imminent starts, active captures and file work still keep the tray alive.
+    private fun workRequiringApp(work: PendingWork): PendingWork =
+        if (work.scheduled && RecordingPlatform.scheduledOutsideApp())
+            work.copy(upcoming = work.upcoming.filterNot { it.kind == UpcomingItem.Kind.RECORDING })
+        else work
+
     private fun confirmQuit(work: PendingWork): Boolean {
         val recording = work.recordings.size
         val message = if (recording == 0 && (work.starting > 0 || work.activeFiles))
             "Nuvio is still starting or saving a recording. Quitting may interrupt it."
         else if (recording == 0)
-            "Scheduled recordings cannot start while Nuvio is closed. Keep it running in the system tray?"
+            "A recording is due soon or a background start is unavailable. Quitting could miss it. Keep Nuvio running?"
         else if (recording == 1) "A recording is in progress. Quitting stops it and saves what's been recorded so far."
         else "$recording recordings are in progress. Quitting stops them and saves what's been recorded so far."
         val keep = if (recording == 0) "Keep running" else "Keep recording"
@@ -197,7 +204,7 @@ internal object DesktopMenuBarMode {
      * Logout or shutdown that skips the quit paths above (Windows session end, SIGTERM on Linux,
      * macOS's own fallback): stop recordings and wait briefly for their files to be saved.
      */
-    private fun stopRecordingsForShutdown() {
+    internal fun stopRecordingsForShutdown() {
         val active = LiveTvRecorder.recordings.value.filter { it.isRecording }
         if (active.isEmpty() && LiveTvRecorder.writerCount.value == 0) return
         runCatching {
@@ -247,7 +254,7 @@ internal object DesktopMenuBarMode {
                     DesktopMenuBarTray.update(TrayMenuModel.build(work, System.currentTimeMillis(), DesktopPendingWork::time))
                     while (true) {
                         val current = if (open) work else DesktopPendingWork.read()
-                        if (autoQuit.update(hidden = !open, resident = resident, work = current, nowMs = System.currentTimeMillis())) {
+                        if (autoQuit.update(hidden = !open, resident = resident, work = workRequiringApp(current), nowMs = System.currentTimeMillis())) {
                             log.i { "nothing left to do in the menu bar: quitting" }
                             quit?.invoke()
                             return@collectLatest

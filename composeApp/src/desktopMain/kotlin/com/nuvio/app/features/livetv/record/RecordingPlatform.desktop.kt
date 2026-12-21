@@ -31,15 +31,19 @@ internal actual object RecordingPlatform {
         load = { LiveTvFiles.readSmall(LiveTvDirs.STATE, ALARMS) },
         save = { LiveTvFiles.writeSmall(LiveTvDirs.STATE, ALARMS, it) },
         fire = LiveTvAlarms::dispatch,
+        onNextRecording = { WindowsRecordingWake.installed?.update(it) },
     )
 
-    fun start() = alarms.start()
+    fun start(onlyRecordings: Boolean = false) = alarms.start(onlyRecordings)
+    fun nextRecording() = alarms.nextRecording()
+    fun scheduledOutsideApp() = nextRecording()?.let { WindowsRecordingWake.installed?.covers(it) } == true
     /** Every Live TV alarm still waiting (recordings, reminders, sports), read by the menu-bar mode. */
     val queuedAlarms get() = alarms.queued
     val startingAlarms get() = alarms.starting
     fun stopAlarms() = alarms.close()
     fun close() {
         stopAlarms()
+        WindowsRecordingWake.installed?.close()
         DesktopRecordingSleep.close()
     }
     private val http by lazy {

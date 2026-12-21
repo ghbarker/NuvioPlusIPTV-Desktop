@@ -2,6 +2,7 @@
 // https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/desktopMain/kotlin/com/nuvio/app/features/livetv/record/DesktopRecordingAlarms.kt
 package com.nuvio.app.features.livetv.record
 
+import com.nuvio.app.features.livetv.LiveTvAlarms
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,7 @@ internal class DesktopRecordingAlarms(
     private val save: (String) -> Unit,
     private val fire: (String) -> Job?,
     private val now: () -> Long = System::currentTimeMillis,
+    private val onNextRecording: (Long?) -> Unit = {},
 ) : AutoCloseable {
     private val pending = runCatching {
         load()?.let { Json.decodeFromString<Map<String, Long>>(it) }?.toMutableMap()
@@ -35,11 +37,21 @@ internal class DesktopRecordingAlarms(
     private var started = false
     private var closed = false
 
-    @Synchronized fun start() {
-        if (closed || started) return
+    private var recordingsOnly = false
+
+    @Synchronized fun start(onlyRecordings: Boolean = false) {
+        if (closed || started && (!recordingsOnly || onlyRecordings)) return
         started = true
+        recordingsOnly = onlyRecordings
+        onNextRecording(nextRecording())
         arm()
     }
+
+    private fun recording(id: String) = !id.startsWith(LiveTvAlarms.SPORTS) &&
+        !id.startsWith(LiveTvAlarms.REMINDER) && !id.startsWith(LiveTvAlarms.LIVE)
+
+    fun nextRecording(): Long? = queued.value.entries.asSequence()
+        .filter { recording(it.key) }.minOfOrNull { it.value }
 
     @Synchronized fun schedule(id: String, atMs: Long) {
         if (closed || pending[id] == atMs) return
@@ -62,13 +74,14 @@ internal class DesktopRecordingAlarms(
         val snapshot = pending.toMap()
         _queued.value = snapshot
         save(Json.encodeToString(snapshot))
+        if (started) onNextRecording(nextRecording())
     }
 
     private fun arm() {
         if (!started || closed) return
         wake?.cancel(false)
         // Recheck wall time after a clock change or system sleep, not just elapsed JVM time.
-        wake = pending.values.minOrNull()?.let { at ->
+        wake = (if (recordingsOnly) nextRecording() else pending.values.minOrNull())?.let { at ->
             timer.schedule(::tick, (at - now()).coerceIn(0L, 15_000L), TimeUnit.MILLISECONDS)
         }
     }
@@ -78,7 +91,7 @@ internal class DesktopRecordingAlarms(
             val due = synchronized(this) {
                 if (closed) return
                 val at = now()
-                val item = pending.entries.filter { it.value <= at }.minByOrNull { it.value }
+                val item = pending.entries.filter { it.value <= at && (!recordingsOnly || recording(it.key)) }.minByOrNull { it.value }
                 if (item == null) { arm(); return }
                 dispatching.update { it + 1 }
                 item.key.also { pending.remove(it); runCatching { persist() } }
