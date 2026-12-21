@@ -68,7 +68,7 @@ internal fun liveTvSettingsSearchEntries(): List<SettingsSearchEntry> {
     row(Res.string.livetv_phone_logos, Res.string.livetv_phone_logos_description)
     row(Res.string.livetv_phone_names, Res.string.livetv_phone_names_description)
     row(Res.string.livetv_phone_numbers, Res.string.livetv_phone_numbers_description)
-    row(Res.string.mobile_compact_rows, Res.string.mobile_compact_rows_desc)
+    row(Res.string.sharing_f_live_guide_size)
     row(Res.string.mobile_detailed_guide_rows, Res.string.mobile_detailed_guide_rows_desc)
     row(Res.string.mobile_two_line_channel_names, Res.string.mobile_two_line_channel_names_desc)
     row(Res.string.mobile_show_episode_numbers, Res.string.mobile_show_episode_numbers_desc)
@@ -76,7 +76,7 @@ internal fun liveTvSettingsSearchEntries(): List<SettingsSearchEntry> {
     row(Res.string.mobile_show_group_counts, Res.string.mobile_show_group_counts_desc)
     row(Res.string.mobile_group_icons, Res.string.mobile_group_icons_desc)
     row(Res.string.mobile_show_all_channels_group, Res.string.mobile_show_all_channels_group_desc)
-    row(Res.string.mobile_remember_last_group, Res.string.mobile_remember_last_group_desc)
+    row(Res.string.sharing_f_live_open_group)
     // NuTube and Music have their own pages (Settings › NuTube, Settings › Music).
     val channelDisplay = section
     if (com.nuvio.app.features.livetv.ui.MediaPages.videosAvailable) {

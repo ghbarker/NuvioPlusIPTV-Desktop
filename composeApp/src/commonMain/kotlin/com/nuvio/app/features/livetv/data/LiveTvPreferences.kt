@@ -1,4 +1,5 @@
 package com.nuvio.app.features.livetv.data
+import com.nuvio.app.features.livetv.model.effectiveOpenGroup
 import kotlinx.serialization.json.*
 
 import com.nuvio.app.features.sharing.*
@@ -95,6 +96,7 @@ internal object LiveTvKeys {
     const val reverseZap = "reverse_zap"
     const val zapMode = "zap_mode"
     const val autoPlayLast = "auto_play_last"
+    const val openGroup = "open_group"
     const val rememberGroup = "remember_group"
     const val fullscreenOnSelect = "fullscreen_on_select"
     const val bannerSeconds = "banner_seconds"
@@ -808,9 +810,7 @@ internal open class LiveTvPreferencesStore {
      * The Menu & Features choices (Settings → Menu & Features), kept per profile: which pages are
      * on, their order, the page the app opens on, and how the menu looks. The first profile keeps
      * the original keys; the others use "<key>_p<id>". Sports on/off is [LiveTvKeys.sportsInSidebar].
-     * How the TV's menu looks ([LiveTvKeys.sideMenuLine], [LiveTvKeys.sideMenuFit]) is not a phone
-     * setting; those keys are listed so each profile's copy is seeded and matched like the TV app's,
-     * and they pass through the phone untouched.
+     * The divider and compact fit use the same per-profile keys on Windows and TV.
      */
     private val optInPages = setOf(LiveTvKeys.musicEnabled, LiveTvKeys.videosEnabled)
 
@@ -992,13 +992,8 @@ internal open class LiveTvPreferencesStore {
         p[own(LiveTvKeys.musicEnabled, to)] = menuSrc.musicEnabled
         p[own(LiveTvKeys.musicWhileBrowsing, to)] = menuSrc.musicWhileBrowsing
         p[own(LiveTvKeys.musicBackgroundPlay, to)] = menuSrc.musicBackgroundPlay
-        // How the TV's menu looks is not a phone setting, so there is no phone value to read:
-        // the source's stored choice (or the first profile's, when it never chose) goes as-is.
-        val g = groupsOf(before)
-        listOf(LiveTvKeys.sideMenuLine, LiveTvKeys.sideMenuFit).forEach { k ->
-            val v = before[my(k, from, g)] ?: before[k]
-            if (v != null) p[own(k, to)] = v else p.remove(own(k, to))
-        }
+        p[own(LiveTvKeys.sideMenuLine, to)] = menuSrc.sideMenuLine
+        p[own(LiveTvKeys.sideMenuFit, to)] = menuSrc.sideMenuFit
         p[own(LiveTvKeys.sportsInSidebar, to)] = sportsFlagFor(before, from)
         if (to > 1) {
             p[LiveTvKeys.seededKey(to)] = true
@@ -1358,6 +1353,7 @@ internal open class LiveTvPreferencesStore {
             reverseZap = p.bool(LiveTvKeys.reverseZap) ?: d.reverseZap,
             zapMode = p.str(LiveTvKeys.zapMode)?.let { v -> ZapMode.entries.firstOrNull { it.name == v } } ?: d.zapMode,
             autoPlayLastChannel = p.bool(LiveTvKeys.autoPlayLast) ?: d.autoPlayLastChannel,
+            openGroup = p.str(LiveTvKeys.openGroup).orEmpty(),
             rememberLastGroup = p.bool(LiveTvKeys.rememberGroup) ?: d.rememberLastGroup,
             openFullscreenOnSelect = p.bool(LiveTvKeys.fullscreenOnSelect) ?: d.openFullscreenOnSelect,
             infoBannerSeconds = p.int(LiveTvKeys.bannerSeconds) ?: d.infoBannerSeconds,
@@ -1413,6 +1409,8 @@ internal open class LiveTvPreferencesStore {
             onDemandInSidebar = p.bool(LiveTvKeys.onDemandInSidebar) ?: d.onDemandInSidebar,
             onDemandEnabled = p.bool(LiveTvKeys.onDemandEnabled) ?: d.onDemandEnabled,
             recordingsInSidebar = p.bool(LiveTvKeys.recordingsInSidebar) ?: d.recordingsInSidebar,
+            sideMenuFit = p.bool(LiveTvKeys.sideMenuFit) ?: d.sideMenuFit,
+            sideMenuLine = p.bool(LiveTvKeys.sideMenuLine) ?: d.sideMenuLine,
             sideMenuOrder = p.str(LiveTvKeys.sideMenuOrder) ?: d.sideMenuOrder,
             sideMenuHidden = p.str(LiveTvKeys.sideMenuHidden) ?: d.sideMenuHidden,
             calendarInMenu = p.bool(LiveTvKeys.calendarInMenu) ?: d.calendarInMenu,
@@ -1774,7 +1772,8 @@ internal open class LiveTvPreferencesStore {
         p[LiveTvKeys.reverseZap] = s.reverseZap
         p[LiveTvKeys.zapMode] = s.zapMode.name
         p[LiveTvKeys.autoPlayLast] = s.autoPlayLastChannel
-        p[LiveTvKeys.rememberGroup] = s.rememberLastGroup
+        p[LiveTvKeys.rememberGroup] = s.effectiveOpenGroup == "LAST"
+        if (s.openGroup.isNotEmpty()) p[LiveTvKeys.openGroup] = s.openGroup
         p[LiveTvKeys.fullscreenOnSelect] = s.openFullscreenOnSelect
         p[LiveTvKeys.bannerSeconds] = s.infoBannerSeconds
         p[LiveTvKeys.playlistRefresh] = s.playlistRefreshHours
@@ -1830,6 +1829,8 @@ internal open class LiveTvPreferencesStore {
         putMenuBool(LiveTvKeys.onDemandInSidebar, s.onDemandInSidebar, seenMenu.onDemandInSidebar)
         putMenuBool(LiveTvKeys.onDemandEnabled, s.onDemandEnabled, seenMenu.onDemandEnabled)
         putMenuBool(LiveTvKeys.recordingsInSidebar, s.recordingsInSidebar, seenMenu.recordingsInSidebar)
+        putMenuBool(LiveTvKeys.sideMenuFit, s.sideMenuFit, seenMenu.sideMenuFit)
+        putMenuBool(LiveTvKeys.sideMenuLine, s.sideMenuLine, seenMenu.sideMenuLine)
         putMenuString(LiveTvKeys.sideMenuOrder, s.sideMenuOrder, seenMenu.sideMenuOrder)
         putMenuString(LiveTvKeys.sideMenuHidden, s.sideMenuHidden, seenMenu.sideMenuHidden)
         putMenuBool(LiveTvKeys.calendarInMenu, s.calendarInMenu, seenMenu.calendarInMenu)

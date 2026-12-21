@@ -1,5 +1,9 @@
 package com.nuvio.app.features.livetv.ui
 
+import nuvio.composeapp.generated.resources.sharing_f_live_open_group
+import nuvio.composeapp.generated.resources.sharing_f_live_guide_size
+import com.nuvio.app.features.livetv.model.effectiveOpenGroup
+import com.nuvio.app.features.livetv.model.effectiveGuideSize
 import com.nuvio.app.features.livetv.model.LiveSubtitleAppearance
 import com.nuvio.app.features.player.liveSubtitleValueLabel
 import nuvio.composeapp.generated.resources.live_sync_shortcut_off
@@ -186,8 +190,6 @@ import nuvio.composeapp.generated.resources.mobile_clean_terms
 import nuvio.composeapp.generated.resources.mobile_clean_terms_desc
 import nuvio.composeapp.generated.resources.mobile_card_design
 import nuvio.composeapp.generated.resources.mobile_card_design_desc
-import nuvio.composeapp.generated.resources.mobile_compact_rows
-import nuvio.composeapp.generated.resources.mobile_compact_rows_desc
 import nuvio.composeapp.generated.resources.mobile_detailed_guide_rows
 import nuvio.composeapp.generated.resources.mobile_detailed_guide_rows_desc
 import nuvio.composeapp.generated.resources.mobile_two_line_channel_names
@@ -204,8 +206,6 @@ import nuvio.composeapp.generated.resources.mobile_group_icons
 import nuvio.composeapp.generated.resources.mobile_group_icons_desc
 import nuvio.composeapp.generated.resources.mobile_show_all_channels_group
 import nuvio.composeapp.generated.resources.mobile_show_all_channels_group_desc
-import nuvio.composeapp.generated.resources.mobile_remember_last_group
-import nuvio.composeapp.generated.resources.mobile_remember_last_group_desc
 import nuvio.composeapp.generated.resources.livetv_pause_rewind
 import nuvio.composeapp.generated.resources.livetv_pause_rewind_description
 import nuvio.composeapp.generated.resources.livetv_rewind_anytime
@@ -1056,20 +1056,23 @@ internal fun LiveTvSettingsBody(
                     onCheckedChange = { on -> update { if (!on && !it.phoneChannelLogos && !it.phoneChannelNames) it else it.copy(phoneChannelNumbers = on) } },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.mobile_compact_rows),
-                    description = stringResource(Res.string.mobile_compact_rows_desc),
-                    checked = settings.compactRows,
+                GuideChoiceRow(
+                    title = stringResource(Res.string.sharing_f_live_guide_size),
+                    options = listOf("COMPACT" to "Compact", "STANDARD" to "Standard", "LARGE" to "Large", "XLARGE" to "Extra large"),
+                    selected = settings.effectiveGuideSize,
                     isTablet = isTablet,
-                    onCheckedChange = { on -> update { it.copy(compactRows = on, detailedGuideRows = false) } },
-                )
+                ) { value ->
+                    update { it.copy(guideSize = value, compactRows = value == "COMPACT",
+                            detailedGuideRows = value != "COMPACT" && it.detailedGuideRows) }
+                }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.mobile_detailed_guide_rows),
                     description = stringResource(Res.string.mobile_detailed_guide_rows_desc),
                     checked = settings.detailedGuideRows,
                     isTablet = isTablet,
-                    onCheckedChange = { on -> update { it.copy(detailedGuideRows = on, compactRows = false) } },
+                    onCheckedChange = { on -> update { it.copy(detailedGuideRows = on, compactRows = false,
+                        guideSize = if (on && it.effectiveGuideSize == "COMPACT") "STANDARD" else it.guideSize) } },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -1128,13 +1131,14 @@ internal fun LiveTvSettingsBody(
                     onCheckedChange = { on -> update { it.copy(showAllChannelsGroup = on) } },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.mobile_remember_last_group),
-                    description = stringResource(Res.string.mobile_remember_last_group_desc),
-                    checked = settings.rememberLastGroup,
+                GuideChoiceRow(
+                    title = stringResource(Res.string.sharing_f_live_open_group),
+                    options = listOf("LAST" to "Last group", "FAVORITES" to "Favorites", "DEFAULT" to "First group"),
+                    selected = settings.effectiveOpenGroup,
                     isTablet = isTablet,
-                    onCheckedChange = { on -> update { it.copy(rememberLastGroup = on) } },
-                )
+                ) { value ->
+                    update { it.copy(openGroup = value, rememberLastGroup = value == "LAST") }
+                }
                 SettingsGroupDivider(isTablet = isTablet)
                 if (com.nuvio.app.features.livetv.multiview.isMultiviewSupported) {
                     SettingsSwitchRow(
@@ -3540,5 +3544,23 @@ private fun HomePreviewDuration(minutes: Int, set: (Int) -> Unit) {
         set(when (minutes) { 0 -> 1; 1 -> 5; 5 -> 10; 10 -> 15; 15 -> 30; else -> 0 })
     }) {
         androidx.compose.material3.Text(if (minutes > 0) "Stop Home previews after $minutes min" else "Home previews · No timer")
+    }
+}
+
+@Composable
+private fun GuideChoiceRow(
+    title: String, options: List<Pair<String, String>>, selected: String,
+    isTablet: Boolean, choose: (String) -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    SettingsNavigationRow(
+        title = title,
+        description = options.firstOrNull { it.first == selected }?.second ?: selected,
+        isTablet = isTablet,
+        onClick = { open = true },
+    )
+    if (open) ChoiceDialog(title, options, selected, onDismiss = { open = false }) {
+        open = false
+        choose(it)
     }
 }

@@ -455,6 +455,7 @@ data class LiveTvSettings(
     val zapMode: ZapMode = ZapMode.GROUP,
     val autoPlayLastChannel: Boolean = false,
     val rememberLastGroup: Boolean = true,
+    val openGroup: String = "",
     val openFullscreenOnSelect: Boolean = false,
     val infoBannerSeconds: Int = 5,
     val playlistRefreshHours: Int = 24,
@@ -567,6 +568,8 @@ data class LiveTvSettings(
     val sideMenuOrder: String = "",
     /** Pages taken off the side menu (ids as above; Live TV, Sports and On Demand use their own switches). */
     val sideMenuHidden: String = "",
+    val sideMenuLine: Boolean = true,
+    val sideMenuFit: Boolean = true,
     /** Calendar in the side menu even before any show's bell is rung. */
     val calendarInMenu: Boolean = false,
     /** Calendar: your shows' next episodes in Home's Upcoming row. */
@@ -866,6 +869,19 @@ data class ChannelGroup(
 /** The start page, including the older "Open Live TV when Nuvio starts" switch. */
 val LiveTvSettings.effectiveStartPage: String
     get() = startPage.ifBlank { if (startOnLiveTv) "LIVE_TV" else "HOME" }
+
+// Read older Windows settings until an explicit choice has been made.
+val LiveTvSettings.effectiveOpenGroup: String
+    get() = when (openGroup) {
+        "LAST", "FAVORITES", "DEFAULT" -> openGroup
+        else -> if (rememberLastGroup) "LAST" else "DEFAULT"
+    }
+
+internal fun LiveTvSettings.startingGroup(previous: String?): String? = when (effectiveOpenGroup) {
+    "FAVORITES" -> ChannelGroup.FAVORITES
+    "LAST" -> previous
+    else -> null
+}
 
 /** Guide Size, with the old "Slimmer Rows" switch standing in until a size is picked. */
 val LiveTvSettings.effectiveGuideSize: String
