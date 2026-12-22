@@ -83,6 +83,15 @@ internal object SportsChannelChecks {
         return queue.recheck(current)
     }
 
+    fun beginAutoplay(eventId: String, profileId: Int, keys: List<String>): Any? {
+        val current = page?.takeIf { it.eventId == eventId && it.profileId == profileId } ?: return null
+        val game = event(eventId) ?: return null
+        if (!currentProfile(profileId) || (game.state != GameState.LIVE && game.state != GameState.PRE)) return null
+        return queue.beginAutoplay(current, keys)
+    }
+
+    fun endAutoplay(request: Any) = queue.endAutoplay(request)
+
     fun close(eventId: String) {
         if (page?.eventId != eventId) return
         page = null

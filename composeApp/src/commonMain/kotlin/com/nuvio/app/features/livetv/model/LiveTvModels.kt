@@ -441,6 +441,8 @@ data class LiveTvSettings(
     val compactRows: Boolean = false,
     /** Each show's start and end time under its title in the guide (taller rows). */
     val showProgramTimes: Boolean = false,
+    val guideTimeSlots: Int = GuideTimeSlots.AUTO,
+    val twoLineProgramTitles: Boolean = false,
     /** Episode numbers ("S2 E5") in the guide, show info and the player's banner. */
     val showEpisodeNumbers: Boolean = true,
     /** Guide Size: COMPACT, STANDARD, LARGE or XLARGE (blank = from the old Slimmer Rows switch). */
@@ -888,6 +890,14 @@ internal fun LiveTvSettings.startingGroup(previous: String?): String? = when (ef
 /** Guide Size, with the old "Slimmer Rows" switch standing in until a size is picked. */
 val LiveTvSettings.effectiveGuideSize: String
     get() = guideSize.ifBlank { if (compactRows) "COMPACT" else "STANDARD" }
+
+// Same persisted values as Brian's Modern Guide (TV PR #475).
+internal object GuideTimeSlots {
+    const val AUTO = 0
+    val choices = listOf(AUTO, 6, 5, 4, 3)
+
+    fun normalize(value: Int): Int = if (value in choices) value else AUTO
+}
 
 /** Match Frame Rate is on (either way). */
 val LiveTvSettings.matchFrameRate: Boolean get() = frameRateMode != "OFF"

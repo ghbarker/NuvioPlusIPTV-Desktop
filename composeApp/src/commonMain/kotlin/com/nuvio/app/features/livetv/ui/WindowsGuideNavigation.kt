@@ -108,6 +108,8 @@ internal fun Modifier.browseMouse(vertical: ScrollableState?, time: ScrollableSt
         }
     }
 
+internal val WindowsGuideGroupsWidth = 182.dp
+
 @Composable
 internal fun WindowsGuideGroups(
     sections: List<LiveGroupSection>, selectedId: String?, allowAll: Boolean, counts: Boolean,
@@ -123,7 +125,7 @@ internal fun WindowsGuideGroups(
             state.scrollToItem(selectedIndex)
         }
     }
-    Column(Modifier.fillMaxHeight().width(182.dp)) {
+    Column(Modifier.fillMaxHeight().width(WindowsGuideGroupsWidth)) {
         Row(Modifier.fillMaxWidth().height(rulerHeight), verticalAlignment = Alignment.CenterVertically) {
             Text(day, Modifier.weight(1f).padding(start = 10.dp), color = colors.textSecondary,
                 style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

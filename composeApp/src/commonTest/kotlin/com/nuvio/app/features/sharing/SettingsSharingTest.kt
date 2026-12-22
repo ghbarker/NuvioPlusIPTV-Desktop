@@ -1,4 +1,7 @@
 package com.nuvio.app.features.sharing
+import com.nuvio.app.features.livetv.data.LiveTvBackup
+import com.nuvio.app.features.livetv.data.MobileSetupSettings
+import com.nuvio.app.features.livetv.data.PrefValue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.*
 import kotlin.test.*
@@ -28,6 +31,89 @@ class SettingsSharingTest {
  @Test fun nestedResetOnlyRemovesTheSelectedLeaf() {val f=portable.copy(path=listOf("one"));val original=raw(buildJsonObject {put("one",1);put("two",2)}.toString());val out=SharingSnapshot.patch(original,listOf(f),emptyMap())!!;assertEquals(buildJsonObject {put("two",2)}.toString(),out.jsonObject.getValue("v").jsonPrimitive.content)}
  @Test fun rawValueTypesAreValidated() {assertFalse(SharingSnapshot.valid(buildJsonObject {put("t","f");put("v","NaN")}));assertFalse(SharingSnapshot.valid(buildJsonObject {put("t","unknown");put("v",1)}))}
  @Test fun defaultOffLiveChoiceIsStrippedAndKeptLocally() {install();val f=SharingCatalog.fields.first {it.owner=="live" && it.performance && it.path.isEmpty() && it.deviceOnly==null};val incoming=JsonObject(mapOf(f.key to raw("remote")));val local=JsonObject(mapOf(f.key to raw("local")));assertFalse(f.key in SharingTransfer.live(incoming,strip=true));assertEquals(local[f.key],SharingTransfer.live(incoming,local)[f.key])}
+
+ @Test fun mediaMenuSyncRequiresExplicitConsentEvenWithAnOlderCategoryEnabled() {
+  val music = SharingCatalog.byId.getValue("live/music_enabled")
+  val videos = SharingCatalog.byId.getValue("live/videos_enabled")
+  install()
+  SharingPolicy.legacyChoice = { true }
+  val verified = SharingValue.encode(true)
+  val disabled = SharingValue.encode(false)
+  val update = JsonObject(mapOf("music_enabled_p2" to verified, "videos_enabled_p2" to verified))
+  val current = JsonObject(mapOf("music_enabled_p2" to disabled, "videos_enabled_p2" to disabled))
+  assertTrue(music.canCopy)
+  assertFalse(SharingRules().canSync(music, 2))
+  assertEquals(current, SharingTransfer.live(update, current))
+  assertTrue(SharingTransfer.live(update, strip = true).isEmpty())
+  val localChoices = mapOf("music_enabled_p2" to PrefValue.Bool(false))
+  assertEquals(PrefValue.Bool(false), LiveTvBackup.importInto(localChoices, update).data["music_enabled_p2"])
+  assertEquals(PrefValue.Bool(false), LiveTvBackup.importInto(localChoices, JsonObject(emptyMap())).data["music_enabled_p2"])
+  assertEquals(PrefValue.Bool(true),
+   LiveTvBackup.importInto(localChoices, update, restoreDeviceSettings = true).data["music_enabled_p2"])
+  val defaults = mapOf("music_enabled" to PrefValue.Bool(false), "videos_enabled" to PrefValue.Bool(false))
+  assertFalse(MobileSetupSettings.isLocalLayout("music_enabled_p2", defaults))
+  assertFalse(MobileSetupSettings.isLocalLayout("videos_enabled", defaults))
+
+  install(SharingRules().withSync(videos, 2, true))
+  val allowed = SharingTransfer.live(update, current)
+  assertEquals(disabled, allowed["music_enabled_p2"])
+  assertEquals(verified, allowed["videos_enabled_p2"])
+ }
+
+ @Test fun canonicalMediaBackupShadowsRawDuplicatesBeforeCheckingProfileIdentity() {
+  val music = SharingCatalog.byId.getValue("live/music_enabled")
+  val videos = SharingCatalog.byId.getValue("live/videos_enabled")
+  install(SharingRules().withScope(videos, 1, SharingScope.ALL_PROFILES))
+  val enabled = SharingValue.encode(true)
+  val raw = JsonObject(listOf(
+   "music_enabled", "music_enabled_p1", "music_enabled_p2", "music_enabled_p3",
+   "videos_enabled", "videos_enabled_p2", "videos_enabled_all",
+  ).associateWith { enabled })
+  val source = JsonObject(mapOf(
+   SharingTransfer.wire(music, 1) to SharingTransfer.entry(music, 1, null, "source-main"),
+   SharingTransfer.wire(music, 2) to SharingTransfer.entry(music, 2, enabled, "source-second"),
+   SharingTransfer.wire(videos, 1) to SharingTransfer.entry(videos, 1, enabled),
+  ))
+  val canonical = source.mapNotNull { (wire, value) -> SharingTransfer.incoming(wire, value, force = true) }
+  assertEquals(3, canonical.size)
+  val local = mapOf(
+   "music_enabled" to PrefValue.Bool(false),
+   "music_enabled_p2" to PrefValue.Bool(false),
+   "videos_enabled_p2" to PrefValue.Bool(false),
+  )
+  val prepared = SharingTransfer.withoutRawMediaBackupDuplicates(raw, canonical)
+  assertEquals(setOf("music_enabled_p3"), prepared.keys)
+  val restored = LiveTvBackup.importInto(local, prepared, restoreDeviceSettings = true).data
+  // If the typed restore rejects the identities, the raw copies cannot change the local choices.
+  assertEquals(local + ("music_enabled_p3" to PrefValue.Bool(true)), restored)
+  val rawOnly = SharingTransfer.withoutRawMediaBackupDuplicates(raw, emptyList())
+  assertEquals(raw, rawOnly)
+  assertEquals(PrefValue.Bool(true),
+   LiveTvBackup.importInto(local, rawOnly, restoreDeviceSettings = true).data["music_enabled_p2"])
+ }
+
+ @Test fun legacyWindowsBackupUsesAProfileIdentityAndCanonicalEntriesTakePrecedence() {
+  val music = SharingCatalog.byId.getValue("live/music_enabled")
+  val videos = SharingCatalog.byId.getValue("live/videos_enabled")
+  val oldMusic = SharingTransfer.PREFIX + "mobile_p2/native:windows_tv_menu/music"
+  val oldVideos = SharingTransfer.PREFIX + "mobile_p2/native:windows_tv_menu/videos"
+  val enabled = SharingValue.encode(true)
+  val disabled = SharingValue.encode(false)
+  install()
+  val data = JsonObject(mapOf(
+   oldMusic to SharingTransfer.entry(music, 2, enabled, "second-profile"),
+   oldVideos to SharingTransfer.entry(videos, 2, enabled, "second-profile"),
+  ))
+  assertTrue(SharingTransfer.live(data, strip = true).isEmpty())
+  assertTrue(SharingTransfer.legacyWindowsMediaBackup(data, mapOf(2 to "other-profile"), emptyList()).isEmpty())
+  val canonical = SharingTransfer.Incoming(music, 2, SharingScope.THIS_PROFILE, disabled, "different-profile")
+  val shared = SharingTransfer.Incoming(videos, 1, SharingScope.ALL_PROFILES, disabled, shared = true)
+  val seeds = SharingTransfer.legacyWindowsMediaBackup(data, mapOf(2 to "second-profile"), listOf(canonical))
+  assertTrue(SharingTransfer.legacyWindowsMediaBackup(data, mapOf(2 to "second-profile"), listOf(canonical, shared)).isEmpty())
+  assertEquals(listOf(videos), seeds.map { it.field })
+  assertTrue(seeds.single().enabled)
+  assertFalse("native:windows_tv_menu/music" in SharingCatalog.byId)
+ }
  @Test fun explicitChoiceOverridesCoarseCategoryOff() {val f=SharingCatalog.fields.first {it.owner=="live" && it.path.isEmpty() && it.deviceOnly==null};install(SharingRules().withSync(f,1,true));val incoming=JsonObject(mapOf(f.key to raw("chosen")));assertEquals(incoming[f.key],SharingTransfer.live(incoming,legacy={false},strip=true)[f.key])}
  @Test fun liveRoutingWritesOnlyThePersonalSlot() {val f=SharingCatalog.fields.first {it.owner=="live" && it.defaultAllProfiles && it.profiled && it.path.isEmpty() && it.deviceOnly==null};install(SharingRules().withScope(f,2,SharingScope.THIS_PROFILE));val original=mapOf(f.key to raw("main"),SharingLiveRouting.own(f.key,2) to raw("other"));val visible=SharingLiveMap.project(original,2);assertEquals(raw("other"),visible[f.key]);val routed=SharingLiveMap.route(original,visible,visible+(f.key to raw("edited")),2);assertEquals(raw("main"),routed[f.key]);assertEquals(raw("edited"),routed[SharingLiveRouting.own(f.key,2)])}
  @Test fun catalogueHasNoDuplicateFieldsOrMixedRootAndLeaves() {assertEquals(SharingCatalog.fields.size,SharingCatalog.byId.size);for(group in SharingCatalog.fields.groupBy {it.owner to it.key}.values) assertFalse(group.any {it.path.isEmpty()} && group.any {it.path.isNotEmpty()})}

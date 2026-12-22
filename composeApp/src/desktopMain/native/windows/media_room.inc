@@ -38,6 +38,15 @@ bool mediaOrigin(const std::wstring& url, bool music) {
 
 #include "media_player.inc"
 
+constexpr wchar_t musicVideoPrefix[] = L"/music-video/";
+
+bool musicVideoSelection(const std::wstring& path, MediaSelection& item) {
+    const auto first = wcslen(musicVideoPrefix);
+    const auto split = path.find(L'/', first);
+    if (split == std::wstring::npos || path.find(L'/', split + 1) != std::wstring::npos) return false;
+    return mediaSelection(std::wstring(playerPrefix) + path.substr(first, split - first) + L"/0" + path.substr(split), item);
+}
+
 struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
     // WebView2 callbacks run on this room's STA while runMediaWithHistory is on the stack.
     JNIEnv* env = nullptr;
@@ -47,7 +56,7 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
     bool foreground = true, shown = false;
     int width = -1, height = -1;
     ComPtr<ICoreWebView2Environment> runtime;
-    std::wstring frameUrl, selectedPlayerId;
+    std::wstring frameUrl, selectedPlayerId, selectedCaptionPath;
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> view;
     bool music = false, background = false, failed = false, initialized = false;
@@ -103,8 +112,19 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                 const img = row.querySelector('img');
                 const art = (img?.currentSrc || img?.src || '').split('?')[0].slice(0,480);
                 seen.add(path);
-                const live = !music && !!row.querySelector('ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"],.badge-style-type-live-now');
-                cards.push({path,title,author,duration,art,live});
+                const live = !music && !!row.querySelector('ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"],.badge-style-type-live-now,.yt-badge-shape--live');
+                const upcoming = !music && !live && !!row.querySelector('ytd-thumbnail-overlay-time-status-renderer[overlay-style="UPCOMING"],.badge-style-type-upcoming');
+                const byline = !music && row.querySelector('#channel-name a[href],#byline-container a[href],.yt-content-metadata-view-model__metadata-row a[href]');
+                let channel = '';
+                if (byline) {
+                    const authorLink = new URL(byline.href, location.href);
+                    if (authorLink.origin === location.origin) {
+                        try {
+                            channel = decodeURIComponent(authorLink.pathname).match(/^\/(?:channel\/[a-zA-Z0-9_-]{1,160}|@[\p{L}\p{N}_.-]{1,160})(?=\/|$)/u)?.[0] || '';
+                        } catch { /* A malformed link is unusable as a channel identity. */ }
+                    }
+                }
+                cards.push({path,title,author,duration,art,live,upcoming,channel});
             }
             return {cards};
         })())CAT", Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
@@ -130,13 +150,18 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
         }
         MediaSelection item;
         const bool playable = path.rfind(playerPrefix, 0) == 0;
+        const bool musicVideo = path.rfind(musicVideoPrefix, 0) == 0;
         if (playable && !mediaSelection(path, item)) return;
-        const auto target = playable ? std::wstring(playerOrigin) + path.substr(wcslen(playerPrefix)) :
-            std::wstring(home()) + path.substr(1);
+        if (musicVideo && (!music || !musicVideoSelection(path, item))) return;
+        auto target = std::wstring(home()) + path.substr(1);
+        if (playable) target = std::wstring(playerOrigin) + path.substr(wcslen(playerPrefix));
+        if (musicVideo) target = L"https://www.youtube.com/watch?v=" + item.id + L"&t=" + item.start + L"s";
         const auto selection = ++selectionId;
         const bool sameItem = playable && item.id == selectedPlayerId;
+        const bool sameCaptions = playable && item.captionPath == selectedCaptionPath;
         selectedPlayerId = playable ? item.id : std::wstring{};
-        if (playable && !sameItem && !frameUrl.empty() && !navigating) {
+        selectedCaptionPath = playable ? item.captionPath : std::wstring{};
+        if (playable && !sameItem && sameCaptions && !frameUrl.empty() && !navigating) {
             LPWSTR source = nullptr;
             const bool samePage = SUCCEEDED(view->get_Source(&source)) && source && frameUrl == source;
             CoTaskMemFree(source);
@@ -435,6 +460,7 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_mediaOpen(
         path.find_first_of(L"\\\r\n") != std::wstring::npos) return JNI_FALSE;
     MediaSelection item;
     if (path.rfind(playerPrefix, 0) == 0 && !mediaSelection(path, item)) return JNI_FALSE;
+    if (path.rfind(musicVideoPrefix, 0) == 0 && !musicVideoSelection(path, item)) return JNI_FALSE;
     std::lock_guard<std::mutex> guard(mediaLock);
     if (epoch != mediaEpoch.load()) return JNI_FALSE;
     ++mediaRequest;

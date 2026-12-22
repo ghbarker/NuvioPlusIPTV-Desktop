@@ -32,9 +32,10 @@ internal data class SharingField(
     val coreFeature: String? = null,
     val valueType: String? = null,
     val ownerManaged:Boolean = false,
+    val requiresDeviceSyncOptIn: Boolean = false,
 ) {
     val id: String = owner + "/" + key + if (path.isEmpty()) "" else "#" + path.joinToString(".")
-    val defaultSync: Boolean get() = !performance && deviceOnly == null && !ownerManaged
+    val defaultSync: Boolean get() = !performance && deviceOnly == null && !ownerManaged && !requiresDeviceSyncOptIn
     val canCopy: Boolean get() = profiled && !ownerManaged
     val canBridge: Boolean get() = !ownerManaged && deviceOnly == null && !(owner == "live" && !profiled && key!="remote_buttons_v1")
 }
@@ -64,8 +65,11 @@ internal data class SharingRules(
     fun syncChoice(field: SharingField, profile: Int): Boolean? =
         sync[if (scope(field, profile) == SharingScope.ALL_PROFILES) field.id else own(field, profile)]
     fun canSync(field: SharingField, profile: Int, legacy: Boolean? = null): Boolean =
-        (!field.ownerManaged && field.deviceOnly == null && (syncChoice(field, profile) ?: SharingPolicy.legacyChoice(field) ?: legacy ?: field.defaultSync))
-    fun canSyncShared(field:SharingField,legacy:Boolean?=null):Boolean = (!field.ownerManaged && field.deviceOnly==null && (sync[field.id] ?: SharingPolicy.legacyChoice(field) ?: legacy ?: field.defaultSync))
+        !field.ownerManaged && field.deviceOnly == null && (syncChoice(field, profile) ?: syncDefault(field, legacy))
+    fun canSyncShared(field: SharingField, legacy: Boolean? = null): Boolean =
+        !field.ownerManaged && field.deviceOnly == null && (sync[field.id] ?: syncDefault(field, legacy))
+    private fun syncDefault(field: SharingField, legacy: Boolean?): Boolean =
+        !field.requiresDeviceSyncOptIn && (SharingPolicy.legacyChoice(field) ?: legacy ?: field.defaultSync)
     fun withSync(field: SharingField, profile: Int, on: Boolean): SharingRules {
         require(!field.ownerManaged && field.deviceOnly == null)
         val key = if (scope(field, profile) == SharingScope.ALL_PROFILES) field.id else own(field, profile)

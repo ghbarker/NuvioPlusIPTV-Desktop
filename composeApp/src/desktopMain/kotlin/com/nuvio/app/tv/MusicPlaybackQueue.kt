@@ -15,6 +15,8 @@ internal enum class MusicRepeatMode(val label: String) {
     Off("Off"), All("All"), One("One")
 }
 
+internal const val musicQueueLimit = 2000
+
 internal data class MusicPlaybackQueue(
     val profile: String?,
     val savedLocal: Boolean,
@@ -62,6 +64,30 @@ internal data class MusicPlaybackQueue(
     fun keepCurrent(current: MusicEntry?) =
         if (current in entries) filterEntries { it === current } else this
 
+    fun enqueueLocal(file: File, current: MusicEntry?, playNext: Boolean): MusicPlaybackQueue {
+        if (current?.file == file) return this
+        val existing = entries.firstOrNull { it.file == file }
+        if (existing == null && entries.size >= musicQueueLimit || existing != null && !playNext) return this
+        val entry = existing ?: MusicEntry(file)
+        fun insert(order: List<MusicEntry>): List<MusicEntry> {
+            val reordered = order.filterNot { it === entry }.toMutableList()
+            val at = if (playNext) reordered.indexOf(current) + 1 else reordered.size
+            reordered.add(at, entry)
+            return reordered
+        }
+        return copy(entries = insert(entries), originalOrder = originalOrder?.let(::insert))
+    }
+
+    fun replaceUpcoming(current: MusicEntry, mix: List<MusicEntry>): MusicPlaybackQueue {
+        val index = entries.indexOf(current)
+        if (index < 0) return this
+        val room = musicQueueLimit - 1 - mix.size
+        val before = entries.take(index).filterNot { prior -> mix.any { it.sameTrack(prior) } }.takeLast(room.coerceAtLeast(0))
+        return if (mix.isEmpty()) this else copy(entries = before + current + mix, originalOrder = null)
+    }
+
+    fun savedFiles(): List<File>? = (originalOrder ?: entries).mapNotNull { it.file }.takeIf { savedLocal }
+
     fun filterEntries(predicate: (MusicEntry) -> Boolean) =
         copy(entries = entries.filter(predicate), originalOrder = originalOrder?.filter(predicate))
 
@@ -75,3 +101,6 @@ internal data class MusicPlaybackQueue(
             originalOrder = savedOrder)
     }
 }
+
+private fun MusicEntry.sameTrack(other: MusicEntry): Boolean =
+    if (file != null) file == other.file else source === other.source && remote?.remoteId == other.remote?.remoteId

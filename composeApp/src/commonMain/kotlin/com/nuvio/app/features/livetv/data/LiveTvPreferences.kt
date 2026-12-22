@@ -17,6 +17,7 @@ import com.nuvio.app.features.livetv.model.EpgAssignment
 import com.nuvio.app.features.livetv.model.EpgSource
 import com.nuvio.app.features.livetv.model.LiveSubtitleAppearance
 import com.nuvio.app.features.livetv.model.LiveTvSettings
+import com.nuvio.app.features.livetv.model.GuideTimeSlots
 import com.nuvio.app.features.livetv.model.LiveUserState
 import com.nuvio.app.features.livetv.model.PlaylistAccount
 import com.nuvio.app.features.livetv.model.PlaylistSource
@@ -90,6 +91,8 @@ internal object LiveTvKeys {
     const val showRecentGroup = "show_recent_group"
     const val compactRows = "compact_rows"
     const val showProgramTimes = "show_program_times"
+    const val guideTimeSlots = "guide_time_slots"
+    const val twoLineProgramTitles = "two_line_program_titles"
     const val showEpisodeNumbers = "show_episode_numbers"
     const val guideSize = "guide_size"
     const val epgOffset = "epg_offset_minutes"
@@ -1350,6 +1353,8 @@ internal open class LiveTvPreferencesStore {
             showRecentGroup = p.bool(LiveTvKeys.showRecentGroup) ?: d.showRecentGroup,
             compactRows = p.bool(LiveTvKeys.compactRows) ?: d.compactRows,
             showProgramTimes = p.bool(LiveTvKeys.showProgramTimes) ?: d.showProgramTimes,
+            guideTimeSlots = GuideTimeSlots.normalize(p.int(LiveTvKeys.guideTimeSlots) ?: d.guideTimeSlots),
+            twoLineProgramTitles = p.bool(LiveTvKeys.twoLineProgramTitles) ?: d.twoLineProgramTitles,
             showEpisodeNumbers = p.bool(LiveTvKeys.showEpisodeNumbers) ?: d.showEpisodeNumbers,
             guideSize = p.str(LiveTvKeys.guideSize) ?: d.guideSize,
             epgOffsetMinutes = p.int(LiveTvKeys.epgOffset) ?: d.epgOffsetMinutes,
@@ -1701,6 +1706,48 @@ internal open class LiveTvPreferencesStore {
 
     // ---------- settings ----------
 
+    /** Windows previously kept these two choices in its local side menu store. */
+    internal fun seedMediaMenu(expectedProfile: Int, legacyMusic: Boolean?, legacyVideos: Boolean?): Boolean {
+        var active = false
+        edit { p ->
+            if (expectedProfile <= 0 || currentProfile != expectedProfile) return@edit
+            active = true
+            legacyMusic?.let { seedMediaMenuChoice(p, expectedProfile, LiveTvKeys.musicEnabled, it) }
+            legacyVideos?.let { seedMediaMenuChoice(p, expectedProfile, LiveTvKeys.videosEnabled, it) }
+        }
+        return active
+    }
+
+    internal fun seedMediaMenuFromBackup(profile: Int, values: Map<String, Boolean>, guard: () -> Unit) = editImported { p ->
+        guard()
+        values.forEach { (key, enabled) -> seedMediaMenuChoice(p, profile, key, enabled) }
+    }
+
+    private fun seedMediaMenuChoice(p: MutableMap<String, PrefValue>, profile: Int, key: String, enabled: Boolean) {
+        if (key !in optInPages) return
+        val groups = groupsOf(p)
+        // The retired Windows choices belonged to one profile. They cannot seed a matched group.
+        if (groups.groupOf(profile) != null) return
+        val field = SharingCatalog.byId.getValue("live/$key")
+        val current = my(key, profile, groups)
+        val legacy = own(key, profile)
+        if (current !in p && legacy !in p && !SharingPolicy.current.isManaged(field, profile)) {
+            p[current] = enabled
+        }
+    }
+
+    internal fun mediaMenuSettings(expectedProfile: Int): LiveTvSettings? = synchronized(lock) {
+        if (currentProfile == expectedProfile) readSettings(withMyMenu(sharingProject(_data.value, expectedProfile), expectedProfile))
+        else null
+    }
+
+    internal fun setMediaMenuEnabled(expectedProfile: Int, music: Boolean, enabled: Boolean) {
+        edit { p ->
+            if (expectedProfile <= 0 || currentProfile != expectedProfile) return@edit
+            p[my(if (music) LiveTvKeys.musicEnabled else LiveTvKeys.videosEnabled)] = enabled
+        }
+    }
+
     fun updateSettings(transform: (LiveTvSettings) -> LiveTvSettings) {
         edit { p ->
             val before = readSettings(withMyMenu(p, currentProfile))
@@ -1755,7 +1802,9 @@ internal open class LiveTvPreferencesStore {
         val menuOwner = if (forDefaults) 1 else groupsOf(p).owner(currentProfile)
         val seenMenu = readSettings(withMyMenu(p, currentProfile))
         fun putMenuBool(k: String, v: Boolean, seen: Boolean) {
-            if (menuOwner <= 1) p[k] = v else if (v != seen) p[own(k, menuOwner)] = v
+            if (!forDefaults && k in optInPages) {
+                if (v != seen) p[my(k)] = v
+            } else if (menuOwner <= 1) p[k] = v else if (v != seen) p[own(k, menuOwner)] = v
         }
         fun putMenuString(k: String, v: String, seen: String) {
             if (menuOwner <= 1) p[k] = v else if (v != seen) p[own(k, menuOwner)] = v
@@ -1771,6 +1820,8 @@ internal open class LiveTvPreferencesStore {
         p[LiveTvKeys.showRecentGroup] = s.showRecentGroup
         p[LiveTvKeys.compactRows] = s.compactRows
         p[LiveTvKeys.showProgramTimes] = s.showProgramTimes
+        p[LiveTvKeys.guideTimeSlots] = GuideTimeSlots.normalize(s.guideTimeSlots)
+        p[LiveTvKeys.twoLineProgramTitles] = s.twoLineProgramTitles
         p[LiveTvKeys.showEpisodeNumbers] = s.showEpisodeNumbers
         p[LiveTvKeys.guideSize] = s.guideSize
         p[LiveTvKeys.epgOffset] = s.epgOffsetMinutes

@@ -26,6 +26,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import com.nuvio.app.features.livetv.sports.SportsDates
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.layout.layout
@@ -99,6 +100,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import com.nuvio.app.features.livetv.model.startingGroup
 import com.nuvio.app.features.livetv.model.effectiveGuideSize
+import com.nuvio.app.features.livetv.model.GuideTimeSlots
 import com.nuvio.app.features.livetv.model.effectiveOpenGroup
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -174,12 +176,25 @@ import nuvio.composeapp.generated.resources.livetv_ui_groups
 import nuvio.composeapp.generated.resources.livetv_watch_from_start
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 private val ChannelColumnWidth = 92.dp
 private val RowGap = 6.dp
 private val HourWidth = 240.dp
 private const val HOUR_MS = 60L * 60L * 1000L
 private const val SLOT_MS = 30L * 60L * 1000L
+
+internal fun modernGuideHalfHourWidth(timelineWidth: Dp, slots: Int): Dp {
+    if (timelineWidth <= 0.dp) return 165.dp
+    val count = GuideTimeSlots.normalize(slots)
+    return if (count == GuideTimeSlots.AUTO) (timelineWidth / 6.5f).coerceIn(102.dp, 195.dp)
+    else timelineWidth / count
+}
+
+// Round positions on the same axis as the programme cells. Rounding each slot separately
+// shifts the ruler away from the listings as the user scrolls through the day.
+internal fun guideTickWidthPx(elapsed: Long, pxPerMs: Float): Int =
+    ((elapsed + SLOT_MS) * pxPerMs).roundToInt() - (elapsed * pxPerMs).roundToInt()
 
 /** As in the TV Guide, keep the live marker in view even for very long broadcasts. */
 internal fun guideLiveSlot(now: Long, showStart: Long?, visibleMinutes: Int): Long {
@@ -449,7 +464,8 @@ private fun GuideGrid(
 
     // The TV Guide gives roughly a quarter of the grid to station identities and
     // fits about three hours of programmes beside them. Keep the same shape on resize.
-    val gridWidth = available - 182.dp
+    val groupsVisible = windowed && !searching
+    val gridWidth = available - if (groupsVisible) WindowsGuideGroupsWidth else 0.dp
     val stationWidth = when {
         !windowed -> ChannelColumnWidth
         settings.detailedGuideRows -> (gridWidth * .34f).coerceIn(210.dp, 420.dp)
@@ -457,7 +473,7 @@ private fun GuideGrid(
         settings.effectiveGuideSize == "LARGE" -> (gridWidth * .30f).coerceIn(206.dp, 372.dp)
         else -> (gridWidth * .26f).coerceIn(186.dp, 330.dp)
     }
-    val hourWidth = if (windowed) ((gridWidth - stationWidth) / 3.25f).coerceIn(204.dp, 390.dp) else HourWidth
+    val hourWidth = if (windowed) modernGuideHalfHourWidth(gridWidth - stationWidth, settings.guideTimeSlots) * 2 else HourWidth
     // Same font ratios as TV's Classic guide. Keep the user's OS scale and
     // the horizontal timeline's pixel coordinates independent of text size.
     val guideScale = when (settings.effectiveGuideSize) {
@@ -478,7 +494,10 @@ private fun GuideGrid(
     var lastHourWidth by rememberSaveable { mutableStateOf(hourWidth.value) }
     LaunchedEffect(hourWidth) {
         if (windowed && lastHourWidth != hourWidth.value) {
-            hScroll.scrollTo((hScroll.value * (hourWidth.value / lastHourWidth)).toInt())
+            val newOffset = (hScroll.value * (hourWidth.value / lastHourWidth)).roundToInt()
+            // Wait for the wider ruler and cells to lay out before ScrollState clamps the new position.
+            withFrameNanos { }
+            hScroll.scrollTo(newOffset)
             lastHourWidth = hourWidth.value
         }
     }
@@ -516,7 +535,8 @@ private fun GuideGrid(
     val archives = remember(profileGeneration, generation, playlists) {
         com.nuvio.app.features.livetv.data.GuideArchive()
     }
-    LaunchedEffect(profileGeneration, channels, gridStart, gridEnd, generation, now / HOUR_MS, archives, windowed, manualAssignments, channelsOnly) {
+    LaunchedEffect(profileGeneration, channels, gridStart, gridEnd, generation, now / HOUR_MS, archives, windowed,
+        manualAssignments, channelsOnly, hourWidth, stationWidth, density) {
         if (channelsOnly) return@LaunchedEffect
         snapshotFlow {
             val rows = listState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
@@ -708,7 +728,6 @@ private fun GuideGrid(
                 onOpen = { channel, program -> detail = channel to program },
             )
         } else Row(Modifier.fillMaxWidth().weight(1f)) {
-        val groupsVisible = tv != null && !searching
         if (groupsVisible) {
             val current = if (selectedGroupId == ChannelGroup.ALL) ChannelGroup.ALL else selected?.group?.id
             val edge by remember(hScroll, gridStart, hourWidth, density) {
@@ -772,7 +791,7 @@ private fun GuideGrid(
                             color = if (current) tokens.colors.textPrimary else tokens.colors.textMuted,
                             fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
-                            modifier = Modifier.width(hourWidth / 2).then(
+                            modifier = Modifier.width(with(density) { guideTickWidthPx(tick - gridStart, pxPerMs()).toDp() }).then(
                                 if (tv != null) Modifier.graphicsLayer {
                                     alpha = if ((tick - gridStart) * pxPerMs() < hScroll.value - 1) 0f else 1f
                                 } else Modifier
@@ -1036,6 +1055,8 @@ private fun GuideRow(
                     val fromSchedule = p.eventScheduleEstimatedEnd != null
                     val live = !fromSchedule && p.isLive(now)
                     val replayable = !live && LiveTvCatchup.isReplayable(channel, p, now)
+                    val displayTimes = w > 50.dp && (showTimes || fromSchedule)
+                    val titleLines = if (tv && settings.twoLineProgramTitles && !displayTimes) 2 else 1
                     val shape = RoundedCornerShape(NuvioTokens.Radius.lg)
                     Box(
                         modifier = Modifier
@@ -1069,7 +1090,7 @@ private fun GuideRow(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = tokens.colors.textPrimary,
                                     fontWeight = if (live) FontWeight.SemiBold else FontWeight.Medium,
-                                    maxLines = 1,
+                                    maxLines = titleLines,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -1079,7 +1100,7 @@ private fun GuideRow(
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
-                            if (w > 50.dp && (showTimes || fromSchedule)) {
+                            if (displayTimes) {
                                 Text(
                                     text = when {
                                         fromSchedule -> stringResource(Res.string.livetv_guide_event_schedule)

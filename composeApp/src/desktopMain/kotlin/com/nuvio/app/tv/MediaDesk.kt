@@ -59,6 +59,7 @@ internal object MediaDesk {
         val ticket: WindowsPlaybackVpn.Ticket?,
         val completed: (() -> Unit)?,
         val started: (MusicEntry) -> Unit,
+        val lastFm: MusicLastFm?,
         var settings: MusicPlaybackSettings,
     )
 
@@ -99,6 +100,29 @@ internal object MediaDesk {
         if (moved === active) return null
         playbackQueue.value = moved
         return if (moved.savedLocal && !moved.shuffled) moved.entries.mapNotNull { it.file } else null
+    }
+
+    @Synchronized fun enqueueMusicFile(profile: String, saved: List<File>, file: File, playNext: Boolean): List<File>? {
+        if (file in deletingCopies) return null
+        val active = playbackQueue.value?.takeIf { it.profile == profile }
+        if (active == null) {
+            return MusicPlaybackQueue(profile, true, saved.map(::MusicEntry))
+                .enqueueLocal(file, null, playNext).savedFiles()
+        }
+        val updated = active.enqueueLocal(file, current.value, playNext)
+        if (updated === active) return null
+        playbackQueue.value = updated
+        return updated.savedFiles()
+    }
+
+    @Synchronized fun applyMusicMix(expected: MusicPlaybackQueue, item: MusicEntry, mix: List<MusicEntry>): List<File>? {
+        val active = playbackQueue.value?.takeIf { it === expected } ?: return null
+        if (current.value !== item) return null
+        val available = mix.filter { it.file !in deletingCopies && (it.source == null || it.source === item.source) }
+        val updated = active.replaceUpcoming(item, available)
+        if (updated === active) return null
+        playbackQueue.value = updated
+        return updated.savedFiles()
     }
 
     @Synchronized fun playQueued(profile: String, item: MusicEntry, expectedCurrent: MusicEntry? = null) {
@@ -264,16 +288,16 @@ internal object MediaDesk {
 
     @Synchronized fun play(files: List<File>, start: Int, autoplay: Boolean = true, speed: Float = 1f,
                            skipSilence: Boolean = false, silentTest: Boolean = false, tone: MusicTone = MusicTone.Flat,
-                           profile: String? = null, started: (File) -> Unit = {}) {
+                           profile: String? = null, lastFm: MusicLastFm? = null, started: (File) -> Unit = {}) {
         playEntries(files.map(::MusicEntry), start, autoplay, speed, skipSilence, silentTest, tone,
-            profile = profile, savedLocal = true) { item -> item.file?.let(started) }
+            profile = profile, savedLocal = true, lastFm = lastFm) { item -> item.file?.let(started) }
     }
 
     @Synchronized fun playEntries(
         entries: List<MusicEntry>, start: Int, autoplay: Boolean = true, speed: Float = 1f,
         skipSilence: Boolean = false, silentTest: Boolean = false, tone: MusicTone = MusicTone.Flat,
         profile: String? = null, savedLocal: Boolean = false,
-        completed: (() -> Unit)? = null, started: (MusicEntry) -> Unit = {}
+        completed: (() -> Unit)? = null, lastFm: MusicLastFm? = null, started: (MusicEntry) -> Unit = {}
     ) {
         val first = entries.getOrNull(start) ?: return
         if (first.file in deletingCopies) return
@@ -281,7 +305,7 @@ internal object MediaDesk {
             ?: MusicRepeatMode.Off
         val ticket = if (entries.any { it.source != null }) WindowsPlaybackVpn.current() else null
         stop()
-        val session = AudioSession(profile, silentTest, ticket, completed, started,
+        val session = AudioSession(profile, silentTest, ticket, completed, started, lastFm.takeUnless { silentTest },
             MusicPlaybackSettings(autoplay, speed, skipSilence, tone))
         audioSession = session
         playbackRepeat.value = repeat
@@ -348,13 +372,18 @@ internal object MediaDesk {
                             if (generation.get() != id) return@execute
                             check(api.mpv_command(player, arrayOf("loadfile", local?.absolutePath ?: checkNotNull(stream).url, "replace")) >= 0)
                         }
-                        fun seconds(name: String): Int? = api.mpv_get_property_string(player, name)?.let {
-                            try { it.getString(0).toDoubleOrNull()?.takeIf(Double::isFinite)?.toInt()?.coerceAtLeast(0) }
+                        fun property(name: String): String? = api.mpv_get_property_string(player, name)?.let {
+                            try { it.getString(0) }
                             finally { api.mpv_free(it) }
                         }
+                        fun millis(name: String): Long? = property(name)?.toDoubleOrNull()
+                            ?.takeIf(Double::isFinite)?.let { (it.coerceAtLeast(0.0) * 1000).toLong() }
+                        val submitPlay = session.lastFm?.onTrackStarted()
+                        var listen: LastFmListen? = null
+                        var scrobbleTrack: LastFmTrack? = null
                         var reported = false
                         var nextRead = 0L
-                        var duration = 0
+                        var durationMs = 0L
                         while (generation.get() == id) {
                             if (local == null) WindowsPlaybackVpn.requireCurrent(checkNotNull(session.ticket))
                             val wanted = synchronized(this) {
@@ -389,14 +418,33 @@ internal object MediaDesk {
                             val now = System.nanoTime()
                             if (now >= nextRead || nextRead == 0L) {
                                 nextRead = now + if (held) 1_000_000_000L else 350_000_000L
-                                if (duration == 0) duration = seconds("duration") ?: 0
-                                val position = seconds("time-pos")
-                                if (position != null && !reported && generation.get() == id) {
+                                if (durationMs == 0L) durationMs = millis("duration") ?: 0L
+                                val positionMs = millis("time-pos")
+                                if (positionMs != null && !reported && generation.get() == id) {
                                     reported = true
                                     session.started(item)
+                                    if (submitPlay != null) {
+                                        val structured = item.remote?.song?.takeIf { item.source is MusicServer }
+                                        val title = structured?.title ?: property("metadata/by-key/title")
+                                        val artist = structured?.artist ?: property("metadata/by-key/artist")
+                                        val album = structured?.album ?: property("metadata/by-key/album").orEmpty()
+                                        if (!title.isNullOrBlank() && !artist.isNullOrBlank()) {
+                                            scrobbleTrack = LastFmTrack(title, artist, album)
+                                            listen = LastFmListen(System.currentTimeMillis() / 1000)
+                                        }
+                                    }
                                 }
-                                if (duration > 0 && position != null) synchronized(this) {
-                                    if (generation.get() == id) progress.value = TrackProgress(item, position, duration)
+                                if (durationMs >= 1000L && positionMs != null && generation.get() == id) {
+                                    val metadata = scrobbleTrack
+                                    if (metadata != null && submitPlay != null) {
+                                        val eligible = !held && seek == null && property("seeking") != "yes"
+                                        listen?.sample(metadata, positionMs, durationMs, now / 1_000_000, eligible)?.let(submitPlay)
+                                    }
+                                    synchronized(this) {
+                                        if (generation.get() == id) {
+                                            progress.value = TrackProgress(item, (positionMs / 1000).toInt(), (durationMs / 1000).toInt())
+                                        }
+                                    }
                                 }
                             }
                             val event = api.mpv_wait_event(player, 0.1) ?: continue

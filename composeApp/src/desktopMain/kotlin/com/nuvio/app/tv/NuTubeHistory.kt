@@ -32,7 +32,7 @@ internal class NuTubeHistory(private val store: DesktopStorage.Store) {
     private val unfinished = MutableStateFlow(continueFrom(saved.value))
     val continueWatching = unfinished.asStateFlow()
 
-    fun resume(tile: MediaTile): Int = if (tile.live) 0 else saved.value.firstOrNull {
+    fun resume(tile: MediaTile): Int = if (tile.live || tile.upcoming) 0 else saved.value.firstOrNull {
         it.tile.videoId == tile.videoId && !it.finished
     }?.position ?: 0
 
@@ -70,7 +70,7 @@ internal class NuTubeHistory(private val store: DesktopStorage.Store) {
             }.sortedByDescending { it.watchedAt }.distinctBy { it.tile.videoId }.take(LIMIT).toList()
     }
 
-    private fun historyTile(tile: MediaTile) = MediaLinks.safeTile(tile)?.takeIf { it.playable && !it.live }
+    private fun historyTile(tile: MediaTile) = MediaLinks.safeTile(tile)?.takeIf { it.playable && !it.live && !it.upcoming }
 
     private fun continueFrom(items: List<NuTubeHistoryEntry>) = items.asSequence()
         .filter { it.position >= 5 && !it.finished }.take(30).toList()

@@ -8,6 +8,7 @@ import com.nuvio.app.features.livetv.sports.probe.SportsProbeStatus
 import com.nuvio.app.features.livetv.sports.probe.sportsProbeSupported
 import com.nuvio.app.features.livetv.ui.sports.SportsActions
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -35,11 +36,23 @@ internal object SportsAutoplay {
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
     private var job: Job? = null
 
+    private fun replaceSelection(block: suspend CoroutineScope.() -> Unit) {
+        val previous = job
+        val generation = LiveTvPreferences.activeProfileGeneration
+        previous?.cancel()
+        val next = scope.launch(start = CoroutineStart.LAZY) {
+            previous?.join()
+            if (LiveTvPreferences.activeProfileGeneration == generation) block()
+        }
+        job = next
+        next.start()
+    }
+
     /** A game card was tapped: its page, or with Game Autoplay on and the game live, play it. */
     fun selectGame(ev: SportsEvent, actions: SportsActions) {
         val mode = SportsRepository.settings.value.gameAutoplay
         if (mode == SportsAutoplayMode.OFF || ev.state != GameState.LIVE) {
-            actions.onOpenGame(ev)
+            openDetails(ev, actions)
             return
         }
         start(ev, actions, mode, pageMatches = null)
@@ -47,7 +60,6 @@ internal object SportsAutoplay {
 
     fun cancelPendingSelection() {
         job?.cancel()
-        job = null
     }
 
     /** An explicit game details action replaces an earlier automatic selection. */
@@ -59,13 +71,12 @@ internal object SportsAutoplay {
     /** The game page's Watch button: the first channel, or the best one that works with Check streams first. */
     fun watch(ev: SportsEvent, actions: SportsActions, pageMatches: List<ChannelMatch>) {
         if (SportsRepository.settings.value.gameAutoplay != SportsAutoplayMode.CHECK) {
-            job?.cancel()
-            job = scope.launch {
+            replaceSelection {
                 // The channel this game last played on first, else the top of the list.
                 val profile = LiveTvPreferences.activeProfile.value
                 val channels = SportsGameChannels.first(profile, ev.id, pageMatches.map { it.channel })
-                val pick = channels.firstOrNull() ?: return@launch
-                if (LiveTvPreferences.activeProfile.value != profile) return@launch
+                val pick = channels.firstOrNull() ?: return@replaceSelection
+                if (LiveTvPreferences.activeProfile.value != profile) return@replaceSelection
                 if (ev.state != GameState.POST) SportsLive.picked.value = pick.key to ev.id
                 actions.onPlay(pick, ev.title)
             }
@@ -75,8 +86,7 @@ internal object SportsAutoplay {
     }
 
     private fun start(ev: SportsEvent, actions: SportsActions, mode: SportsAutoplayMode, pageMatches: List<ChannelMatch>?) {
-        job?.cancel()
-        job = scope.launch {
+        replaceSelection {
             val profile = LiveTvPreferences.activeProfile.value
             val candidates = (pageMatches ?: SportsRepository.matches.value[ev.id].orEmpty())
                 .map { it.channel }
@@ -94,7 +104,7 @@ internal object SportsAutoplay {
                 // The player knows which game this is (and remembers this channel for it once it plays).
                 SportsLive.picked.value = picked.key to ev.id
                 actions.onPlay(picked, ev.title)
-                return@launch
+                return@replaceSelection
             }
             // Nothing confirmed: choose from the game's channels.
             if (candidates.isNotEmpty()) NuvioToastController.show(getString(Res.string.livetv_sports_autoplay_pick_source))
@@ -125,20 +135,22 @@ internal object SportsAutoplay {
         // The game page already runs checks for this game; a card tap opens them just for this.
         val opened = !onPage || !SportsChannelChecks.owns(ev.id)
         if (opened) SportsChannelChecks.open(ev.id, profile, checked, allowDuringPlayback = false)
+        var request: Any? = null
         try {
-            SportsChannelChecks.recheck(ev.id, profile)
+            request = SportsChannelChecks.beginAutoplay(ev.id, profile, keys) ?: return null
             val done = setOf(SportsProbeStatus.WORKING, SportsProbeStatus.UNAVAILABLE, SportsProbeStatus.UNVERIFIED,
                 SportsProbeStatus.PROTECTED, SportsProbeStatus.DEFERRED)
             val results = withTimeoutOrNull(checkWindow(limit)) {
                 SportsChannelChecks.results.first { r ->
                     // Stop as soon as the best-ranked stream that can still win is confirmed working.
-                    val firstOpen = keys.firstOrNull { r[it]?.status != SportsProbeStatus.UNAVAILABLE && r[it]?.status != SportsProbeStatus.PROTECTED }
-                    (firstOpen != null && r[firstOpen]?.status == SportsProbeStatus.WORKING) || keys.all { r[it]?.status in done }
+                    val firstOpen = keys.firstOrNull { r[it]?.status == SportsProbeStatus.WORKING || r[it]?.status !in done }
+                    firstOpen == null || r[firstOpen]?.status == SportsProbeStatus.WORKING
                 }
             } ?: SportsChannelChecks.results.value
             SportsChannelChecks.stopAndJoin(ev.id)
             return checked.firstOrNull { results[it.key]?.status == SportsProbeStatus.WORKING && SportsChannelChecks.mayPreview(ev.id, profile, it) }
         } finally {
+            request?.let(SportsChannelChecks::endAutoplay)
             if (opened) SportsChannelChecks.close(ev.id)
             else SportsChannelChecks.resume(ev.id)
         }

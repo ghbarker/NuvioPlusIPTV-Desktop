@@ -75,12 +75,18 @@ class WindowsMediaTest {
 
     @Test fun onlyPortableMenuChoicesEnterSharing() {
         val fields = SharingCatalog.fields.filter { it.owner == "native:windows_tv_menu" }
-        assertEquals(setOf("music", "videos", "background", "modern", "first_click", "sports_split", "sports_rows", "sports_hero", "sports_clock", "tv_details", "autoplay",
+        assertEquals(setOf("background", "modern", "first_click", "sports_split", "sports_rows", "sports_hero", "sports_clock", "tv_details", "autoplay",
             "speed", "equalizer", "skip_silence", "discover"), fields.map { it.key }.toSet())
         for (field in fields) {
             assertTrue(field.profiled)
             assertTrue(field.canCopy)
             assertEquals(field.valueType, WindowsSharingKeys.key(field)?.type)
+        }
+        for (key in listOf("live/music_enabled", "live/videos_enabled")) {
+            val field = SharingCatalog.byId.getValue(key)
+            assertTrue(field.profiled)
+            assertTrue(field.canCopy)
+            assertTrue(field.requiresDeviceSyncOptIn)
         }
     }
 

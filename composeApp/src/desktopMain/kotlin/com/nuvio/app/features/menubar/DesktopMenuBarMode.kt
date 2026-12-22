@@ -13,10 +13,12 @@ import com.nuvio.app.core.deeplink.handleAppUrl
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.features.notifications.DesktopAlerts
 import com.nuvio.app.features.livetv.record.LiveTvRecorder
+import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.record.RecordingPlatform
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture
 import com.nuvio.app.features.settings.DesktopStartupSettings
+import com.nuvio.app.tv.WindowsMusicTransferTray
 import java.awt.Desktop
 import java.awt.EventQueue
 import java.awt.desktop.AppReopenedListener
@@ -120,7 +122,13 @@ internal object DesktopMenuBarMode {
         if (store.getBoolean(EXPLAINED_KEY) == true) return
         store.putBoolean(EXPLAINED_KEY, true)
         val where = if (DesktopHostOs.current == DesktopHostOs.MACOS) "the menu bar" else "the system tray"
-        val why = if (work.recordings.isNotEmpty() || work.activeFiles || work.starting > 0) "to finish your recordings" else "for your recordings and reminders"
+        val why = when {
+            work.keepMusicTransfers && (work.recordings.isNotEmpty() || work.activeFiles || work.starting > 0) ->
+                "to finish your recordings and music transfers"
+            work.keepMusicTransfers -> "to finish your music transfers"
+            work.recordings.isNotEmpty() || work.activeFiles || work.starting > 0 -> "to finish your recordings"
+            else -> "for your recordings and reminders"
+        }
         RecordingPlatform.notify("menubar-explained", TrayMenuModel.APP_NAME, "${TrayMenuModel.APP_NAME} is still running in $where $why.")
     }
 
@@ -162,12 +170,18 @@ internal object DesktopMenuBarMode {
 
     private fun confirmQuit(work: PendingWork): Boolean {
         val recording = work.recordings.size
-        val message = if (recording == 0 && (work.starting > 0 || work.activeFiles))
+        val recordingMessage = if (recording == 0 && (work.starting > 0 || work.activeFiles))
             "Nuvio is still starting or saving a recording. Quitting may interrupt it."
         else if (recording == 0)
             "A recording is due soon or a background start is unavailable. Quitting could miss it. Keep Nuvio running?"
         else if (recording == 1) "A recording is in progress. Quitting stops it and saves what's been recorded so far."
         else "$recording recordings are in progress. Quitting stops them and saves what's been recorded so far."
+        val recordingsPending = recording > 0 || work.starting > 0 || work.activeFiles || work.scheduled
+        val message = when {
+            !work.musicTransfers -> recordingMessage
+            recordingsPending -> "$recordingMessage Music transfers will also stop."
+            else -> "Music transfers are in progress. Quitting stops them and keeps completed files."
+        }
         val keep = if (recording == 0) "Keep running" else "Keep recording"
         val pane = JOptionPane(message, JOptionPane.WARNING_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null,
             arrayOf<Any>(QUIT_CHOICE, keep), keep)
@@ -247,6 +261,16 @@ internal object DesktopMenuBarMode {
                 }
                 MacosDockIcon.setVisible(open)
             }
+        }
+        LaunchedEffect(Unit) {
+            combine(
+                snapshotFlow { windowOpen.value },
+                LiveTvPreferences.activeProfile,
+                LiveTvPreferences.settings,
+            ) { open, profile, _ -> Triple(open, profile, LiveTvPreferences.mediaMenuSettings(profile)?.musicEnabled == true) }
+                .collect { (open, profile, musicEnabled) ->
+                    if (!open) WindowsMusicTransferTray.closeIfIneligible(profile, musicEnabled)
+                }
         }
         LaunchedEffect(Unit) {
             combine(snapshotFlow { windowOpen.value }, DesktopPendingWork.changes()) { open, work -> open to work }

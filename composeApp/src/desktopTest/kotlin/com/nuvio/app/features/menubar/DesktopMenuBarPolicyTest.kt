@@ -35,6 +35,15 @@ class DesktopMenuBarPolicyTest {
     private val scoreAlerts = PendingWork(upcoming = listOf(UpcomingItem(UpcomingItem.Kind.SCORE_ALERTS, "ARS v CHE", null, 5_000L)))
     private val liveGame = PendingWork(liveGames = 1)
 
+    @Test fun musicTransfersKeepTheTrayRunningOnlyAfterOptIn() {
+        val transfer = PendingWork(musicTransfers = true)
+        val optedIn = transfer.copy(keepMusicTransfers = true)
+        assertTrue(transfer.quitWarning)
+        assertEquals(DesktopMenuBarPolicy.CloseAction.QUIT, DesktopMenuBarPolicy.closeAction(transfer, true, false))
+        assertEquals(DesktopMenuBarPolicy.CloseAction.HIDE, DesktopMenuBarPolicy.closeAction(optedIn, true, false))
+        assertEquals(DesktopMenuBarPolicy.CloseAction.QUIT, DesktopMenuBarPolicy.closeAction(optedIn, false, false))
+    }
+
     @Test fun closeHidesForEachKindOfPendingWork() {
         listOf(recording, finalising, PendingWork(movingRecordings = true), scheduled, reminder, gameReminder, scoreAlerts, liveGame).forEach { work ->
             assertTrue(work.hasWork, "$work")

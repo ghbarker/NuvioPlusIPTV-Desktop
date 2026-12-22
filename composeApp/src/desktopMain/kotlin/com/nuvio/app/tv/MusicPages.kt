@@ -32,7 +32,7 @@ import com.nuvio.app.features.livetv.ui.browseMouse
 
 // Library sections and album-based offline browsing follow Nuvio One and Brian's TV fork.
 private enum class LibraryPage(val label: String) {
-    Songs("Songs"), Albums("Albums"), Artists("Artists"), Playlists("Playlists"), Liked("Liked"),
+    Songs("Songs"), Discover("Discover"), Albums("Albums"), Artists("Artists"), Playlists("Playlists"), Liked("Liked"),
     History("History"), Downloads("Downloads"), Server("Navidrome"), WebDav("WebDAV"), Party("Party"), Queue("Queue"), Playback("Playback")
 }
 private enum class SongOrder(val label: String) { Recent("Recently added"), Title("A–Z"), Plays("Most played") }
@@ -41,6 +41,7 @@ private enum class SongOrder(val label: String) { Recent("Recently added"), Titl
 internal fun MusicBrowser(
     library: MusicLibrary, downloadsOnly: Boolean,
     play: (List<LibraryTrack>, Int) -> Unit, stream: StartMusicStream,
+    enqueue: (LibraryTrack, Boolean) -> Unit,
     queue: @Composable () -> Unit,
     options: @Composable () -> Unit, remove: (List<LibraryTrack>) -> Unit
 ) {
@@ -93,11 +94,12 @@ internal fun MusicBrowser(
             else -> rows.sortedByDescending { it.added }
         }
     }
-    val groups = remember(page, items, shelf.playlists) {
+    val groups = remember(page, items, shelf) {
         when (page) {
             LibraryPage.Albums, LibraryPage.Downloads -> shelf.grouped(items).associateBy { it.first().albumKey }
             LibraryPage.Artists -> items.groupBy { it.artist.ifBlank { "Unknown artist" } }
             LibraryPage.Playlists -> shelf.playlists.keys.associateWith { shelf.list(it) }
+            LibraryPage.Discover -> musicDiscover(shelf)
             else -> null
         }
     }
@@ -125,7 +127,7 @@ internal fun MusicBrowser(
         }
         OutlinedTextField(search, { search = it }, Modifier.weight(1f), singleLine = true,
             placeholder = { Text("Search " + page.label.lowercase()) }, leadingIcon = { Icon(Icons.Outlined.Search, null) })
-        if (selected == null && !inList && page != LibraryPage.History) {
+        if (selected == null && !inList && page != LibraryPage.History && page != LibraryPage.Discover) {
             TvChoice(order.label, false, Icons.AutoMirrored.Outlined.Sort) {
                 order = SongOrder.entries[(order.ordinal + 1) % SongOrder.entries.size]
             }
@@ -155,7 +157,7 @@ internal fun MusicBrowser(
             if (folders) {
                 items(results.entries.toList(), key = { "folder-" + it.key }) { (name, songs) ->
                     val first = songs.firstOrNull()
-                    val artist = first?.albumArtist?.ifBlank { first.artist }
+                    val artist = if (page == LibraryPage.Discover) null else first?.albumArtist?.ifBlank { first.artist }
                     MusicLine(name.substringAfterLast('\n').ifBlank { "Singles" },
                         listOfNotNull(artist?.takeIf { it.isNotBlank() && !inList && page != LibraryPage.Artists && name.isNotEmpty() },
                             songs.size.toString() + " tracks").joinToString("   ·   "),
@@ -173,6 +175,18 @@ internal fun MusicBrowser(
                         }
                         IconButton(onClick = { addToList = song }) {
                             Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist")
+                        }
+                        if (current?.file?.path != song.path && song.path != null) {
+                            var menu by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick = { menu = true }, modifier = Modifier.tvTarget("Queue options for ${song.title}")) {
+                                    Icon(Icons.Outlined.MoreVert, "Queue options")
+                                }
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(text = { Text("Play next") }, onClick = { menu = false; enqueue(song, true) })
+                                    DropdownMenuItem(text = { Text("Add to queue") }, onClick = { menu = false; enqueue(song, false) })
+                                }
+                            }
                         }
                         when {
                             inList && selected != null -> TvChoice("Remove", false) {
@@ -193,6 +207,7 @@ internal fun MusicBrowser(
                     search.isNotEmpty() -> "No matching music."
                     saved -> "Save songs or albums from My music to play them offline."
                     inList && selected == null -> "Use Add to playlist beside a song to create your first playlist."
+                    page == LibraryPage.Discover -> "Unplayed music from your library will appear here."
                     page == LibraryPage.Songs -> "Add local files or connect to Navidrome to download albums and playlists."
                     else -> "No tracks here yet."
                 }, Modifier.padding(vertical = 20.dp))

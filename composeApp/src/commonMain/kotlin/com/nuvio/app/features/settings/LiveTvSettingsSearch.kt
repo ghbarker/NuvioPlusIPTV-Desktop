@@ -80,6 +80,8 @@ internal fun liveTvSettingsSearchEntries(): List<SettingsSearchEntry> {
     if (com.nuvio.app.LocalTvSurface.current != null) {
         row(Res.string.livetv_guide_open_tab)
         row(Res.string.livetv_guide_channel_badges, Res.string.livetv_guide_channel_badges_description)
+        row(Res.string.livetv_guide_time_slots)
+        row(Res.string.livetv_guide_two_line_titles, Res.string.livetv_guide_two_line_titles_description)
     }
     // NuTube and Music have their own pages (Settings › NuTube, Settings › Music).
     val channelDisplay = section

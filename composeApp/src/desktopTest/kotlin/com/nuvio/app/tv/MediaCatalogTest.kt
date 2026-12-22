@@ -49,6 +49,17 @@ class MediaCatalogTest {
         assertNull(MediaLinks.search(false,"  "))
     }
 
+    @Test fun upcomingMetadataUsesOnlySafeChannelIdentities() {
+        val response = """{"cards":[
+            {"path":"/watch?v=abcdefghijk","title":"Premiere","upcoming":true,"channel":"/@Example"},
+            {"path":"/watch?v=zyxwvutsrqp","title":"Other","channel":"https://example.org/@Example"}]}
+        """.trim()
+        val cards = assertNotNull(MediaLinks.decode(response)).cards
+        assertTrue(cards.first().upcoming)
+        assertEquals("/@Example", cards.first().channel)
+        assertEquals("", cards.last().channel)
+    }
+
     @Test fun folderToVideoAndBackKeepsOrderAndRejectsObsoleteResults() {
         val page = MediaCatalog(true)
         page.receive(0, feed, false)

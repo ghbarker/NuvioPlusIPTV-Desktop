@@ -76,14 +76,29 @@ internal fun MusicNowPlaying(
     val album = track?.album.orEmpty()
     val playing = progress?.takeIf { it.item === item }
     val duration = playing?.duration ?: track?.duration ?: 0
-    val artwork by key(item, source) {
+    val artwork = key(item, source) {
         produceState<ImageBitmap?>(null) {
             value = loadMusicArtwork(item, source as? MusicServer)
         }
-    }
+    }.value
     var tab by remember(host) { mutableStateOf(MusicNowTab.Queue) }
     var lyricsExpanded by remember(host) { mutableStateOf(false) }
     var playlistTrack by remember(item) { mutableStateOf<LibraryTrack?>(null) }
+    var mixLoading by remember(item) { mutableStateOf(false) }
+    val mix = remember(item, track, shelf, owned) { track?.let { musicMix(item, it, shelf, owned) }.orEmpty() }
+    val mixServer = (source as? MusicServer)?.takeIf { remote?.artistId != null }
+    LaunchedEffect(item, mixServer, mixLoading) {
+        if (!mixLoading) return@LaunchedEffect
+        val similar = remote?.let { mixServer?.similarSongs(it) }.orEmpty()
+        if (MediaDesk.current.value === item && MediaDesk.queue.value === owned && (similar.isNotEmpty() || mix.isNotEmpty())) {
+            val related = if (similar.isEmpty() || mixServer == null) mix else similar.map { MusicEntry(mixServer, it) }
+            host.applyMix(owned, item, related)
+            tab = MusicNowTab.Queue
+        } else if (MediaDesk.current.value === item && MediaDesk.queue.value === owned) {
+            library.problem.value = "No related tracks were found for this mix."
+        }
+        mixLoading = false
+    }
     com.nuvio.app.core.ui.PlatformBackHandler(enabled = lyricsExpanded) { lyricsExpanded = false }
 
     MusicNowPlayingLayout(close, modifier, lyricsExpanded, openLibrary, player = { wide ->
@@ -100,6 +115,10 @@ internal fun MusicNowPlaying(
                     MediaDesk.cycleRepeat(host.settings.id)
                 }
                 TvChoice("Shuffle", owned.shuffled, Icons.Outlined.Shuffle) { MediaDesk.toggleShuffle(host.settings.id) }
+                if (mixLoading) Text("Building mix…", Modifier.align(Alignment.CenterVertically))
+                else if (mix.isNotEmpty() || mixServer != null) {
+                    TvChoice("Start mix", false, Icons.Outlined.Radio) { mixLoading = true }
+                }
                 if (known != null) {
                     TvChoice(if (known.liked) "Liked" else "Like", known.liked,
                         if (known.liked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder) {
@@ -216,9 +235,10 @@ private fun MusicPlayingTrack(
             MusicArt(artwork, Modifier.size(64.dp))
             Box(Modifier.weight(1f)) { names() }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        FlowRow(Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically, content = actions)
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically) { actions() }
         if (seekable && duration > 0) key(item) { MediaSeek(position, duration, seek) }
         else if (duration > 0) Text(mediaTime(duration), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

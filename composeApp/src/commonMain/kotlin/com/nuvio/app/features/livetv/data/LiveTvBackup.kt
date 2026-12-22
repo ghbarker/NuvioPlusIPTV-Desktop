@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.data
 
+import com.nuvio.app.features.sharing.SharingTransfer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -93,10 +94,11 @@ internal object LiveTvBackup {
         // Remove synced keys the other device doesn't have, then write everything it does.
         local.keys.filter {
             it !in LiveTvKeys.SYNC_EXCLUDED && !data.containsKey(it) && !MobileSetupSettings.isPortableKey(it) &&
-                local[it] !is PrefValue.UnavailableBackupSecret
+                local[it] !is PrefValue.UnavailableBackupSecret && !SharingTransfer.preserveAbsentMediaChoice(it)
         }.forEach { p.remove(it) }
         data.forEach { (name, element) ->
             if (name in LiveTvKeys.SYNC_EXCLUDED || name==com.nuvio.app.features.sharing.SharingBackup.KEY) return@forEach
+            if (!restoreDeviceSettings && !SharingTransfer.acceptsMediaSync(name)) return@forEach
             val e = element as? JsonObject ?: return@forEach
             when (e.optString("t")) {
                 "b" -> p[name] = e.optBoolean("v")
@@ -214,8 +216,10 @@ internal fun LiveTvPreferencesStore.importFromSync(
         try {
 
     val sharingBackup=if(restoreDeviceSettings && com.nuvio.app.features.sharing.SharingPlatform.available) com.nuvio.app.features.sharing.SharingBackup.decode(data) else null
-    sharingBackup?.second?.forEach { (key,value) -> com.nuvio.app.features.sharing.SharingTransfer.incoming(key,value,true) }
-    val portable = DeviceLocalSettingsBackup.forSync(data)
+    val canonical = sharingBackup?.second?.mapNotNull { (key, value) ->
+        SharingTransfer.incoming(key, value, force = true)
+    }.orEmpty()
+    val portable = SharingTransfer.withoutRawMediaBackupDuplicates(DeviceLocalSettingsBackup.forSync(data), canonical)
     // Validate before native VPN restore or any preference changes.
     UsenetBackupCompatibility.validate(data)
     portable.forEach { (key, entry) ->

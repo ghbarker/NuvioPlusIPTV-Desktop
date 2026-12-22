@@ -25,6 +25,7 @@ import com.nuvio.app.features.livetv.model.EpgProgram
 import com.nuvio.app.features.livetv.model.LiveTvClock
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntOffset
@@ -63,8 +64,12 @@ internal class DeskSettings(val id: String, val profile: Int) {
     private val local = DesktopStorage.store("windows-menu-$id")
     private val store = DesktopStorage.store("windows_tv_menu")
     private fun read(key: String, fallback: Boolean = false) = store.getBoolean("${key}_$profile") ?: fallback
-    var music by mutableStateOf(read("music"))
-    var videos by mutableStateOf(read("videos"))
+    var music by mutableStateOf(LiveTvPreferences.mediaMenuSettings(profile)?.musicEnabled == true)
+        private set
+    var videos by mutableStateOf(LiveTvPreferences.mediaMenuSettings(profile)?.videosEnabled == true)
+        private set
+    var keepMusicTransfers by mutableStateOf(local.getBoolean("keep_music_transfers") == true)
+        private set
     var nuTubeColumns by mutableStateOf(readNuTubeColumns())
         private set
     var nuTubeClock by mutableStateOf(read("nutube_clock"))
@@ -111,9 +116,28 @@ internal class DeskSettings(val id: String, val profile: Int) {
         nuTubeColumns = value
     }
 
+    fun migrateMediaMenu() {
+        if (local.getBoolean("media_menu_migrated") == true) return
+        if (LiveTvPreferences.seedMediaMenu(profile, store.getBoolean("music_$profile"), store.getBoolean("videos_$profile"))) {
+            local.putBoolean("media_menu_migrated", true)
+        }
+    }
+
+    fun setMediaEnabled(music: Boolean, enabled: Boolean) {
+        LiveTvPreferences.setMediaMenuEnabled(profile, music, enabled)
+        refresh()
+    }
+
+    fun keepMusicTransfersInTray(enabled: Boolean) {
+        local.putBoolean("keep_music_transfers", enabled)
+        keepMusicTransfers = enabled
+        WindowsMusicTransferTray.setConsent(id, enabled)
+    }
+
     fun refresh() {
-        music = read("music")
-        videos = read("videos")
+        val shared = LiveTvPreferences.mediaMenuSettings(profile)
+        music = shared?.musicEnabled == true
+        videos = shared?.videosEnabled == true
         nuTubeColumns = readNuTubeColumns()
         nuTubeClock = read("nutube_clock")
         nuTubeHideShorts = read("nutube_hide_shorts")
@@ -170,9 +194,25 @@ internal object WindowsTv : TvExtensions {
         LaunchedEffect(settings) {
             com.nuvio.app.features.sharing.SharingPlatform.changes.collect { settings.refresh() }
         }
-        val library = if (settings.music) remember { MusicLibrary(settings.id, settings.queue) } else null
+        LaunchedEffect(settings) {
+            combine(LiveTvPreferences.activeProfile, LiveTvPreferences.settings) { active, _ -> active }
+                .collect { active ->
+                    if (active == profile) settings.migrateMediaMenu()
+                    settings.refresh()
+                }
+        }
+        val library = if (settings.music) remember {
+            WindowsMusicTransferTray.open(settings.id, profile, settings.keepMusicTransfers) {
+                MusicLibrary(settings.id, settings.queue)
+            }
+        } else null
         DisposableEffect(library) {
-            onDispose { library?.close() }
+            onDispose {
+                if (library != null) {
+                    val hidden = !com.nuvio.app.features.menubar.DesktopMenuBarMode.windowOpen.value
+                    WindowsMusicTransferTray.detach(library, hidden)
+                }
+            }
         }
         remember(settings, library) { WindowsDownloads(settings, library) }
     }
@@ -261,6 +301,7 @@ internal object WindowsTv : TvExtensions {
         val host = LocalTvDownloads.current as? WindowsDownloads ?: return
         key(account, profile) {
             val settings = host.settings
+            val latestHost by rememberUpdatedState(host)
             DisposableEffect(settings) {
                 owner = settings
                 ownerProfile = profile
@@ -363,8 +404,8 @@ internal object WindowsTv : TvExtensions {
             DisposableEffect(shell, settings) {
                 shell?.windowsOptions = { option ->
                     when (option) {
-                        TvOption.Menu -> MenuContent(settings) { panel = Panel.InlineHook }
-                        TvOption.Music, TvOption.NuTube -> WindowsMediaOptions(settings, option)
+                        TvOption.Menu -> MenuContent(settings, latestHost) { panel = Panel.InlineHook }
+                        TvOption.Music, TvOption.NuTube -> WindowsMediaOptions(settings, option, latestHost)
                         TvOption.Controls -> WindowsControls()
                         else -> Unit
                     }
@@ -521,7 +562,7 @@ internal object WindowsTv : TvExtensions {
                 }
             }
             when (panel) {
-                Panel.Settings -> Menu(settings, { panel = null }, { panel = Panel.Hook })
+                Panel.Settings -> Menu(settings, host, { panel = null }, { panel = Panel.Hook })
                 Panel.Hook -> Hooks { panel = Panel.Settings }
                 Panel.InlineHook -> Hooks { panel = null }
                 Panel.Music, Panel.NowPlaying, null -> Unit
@@ -711,13 +752,13 @@ internal object WindowsTv : TvExtensions {
     }
 }
 
-@Composable private fun Menu(s: DeskSettings, close: () -> Unit, hook: () -> Unit) {
+@Composable private fun Menu(s: DeskSettings, host: WindowsDownloads, close: () -> Unit, hook: () -> Unit) {
     PanelWindow("Menu & features", close) {
-        MenuContent(s, hook)
+        MenuContent(s, host, hook)
     }
 }
 
-@Composable private fun MenuContent(s: DeskSettings, hook: () -> Unit) {
+@Composable private fun MenuContent(s: DeskSettings, host: WindowsDownloads, hook: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (LocalTvSurface.current != null) TvMenuEditor(s)
         Text("This profile", color = accent)
@@ -759,7 +800,7 @@ internal object WindowsTv : TvExtensions {
             }
         }
         if (LocalTvSurface.current == null) {
-            WindowsMediaOptions(s, TvOption.Music)
+            WindowsMediaOptions(s, TvOption.Music, host)
             WindowsMediaOptions(s, TvOption.NuTube)
         }
         HorizontalDivider()

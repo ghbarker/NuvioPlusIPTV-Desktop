@@ -13,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class MusicPlaybackQueueTest {
     private val before = MusicEntry(File("Before.wav"))
@@ -94,6 +95,28 @@ class MusicPlaybackQueueTest {
         val moved = queue.move(current, 1)
         assertEquals(listOf(before, after, current), moved.entries)
         assertSame(current, moved.adjacent(after, 1))
+    }
+
+    @Test fun playNextMovesAnExistingFileOnceAndUpdatesTheUnshuffledQueueToo() {
+        val queue = MusicPlaybackQueue("profile", true, listOf(before, current, after))
+            .toggleShuffle(current, kotlin.random.Random(4))
+        val edited = queue.enqueueLocal(before.file!!, current, playNext = true)
+
+        assertTrue(edited.shuffled)
+        assertSame(before, edited.adjacent(current, 1))
+        assertEquals(listOfNotNull(current.file, before.file, after.file), edited.savedFiles())
+        assertSame(edited, edited.enqueueLocal(before.file!!, current, playNext = false))
+        assertSame(edited, edited.enqueueLocal(current.file!!, current, playNext = true))
+    }
+
+    @Test fun mixReplacesUpcomingWithoutRestartingTheSeedOrRepeatingPriorTracks() {
+        val queue = MusicPlaybackQueue("profile", true, listOf(before, current, after))
+        val result = queue.replaceUpcoming(current, listOf(MusicEntry(before.file!!), next))
+
+        assertEquals(listOfNotNull(current.file, before.file, next.file), result.savedFiles())
+        assertSame(current, result.entries.first())
+        assertSame(next, result.entries.last())
+        assertSame(queue, queue.replaceUpcoming(next, listOf(after)))
     }
 
 }

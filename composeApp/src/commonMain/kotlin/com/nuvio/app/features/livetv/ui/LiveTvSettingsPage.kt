@@ -4,6 +4,7 @@ import nuvio.composeapp.generated.resources.sharing_f_live_open_group
 import nuvio.composeapp.generated.resources.sharing_f_live_guide_size
 import com.nuvio.app.features.livetv.model.effectiveOpenGroup
 import com.nuvio.app.features.livetv.model.effectiveGuideSize
+import com.nuvio.app.features.livetv.model.GuideTimeSlots
 import com.nuvio.app.features.livetv.model.LiveSubtitleAppearance
 import com.nuvio.app.features.player.liveSubtitleValueLabel
 import nuvio.composeapp.generated.resources.live_sync_shortcut_off
@@ -584,6 +585,11 @@ import nuvio.composeapp.generated.resources.livetv_guide_open_tab
 import nuvio.composeapp.generated.resources.livetv_guide_last_tab
 import nuvio.composeapp.generated.resources.livetv_guide_channel_badges
 import nuvio.composeapp.generated.resources.livetv_guide_channel_badges_description
+import nuvio.composeapp.generated.resources.livetv_epg_automatic
+import nuvio.composeapp.generated.resources.livetv_guide_time_slots
+import nuvio.composeapp.generated.resources.livetv_guide_half_hour_slots
+import nuvio.composeapp.generated.resources.livetv_guide_two_line_titles
+import nuvio.composeapp.generated.resources.livetv_guide_two_line_titles_description
 import nuvio.composeapp.generated.resources.livetv_header_guide
 import nuvio.composeapp.generated.resources.livetv_manage_channels
 import nuvio.composeapp.generated.resources.livetv_sports_show_highlights_description
@@ -1072,6 +1078,26 @@ internal fun LiveTvSettingsBody(
                             detailedGuideRows = value != "COMPACT" && it.detailedGuideRows) }
                 }
                 SettingsGroupDivider(isTablet = isTablet)
+                if (com.nuvio.app.LocalTvSurface.current != null) {
+                    GuideChoiceRow(
+                        title = stringResource(Res.string.livetv_guide_time_slots),
+                        options = GuideTimeSlots.choices.map { count ->
+                            count.toString() to if (count == GuideTimeSlots.AUTO) stringResource(Res.string.livetv_epg_automatic)
+                            else stringResource(Res.string.livetv_guide_half_hour_slots, count)
+                        },
+                        selected = settings.guideTimeSlots.toString(),
+                        isTablet = isTablet,
+                    ) { value -> update { it.copy(guideTimeSlots = value.toInt()) } }
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.livetv_guide_two_line_titles),
+                        description = stringResource(Res.string.livetv_guide_two_line_titles_description),
+                        checked = settings.twoLineProgramTitles,
+                        isTablet = isTablet,
+                        onCheckedChange = { on -> update { it.copy(twoLineProgramTitles = on) } },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                }
                 SettingsSwitchRow(
                     title = stringResource(Res.string.mobile_detailed_guide_rows),
                     description = stringResource(Res.string.mobile_detailed_guide_rows_desc),

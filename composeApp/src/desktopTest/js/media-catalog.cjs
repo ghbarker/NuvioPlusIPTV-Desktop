@@ -13,15 +13,17 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../../desktopMain/native/windows/media_room.inc'), 'utf8');
 const script = source.split('LR"CAT(')[1].split(')CAT"')[0];
 
-function show(host, pathname, consent = false, live = false) {
+function show(host, pathname, consent = false, live = false, upcoming = false, byline = null) {
     const origin = 'https://' + host;
     const row = {
         getClientRects: () => [1],
         closest: () => null,
         querySelector(selector) {
+            if (selector.includes('#channel-name a')) return byline ? {href: byline} : null;
             if (selector.startsWith('a[')) return {href: '/watch?v=abcdefghijk&secret=never'};
             if (selector === 'img') return {src: 'https://i.ytimg.com/p.jpg?query=never'};
             if (selector.includes('overlay-style="LIVE"')) return live ? {} : null;
+            if (selector.includes('overlay-style="UPCOMING"')) return upcoming ? {} : null;
             return {textContent: 'Demo'};
         }
     };
@@ -41,5 +43,11 @@ for (const host of ['www.youtube.com', 'music.youtube.com']) {
 }
 assert.equal(show('www.youtube.com', '/', false, true).cards[0].live, true);
 assert.equal(show('music.youtube.com', '/', false, true).cards[0].live, false);
+const upcoming = show('www.youtube.com', '/results', false, false, true,
+    'https://www.youtube.com/@Example/videos?private=never').cards[0];
+assert.equal(upcoming.upcoming, true);
+assert.equal(upcoming.channel, '/@Example');
+assert.equal(show('www.youtube.com', '/', false, false, false,
+    'https://example.org/@Example').cards[0].channel, '');
 assert.ok(show('accounts.google.com', '/').web);
 console.log('PASS both catalogues, consent, sign-in, playback, duplicate and query filtering');

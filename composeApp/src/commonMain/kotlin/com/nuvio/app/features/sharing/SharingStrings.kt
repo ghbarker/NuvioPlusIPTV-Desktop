@@ -89,8 +89,8 @@ internal object SharingStrings {
         "Manage the PIN in Parental controls. Its existing protected sync stays in charge." to Res.string.sharing_dev_manage_the_pin_in_parental_controls_its_existing,
     )
     private val labels: Map<String, StringResource> by lazy { mapOf(
-        "native:windows_tv_menu/music" to Res.string.windows_media_music,
-        "native:windows_tv_menu/videos" to Res.string.windows_media_videos,
+        "live/music_enabled" to Res.string.windows_media_music,
+        "live/videos_enabled" to Res.string.windows_media_videos,
         "native:windows_tv_menu/background" to Res.string.windows_media_background,
         "native:windows_tv_menu/first_click" to Res.string.windows_media_first_click,
         "native:windows_tv_menu/sports_split" to Res.string.windows_media_sports_split,
@@ -240,6 +240,8 @@ internal object SharingStrings {
         "live/guide_search_live" to Res.string.sharing_f_live_guide_search_live,
         "live/guide_search_ondemand" to Res.string.sharing_f_live_guide_search_ondemand,
         "live/guide_size" to Res.string.sharing_f_live_guide_size,
+        "live/guide_time_slots" to Res.string.livetv_guide_time_slots,
+        "live/two_line_program_titles" to Res.string.livetv_guide_two_line_titles,
         "live/epg_sources" to Res.string.sharing_f_live_epg_sources,
         "live/phone_catchup_cache" to Res.string.sharing_f_live_phone_catchup_cache,
         "native:nuvio_meta_screen_settings/meta_screen_settings_payload#background_mode" to Res.string.sharing_f_native_nuvio_meta_screen_settings_meta_screen_settings_payload_background_mode,

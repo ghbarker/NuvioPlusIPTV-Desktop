@@ -17,8 +17,28 @@ bool videoId(const std::wstring& id) {
 }
 
 struct MediaSelection {
-    std::wstring id, ticket, start;
+    std::wstring id, ticket, start, captionPath;
 };
+
+bool mediaCaptionPath(const std::wstring& path) {
+    if (path.empty()) return true;
+    if (path.size() < 4 || path.size() > 38 || path.front() != L'/' || path[2] != L'/' ||
+        (path[1] != L'0' && path[1] != L'1')) return false;
+    if (path.substr(3) == L"-") return true;
+    const auto letters = L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const auto alphanumerics = L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    auto begin = static_cast<size_t>(3);
+    auto end = path.find(L'-', begin);
+    const auto primary = path.substr(begin, end - begin);
+    if (primary.size() < 2 || primary.size() > 8 || primary.find_first_not_of(letters) != std::wstring::npos) return false;
+    while (end != std::wstring::npos) {
+        begin = end + 1;
+        end = path.find(L'-', begin);
+        const auto subtag = path.substr(begin, end - begin);
+        if (subtag.empty() || subtag.size() > 8 || subtag.find_first_not_of(alphanumerics) != std::wstring::npos) return false;
+    }
+    return true;
+}
 
 bool mediaSelection(const std::wstring& path, MediaSelection& result) {
     const auto first = wcslen(playerPrefix);
@@ -30,8 +50,10 @@ bool mediaSelection(const std::wstring& path, MediaSelection& result) {
             (value.size() < 10 || (value.size() == 10 && value <= L"2147483647")) &&
             value.find_first_not_of(L"0123456789") == std::wstring::npos;
     };
-    result = {path.substr(first, middle - first), path.substr(middle + 1, last - middle - 1), path.substr(last + 1)};
-    return videoId(result.id) && number(result.ticket) && number(result.start);
+    const auto caption = path.find(L'/', last + 1);
+    result = {path.substr(first, middle - first), path.substr(middle + 1, last - middle - 1),
+              path.substr(last + 1, caption - last - 1), caption == std::wstring::npos ? L"" : path.substr(caption)};
+    return videoId(result.id) && number(result.ticket) && number(result.start) && mediaCaptionPath(result.captionPath);
 }
 
 constexpr char mediaFrame[] = R"FRAME(<!doctype html>
@@ -41,9 +63,10 @@ constexpr char mediaFrame[] = R"FRAME(<!doctype html>
 <body><div id="screen"></div>
 <script>
 'use strict';
-const route = /^\/([a-zA-Z0-9_-]{11})\/(0|[1-9][0-9]{0,9})\/(0|[1-9][0-9]{0,9})$/.exec(location.pathname);
+const route = /^\/([a-zA-Z0-9_-]{11})\/(0|[1-9][0-9]{0,9})\/(0|[1-9][0-9]{0,9})(?:\/([01])\/(-|[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*))?$/.exec(location.pathname);
 let id = route?.[1], ticket = Number(route?.[2]);
 const start = Number(route?.[3]);
+const captionLanguage = route?.[5];
 const number = value => Number.isInteger(value) && value >= 0 && value <= 2147483647;
 let player, ready = false, error = 0;
 let active = !document.hidden;
@@ -54,10 +77,13 @@ const current = () => {
     catch { return false; }
 };
 window.onYouTubeIframeAPIReady = () => {
-    if (!id || !number(ticket) || !number(start)) return;
+    if (!id || !number(ticket) || !number(start) || (captionLanguage && captionLanguage.length > 35)) return;
+    const playerVars = {controls:1, playsinline:1, origin:location.origin, start};
+    if (route[4] === '1') playerVars.cc_load_policy = 1;
+    if (captionLanguage && captionLanguage !== '-') playerVars.cc_lang_pref = captionLanguage;
     player = new YT.Player('screen', {
         width:'100%', height:'100%', videoId:id,
-        playerVars:{controls:1, playsinline:1, origin:location.origin, start},
+        playerVars,
         events:{
             onReady() {
                 ready = true;

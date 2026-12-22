@@ -9,13 +9,34 @@ The compact desktop layout has its own navigation. Changing window size should n
 
 [Brian’s Modern Guide](https://github.com/homelessbrian/NuvioPlusIPTV/tree/17f0909a7e7830b0e0ff0513bda8d8c3ce16b6e4) is the Windows Guide reference for this pass and future parity work.
 
+### Current parity pass
+
+The Windows Modern Guide has the time-slot choices and two-line programme titles from [TV PR #475](https://github.com/homelessbrian/NuvioPlusIPTV/pull/475). Three through six half-hour slots fit the space available beside the channel names. Changing the scale preserves the time being browsed. Automatic keeps the existing roughly three-hour layout. The new choices use TV’s setting keys in profile copies, backups and shared setup.
+
+Sports’ explicit **Check streams first** can run with automatic page checks switched off. It retains the requested channels through indexing and network changes, gives them priority within the existing timeout and respects the configured check count. It retries an earlier failed result once the source is eligible. Playback and recording still have priority. [TV PR #479](https://github.com/homelessbrian/NuvioPlusIPTV/pull/479) concerns competition between targeted Sports channel searches. Windows uses a bulk matcher and a separate explicit match path, with publication checks for explicit results.
+
+| Area | Windows work in this pass | Remaining differences and validation |
+| --- | --- | --- |
+| NuTube browsing | Profile-local filters for watched, upcoming and live videos, hidden words and channels, and search categories across loaded results. Queue navigation uses the same restrictions. | Watched status comes from Windows playback history. Filters use the channel and status information available on each card. |
+| NuTube playback | The embedded player can open with captions and a preferred subtitle language. | The embedded player chooses quality. The public API provides neither a quality setter nor scrub thumbnail access. Related-video autoplay beyond the loaded queue has no replacement in the YouTube Data API. Region-specific search would need a registered Data API project. |
+| NuTube account and downloads | The existing provider pages continue to handle signed-in actions in each app profile’s web session. | Native YouTube account and playlist controls would need an authorized OAuth integration. The Data API excludes Watch later and viewing history. Offline downloads remain in the official provider experience. |
+| Music player | Play next, Add to queue, track mixes, and an editable online queue. Watch on YouTube opens the same verified video at the current position, with a way back to Music. Now Playing wraps its controls when the window is narrow and updates the cover when it finishes loading. | Online tracks still use the official embedded player. The Watch action uses the current video. Online mixes use the loaded queue, while local mixes use the current library and Navidrome can request similar songs. |
+| Music library and services | My music includes Discover. Navidrome and WebDAV have direct entries under Music Settings. Last.fm follows the documented browser approval flow when the Windows build has app credentials, with per-profile opt-in and local session storage. | Last.fm live authorization and provider-backed libraries need separate test accounts. Account-backed Music views remain on the provider’s pages. |
+| Music transfers and settings | The optional tray setting lets active downloads and exports finish after the window closes. The Music and NuTube enable switches use the TV setup fields, with explicit opt-in for device sync and identity checks on current backups. | Direct Drive upload needs a separately registered Desktop OAuth client and an in-app transfer integration. The existing setup-backup grant is reserved for backup. Export to a mounted Drive folder already works through folder export. |
+
+Provider references [YouTube embedded player parameters](https://developers.google.com/youtube/player_parameters), [player API](https://developers.google.com/youtube/iframe_api_reference), [Data API revision history](https://developers.google.com/youtube/data/revision_history), [YouTube OAuth](https://developers.google.com/youtube/data/guides/authentication) and [Google Desktop OAuth](https://developers.google.com/identity/protocols/oauth2/native-app).
+
+The Windows 1.1.19 x64 preview built and packaged successfully. Verification passed 369 desktop tests and four JavaScript suites, with one Unix-only test skipped. At 1366 × 768 and 860 × 480, offscreen checks exercised Guide slot sizing and title wrapping, Guide/Channels navigation, Sports settings and return navigation, and NuTube settings, browsing and resume. The native player passed local audio and loopback Sports playback tests. A public YouTube embed opened at the requested seek position and played in an isolated headless browser. Test profile and backup data were disposable.
+
+### Previous parity snapshot
+
 Windows now opens the grouped Sports settings from both the Sports gear and main Settings. The page covers following and row order, playback, reminders, channel preferences and saved links, and replays and highlights. Channel order uses the existing shared preference. Removing a single channel link leaves the other choices in place. The Video Window preference governs channel selection on game pages and League Networks. Preview and fullscreen stay separate from choosing a stream for a recording or switching a player pane.
 
 On wide Windows layouts, holding Enter or the primary mouse button on a Sports Hub game plays its best eligible feed in the video window. With Video Window off, it plays fullscreen. A regular press still follows Game Autoplay, and right-click opens game details. Holding a finished game uses an eligible archive when available. Windows gamepads currently send a single Enter click for their confirm button, so holding that button still acts as a click. The baseline short-press check also reproduced a timeout to game details with Check Streams First on and automatic channel checks off.
 
 NuTube’s native page can return from the embedded view to the same card list. The online settings page includes columns, clock and native Shorts visibility. These display preferences are saved locally by Windows profile. Music’s Play all and Shuffle use the same selected collection when a search narrows the displayed tracks.
 
-Windows media enable switches live in its local profile settings, while TV uses the shared Live TV setup. Navidrome and WebDAV setup on Windows is reached through My music.
+At this snapshot, Windows stored the media enable switches locally and opened Navidrome and WebDAV setup from My music. See the current parity pass for the updated settings paths.
 
 ### NuTube and Music follow-up
 

@@ -30,6 +30,9 @@ internal class SportsProbeQueue(
     private val check: suspend (SportsProbePage, LiveChannel) -> SportsProbeResult,
 ) {
     private data class Candidate(val channel: LiveChannel, val key: String)
+    private class Autoplay(val keys: List<String>) {
+        val checked = mutableSetOf<String>()
+    }
 
     private val pending = Channel<Unit>(Channel.CONFLATED)
     private val status = MutableStateFlow<Map<String, SportsProbeResult>>(emptyMap())
@@ -39,6 +42,7 @@ internal class SportsProbeQueue(
     private var page: SportsProbePage? = null
     private var candidates = emptyMap<String, Candidate>()
     private var priority = emptyList<String>()
+    private var autoplay: Autoplay? = null
     private var stopped = false
     private var generation = 0
     private val local = mutableMapOf<String, SportsProbeResult>()
@@ -54,11 +58,16 @@ internal class SportsProbeQueue(
                 while (true) {
                     showResults()
                     val current = page ?: break
-                    val candidate = (priority.asSequence() + candidates.keys.asSequence()).distinct()
+                    val order = autoplay?.keys?.asSequence() ?: (priority.asSequence() + candidates.keys.asSequence()).distinct()
+                    val candidate = order
                         .firstNotNullOfOrNull { key -> candidates[key]?.takeIf { status.value[key]?.status == SportsProbeStatus.QUEUED } }
                         ?: break
                     val revision = generation
-                    val longer = candidate.key in rechecks && candidate.key in longerRechecks
+                    val watchRetry = autoplay?.let { candidate.channel.key in it.keys && candidate.key !in it.checked } == true
+                    val longer = candidate.key in rechecks && candidate.key in longerRechecks ||
+                        watchRetry && currentResult(candidate.key, now())?.let {
+                            it.status == SportsProbeStatus.UNVERIFIED && it.detail == SPORTS_PROBE_TIMED_OUT
+                        } == true
                     activeCandidate = candidate
                     showResults()
                     val result = try {
@@ -89,6 +98,7 @@ internal class SportsProbeQueue(
                         // A transport hold is local to this page and may be retried after a route change.
                         rechecks.remove(candidate.key)
                         longerRechecks.remove(candidate.key)
+                        autoplay?.takeIf { candidate.channel.key in it.keys }?.checked?.add(candidate.key)
                         local[candidate.key] = history.remember(candidate.key, result, now())
                     }
                 }
@@ -103,7 +113,7 @@ internal class SportsProbeQueue(
 
     /** Retry this game's failed, unverified and unchecked sources without discarding evidence. */
     fun recheck(current: SportsProbePage): Boolean {
-        if (page != current || stopped || rechecks.isNotEmpty()) return false
+        if (page != current || stopped || rechecks.isNotEmpty() || autoplay != null) return false
         val preview = previewKey()
         for ((key, candidate) in candidates) {
             val previous = status.value[key]
@@ -117,6 +127,22 @@ internal class SportsProbeQueue(
         if (rechecks.isEmpty()) return false
         refresh()
         return true
+    }
+
+    /** A Watch request stays active through a temporary loss of authorization while the source index is rebuilt. */
+    fun beginAutoplay(current: SportsProbePage, keys: List<String>): Any? {
+        if (page != current || stopped) return null
+        val request = Autoplay(keys.distinct().filter { it in candidates })
+        if (request.keys.isEmpty()) return null
+        autoplay = request
+        refresh()
+        return request
+    }
+
+    fun endAutoplay(request: Any) {
+        if (autoplay !== request) return
+        autoplay = null
+        refresh()
     }
 
     private fun updateCandidates(next: SportsProbePage, channels: List<LiveChannel>) {
@@ -153,7 +179,9 @@ internal class SportsProbeQueue(
         val current = page
         val running = activeCandidate
         if (running != null && (current == null || stopped || blocked() || previewKey() == running.channel.key ||
-                candidates[running.channel.key] != running || !allowed(current, running.channel))) {
+                candidates[running.channel.key] != running || !allowed(current, running.channel) ||
+                autoplay?.let { running.channel.key !in it.keys } == true ||
+                (!current.automatic && autoplay == null && running.key !in rechecks))) {
             cancelActive()
         }
         showResults()
@@ -164,6 +192,7 @@ internal class SportsProbeQueue(
         local.clear()
         rechecks.clear()
         longerRechecks.clear()
+        autoplay?.checked?.clear()
         // Prior measurements still describe the same feed; its availability needs the new route.
         history.clear()
         cancelActive()
@@ -212,6 +241,7 @@ internal class SportsProbeQueue(
         val hold = stopped || blocked()
         val preview = previewKey()
         val time = now()
+        val explicit = autoplay
         var eligible = false
         status.value = buildMap {
             for ((channelKey, candidate) in candidates) {
@@ -221,10 +251,15 @@ internal class SportsProbeQueue(
                     continue
                 }
                 val retrying = candidate.key in rechecks
-                val previous = if (retrying) null else currentResult(candidate.key, time)
+                val remembered = currentResult(candidate.key, time)
+                val watch = explicit?.takeIf { channelKey in it.keys }
+                // The source can become eligible after Watch was tapped. Retry earlier failures
+                // once when that happens, while keeping failures from this Watch request final.
+                val retryForWatch = watch != null && candidate.key !in watch.checked && canRetry(remembered)
+                val previous = remembered.takeUnless { retrying || retryForWatch }
                 // With automatic checks off, a page shows remembered evidence and only starts
                 // work for eligible streams included in a user-requested retry.
-                if (previous == null && !current.automatic && !retrying) {
+                if (previous == null && (!current.automatic || explicit != null) && !retrying && watch == null) {
                     if (preview != channelKey) eligible = true
                     continue
                 }
@@ -237,7 +272,7 @@ internal class SportsProbeQueue(
                 put(channelKey, result)
             }
         }
-        manualCheckEnabled.value = !stopped && rechecks.isEmpty() && eligible
+        manualCheckEnabled.value = !stopped && explicit == null && rechecks.isEmpty() && eligible
     }
 
     private fun canRetry(result: SportsProbeResult?): Boolean = when (result?.status) {
@@ -259,6 +294,7 @@ internal class SportsProbeQueue(
         cancelActive()
         candidates = emptyMap()
         priority = emptyList()
+        autoplay = null
         local.clear()
         rechecks.clear()
         longerRechecks.clear()

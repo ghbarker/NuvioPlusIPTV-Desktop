@@ -7,6 +7,7 @@
  */
 package com.nuvio.app.tv
 
+import androidx.compose.ui.unit.dp
 import com.nuvio.app.*
 import com.nuvio.app.features.livetv.model.*
 import com.nuvio.app.features.livetv.data.LiveTvPreferencesStore
@@ -14,6 +15,8 @@ import com.nuvio.app.features.livetv.data.PrefValue
 import com.nuvio.app.features.livetv.data.LiveTvKeys
 import com.nuvio.app.features.livetv.data.LiveTvBackup
 import com.nuvio.app.features.livetv.ui.TvGuideTab
+import com.nuvio.app.features.livetv.ui.modernGuideHalfHourWidth
+import com.nuvio.app.features.livetv.ui.guideTickWidthPx
 import com.nuvio.app.features.settings.tvSearchEntries
 import kotlin.test.*
 
@@ -77,6 +80,38 @@ class WindowsLayoutTest {
         assertEquals(ChannelGroup.FAVORITES, prefs.copy(openGroup = "FAVORITES").startingGroup("mine"))
         assertNull(prefs.copy(openGroup = "DEFAULT").startingGroup("mine"))
         assertEquals("mine", prefs.copy(openGroup = "NEWER_MODE").startingGroup("mine"))
+    }
+
+    @Test fun guideRulerAndProgramCoordinatesStayAlignedWithFractionalSlotWidths() {
+        val halfHourMs = 30 * 60_000L
+        val pixelsPerMs = 428f / (6 * halfHourMs)
+        val total = (0 until 48).sumOf { guideTickWidthPx(it * halfHourMs, pixelsPerMs) }
+        assertEquals(3424, total)
+    }
+
+    @Test fun modernGuideSlotsUseTheVisibleTimelineAndKeepTheTvPreferenceKeys() {
+        fun restored(data: Map<String, PrefValue>) = LiveTvPreferencesStore().apply {
+            installPersistence(load = { data }, save = {})
+        }
+        val old = restored(emptyMap())
+        assertEquals(0, old.currentSettings().guideTimeSlots)
+        assertFalse(old.currentSettings().twoLineProgramTitles)
+        assertEquals(102.dp, modernGuideHalfHourWidth(400.dp, 0))
+        assertEquals(195.dp, modernGuideHalfHourWidth(1_600.dp, 0))
+        assertEquals(100.dp, modernGuideHalfHourWidth(600.dp, 6))
+        assertEquals(150.dp, modernGuideHalfHourWidth(600.dp, 4))
+        assertEquals(200.dp, modernGuideHalfHourWidth(600.dp, 3))
+        assertEquals(modernGuideHalfHourWidth(600.dp, 0), modernGuideHalfHourWidth(600.dp, 2))
+
+        old.updateSettings { it.copy(guideTimeSlots = 3, twoLineProgramTitles = true) }
+        assertEquals(PrefValue.Int(3), old.rawData.value["guide_time_slots"])
+        assertEquals(PrefValue.Bool(true), old.rawData.value["two_line_program_titles"])
+        val reopened = restored(old.rawData.value)
+        reopened.copyProfileChoices(1, 2)
+        reopened.onProfileChanged(2)
+        assertEquals(3, reopened.currentSettings().guideTimeSlots)
+        assertTrue(reopened.currentSettings().twoLineProgramTitles)
+        assertEquals(0, restored(mapOf("guide_time_slots" to PrefValue.Int(20))).currentSettings().guideTimeSlots)
     }
 
     @Test fun reopeningAndCopyingMenuPreferencesDoesNotLeakLaterChanges() {

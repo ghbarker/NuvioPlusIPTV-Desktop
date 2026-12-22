@@ -143,11 +143,14 @@ import org.jetbrains.compose.resources.stringResource
 }
 
 private fun setWindowsMedia(settings: DeskSettings, music: Boolean, enabled: Boolean) {
-    settings.change(if (music) "music" else "videos", enabled)
-    if (!enabled && (MediaDesk.room.value?.music == music || music && MediaDesk.current.value != null)) MediaDesk.stop()
+    settings.setMediaEnabled(music, enabled)
+    if (!enabled && (MediaDesk.room.value?.let { it.profile == settings.id && it.music == music } == true ||
+            music && MediaDesk.queue.value?.profile == settings.id)) {
+        MediaDesk.stop()
+    }
 }
 
-@Composable internal fun WindowsMediaOptions(settings: DeskSettings, page: TvOption) {
+@Composable internal fun WindowsMediaOptions(settings: DeskSettings, page: TvOption, host: WindowsDownloads? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val music = page == TvOption.Music
         Toggle("Show " + page.title, if (music) settings.music else settings.videos) { setWindowsMedia(settings, music, it) }
@@ -157,7 +160,10 @@ private fun setWindowsMedia(settings: DeskSettings, music: Boolean, enabled: Boo
                 if (!it && MediaDesk.current.value != null) MediaDesk.stop()
             }
             MusicPreferences(settings)
-            Text("Open My music to play local files or connect Navidrome and WebDAV. Choose a folder and download quality in Downloads.")
+            Toggle("Keep music transfers running in the system tray", settings.keepMusicTransfers) {
+                settings.keepMusicTransfersInTray(it)
+            }
+            host?.Integrations()
         }
         if (!music && settings.videos) {
             Text(stringResource(Res.string.windows_media_card_columns), style = MaterialTheme.typography.titleMedium)

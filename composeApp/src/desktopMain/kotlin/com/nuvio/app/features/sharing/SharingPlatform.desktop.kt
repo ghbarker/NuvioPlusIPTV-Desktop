@@ -238,21 +238,22 @@ internal actual object SharingPlatform {
             }
         }
         val profiles = roster.keys.ifEmpty { setOf(1) }
-        val entriesByWire = data.mapNotNull { (key, value) ->
-            val entry = SharingTransfer.incoming(key, value, backup) ?: return@mapNotNull null
-            if (!supported(entry.field) || entry.profile !in profiles ||
-                (entry.field.profiled && !entry.shared && (entry.identity == null || roster[entry.profile] != entry.identity))
-            ) return@mapNotNull null
-            key to entry
+        val canonical = data.mapNotNull { (key, value) ->
+            SharingTransfer.incoming(key, value, backup)?.takeIf { supported(it.field) }?.let { key to it }
         }.toMap()
+        val entriesByWire = canonical.filterValues { entry ->
+            entry.profile in profiles &&
+                (!entry.field.profiled || entry.shared || (entry.identity != null && roster[entry.profile] == entry.identity))
+        }
         val entries = entriesByWire.values
+        val mediaSeeds = if (backup) SharingTransfer.legacyWindowsMediaBackup(data, roster, canonical.values) else emptyList()
         val prior = SharingPolicy.current
         val legacy = data.mapNotNull { (wire, entry) ->
             WindowsLegacySetupSharing.restore(wire, entry, roster, prior) { profile, field ->
                 entries.any { it.field == field && (it.profile == profile || it.shared) }
             }?.let { wire to it }
         }.toMap()
-        if (entries.isEmpty() && legacy.isEmpty()) return
+        if (entries.isEmpty() && legacy.isEmpty() && mediaSeeds.isEmpty()) return
         var rules = prior
         val protected = if (backup) emptyList() else entries.filter { it.field.profiled && it.scope == SharingScope.ALL_PROFILES }
             .flatMap { entry -> prior.privateSyncOverrides(entry.field, profiles).map { entry.field to it } }.distinct()
@@ -279,6 +280,9 @@ internal actual object SharingPlatform {
             apply(slot.first, group.map { it.field }, group.mapNotNull { entry -> entry.value?.let { entry.field.id to it } }.toMap(), slot.second)
         }
         for (entry in legacy.values) apply(entry.profile, entry.fields, entry.values)
+        for ((profile, group) in mediaSeeds.groupBy { it.profile }) {
+            LiveTvPreferences.seedMediaMenuFromBackup(profile, group.associate { it.field.key to it.enabled }, guard)
+        }
         guard()
         if (rules.encode() != prior.encode()) SharingPolicy.saveNow(rules, prior.revision)
         LiveTvPreferences.edit { raw ->
@@ -293,7 +297,8 @@ internal actual object SharingPlatform {
             }
         }
         if (entries.any { it.profile == ProfileRepository.activeProfileId || it.shared || !it.field.profiled } ||
-            legacy.values.any { it.profile == ProfileRepository.activeProfileId || !it.fields.first().profiled }
+            legacy.values.any { it.profile == ProfileRepository.activeProfileId || !it.fields.first().profiled } ||
+            mediaSeeds.any { it.profile == ProfileRepository.activeProfileId }
         ) SharingController.reloadActive()
     }
 }

@@ -17,6 +17,7 @@ import com.nuvio.app.features.livetv.reminders.LiveTvReminders
 import com.nuvio.app.features.livetv.sports.SportsLiveWatch
 import com.nuvio.app.features.livetv.sports.SportsRepository
 import com.nuvio.app.features.livetv.sports.clockText
+import com.nuvio.app.tv.WindowsMusicTransferTray
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
@@ -30,23 +31,28 @@ import kotlinx.coroutines.delay
 internal object DesktopPendingWork {
     private const val TICK_MS = 15_000L
 
-    fun read(nowMs: Long = LiveTvClock.nowMs()): PendingWork = PendingWork(
-        // Follow ownership in handoff order so a retiring alarm cannot hide a new writer.
-        upcoming = RecordingPlatform.queuedAlarms.value.map { (id, at) -> describe(id, at) },
-        starting = RecordingPlatform.startingAlarms.value,
-        recordings = LiveTvRecorder.recordings.value.filter { it.isRecording }.map {
-            ActiveRecording(it.id, it.title, it.channelName, it.stopAtMs)
-        },
-        writers = LiveTvRecorder.writerCount.value,
-        movingRecordings = RecordingMoves.busy,
-        // Paused work and a failed network copy must not pin a hidden app forever.
-        converting = RecordingOptimization.state.value.values.any { it.phase == "CONVERTING" },
-        scanning = RecordingCommercialDetection.state.value.phase == "SCANNING",
-        uploading = NetworkUploads.busy,
-        liveGames = runCatching {
-            SportsLiveWatch.games(SportsRepository.events.value, SportsRepository.follows.value, SportsRepository.settings.value, nowMs).size
-        }.getOrDefault(0),
-    )
+    fun read(nowMs: Long = LiveTvClock.nowMs()): PendingWork {
+        val music = WindowsMusicTransferTray.work()
+        return PendingWork(
+            // Follow ownership in handoff order so a retiring alarm cannot hide a new writer.
+            upcoming = RecordingPlatform.queuedAlarms.value.map { (id, at) -> describe(id, at) },
+            starting = RecordingPlatform.startingAlarms.value,
+            recordings = LiveTvRecorder.recordings.value.filter { it.isRecording }.map {
+                ActiveRecording(it.id, it.title, it.channelName, it.stopAtMs)
+            },
+            writers = LiveTvRecorder.writerCount.value,
+            movingRecordings = RecordingMoves.busy,
+            // Paused work and a failed network copy must not pin a hidden app forever.
+            converting = RecordingOptimization.state.value.values.any { it.phase == "CONVERTING" },
+            scanning = RecordingCommercialDetection.state.value.phase == "SCANNING",
+            uploading = NetworkUploads.busy,
+            musicTransfers = music.active,
+            keepMusicTransfers = music.keepInTray,
+            liveGames = runCatching {
+                SportsLiveWatch.games(SportsRepository.events.value, SportsRepository.follows.value, SportsRepository.settings.value, nowMs).size
+            }.getOrDefault(0),
+        )
+    }
 
     /** Re-reads on every recorder or alarm change, and now and then for the clock-driven parts (games). */
     fun changes(): Flow<PendingWork> = combine(
@@ -58,7 +64,7 @@ internal object DesktopPendingWork {
             listOf(move.active, starting > 0, upload.copyingId != null,
                 conversions.values.any { it.phase == "CONVERTING" }, scan.phase == "SCANNING")
         }.distinctUntilChanged(),
-        flow { while (true) { emit(Unit); delay(TICK_MS) } },
+        combine(flow { while (true) { emit(Unit); delay(TICK_MS) } }, WindowsMusicTransferTray.changes()) { _, _ -> Unit },
     ) { _, _, _, _, _ -> read() }
 
     fun time(ms: Long): String = runCatching { clockText(ms) }.getOrElse {

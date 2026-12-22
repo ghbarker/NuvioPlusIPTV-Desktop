@@ -165,6 +165,66 @@ class SportsProbeQueueTest {
     }
 
     @Test
+    fun autoplayChecksOnlyItsSelectedFeedsInRankOrder() = runTest {
+        val page = SportsProbePage("game", 1, automatic = false)
+        val sources = listOf("other", "second", "first").map(::channel)
+        val checked = mutableListOf<String>()
+        val queue = SportsProbeQueue(backgroundScope, SportsProbeHistory(), { 1L }, { _, _ -> true },
+            { false }, { null }) { _, ch ->
+            checked.add(ch.key)
+            SportsProbeResult(SportsProbeStatus.WORKING)
+        }
+        queue.open(page, sources)
+        val preferred = listOf("first", "second")
+        val request = checkNotNull(queue.beginAutoplay(page, preferred))
+        runCurrent()
+        assertEquals(preferred, checked)
+        queue.endAutoplay(request)
+        assertTrue(queue.canRecheck.value)
+    }
+
+    @Test
+    fun explicitWatchSurvivesLateAuthorizationAndRouteChangesButEndsWithTheSelection() = runTest {
+        val page = SportsProbePage("game", 1, automatic = false)
+        var indexed = false
+        val checked = mutableListOf<String>()
+        val target = channel("target")
+        val history = SportsProbeHistory().apply {
+            remember(SportsProbeHistory.key(1, target), SportsProbeResult(SportsProbeStatus.UNAVAILABLE), 1L)
+        }
+        val queue = SportsProbeQueue(backgroundScope, history, { 2L }, { _, _ -> indexed },
+            { false }, { null }) { _, ch ->
+            checked.add(ch.key)
+            SportsProbeResult(SportsProbeStatus.WORKING)
+        }
+        queue.open(page, listOf(channel("other"), target))
+        val watch = checkNotNull(queue.beginAutoplay(page, listOf("target")))
+        runCurrent()
+        assertTrue(checked.isEmpty())
+
+        indexed = true
+        queue.refresh()
+        runCurrent()
+        assertEquals(listOf("target"), checked)
+        assertFalse(queue.canRecheck.value)
+
+        indexed = false
+        queue.transportChanged()
+        runCurrent()
+        assertEquals(listOf("target"), checked)
+        indexed = true
+        queue.refresh()
+        runCurrent()
+        assertEquals(listOf("target", "target"), checked)
+
+        queue.endAutoplay(watch)
+        queue.transportChanged()
+        runCurrent()
+        assertEquals(listOf("target", "target"), checked)
+        assertTrue(queue.canRecheck.value)
+    }
+
+    @Test
     fun manualRecheckDoesNotRestartAnActiveAutomaticCheck() = runTest {
         val page = SportsProbePage("game", 1)
         val channels = listOf("in-flight", "failed", "queued").map(::channel)

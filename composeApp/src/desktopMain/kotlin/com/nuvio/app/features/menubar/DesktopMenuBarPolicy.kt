@@ -99,11 +99,13 @@ internal data class PendingWork(
     val uploading: Boolean = false,
     val converting: Boolean = false,
     val scanning: Boolean = false,
+    val musicTransfers: Boolean = false,
+    val keepMusicTransfers: Boolean = false,
 ) {
     val activeFiles: Boolean get() = writers > 0 || movingRecordings || uploading || converting || scanning
     val scheduled: Boolean get() = upcoming.any { it.kind == UpcomingItem.Kind.RECORDING }
-    val hasWork: Boolean get() = recordings.isNotEmpty() || starting > 0 || activeFiles || upcoming.isNotEmpty() || liveGames > 0
-    val quitWarning: Boolean get() = recordings.isNotEmpty() || starting > 0 || activeFiles || scheduled
+    val hasWork: Boolean get() = recordings.isNotEmpty() || starting > 0 || activeFiles || upcoming.isNotEmpty() || liveGames > 0 || keepMusicTransfers
+    val quitWarning: Boolean get() = recordings.isNotEmpty() || starting > 0 || activeFiles || scheduled || musicTransfers
 }
 
 internal data class ActiveRecording(val id: String, val title: String, val channel: String, val endsAtMs: Long)
@@ -137,6 +139,7 @@ internal data class TrayMenuModel(
                 work.converting -> "Converting recording…"
                 work.scanning -> "Checking for commercial breaks…"
                 work.writers > 0 && recordingLines.isEmpty() -> "Saving recording…"
+                work.musicTransfers -> "Transferring music…"
                 else -> null
             }
             val lines = if (status == null) recordingLines else recordingLines + Line("", status)

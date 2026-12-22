@@ -81,8 +81,8 @@ internal fun EmbeddedMedia(
     val settings = remember(section) { if (section.music) null else NuTubeSettings.forProfile(section.profile) }
     val history = remember(section) { if (section.music) null else NuTubeHistory.forProfile(section.profile) }
     val videoTabs = settings?.visibleTabs(options.hideShorts)
-    LaunchedEffect(catalog, options.hideShorts, videoTabs) {
-        if (settings != null) catalog.configureVideoTabs(settings, options.hideShorts)
+    LaunchedEffect(catalog, options.hideShorts, videoTabs, history) {
+        if (settings != null) catalog.configureVideoTabs(settings, options.hideShorts, history)
     }
     val epoch by section.attached.collectAsState()
     val ticket = catalog.request
@@ -194,6 +194,7 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
         val target = cards.indexOfFirst { it.path == page.selected }.coerceAtLeast(0)
         val active = cards.getOrNull(target)
         val music = section.music
+        val scope = rememberCoroutineScope()
         DisposableEffect(grid) {
             onDispose {
                 page.index = grid.firstVisibleItemIndex
@@ -207,6 +208,20 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
                     Text(page.label, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (music) "YouTube Music" else "YouTube", color = Color.LightGray)
+                }
+                if (page.videoSearch) {
+                    val scroll = rememberScrollState()
+                    Row(Modifier.fillMaxWidth().browseMouse(null, scroll).horizontalScroll(scroll).padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        model.searchFilters.forEach { filter ->
+                            TvChoice(filter.label, filter == page.searchFilter) {
+                                if (filter != page.searchFilter) {
+                                    model.setSearchFilter(filter)
+                                    scope.launch { grid.scrollToItem(0) }
+                                }
+                            }
+                        }
+                    }
                 }
                 if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 else Spacer(Modifier.height(4.dp))
@@ -232,7 +247,7 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
                                     .padding(horizontal = 6.dp, vertical = 3.dp), color = Color.White,
                                     style = MaterialTheme.typography.labelMedium)
                                 val percent = progress[card.videoId] ?: 0
-                                if (!card.live && percent > 0) {
+                                if (!card.live && !card.upcoming && percent > 0) {
                                     LinearProgressIndicator({ percent / 100f },
                                         Modifier.align(Alignment.BottomCenter).fillMaxWidth())
                                 }

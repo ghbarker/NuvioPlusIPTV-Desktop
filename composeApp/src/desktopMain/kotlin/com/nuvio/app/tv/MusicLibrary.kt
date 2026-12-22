@@ -131,6 +131,7 @@ internal class MusicLibrary(
 
     val pending = MutableStateFlow<Map<String, MusicTransfer>>(emptyMap())
     val problem = MutableStateFlow<String?>(null)
+    val lastFm = MusicLastFmApi.configured()?.let { MusicLastFm(it, store, io, problem) }
     val server = MutableStateFlow<MusicServer?>(null)
     val dav = MutableStateFlow<MusicWebDav?>(null)
     fun connect(server: MusicServer?, remember: Boolean = false) =
@@ -164,6 +165,8 @@ internal class MusicLibrary(
                 runCatching { server.compareAndSet(null, MusicServer.restore(saved)) }
                     .onFailure { problem.value = "Please reconnect your music server." }
             }
+            runCatching { lastFm?.restore() }
+                .onFailure { problem.value = "Please reconnect Last.fm." }
             true
         } catch (_: Exception) {
             problem.value = "Music library could not be read. No files were changed."
@@ -396,6 +399,8 @@ internal class MusicLibrary(
         }
         return old.copy(tracks = replacements, playlists = old.playlists.mapValues { (_, ids) -> ids.filter { it in replacements } })
     }
+
+    suspend fun awaitClosed() = io.coroutineContext.job.join()
 
     override fun close() {
         io.cancel()

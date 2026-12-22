@@ -70,14 +70,14 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
         if (source != null && source !== lib.server.value && source !== lib.dav.value) return
         WindowsTv.stopPreview()
         MediaDesk.playEntries(entries, index, settings.autoplay, settings.speed, settings.skipSilence,
-            tone = settings.tone, profile = settings.id, savedLocal = savedLocal,
+            tone = settings.tone, profile = settings.id, savedLocal = savedLocal, lastFm = lib.lastFm,
             started = { it.file?.let(lib::played) })
     }
 
     private fun play(index: Int) {
         WindowsTv.stopPreview()
         MediaDesk.play(settings.queue, index, settings.autoplay, settings.speed, settings.skipSilence,
-            tone = settings.tone, profile = settings.id, started = { library?.played(it) })
+            tone = settings.tone, profile = settings.id, lastFm = library?.lastFm, started = { library?.played(it) })
     }
 
     fun playQueued(item: MusicEntry) = playQueued(item, expectedCurrent = null)
@@ -98,6 +98,18 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
 
     fun moveQueueItem(item: MusicEntry, direction: Int) {
         MediaDesk.moveQueueItem(settings.id, item, direction)?.let(settings::replaceQueue)
+    }
+
+    fun applyMix(queue: MusicPlaybackQueue, item: MusicEntry, mix: List<MusicEntry>) {
+        val lib = library ?: return
+        if (queue.profile != settings.id) return
+        if (item.source != null && item.source !== lib.server.value && item.source !== lib.dav.value) return
+        MediaDesk.applyMusicMix(queue, item, mix)?.let(settings::replaceQueue)
+    }
+
+    private fun enqueue(track: LibraryTrack, playNext: Boolean) {
+        val file = track.path?.let(::File)?.takeIf(::supportedAudio) ?: return
+        MediaDesk.enqueueMusicFile(settings.id, settings.queue, file, playNext)?.let(settings::replaceQueue)
     }
 
     fun removeQueueItem(item: MusicEntry) {
@@ -125,6 +137,12 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
             verticalArrangement = Arrangement.spacedBy(10.dp)) { Library(downloadsOnly = true) }
     }
 
+    @Composable fun Integrations() {
+        val lib = library ?: return
+        TvChoice("Add local files", selected = false, Icons.Outlined.LibraryMusic, click = ::chooseMusic)
+        WindowsMusicIntegrations(lib, ::playTracks, ::playStream)
+    }
+
     @Composable fun Library(downloadsOnly: Boolean = false, onNowPlaying: (() -> Unit)? = null) {
         val lib = library ?: return
         val shelf by lib.shelf.collectAsState()
@@ -141,7 +159,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
         val ownedQueue = active?.takeIf { it.profile == settings.id }
         MusicTransport(titles, ownedQueue, onNowPlaying = onNowPlaying, skip = ::skip)
         LibraryMessage(lib)
-        MusicBrowser(lib, downloadsOnly, ::playTracks, ::playStream,
+        MusicBrowser(lib, downloadsOnly, ::playTracks, ::playStream, ::enqueue,
             queue = {
                 if (ownedQueue != null) {
                     Column {

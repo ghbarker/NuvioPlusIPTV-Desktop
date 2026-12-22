@@ -7,6 +7,8 @@ internal object SharingTransfer {
     const val PREFIX="settings_share_v1_"
     private val suffix=Regex("_p(\\d+)$")
     private const val PLATFORM="mobile"
+    private const val LEGACY_WINDOWS_MENU = "native:windows_tv_menu/"
+    private val legacyMediaKeys = mapOf("music" to "music_enabled", "videos" to "videos_enabled")
     fun isShared(key:String)=key.startsWith(PREFIX+PLATFORM+"_shared/")
     fun bridge(key:String):Pair<SharingField,Int>? {
         if(!key.startsWith(PREFIX+PLATFORM+"_")) return null
@@ -17,6 +19,7 @@ internal object SharingTransfer {
     fun wire(field:SharingField,profile:Int,scope:SharingScope=SharingPolicy.current.scope(field,profile)) =
         PREFIX+PLATFORM+(if(field.profiled && scope==SharingScope.ALL_PROFILES) "_shared/" else "_p$profile/")+field.id
     fun legacyWire(field:SharingField):String? {
+        if (field.requiresDeviceSyncOptIn) return null
         // These never used the old transport; an old category switch cannot opt them in.
         if(field.key in setOf("remote_buttons_v1","playback_brightness","include_4k") || field.owner in setOf("shared:image_performance","shared:livetv_network_folder_info")) return null
         if(field.owner=="live") return field.key
@@ -78,9 +81,13 @@ internal object SharingTransfer {
         return SharingSnapshot.patch(incoming ?: previous,entry.fields,values)
     }
     fun live(view: JsonObject, from: JsonObject=JsonObject(emptyMap()), legacy: (String)->Boolean={true}, strip: Boolean=false): JsonObject {
-        if(!SharingPolicy.initialized) return JsonObject((view.keys+from.keys).mapNotNull {key -> (if(legacy(key)) view[key] else if(strip) null else from[key])?.let {key to it}}.toMap())
+        if(!SharingPolicy.initialized) return JsonObject((view.keys+from.keys).mapNotNull {key -> (if(acceptsMediaSync(key) && legacy(key)) view[key] else if(strip) null else from[key])?.let {key to it}}.toMap())
         val out=linkedMapOf<String,JsonElement>()
         for(key in view.keys+from.keys) {
+            if (legacyMediaKey(key) != null) {
+                if (!strip) from[key]?.let { out[key] = it }
+                continue
+            }
             val bridge=bridge(key)
             if(bridge!=null) {
                 val (field,profile)=bridge
@@ -158,9 +165,72 @@ internal object SharingTransfer {
         put("v",buildJsonObject { put("version",1); identity?.let { put("profileIdentity",it) }; put("scope",SharingPolicy.current.scope(field,profile).name); put("value",value ?: JsonNull) }.toString())
     }
     data class Incoming(val field: SharingField,val profile: Int,val scope: SharingScope,val value: JsonElement?,val identity:String?=null,val shared:Boolean=false)
+
+    /** Canonical backup fields are restored through the profile identity checks. */
+    fun withoutRawMediaBackupDuplicates(data: JsonObject, canonical: Collection<Incoming>): JsonObject {
+        val media = canonical.filter { it.field.requiresDeviceSyncOptIn }
+        if (media.isEmpty()) return data
+        return JsonObject(data.filterKeys { key ->
+            val base = key.removeSuffix("_all").replace(suffix, "")
+            val profile = if (key.endsWith("_all")) null
+                else suffix.find(key)?.groupValues?.get(1)?.toIntOrNull() ?: 1
+            media.none { it.field.key == base && (it.scope == SharingScope.ALL_PROFILES || it.profile == profile) }
+        })
+    }
+
+    private fun legacyMediaKey(wire: String): String? {
+        if (!wire.startsWith(PREFIX + PLATFORM + "_")) return null
+        val field = wire.substringAfter('/', "").takeIf { it.startsWith(LEGACY_WINDOWS_MENU) } ?: return null
+        return legacyMediaKeys[field.removePrefix(LEGACY_WINDOWS_MENU)]
+    }
+
+    /** Legacy Windows menu entries can seed a verified personal slot in a deliberate backup. */
+    data class LegacyMediaSeed(val profile: Int, val field: SharingField, val enabled: Boolean)
+
+    fun legacyWindowsMediaBackup(
+        data: JsonObject,
+        roster: Map<Int, String>,
+        canonical: Collection<Incoming>,
+    ): List<LegacyMediaSeed> = data.mapNotNull { (wire, raw) ->
+        val key = legacyMediaKey(wire) ?: return@mapNotNull null
+        val profile = wire.substringAfter(PREFIX + PLATFORM + "_p", "").substringBefore('/').toIntOrNull()
+            ?.takeIf { it in 1..20 } ?: return@mapNotNull null
+        val identity = roster[profile]?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+        val field = SharingCatalog.byId.getValue("live/$key")
+        if (canonical.any { it.field == field && (it.profile == profile || it.scope == SharingScope.ALL_PROFILES) }) return@mapNotNull null
+        val entry = runCatching { parseIncoming(field, profile, false, raw) }.getOrNull() ?: return@mapNotNull null
+        if (entry.identity != identity || entry.scope != SharingScope.THIS_PROFILE) return@mapNotNull null
+        val enabled = ((entry.value as? JsonObject)?.get("v") as? JsonPrimitive)?.booleanOrNull ?: return@mapNotNull null
+        LegacyMediaSeed(profile, field, enabled)
+    }
+
+    /** Backups may set these choices deliberately. Automatic setup requires a scoped choice. */
+    fun acceptsMediaSync(key: String): Boolean {
+        if (legacyMediaKey(key) != null) return false
+        val shared = isShared(key) || key.endsWith("_all")
+        val bridged = bridge(key)
+        val match = suffix.find(key)
+        val field = mediaField(key) ?: return true
+        if (!SharingPolicy.initialized) return false
+        val profile = bridged?.second ?: match?.groupValues?.get(1)?.toIntOrNull() ?: 1
+        val rules = SharingPolicy.current
+        return if (shared) rules.canSyncShared(field) else rules.canSync(field, profile)
+    }
+
+    private fun mediaField(key: String): SharingField? {
+        val base = key.removeSuffix("_all").replace(suffix, "")
+        return (bridge(key)?.first ?: SharingCatalog.byId["live/$base"])?.takeIf { it.requiresDeviceSyncOptIn }
+    }
+
+    fun preserveAbsentMediaChoice(key: String): Boolean = mediaField(key) != null
+
     fun incoming(key: String,entry: JsonElement,force:Boolean=false): Incoming? {
         val (field,profile)=bridge(key) ?: return null
         if(profile !in 1..20 || (if(force) field.ownerManaged || (field.owner=="live" && !field.profiled) else !field.canBridge) || (!force && !(if(isShared(key)) SharingPolicy.current.canSyncShared(field) else SharingPolicy.current.canSync(field,profile)))) return null
+        return parseIncoming(field, profile, isShared(key), entry)
+    }
+
+    private fun parseIncoming(field: SharingField, profile: Int, shared: Boolean, entry: JsonElement): Incoming? {
         val outer=entry as? JsonObject ?: return null
         if(outer["t"]?.jsonPrimitive?.content!="str") return null
         val text=outer["v"]?.jsonPrimitive?.content ?: return null
@@ -171,7 +241,7 @@ internal object SharingTransfer {
         val value=obj["value"].takeUnless { it==JsonNull }
         require(value==null || SharingSnapshot.valid(value))
         if(value!=null && field.valueType!=null && field.path.isEmpty()) require(value.jsonObject["t"]?.jsonPrimitive?.content==field.valueType) { "Invalid settings value type." }
-        require(!isShared(key) || field.profiled && scope==SharingScope.ALL_PROFILES)
-        return Incoming(field,profile,scope,value,obj["profileIdentity"]?.jsonPrimitive?.content,isShared(key))
+        require(!shared || field.profiled && scope==SharingScope.ALL_PROFILES)
+        return Incoming(field,profile,scope,value,obj["profileIdentity"]?.jsonPrimitive?.content,shared)
     }
 }

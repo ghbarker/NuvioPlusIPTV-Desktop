@@ -17,15 +17,17 @@ import java.net.URLEncoder
 @Serializable
 internal data class MediaTile(
     val path: String, val title: String, val author: String = "", val duration: String = "", val art: String = "",
-    val live: Boolean = false,
+    val live: Boolean = false, val upcoming: Boolean = false, val channel: String = "",
 ) {
     val videoId: String? get() = path.removePrefix("/watch?v=").removePrefix("/shorts/")
         .takeIf { it.matches(videoIdPattern) && (path == "/watch?v=$it" || path == "/shorts/$it") }
     val playable get() = videoId != null
     val isShort get() = path.startsWith("/shorts/")
+    val isChannel get() = path.matches(channelPathPattern)
 }
 
 private val videoIdPattern = Regex("[a-zA-Z0-9_-]{11}")
+private val channelPathPattern = Regex("""/(?:channel/[a-zA-Z0-9_-]{1,160}|@[\p{L}\p{N}_.-]{1,160})""")
 
 @Serializable
 internal data class MediaPage(val cards: List<MediaTile> = emptyList(), val web: Boolean = false)
@@ -57,13 +59,31 @@ internal object MediaLinks {
         if (!tile.path.matches(path)) return null
         val title = tile.title.replace(unsafe, "").trim().take(170).takeIf { it.isNotBlank() } ?: return null
         return tile.copy(title = title, author = tile.author.replace(unsafe, "").take(100),
-            duration = tile.duration.replace(unsafe, "").take(16), art = tile.art.takeIf(image::matches).orEmpty())
+            duration = tile.duration.replace(unsafe, "").take(16), art = tile.art.takeIf(image::matches).orEmpty(),
+            channel = tile.channel.takeIf(channelPathPattern::matches).orEmpty())
     }
 }
+
+internal enum class NuTubeSearchFilter(val label: String) {
+    All("All"), Videos("Videos"), Channels("Channels"), Live("Live"), Shorts("Shorts");
+
+    fun includes(tile: MediaTile): Boolean = when (this) {
+        All -> true
+        Videos -> tile.playable && !tile.isShort && !tile.live
+        Channels -> tile.isChannel
+        Live -> tile.playable && tile.live
+        Shorts -> tile.isShort
+    }
+}
+
+private val searchFiltersWithoutShorts = NuTubeSearchFilter.entries - NuTubeSearchFilter.Shorts
 
 internal class MediaCatalog(private val music: Boolean) {
     class Page(val label: String, val path: String, val tile: MediaTile? = null, val fromStart: Boolean = false) {
         var cards by mutableStateOf<List<MediaTile>>(emptyList())
+        val videoSearch get() = path.startsWith("/results?search_query=")
+        var searchFilter by mutableStateOf(NuTubeSearchFilter.All)
+            internal set
         var selected by mutableStateOf<String?>(null)
         var index = 0
         var offset = 0
@@ -71,10 +91,23 @@ internal class MediaCatalog(private val music: Boolean) {
     }
 
     private var videoSettings: NuTubeSettings? = null
+    private var videoHistory: NuTubeHistory? = null
     private var videoTabs by mutableStateOf(MediaLinks.videos.toMap(), referentialEqualityPolicy())
     private var shortsHidden by mutableStateOf(false)
     val tabs get() = if (music) MediaLinks.music else videoTabs
-    val visibleCards get() = if (shortsHidden) current.cards.filterNot { it.isShort } else current.cards
+    val visibleCards get() = if (music) current.cards else current.cards.filter(visibleVideo(current))
+    val searchFilters get() = if (shortsHidden) searchFiltersWithoutShorts else NuTubeSearchFilter.entries
+
+    private fun visibleVideo(page: Page): (MediaTile) -> Boolean {
+        val settings = videoSettings
+        val watched = if (settings?.hideWatched == true && page.path != MediaLinks.videos["History"]) {
+            videoHistory?.entries?.value.orEmpty().filter { it.percent >= 90 }.mapNotNull { it.tile.videoId }.toSet()
+        } else emptySet()
+        return { tile ->
+            (!shortsHidden || !tile.isShort) && page.searchFilter.includes(tile) &&
+                tile.videoId !in watched && (settings?.allows(tile) != false)
+        }
+    }
     private val trail = mutableStateListOf<Page>()
     var current by mutableStateOf(Page("Home", "/"))
         private set
@@ -91,33 +124,46 @@ internal class MediaCatalog(private val music: Boolean) {
     var end by mutableStateOf(false)
         private set
     private var originalPlayer by mutableStateOf(false)
+    private var musicVideoPath by mutableStateOf<String?>(null)
+    private var musicSwitchPosition = 0
     val playing get() = current.tile?.takeIf { web && !originalPlayer }
-    val targetPath get() = playing?.videoId?.let { "/player/$it" } ?: current.path
+    val targetPath get() = musicVideoPath ?: playing?.videoId?.let { "/player/$it" } ?: current.path
     var musicRepeat by mutableStateOf(MusicRepeatMode.Off)
         private set
+    private var editedMusicQueue by mutableStateOf<List<MediaTile>?>(null)
+    val musicQueue: List<MediaTile> get() = if (music && playing != null) {
+        editedMusicQueue ?: trail.lastOrNull()?.cards.orEmpty().filter { it.playable }.distinctBy { it.videoId }
+    } else emptyList()
+    var showMusicQueue by mutableStateOf(false)
 
     fun playbackPath(resume: Int): String {
         val id = playing?.videoId ?: return targetPath
-        val start = if (current.fromStart) 0 else resume.coerceAtLeast(0)
-        return "/player/$id/$request/$start"
+        val start = if (music) musicSwitchPosition else if (current.fromStart) 0 else resume.coerceAtLeast(0)
+        return "/player/$id/$request/$start" + videoSettings?.captionPath.orEmpty()
     }
 
     fun neighbour(step: Int): MediaTile? = neighbour(step, allowLive = true)
         ?: if (music && step == 1 && musicRepeat == MusicRepeatMode.All && playing != null) {
-            trail.lastOrNull()?.cards?.firstOrNull { it.playable }
+            musicQueue.firstOrNull()
         } else null
 
     private fun neighbour(step: Int, allowLive: Boolean): MediaTile? {
         val source = trail.lastOrNull() ?: return null
         val item = playing ?: return null
         if (step != 1 && step != -1) return null
+        if (music) {
+            val queue = musicQueue
+            val index = queue.indexOfFirst { it.videoId == item.videoId }
+            return if (index < 0) null else queue.getOrNull(index + step)
+        }
+        val visible = visibleVideo(source)
         var i = source.cards.indexOfFirst { it.path == item.path }
         if (i < 0) return null
         while (true) {
             i += step
             val next = source.cards.getOrNull(i) ?: return null
-            if (next.playable && (allowLive || !next.live) && next.videoId != item.videoId &&
-                (!shortsHidden || !next.isShort)) return next
+            if (next.playable && (allowLive || (!next.live && !next.upcoming)) && next.videoId != item.videoId &&
+                visible(next)) return next
         }
     }
 
@@ -133,7 +179,9 @@ internal class MediaCatalog(private val music: Boolean) {
 
     fun finishVideo(ticket: Int, autoplay: Boolean) {
         if (music || request != ticket || playing == null) return
-        val next = if (autoplay && playing?.live == false) neighbour(1, allowLive = false) else null
+        val next = if (autoplay && playing?.let { !it.live && !it.upcoming } == true) {
+            neighbour(1, allowLive = false)
+        } else null
         if (next != null) switchTo(next) else back()
     }
 
@@ -141,6 +189,49 @@ internal class MediaCatalog(private val music: Boolean) {
         if (!music) return
         val modes = MusicRepeatMode.entries
         musicRepeat = modes[(musicRepeat.ordinal + 1) % modes.size]
+    }
+
+    fun playMusicFromQueue(item: MediaTile) {
+        if (item in musicQueue && item.videoId != playing?.videoId) switchTo(item)
+    }
+
+    fun removeFromMusicQueue(item: MediaTile) {
+        val queue = musicQueue
+        if (item in queue && item.videoId != playing?.videoId) editedMusicQueue = queue - item
+    }
+
+    fun moveMusicQueueItem(item: MediaTile, step: Int) {
+        if (step != -1 && step != 1 || item.videoId == playing?.videoId) return
+        val queue = musicQueue
+        val from = queue.indexOf(item)
+        val to = from + step
+        if (from in queue.indices && to in queue.indices) {
+            editedMusicQueue = queue.toMutableList().apply { add(to, removeAt(from)) }
+        }
+    }
+
+    fun musicMixTracks(): List<MediaTile> {
+        val item = playing?.takeIf { music && it.author.isNotBlank() } ?: return emptyList()
+        return trail.lastOrNull()?.cards.orEmpty().asSequence()
+            .filter { it.playable && it.videoId != item.videoId && it.author.trim().equals(item.author.trim(), true) }
+            .distinctBy { it.videoId }.take(30).toList()
+    }
+
+    fun startMusicMix() {
+        val item = playing ?: return
+        val related = musicMixTracks()
+        if (related.isNotEmpty()) {
+            editedMusicQueue = listOf(item) + related
+            showMusicQueue = true
+        }
+    }
+
+    fun watchMusicVideo(position: Int) {
+        val id = playing?.videoId?.takeIf { music } ?: return
+        musicSwitchPosition = position.coerceAtLeast(0)
+        musicVideoPath = "/music-video/$id/$musicSwitchPosition"
+        originalPlayer = true
+        request++
     }
 
     fun finishMusic(ticket: Int, autoplay: Boolean) {
@@ -170,14 +261,23 @@ internal class MediaCatalog(private val music: Boolean) {
 
     fun setHideShorts(value: Boolean, preferred: String? = null) {
         if (music) return
+        if (value && !shortsHidden) {
+            (trail + current).filter { it.searchFilter == NuTubeSearchFilter.Shorts }.forEach { page ->
+                page.searchFilter = NuTubeSearchFilter.All
+                page.selected = null
+                page.index = 0
+                page.offset = 0
+            }
+        }
         shortsHidden = value
         updateVideoTabs(preferred)
     }
 
-    fun configureVideoTabs(settings: NuTubeSettings, hideShorts: Boolean) {
+    fun configureVideoTabs(settings: NuTubeSettings, hideShorts: Boolean, history: NuTubeHistory? = null) {
         if (music) return
         val first = videoSettings == null && request == 0 && current.path == "/"
         videoSettings = settings
+        videoHistory = history
         setHideShorts(hideShorts, preferred = if (first) settings.initialTab(hideShorts) else null)
     }
 
@@ -205,14 +305,22 @@ internal class MediaCatalog(private val music: Boolean) {
         push(Page(term.trim(), path), false)
     }
 
+    fun setSearchFilter(filter: NuTubeSearchFilter) {
+        if (!current.videoSearch || current.searchFilter == filter || filter !in searchFilters) return
+        current.selected = null
+        current.index = 0
+        current.offset = 0
+        current.searchFilter = filter
+    }
+
     fun select(tile: MediaTile) {
-        if ((shortsHidden && tile.isShort) || current.cards.none { it == tile }) return
+        if (tile !in current.cards || (!music && !visibleVideo(current)(tile))) return
         current.selected = tile.path
         push(Page(tile.title, tile.path, tile.takeIf { it.playable }), tile.playable)
     }
 
     fun playFromHistory(tile: MediaTile) {
-        if (music || !tile.playable || tile.live || (shortsHidden && tile.isShort)) return
+        if (music || !tile.playable || tile.live || tile.upcoming || (shortsHidden && tile.isShort)) return
         if (playing != null || originalPlayer) {
             open(Page(tile.title, tile.path, tile), true)
         } else {
@@ -230,6 +338,12 @@ internal class MediaCatalog(private val music: Boolean) {
         current = page
         search = false
         originalPlayer = false
+        musicVideoPath = null
+        musicSwitchPosition = 0
+        if (page.tile == null) {
+            editedMusicQueue = null
+            showMusicQueue = false
+        }
         web = site
         append = false
         loading = !site
@@ -243,10 +357,15 @@ internal class MediaCatalog(private val music: Boolean) {
         current.keepViewport = true
         web = false
     }
-    fun reload() = open(Page(current.label, current.path), false)
+    fun reload() = open(Page(current.label, current.path).also { it.searchFilter = current.searchFilter }, false)
     fun back(): Boolean {
         when {
             search -> search = false
+            musicVideoPath != null -> {
+                musicVideoPath = null
+                originalPlayer = false
+                request++
+            }
             trail.isNotEmpty() -> {
                 val returned = trail.removeAt(trail.lastIndex)
                 if (!music && returned.path in MediaLinks.videos.values && returned.path !in tabs.values) {

@@ -23,6 +23,58 @@ class LiveTvMenuProfilePreferencesTest {
     private fun TestStore.str(key: String): String? = (rawData.value[key] as? PrefValue.Str)?.value
 
     @Test
+    fun migrateWindowsMediaChoicesOnlyIntoMissingSettingsForTheCurrentProfile() {
+        val store = TestStore(mapOf(LiveTvKeys.musicEnabled to PrefValue.Bool(false)))
+        assertTrue(store.seedMediaMenu(1, legacyMusic = true, legacyVideos = true))
+        assertFalse(store.currentSettings().musicEnabled)
+        assertTrue(store.currentSettings().videosEnabled)
+
+        store.onProfileChanged(2)
+        assertFalse(store.seedMediaMenu(1, legacyMusic = true, legacyVideos = true))
+        assertFalse(store.currentSettings().musicEnabled)
+        assertFalse(store.currentSettings().videosEnabled)
+        assertTrue(store.seedMediaMenu(2, legacyMusic = true, legacyVideos = false))
+        assertTrue(store.currentSettings().musicEnabled)
+        assertFalse(store.currentSettings().videosEnabled)
+
+        store.onProfileChanged(1)
+        assertFalse(store.currentSettings().musicEnabled)
+        assertTrue(store.currentSettings().videosEnabled)
+    }
+
+    @Test
+    fun mediaMenuToggleAndImportUpdateTheSameProfileSettings() {
+        val store = TestStore()
+        store.onProfileChanged(2)
+        store.setMediaMenuEnabled(2, music = true, enabled = true)
+        assertTrue(store.currentSettings().musicEnabled)
+
+        store.editImported {
+            it["music_enabled_p2"] = false
+            it["videos_enabled_p2"] = true
+        }
+        assertFalse(store.currentSettings().musicEnabled)
+        assertTrue(store.currentSettings().videosEnabled)
+
+        store.setMediaMenuEnabled(1, music = false, enabled = false)
+        assertTrue(store.currentSettings().videosEnabled)
+        store.onProfileChanged(1)
+        assertFalse(store.currentSettings().musicEnabled)
+        assertFalse(store.currentSettings().videosEnabled)
+    }
+
+    @Test
+    fun legacyMediaBackupSeedsOnlyMissingChoicesAndDoesNotChangeTheActiveProfile() {
+        val store = TestStore(mapOf("music_enabled_p2" to PrefValue.Bool(false)))
+        store.seedMediaMenuFromBackup(2, mapOf(LiveTvKeys.musicEnabled to true, LiveTvKeys.videosEnabled to true)) {}
+        assertFalse(store.currentSettings().musicEnabled)
+        assertFalse(store.currentSettings().videosEnabled)
+        store.onProfileChanged(2)
+        assertFalse(store.currentSettings().musicEnabled)
+        assertTrue(store.currentSettings().videosEnabled)
+    }
+
+    @Test
     fun menuChoicesMadeOnOneProfileDoNotChangeAnotherProfile() {
         val store = TestStore()
         store.updateSettings {

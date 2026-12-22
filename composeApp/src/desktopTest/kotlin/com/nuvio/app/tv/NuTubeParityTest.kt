@@ -59,6 +59,84 @@ class NuTubeParityTest {
         assertEquals(0, NuTubeHistory(store("one")).resume(second))
     }
 
+    @Test fun nativeFiltersStayWithTheirProfileAndAlsoApplyToThePlaybackQueue() = withStores { store ->
+        val upcoming = MediaTile("/watch?v=abcdefghij1", "Premiere", upcoming = true)
+        val blockedWord = MediaTile("/watch?v=abcdefghij2", "The Trailer")
+        val blockedChannel = MediaTile("/watch?v=abcdefghij3", "Different title", "New Name", channel = "/@Studio")
+        val watched = MediaTile("/watch?v=abcdefghij4", "Already watched")
+        val cards = listOf(first, live, upcoming, blockedWord, blockedChannel, watched, second)
+        val history = NuTubeHistory(store("history"))
+        history.record(watched, 90, 100)
+        val settings = NuTubeSettings(store("one"))
+        settings.setHideLive(true)
+        settings.setHideUpcoming(true)
+        settings.setHideWatched(true)
+        settings.setHiddenWords("  TRAILER\n\n")
+        settings.setHiddenChannels(" @studio\n")
+
+        val catalog = MediaCatalog(false)
+        catalog.configureVideoTabs(NuTubeSettings(store("one")), hideShorts = false, history)
+        catalog.receive(0, MediaPage(cards), false)
+        assertEquals(listOf(first, second), catalog.visibleCards)
+        assertEquals(cards, catalog.current.cards)
+        catalog.select(upcoming)
+        assertNull(catalog.playing)
+        catalog.select(first)
+        assertEquals(second, catalog.neighbour(1))
+        catalog.finishVideo(catalog.request, autoplay = true)
+        assertEquals(second, catalog.playing)
+
+        val otherProfile = MediaCatalog(false)
+        otherProfile.configureVideoTabs(NuTubeSettings(store("two")), hideShorts = false, NuTubeHistory(store("other-history")))
+        otherProfile.receive(0, MediaPage(cards), false)
+        assertEquals(cards, otherProfile.visibleCards)
+    }
+
+    @Test fun changingNativeSearchFiltersPreservesTheProviderRequestAndResults() {
+        val short = MediaTile("/shorts/98765432101", "Short")
+        val channel = MediaTile("/@Example", "Channel")
+        val playlist = MediaTile("/playlist?list=PL123", "Playlist")
+        val catalog = MediaCatalog(false)
+        catalog.term = "music & news"
+        catalog.submit()
+        val ticket = catalog.request
+        val all = listOf(first, live, short, channel, playlist)
+        assertTrue(catalog.receive(ticket, MediaPage(all), false))
+        catalog.setSearchFilter(NuTubeSearchFilter.Channels)
+        assertEquals(listOf(channel), catalog.visibleCards)
+        catalog.setSearchFilter(NuTubeSearchFilter.Live)
+        assertEquals(listOf(live), catalog.visibleCards)
+        catalog.setSearchFilter(NuTubeSearchFilter.Shorts)
+        assertEquals(listOf(short), catalog.visibleCards)
+        catalog.setSearchFilter(NuTubeSearchFilter.Videos)
+        assertEquals(listOf(first), catalog.visibleCards)
+        catalog.setSearchFilter(NuTubeSearchFilter.All)
+        assertEquals(all, catalog.visibleCards)
+        catalog.setSearchFilter(NuTubeSearchFilter.Shorts)
+        catalog.setHideShorts(true)
+        assertFalse(NuTubeSearchFilter.Shorts in catalog.searchFilters)
+        catalog.setSearchFilter(NuTubeSearchFilter.Shorts)
+        assertEquals(all - short, catalog.visibleCards)
+        assertEquals(ticket, catalog.request)
+        assertEquals("/results?search_query=music+%26+news", catalog.targetPath)
+    }
+
+    @Test fun captionPreferencesReachOnlyTheProfileVideoPlayer() = withStores { store ->
+        val settings = NuTubeSettings(store("one"))
+        settings.setCaptionsOn(true)
+        assertTrue(settings.setCaptionLanguage(" fr-ca "))
+        assertFalse(settings.setCaptionLanguage("fr/a"))
+        val catalog = MediaCatalog(false)
+        catalog.configureVideoTabs(NuTubeSettings(store("one")), hideShorts = false)
+        catalog.playFromHistory(first)
+        assertEquals("/player/12345678901/${catalog.request}/42/1/fr-CA", catalog.playbackPath(42))
+
+        val other = MediaCatalog(false)
+        other.configureVideoTabs(NuTubeSettings(store("two")), hideShorts = false)
+        other.playFromHistory(first)
+        assertEquals("/player/12345678901/${other.request}/42", other.playbackPath(42))
+    }
+
     @Test fun movingTabsUpdatesTheirDisplayedOrderWithoutChangingVisibility() = withStores { store ->
         val settings = NuTubeSettings(store("tabs"))
         val catalog = MediaCatalog(false)

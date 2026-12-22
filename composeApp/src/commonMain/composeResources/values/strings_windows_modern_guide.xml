@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Windows adaptation of Brian's Nuvio + IPTV Modern Guide time-slot and title controls. -->
+<resources>
+    <string name="livetv_guide_time_slots">Guide time slots</string>
+    <string name="livetv_guide_half_hour_slots">%1$d half-hour slots</string>
+    <string name="livetv_guide_two_line_titles">Two-line program titles</string>
+    <string name="livetv_guide_two_line_titles_description">Wrap longer titles when there is no program time or schedule label below them.</string>
+</resources>

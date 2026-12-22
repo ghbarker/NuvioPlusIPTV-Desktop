@@ -28,7 +28,8 @@ internal enum class MusicQuality(val label: String, val rate: Int) {
 }
 
 internal data class ServerTrack(
-    val song: LibraryTrack, val remoteId: String, val suffix: String, val coverArt: String? = null
+    val song: LibraryTrack, val remoteId: String, val suffix: String, val coverArt: String? = null,
+    val artistId: String? = null,
 )
 
 internal class MusicServer(address: String, private val user: String, private val password: String) : MusicSource {
@@ -56,14 +57,16 @@ internal class MusicServer(address: String, private val user: String, private va
     }
 
     private fun query(method: String, vararg args: Pair<String, String>): JsonObject {
-        return client.newCall(signed(method, *args)).execute().use { response ->
-            check(response.code == 200)
-            val bytes = response.body.byteStream().readNBytes(8 * 1024 * 1024)
-            check(bytes.size < 8 * 1024 * 1024)
-            val result = Json.parseToJsonElement(bytes.decodeToString()).jsonObject.getValue("subsonic-response").jsonObject
-            check(result.text("status") == "ok")
-            result
-        }
+        return client.newCall(signed(method, *args)).execute().use(::queryResult)
+    }
+
+    private fun queryResult(response: Response): JsonObject {
+        check(response.code == 200)
+        val bytes = response.body.byteStream().readNBytes(8 * 1024 * 1024)
+        check(bytes.size < 8 * 1024 * 1024)
+        val result = Json.parseToJsonElement(bytes.decodeToString()).jsonObject.getValue("subsonic-response").jsonObject
+        check(result.text("status") == "ok")
+        return result
     }
 
     private fun JsonObject.text(key: String) = get(key)?.jsonPrimitive?.contentOrNull.orEmpty()
@@ -83,19 +86,35 @@ internal class MusicServer(address: String, private val user: String, private va
         val id = "id" to collection.id
         val rows = if (collection.playlist) query("getPlaylist", id).rows("playlist", "entry")
         else query("getAlbum", id).rows("album", "song")
+        return tracksFrom(rows, collection)
+    }
+
+    suspend fun similarSongs(seed: ServerTrack): List<ServerTrack> {
+        val artist = seed.artistId ?: return emptyList()
+        val call = client.newCall(signed("getSimilarSongs2", "id" to artist, "count" to "30"))
+        call.timeout().timeout(12, TimeUnit.SECONDS)
+        return call.readMusicResponse(emptyList()) { response ->
+            val rows = queryResult(response).rows("similarSongs2", "song").take(120)
+            tracksFrom(rows).asSequence().filter { it.remoteId != seed.remoteId }
+                .distinctBy { it.remoteId }.take(30).toList()
+        }
+    }
+
+    private fun tracksFrom(rows: List<JsonObject>, collection: MusicCollection? = null): List<ServerTrack> {
         return rows.mapNotNull {
             val remote = it.text("id").takeIf(String::isNotBlank) ?: return@mapNotNull null
             val song = LibraryTrack(
                 id = mediaProfile("$owner/$remote", 0),
                 title = it.text("title").ifBlank { "Untitled" },
-                artist = it.text("artist").ifBlank { collection.artist },
-                album = it.text("album").ifBlank { if (collection.playlist) "" else collection.name },
-                albumArtist = it.text("albumArtist").ifBlank { if (collection.playlist) "" else collection.artist },
+                artist = it.text("artist").ifBlank { collection?.artist.orEmpty() },
+                album = it.text("album").ifBlank { collection?.takeUnless { it.playlist }?.name.orEmpty() },
+                albumArtist = it.text("albumArtist").ifBlank { collection?.takeUnless { it.playlist }?.artist.orEmpty() },
                 track = it.text("track").toIntOrNull() ?: 0,
                 disc = it.text("discNumber").toIntOrNull() ?: 1,
                 duration = it.text("duration").toIntOrNull() ?: 0
             )
-            ServerTrack(song, remote, it.text("suffix").lowercase(), it.text("coverArt").ifBlank { null })
+            ServerTrack(song, remote, it.text("suffix").lowercase(), it.text("coverArt").ifBlank { null },
+                it.text("artistId").ifBlank { null })
         }
     }
 

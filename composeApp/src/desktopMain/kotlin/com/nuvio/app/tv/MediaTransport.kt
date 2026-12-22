@@ -8,6 +8,8 @@
 package com.nuvio.app.tv
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -21,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.desktop.NativePlayerBridge
+import com.nuvio.app.TvChoice
 import com.nuvio.app.tvTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -60,7 +63,7 @@ internal class NuTubePlayback(private val tile: MediaTile, private val ticket: I
         if (sample.state == 1) played = true
         if (!played) return false
         ended = sample.state == 0
-        if (!tile.live && sample.duration > 0 && (sample.position > 0 || ended)) {
+        if (!tile.live && !tile.upcoming && sample.duration > 0 && (sample.position > 0 || ended)) {
             val position = if (ended) sample.duration else sample.position.coerceAtMost(sample.duration)
             progress = position to sample.duration
         }
@@ -88,7 +91,7 @@ internal fun NowPlayingHeader(room: MediaDesk.Room, tile: MediaTile) {
             if (tile.author.isNotBlank()) Text(tile.author, color = Color.LightGray,
                 style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (!room.music && !tile.live) {
+        if (!room.music && !tile.live && !tile.upcoming) {
             IconButton(room.catalog::restart, Modifier.tvTarget("mediaRestart")) {
                 Icon(Icons.Outlined.Replay, "Start from beginning", tint = Color.White)
             }
@@ -155,8 +158,51 @@ internal fun OnlineTransport(
     }
     PlaybackBar(status, waiting, model.neighbour(-1) != null, model.neighbour(1) != null, model::move,
         musicRepeat = model.musicRepeat.takeIf { room.music }, cycleRepeat = model::cycleMusicRepeat,
-        live = tile.live) {
+        live = tile.live || tile.upcoming) {
         if (ticket == model.request && room.epoch == epoch) room.navigate(it)
+    }
+    if (room.music) {
+        MusicOnlineQueue(model) {
+            if (ticket != model.request) return@MusicOnlineQueue
+            val position = status?.takeIf { it.usable }?.position ?: 0
+            room.navigate(121)
+            model.watchMusicVideo(position)
+        }
+    }
+}
+
+@Composable
+private fun MusicOnlineQueue(model: MediaCatalog, watch: () -> Unit) {
+    val queue = model.musicQueue
+    val current = model.playing
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (queue.isNotEmpty()) TvChoice("Queue", model.showMusicQueue, Icons.Outlined.QueueMusic) {
+            model.showMusicQueue = !model.showMusicQueue
+        }
+        if (model.musicMixTracks().isNotEmpty()) TvChoice("Start mix", false, Icons.Outlined.Radio, click = model::startMusicMix)
+        TvChoice("Watch on YouTube", false, Icons.Outlined.Videocam, click = watch)
+    }
+    if (model.showMusicQueue) {
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 174.dp).padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            itemsIndexed(queue, key = { _, song -> song.path }) { index, song ->
+                val playing = song.videoId == current?.videoId
+                MusicLine(song.title, song.author, playing, open = { model.playMusicFromQueue(song) }) {
+                    if (!playing) {
+                        if (index > 0) IconButton({ model.moveMusicQueueItem(song, -1) }, Modifier.tvTarget("Move ${song.title} up")) {
+                            Icon(Icons.Outlined.KeyboardArrowUp, "Move up")
+                        }
+                        if (index < queue.lastIndex) IconButton({ model.moveMusicQueueItem(song, 1) }, Modifier.tvTarget("Move ${song.title} down")) {
+                            Icon(Icons.Outlined.KeyboardArrowDown, "Move down")
+                        }
+                        IconButton({ model.removeFromMusicQueue(song) }, Modifier.tvTarget("Remove ${song.title}")) {
+                            Icon(Icons.Outlined.Close, "Remove from queue")
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

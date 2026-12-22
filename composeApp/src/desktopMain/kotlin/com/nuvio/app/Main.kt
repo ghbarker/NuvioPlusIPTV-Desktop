@@ -197,12 +197,14 @@ private fun launchDesktopApp(args: Array<String>, arrivals: Channel<Array<String
             if (!closing.value) {
                 closing.value = true
                 RecordingPlatform.stopAlarms()
+                val music = com.nuvio.app.tv.WindowsMusicTransferTray.close()
                 closeScope.launch {
                     LiveTvRecorder.recordings.value.filter { it.isRecording }.forEach { LiveTvRecorder.stop(it.id) }
                     if (RecordingMoves.busy) RecordingMoves.cancel()
                     withTimeoutOrNull(5_000L) {
                         LiveTvRecorder.writerCount.first { it == 0 }
                         RecordingMoves.state.first { !it.active }
+                        music?.awaitClosed()
                     }
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecordingPlatform.close() }
                     P2pStreamingEngine.shutdown()

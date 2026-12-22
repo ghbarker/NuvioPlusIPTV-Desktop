@@ -37,6 +37,37 @@ class MusicLibraryTest {
         }
     }
 
+    @Test fun hiddenWindowKeepsOnlyTheOptedInProfileTransferAndReopensTheSameLibrary() = runBlocking {
+        var currentProfile = 1
+        val tray = MusicTransferTray { currentProfile }
+        server { source, _ ->
+            val lib = tray.open("A", 1, keepInTray = true) { library() }
+            try {
+                lib.ready.await()
+                val remote = ServerTrack(LibraryTrack("holding", "Held transfer"), "waiting", "wav")
+                lib.save(source, listOf(remote))
+                withContext(Dispatchers.IO) { assertTrue(started.await(5, TimeUnit.SECONDS)) }
+                assertEquals(MusicTrayWork(active = true, keepInTray = true), tray.work())
+
+                tray.detach(lib, hidden = true)
+                assertSame(lib, tray.open("A", 1, keepInTray = true) { error("Reopen lost the library") })
+                val chosen = temp.newFolder("next-downloads")
+                lib.destination(chosen).join()
+                assertEquals(lib.defaultFolder, lib.pending.value.getValue("holding").folder)
+                assertEquals(chosen.canonicalPath, File(assertNotNull(lib.shelf.value.folder)).canonicalPath)
+
+                tray.detach(lib, hidden = true)
+                currentProfile = 2
+                tray.closeIfIneligible(2, musicEnabled = true)
+                assertEquals(MusicTrayWork(), tray.work())
+            } finally {
+                hold.countDown()
+                tray.close()
+                withTimeout(5_000) { lib.awaitClosed() }
+            }
+        }
+    }
+
     private val payload = ByteArray(131072) { (it % 227).toByte() }
     private val requests = CopyOnWriteArrayList<URI>()
     private val hold = CountDownLatch(1)
