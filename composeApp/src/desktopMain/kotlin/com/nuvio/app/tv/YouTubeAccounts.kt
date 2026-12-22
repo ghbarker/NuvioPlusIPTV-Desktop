@@ -88,7 +88,7 @@ internal class YouTubeAccounts(private val store: DesktopStorage.Store) {
         expires = 0
     }
 
-    private suspend fun token(fields: Map<String, String>): JsonObject? {
+    private suspend fun token(fields: Map<String, String>, clientId: String, secret: String): JsonObject? {
         val form = FormBody.Builder().apply {
             (fields + mapOf("client_id" to clientId, "client_secret" to secret)).forEach { (k, v) -> add(k, v) }
         }.build()
@@ -104,23 +104,29 @@ internal class YouTubeAccounts(private val store: DesktopStorage.Store) {
     suspend fun access(): String? {
         mutex.lock()
         try {
-            val account = accounts.find { it.id == selected } ?: return null
-            if (System.currentTimeMillis() + 60_000 < expires) return accessToken
-            val response = token(mapOf("grant_type" to "refresh_token", "refresh_token" to account.refresh)) ?: return null
+            val session = synchronized(this) {
+                val account = accounts.find { it.id == selected } ?: return null
+                if (System.currentTimeMillis() + 60_000 < expires) return accessToken
+                Triple(revision, account, vault.clientId to vault.secret)
+            }
+            val response = token(mapOf("grant_type" to "refresh_token", "refresh_token" to session.second.refresh),
+                session.third.first, session.third.second) ?: return null
             val value = response["access_token"]?.jsonPrimitive?.contentOrNull ?: return null
             synchronized(this) {
-                if (selected != account.id) return null
+                // Switching away and back also invalidates an in-flight refresh.
+                if (revision != session.first || selected != session.second.id) return null
                 accessToken = value
                 expires = System.currentTimeMillis() + (response["expires_in"]?.jsonPrimitive?.longOrNull ?: 300) * 1000
+                return value
             }
-            return value
         } finally { mutex.unlock() }
     }
 
     /** Opens the system browser only after the user explicitly requests sign-in. */
     suspend fun signIn(): Boolean = withContext(Dispatchers.IO) {
         if (!configured || !Desktop.isDesktopSupported()) return@withContext false
-        val idAtStart = clientId
+        val configuration = synchronized(this@YouTubeAccounts) { Triple(revision, clientId, secret) }
+        val idAtStart = configuration.second
         val verifier = YouTubeOAuth.random()
         val state = YouTubeOAuth.random()
         val code = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
@@ -154,7 +160,7 @@ internal class YouTubeAccounts(private val store: DesktopStorage.Store) {
             }
             val authCode = received?.code ?: return@withContext false
             val response = token(mapOf("grant_type" to "authorization_code", "code" to authCode,
-                "code_verifier" to verifier, "redirect_uri" to redirect)) ?: return@withContext false
+                "code_verifier" to verifier, "redirect_uri" to redirect), idAtStart, configuration.third) ?: return@withContext false
             response
         }
         val refresh = code["refresh_token"]?.jsonPrimitive?.contentOrNull ?: return@withContext false
@@ -171,7 +177,7 @@ internal class YouTubeAccounts(private val store: DesktopStorage.Store) {
             channelId to (item["snippet"]?.jsonObject?.get("title")?.jsonPrimitive?.contentOrNull ?: channelId)
         } ?: return@withContext false
         synchronized(this@YouTubeAccounts) {
-            if (clientId != idAtStart) return@withContext false
+            if (revision != configuration.first || clientId != idAtStart) return@withContext false
             val account = YouTubeAccount(identity.first, identity.second, refresh)
             save(vault.copy(accounts = accounts.filterNot { it.id == account.id } + account, selected = account.id))
             accessToken = access
