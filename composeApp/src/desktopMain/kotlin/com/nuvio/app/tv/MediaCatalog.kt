@@ -21,6 +21,7 @@ internal data class MediaTile(
     val videoId: String? get() = path.removePrefix("/watch?v=").removePrefix("/shorts/")
         .takeIf { it.length == 11 && (path == "/watch?v=$it" || path == "/shorts/$it") }
     val playable get() = videoId != null
+    val isShort get() = path.startsWith("/shorts/")
 }
 
 @Serializable
@@ -61,9 +62,16 @@ internal class MediaCatalog(private val music: Boolean) {
         var selected by mutableStateOf<String?>(null)
         var index = 0
         var offset = 0
+        var keepViewport = false
     }
 
-    val tabs = if (music) MediaLinks.music else MediaLinks.videos
+    private var shortsHidden by mutableStateOf(false)
+    val tabs get() = when {
+        music -> MediaLinks.music
+        shortsHidden -> MediaLinks.videos - "Shorts"
+        else -> MediaLinks.videos
+    }
+    val visibleCards get() = if (shortsHidden) current.cards.filterNot { it.isShort } else current.cards
     private val trail = mutableStateListOf<Page>()
     var current by mutableStateOf(Page("Home", "/"))
         private set
@@ -110,6 +118,13 @@ internal class MediaCatalog(private val music: Boolean) {
 
     val hasHistory get() = trail.isNotEmpty()
     val canReturn get() = search || web || hasHistory
+    val canReturnToCards get() = web && current.tile == null && visibleCards.isNotEmpty()
+
+    fun setHideShorts(value: Boolean) {
+        if (music || shortsHidden == value) return
+        shortsHidden = value
+        if (value && current.path == MediaLinks.videos["Shorts"]) tab("Home")
+    }
 
     fun tab(label: String) {
         val path = tabs[label] ?: return
@@ -123,7 +138,7 @@ internal class MediaCatalog(private val music: Boolean) {
     }
 
     fun select(tile: MediaTile) {
-        if (current.cards.none { it == tile }) return
+        if ((shortsHidden && tile.isShort) || current.cards.none { it == tile }) return
         current.selected = tile.path
         push(Page(tile.title, tile.path, tile.takeIf { it.playable }), tile.playable)
     }
@@ -146,6 +161,11 @@ internal class MediaCatalog(private val music: Boolean) {
     }
 
     fun original() { search = false; web = true; loading = false }
+    fun returnToCards() {
+        if (!canReturnToCards) return
+        current.keepViewport = true
+        web = false
+    }
     fun reload() = open(Page(current.label, current.path), false)
     fun back(): Boolean {
         when {

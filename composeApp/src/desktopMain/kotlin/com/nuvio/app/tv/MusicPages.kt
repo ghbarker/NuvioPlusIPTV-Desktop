@@ -114,6 +114,7 @@ internal fun MusicBrowser(
         val ids = visible.mapTo(hashSetOf()) { it.id }
         groups.filter { (key, songs) -> key.contains(search, true) || songs.any { it.id in ids } }
     }
+    val tracksToPlay = remember(folders, results, visible) { if (folders) results.values.flatten() else visible }
     PlatformBackHandler(enabled = selected != null) { detail = null }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -129,11 +130,9 @@ internal fun MusicBrowser(
                 order = SongOrder.entries[(order.ordinal + 1) % SongOrder.entries.size]
             }
         }
-        if (visible.isNotEmpty() && !(folders && inList)) {
-            TvChoice("Play all", false, Icons.Outlined.PlayArrow) {
-                play(if (folders) results.values.flatten() else visible, 0)
-            }
-            TvChoice("Shuffle", false, Icons.Outlined.Shuffle) { play(visible.shuffled(), 0) }
+        if (tracksToPlay.isNotEmpty() && !(folders && inList)) {
+            TvChoice("Play all", false, Icons.Outlined.PlayArrow) { play(tracksToPlay, 0) }
+            TvChoice("Shuffle", false, Icons.Outlined.Shuffle) { play(tracksToPlay.shuffled(), 0) }
         }
     }
     key(page, detail, search) {

@@ -28,6 +28,12 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.sports.SportsRepository
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.windows_media_auto_columns
+import nuvio.composeapp.generated.resources.windows_media_card_columns
+import nuvio.composeapp.generated.resources.windows_media_nutube_clock
+import nuvio.composeapp.generated.resources.windows_media_nutube_hide_shorts
+import org.jetbrains.compose.resources.stringResource
 
 // Mirrors TV's per-profile SideMenuSettingsContent. Windows keeps its existing
 // opt-in controls for online services and exposes the same switches in their tabs.
@@ -152,6 +158,17 @@ private fun setWindowsMedia(settings: DeskSettings, music: Boolean, enabled: Boo
             }
             MusicPreferences(settings)
             Text("Open My music to play local files or connect Navidrome and WebDAV. Choose a folder and download quality in Downloads.")
+        }
+        if (!music && settings.videos) {
+            Text(stringResource(Res.string.windows_media_card_columns), style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                nuTubeColumnChoices.forEach { columns ->
+                    val label = if (columns == 0) stringResource(Res.string.windows_media_auto_columns) else columns.toString()
+                    TvChoice(label, settings.nuTubeColumns == columns) { settings.changeNuTubeColumns(columns) }
+                }
+            }
+            Toggle(stringResource(Res.string.windows_media_nutube_clock), settings.nuTubeClock) { settings.change("nutube_clock", it) }
+            Toggle(stringResource(Res.string.windows_media_nutube_hide_shorts), settings.nuTubeHideShorts) { settings.change("nutube_hide_shorts", it) }
         }
         Text(page.title + " uses YouTube inside Nuvio over your Windows connection. Website sign-in and availability depend on Google.",
             style = MaterialTheme.typography.bodyMedium)

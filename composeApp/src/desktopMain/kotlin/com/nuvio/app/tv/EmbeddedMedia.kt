@@ -41,11 +41,26 @@ import com.nuvio.app.features.player.desktop.NativePlayerBridge
 import java.awt.Canvas
 import java.awt.EventQueue
 import kotlinx.coroutines.*
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.windows_media_empty_filtered_cards
+import org.jetbrains.compose.resources.stringResource
+
+internal data class NuTubeBrowseOptions(val columns: Int = 0, val showClock: Boolean = false, val hideShorts: Boolean = false)
+
+internal val nuTubeColumnChoices = listOf(0, 3, 4, 5)
+
+internal fun mediaGridColumns(width: Float, music: Boolean, preferred: Int): Int {
+    val baseWidth = if (music) 188f else 260f
+    val automatic = (width / baseWidth).toInt().coerceIn(2, 9)
+    if (music || preferred !in 3..5) return automatic
+    val fitting = ((width + 16f) / (128f + 16f)).toInt().coerceAtLeast(2)
+    return preferred.coerceAtMost(fitting)
+}
 
 @Composable
 internal fun EmbeddedMedia(
     section: MediaDesk.Room, minimized: Boolean, bounds: Modifier,
-    advanceMusic: Boolean = false, localTracks: () -> Unit,
+    advanceMusic: Boolean = false, options: NuTubeBrowseOptions = NuTubeBrowseOptions(), localTracks: () -> Unit,
 ) {
     val host = remember(section) {
         object : Canvas() {
@@ -63,6 +78,7 @@ internal fun EmbeddedMedia(
         }
     }
     val catalog = section.catalog
+    LaunchedEffect(catalog, options.hideShorts) { catalog.setHideShorts(options.hideShorts) }
     val epoch by section.attached.collectAsState()
     val ticket = catalog.request
     LaunchedEffect(ticket, epoch) {
@@ -93,10 +109,10 @@ internal fun EmbeddedMedia(
     Column(panel) {
         val tile = catalog.playing
         if (!minimized) {
-            if (tile != null) NowPlayingHeader(section, tile) else MediaToolbar(section, localTracks)
+            if (tile != null) NowPlayingHeader(section, tile) else MediaToolbar(section, options.showClock, localTracks)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (!minimized && !catalog.web) MediaGrid(section)
+            if (!minimized && !catalog.web) MediaGrid(section, options.columns)
             // Retain one browser instance while switching between native pages and playback.
             CompositionLocalProvider(LocalDensity provides LocalNuvioPlatformDensity.current) {
                 SwingPanel(factory = { host }, modifier = if (catalog.web && !minimized) Modifier.fillMaxSize()
@@ -110,7 +126,7 @@ internal fun EmbeddedMedia(
 }
 
 @Composable
-internal fun MediaToolbar(section: MediaDesk.Room, localTracks: () -> Unit) {
+internal fun MediaToolbar(section: MediaDesk.Room, showClock: Boolean = false, localTracks: () -> Unit) {
     val catalog = section.catalog
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -143,26 +159,39 @@ internal fun MediaToolbar(section: MediaDesk.Room, localTracks: () -> Unit) {
                 }
                 if (section.music) TvChoice("My music", false, Icons.Outlined.LibraryMusic, click = localTracks)
             }
-            IconButton({ if (catalog.web) catalog.back() else catalog.original() }, Modifier.tvTarget("mediaView")) {
-                Icon(if (catalog.web) Icons.Outlined.GridView else Icons.Outlined.Language,
-                    if (catalog.web) "Return to cards" else "Open original page", tint = Color.White)
+            if (catalog.canReturnToCards) {
+                IconButton(catalog::returnToCards, Modifier.tvTarget("mediaView")) {
+                    Icon(Icons.Outlined.GridView, "Return to cards", tint = Color.White)
+                }
+            } else if (!catalog.web) {
+                IconButton(catalog::original, Modifier.tvTarget("mediaView")) {
+                    Icon(Icons.Outlined.Language, "Open original page", tint = Color.White)
+                }
             }
         }
+        if (showClock && !section.music) Clock()
     }
 }
 
 @Composable
-internal fun MediaGrid(section: MediaDesk.Room) {
+internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0) {
     val model = section.catalog
     val page = model.current
+    val cards = model.visibleCards
     key(page) {
-        val grid = rememberLazyGridState(page.index, page.offset)
+        val grid = rememberLazyGridState(page.index.coerceAtMost(cards.lastIndex.coerceAtLeast(0)), page.offset)
         val focus = remember { FocusRequester() }
-        val target = page.cards.indexOfFirst { it.path == page.selected }.coerceAtLeast(0)
-        val active = page.cards.getOrNull(target)
+        val target = cards.indexOfFirst { it.path == page.selected }.coerceAtLeast(0)
+        val active = cards.getOrNull(target)
         val music = section.music
+        DisposableEffect(grid) {
+            onDispose {
+                page.index = grid.firstVisibleItemIndex
+                page.offset = grid.firstVisibleItemScrollOffset
+            }
+        }
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
-            val columns = (maxWidth / (if (music) 188.dp else 260.dp)).toInt().coerceIn(2, 9)
+            val columns = mediaGridColumns(maxWidth.value, music, preferredColumns)
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(page.label, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleLarge,
@@ -174,7 +203,7 @@ internal fun MediaGrid(section: MediaDesk.Room) {
                 LazyVerticalGrid(columns = GridCells.Fixed(columns), state = grid, modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    itemsIndexed(page.cards, key = { _, card -> card.path }) { index, card ->
+                    itemsIndexed(cards, key = { _, card -> card.path }) { index, card ->
                         val highlight = if (index == target) Modifier.focusRequester(focus) else Modifier
                         Column(highlight.clip(RoundedCornerShape(12.dp)).tvTarget(card.path, first = index % columns == 0)
                             .clickable {
@@ -200,6 +229,9 @@ internal fun MediaGrid(section: MediaDesk.Room) {
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
+                    if (!model.loading && cards.isEmpty() && page.cards.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(Res.string.windows_media_empty_filtered_cards), color = Color.LightGray)
+                    }
                     if (page.cards.isNotEmpty() && !model.loading) item(span = { GridItemSpan(maxLineSpan) }) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                             if (!model.end) TextButton({ model.more() }) { Text("Show more") }
@@ -212,9 +244,10 @@ internal fun MediaGrid(section: MediaDesk.Room) {
         // A mouse click should not cause the keyboard highlight to jump back during a refresh.
         LaunchedEffect(page, active?.path) {
             if (active != null && !model.search && page.selected != null) {
-                if (grid.layoutInfo.visibleItemsInfo.none { it.key == active.path }) grid.scrollToItem(target)
+                if (!page.keepViewport && grid.layoutInfo.visibleItemsInfo.none { it.key == active.path }) grid.scrollToItem(target)
                 if (grid.layoutInfo.visibleItemsInfo.any { it.key == active.path }) focus.requestFocus()
             }
+            page.keepViewport = false
         }
     }
 }

@@ -98,6 +98,77 @@ class MediaCatalogTest {
         assertEquals(listOf(list, video), model.current.cards)
     }
 
+    @Test fun returningToCachedCardsKeepsTheSearchAndItsViewport() {
+        val model = MediaCatalog(false)
+        val home = model.current
+        model.term = "concerts"
+        model.submit()
+        val results = model.current
+        model.receive(model.request, feed, false)
+        results.index = 1
+        results.offset = 18
+        model.original()
+        assertTrue(model.canReturnToCards)
+        model.returnToCards()
+        assertFalse(model.web)
+        assertSame(results, model.current)
+        assertEquals(feed.cards, model.current.cards)
+        assertEquals(1, model.current.index)
+        assertEquals(18, model.current.offset)
+        assertTrue(model.back())
+        assertSame(home, model.current)
+
+        model.tab("Subscriptions")
+        model.expired(model.request, false)
+        assertFalse(model.canReturnToCards)
+        model.returnToCards()
+        assertTrue(model.web)
+    }
+
+    @Test fun hidingShortsFiltersOnlyNativeVideoBrowsingWithoutDroppingCachedCards() {
+        val short = MediaTile("/shorts/abcdefghijk", "Short")
+        val cards = listOf(short, video)
+        val model = MediaCatalog(false)
+        model.receive(model.request, MediaPage(cards), false)
+        model.setHideShorts(true)
+        assertFalse("Shorts" in model.tabs)
+        assertEquals(listOf(video), model.visibleCards)
+        model.select(short)
+        assertFalse(model.web)
+        model.setHideShorts(false)
+        assertEquals(cards, model.visibleCards)
+        model.tab("Shorts")
+        model.setHideShorts(true)
+        assertEquals("Home", model.current.label)
+
+        val music = MediaCatalog(true)
+        music.receive(music.request, MediaPage(cards), false)
+        music.setHideShorts(true)
+        assertEquals(cards, music.visibleCards)
+    }
+
+    @Test fun cachedShortsAloneCannotOfferReturnToCardsWhileHidden() {
+        val model = MediaCatalog(false)
+        val short = MediaTile("/shorts/abcdefghijk", "Short")
+        model.receive(model.request, MediaPage(listOf(short)), false)
+        model.original()
+        assertTrue(model.canReturnToCards)
+        model.setHideShorts(true)
+        assertTrue(model.visibleCards.isEmpty())
+        assertFalse(model.canReturnToCards)
+        model.returnToCards()
+        assertTrue(model.web)
+        model.setHideShorts(false)
+        assertTrue(model.canReturnToCards)
+    }
+
+    @Test fun videoColumnPreferenceFitsTheWindowAndDoesNotAffectMusic() {
+        assertEquals(3, mediaGridColumns(800f, music = false, preferred = 0))
+        assertEquals(5, mediaGridColumns(800f, music = false, preferred = 5))
+        assertEquals(4, mediaGridColumns(600f, music = false, preferred = 5))
+        assertEquals(4, mediaGridColumns(800f, music = true, preferred = 5))
+    }
+
     @Test fun nativeGridsSelectAndReturnInBothRooms() = runBlocking {
         withContext(Dispatchers.Main) {
             for (music in listOf(false, true)) {

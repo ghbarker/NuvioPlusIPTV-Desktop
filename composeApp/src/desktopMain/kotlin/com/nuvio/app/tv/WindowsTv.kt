@@ -61,6 +61,13 @@ internal class DeskSettings(val id: String, val profile: Int) {
     private fun read(key: String, fallback: Boolean = false) = store.getBoolean("${key}_$profile") ?: fallback
     var music by mutableStateOf(read("music"))
     var videos by mutableStateOf(read("videos"))
+    var nuTubeColumns by mutableStateOf(readNuTubeColumns())
+        private set
+    var nuTubeClock by mutableStateOf(read("nutube_clock"))
+        private set
+    var nuTubeHideShorts by mutableStateOf(read("nutube_hide_shorts"))
+        private set
+    val nuTubeBrowse get() = NuTubeBrowseOptions(nuTubeColumns, nuTubeClock, nuTubeHideShorts)
     var background by mutableStateOf(read("background", true))
     var firstClick by mutableStateOf(read("first_click", true))
     var sportsSplit by mutableStateOf(read("sports_split", true))
@@ -91,9 +98,20 @@ internal class DeskSettings(val id: String, val profile: Int) {
         refresh()
     }
     private fun readSpeed() = store.getFloat("speed_$profile")?.takeIf { it in 0.5f..2f } ?: 1f
+    private fun readNuTubeColumns() = store.getInt("nutube_columns_$profile")?.takeIf { it in nuTubeColumnChoices } ?: 0
+
+    fun changeNuTubeColumns(value: Int) {
+        if (value !in nuTubeColumnChoices) return
+        store.putInt("nutube_columns_$profile", value)
+        nuTubeColumns = value
+    }
+
     fun refresh() {
         music = read("music")
         videos = read("videos")
+        nuTubeColumns = readNuTubeColumns()
+        nuTubeClock = read("nutube_clock")
+        nuTubeHideShorts = read("nutube_hide_shorts")
         background = read("background", true)
         firstClick = read("first_click", true)
         sportsSplit = read("sports_split", true)
@@ -374,7 +392,7 @@ internal object WindowsTv : TvExtensions {
                     start = when { shell == null -> 0.dp; shell.expanded -> 230.dp; else -> 64.dp })
                 room?.let { section ->
                     key(section) {
-                        EmbeddedMedia(section, inBackground, mediaBounds, settings.autoplay) {
+                        EmbeddedMedia(section, inBackground, mediaBounds, settings.autoplay, settings.nuTubeBrowse) {
                             leaveMedia()
                             panel = Panel.Music
                         }
@@ -461,7 +479,7 @@ internal object WindowsTv : TvExtensions {
     }
 }
 
-@Composable private fun Clock() {
+@Composable internal fun Clock() {
     val clock by produceState("") {
         val format = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
         while (true) {

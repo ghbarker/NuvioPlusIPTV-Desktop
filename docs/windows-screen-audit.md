@@ -5,6 +5,16 @@ December 21, 2026 · Windows 1.1.19 local preview compared with
 The Windows starting point was 73d04660e. This review covers the wide TV layout, with a keyboard and mouse.
 The compact desktop layout has its own navigation. Changing window size should never send a user back to their startup page.
 
+## Sports settings and media follow-up
+
+[Brian’s Modern Guide](https://github.com/homelessbrian/NuvioPlusIPTV/tree/17f0909a7e7830b0e0ff0513bda8d8c3ce16b6e4) is the Windows Guide reference for this pass and future parity work.
+
+Windows now opens the grouped Sports settings from both the Sports gear and main Settings. The page covers following and row order, playback, reminders, channel preferences and saved links, and replays and highlights. Channel order uses the existing shared preference. Removing a single channel link leaves the other choices in place. The Video Window preference governs channel selection on game pages and League Networks. Preview and fullscreen stay separate from choosing a stream for a recording or switching a player pane.
+
+NuTube’s native page can return from the embedded view to the same card list. The online settings page includes columns, clock and native Shorts visibility. These display preferences are saved locally by Windows profile. Music’s Play all and Shuffle use the same selected collection when a search narrows the displayed tracks.
+
+The TV Sports Hub’s held-card preview remains a separate interaction. Windows media enable switches live in its local profile settings, while TV uses the shared Live TV setup. Navidrome and WebDAV setup on Windows is reached through My music. Removing an item from the saved Music queue still needs to propagate to the active playback queue. Account-linked NuTube and Music workflows need end-to-end checks.
+
 ## December 22 parity pass
 
 Compared the Windows 1.1.19 source at `57e10c6f2` with
