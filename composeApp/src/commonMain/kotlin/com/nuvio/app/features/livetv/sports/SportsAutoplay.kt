@@ -45,6 +45,13 @@ internal object SportsAutoplay {
         start(ev, actions, mode, pageMatches = null)
     }
 
+    /** An explicit game details action replaces an earlier automatic selection. */
+    fun openDetails(ev: SportsEvent, actions: SportsActions) {
+        job?.cancel()
+        job = null
+        actions.onOpenGame(ev)
+    }
+
     /** The game page's Watch button: the first channel, or the best one that works with Check streams first. */
     fun watch(ev: SportsEvent, actions: SportsActions, pageMatches: List<ChannelMatch>) {
         if (SportsRepository.settings.value.gameAutoplay != SportsAutoplayMode.CHECK) {

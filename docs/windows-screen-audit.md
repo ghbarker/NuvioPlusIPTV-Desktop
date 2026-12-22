@@ -5,6 +5,23 @@ December 21, 2026 · Windows 1.1.19 local preview compared with
 The Windows starting point was 73d04660e. This review covers the wide TV layout, with a keyboard and mouse.
 The compact desktop layout has its own navigation. Changing window size should never send a user back to their startup page.
 
+## December 22 parity pass
+
+Compared the Windows 1.1.19 source at `57e10c6f2` with
+[TV dev at `17f0909a7`](https://github.com/homelessbrian/NuvioPlusIPTV/tree/17f0909a7e7830b0e0ff0513bda8d8c3ce16b6e4).
+The Windows Guide uses the opening-tab preference from TV and the channel badge key from
+[TV PR #474](https://github.com/homelessbrian/NuvioPlusIPTV/pull/474).
+
+| Screen | Updated behavior | Further parity checks |
+| --- | --- | --- |
+| Guide and Channels | Separate tabs use one station selection path and retain the selected group. Switching to Channels reads current listings and preserves the selected Guide day. The last tab stays local to the profile. The badge switch is shared. | Compare both TV Guide layouts and check alternate provider streams and live preview continuity with a test provider. |
+| Sports | My Sports separates live and today's games from upcoming dates. Featured cards respect autoplay. Opening details cancels an earlier autoplay check. Search focuses the text input on supported tabs. | Match the full TV Sports settings panel and check score refresh and stream probing against test feeds. |
+| Calendar | The gear offers filters and a choice between a details page and Live TV options when there is a matching airing. | Verify recurring reminders and live provider playback independently. |
+| Recordings | New recording opens a channel picker and the existing scheduling dialog. The picker respects hidden and locked channels. | Verify unattended capture and storage destinations with an isolated Windows scheduled task. |
+
+The screen checklist and counts below describe the earlier snapshot. They are useful for tracking
+settings and platform-specific differences that remain.
+
 ## Screen checklist
 
 The middle column describes the implementation inspected in source. The last column lists acceptance checks and differences. The test record below distinguishes exercised flows from source review.

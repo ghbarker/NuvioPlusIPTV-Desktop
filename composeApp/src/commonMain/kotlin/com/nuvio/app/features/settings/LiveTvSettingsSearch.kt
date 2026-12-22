@@ -77,6 +77,10 @@ internal fun liveTvSettingsSearchEntries(): List<SettingsSearchEntry> {
     row(Res.string.mobile_group_icons, Res.string.mobile_group_icons_desc)
     row(Res.string.mobile_show_all_channels_group, Res.string.mobile_show_all_channels_group_desc)
     row(Res.string.sharing_f_live_open_group)
+    if (com.nuvio.app.LocalTvSurface.current != null) {
+        row(Res.string.livetv_guide_open_tab)
+        row(Res.string.livetv_guide_channel_badges, Res.string.livetv_guide_channel_badges_description)
+    }
     // NuTube and Music have their own pages (Settings › NuTube, Settings › Music).
     val channelDisplay = section
     if (com.nuvio.app.features.livetv.ui.MediaPages.videosAvailable) {

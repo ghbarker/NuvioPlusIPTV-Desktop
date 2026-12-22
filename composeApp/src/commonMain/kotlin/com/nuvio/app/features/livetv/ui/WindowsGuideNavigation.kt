@@ -111,7 +111,8 @@ internal fun Modifier.browseMouse(vertical: ScrollableState?, time: ScrollableSt
 @Composable
 internal fun WindowsGuideGroups(
     sections: List<LiveGroupSection>, selectedId: String?, allowAll: Boolean, counts: Boolean,
-    time: ScrollState, stepPx: Int, day: String, rowHeight: Dp, select: (String) -> Unit,
+    icons: Boolean, time: ScrollState?, stepPx: Int, day: String, rowHeight: Dp,
+    rulerHeight: Dp = 42.dp, select: (String) -> Unit,
 ) {
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -123,10 +124,10 @@ internal fun WindowsGuideGroups(
         }
     }
     Column(Modifier.fillMaxHeight().width(182.dp)) {
-        Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(rulerHeight), verticalAlignment = Alignment.CenterVertically) {
             Text(day, Modifier.weight(1f).padding(start = 10.dp), color = colors.textSecondary,
                 style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            for (ahead in listOf(false, true)) {
+            if (time != null) for (ahead in listOf(false, true)) {
                 val available = if (ahead) time.canScrollForward else time.canScrollBackward
                 IconButton(modifier = Modifier.size(32.dp), enabled = available,
                     onClick = { scope.launch { time.animateScrollTo(time.value + if (ahead) stepPx else -stepPx) } }) {
@@ -138,7 +139,7 @@ internal fun WindowsGuideGroups(
         }
         if (allowAll) {
             Box(Modifier.guideMouse(state).padding(end = 9.dp, bottom = 6.dp)) {
-                GroupChoice(ChannelGroup.ALL, stringResource(Res.string.livetv_guide_all), selectedId, rowHeight, select)
+                GroupChoice(ChannelGroup.ALL, stringResource(Res.string.livetv_guide_all), selectedId, rowHeight, icons, select)
             }
         }
         Box(Modifier.fillMaxSize()) {
@@ -147,7 +148,7 @@ internal fun WindowsGuideGroups(
                 items(sections, key = { it.group.id }) {
                     val group = it.group
                     GroupChoice(group.id, if (counts) group.title + " · " + group.count else group.title,
-                        selectedId, rowHeight, select)
+                        selectedId, rowHeight, icons, select)
                 }
             }
             NuvioDesktopVerticalScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
@@ -156,7 +157,7 @@ internal fun WindowsGuideGroups(
 }
 
 @Composable
-private fun GroupChoice(id: String, label: String, current: String?, height: Dp, select: (String) -> Unit) {
+private fun GroupChoice(id: String, label: String, current: String?, height: Dp, showIcon: Boolean, select: (String) -> Unit) {
     val colors = MaterialTheme.nuvio.colors
     val active = id == current
     Row(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(14.dp))
@@ -170,7 +171,7 @@ private fun GroupChoice(id: String, label: String, current: String?, height: Dp,
             ChannelGroup.FAVORITES -> Icons.Filled.Star
             else -> Icons.Filled.Folder
         }
-        Icon(icon, null, Modifier.size(19.dp), tint = if (active) colors.textPrimary else colors.textMuted)
+        if (showIcon) Icon(icon, null, Modifier.size(19.dp), tint = if (active) colors.textPrimary else colors.textMuted)
         Text(label, color = if (active) colors.textPrimary else colors.textSecondary,
             style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
             maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -4,6 +4,7 @@ package com.nuvio.app.features.livetv.ui
 
 import com.nuvio.app.core.ui.NuvioDesktopHorizontalScrollbar
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
+import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.onDesktopSecondaryClick
 import com.nuvio.app.core.ui.onDesktopHorizontalWheel
 import nuvio.composeapp.generated.resources.livetv_guide_filtered
@@ -16,6 +17,7 @@ import com.nuvio.app.features.livetv.model.subTitle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.border
 import com.nuvio.app.guideTarget
+import com.nuvio.app.tvTarget
 import com.nuvio.app.tvRed
 import androidx.compose.foundation.layout.BoxWithConstraints
 import com.nuvio.app.LocalTvSurface
@@ -68,6 +70,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Tune
@@ -138,6 +142,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.livetv_guide_check_action
+import nuvio.composeapp.generated.resources.livetv_channel_open_options
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.action_play
 import nuvio.composeapp.generated.resources.livetv_guide
@@ -151,6 +156,8 @@ import nuvio.composeapp.generated.resources.livetv_guide_filter_loading_language
 import nuvio.composeapp.generated.resources.livetv_guide_filters
 import nuvio.composeapp.generated.resources.livetv_guide_no_info
 import nuvio.composeapp.generated.resources.livetv_guide_now
+import nuvio.composeapp.generated.resources.livetv_section_catchup
+import nuvio.composeapp.generated.resources.livetv_manage_groups
 import nuvio.composeapp.generated.resources.livetv_rec_cancel
 import nuvio.composeapp.generated.resources.livetv_rec_record
 import nuvio.composeapp.generated.resources.livetv_rec_series
@@ -283,15 +290,23 @@ private fun GuideGrid(
     }
 
     // Keep each page bounded, even with a week of future programmes available.
-    val windowed = LocalTvSurface.current != null
+    val tv = LocalTvSurface.current
+    val windowed = tv != null
+    var tab by rememberSaveable(profile, settings.openLiveTvTab) {
+        mutableStateOf(TvGuideTab.opening(settings.openLiveTvTab, LiveTvPreferences.lastLiveTvTab(profile)))
+    }
+    val channelsOnly = windowed && tab == TvGuideTab.Channels
+    val showBadges = !windowed || settings.showGuideChannelBadges
+    if (windowed) LaunchedEffect(profile, tab) { LiveTvPreferences.setLastLiveTvTab(tab.id, profile) }
     val pastHours = settings.epgPastHours.coerceAtLeast(1)
     val futureDays = if (windowed) settings.epgFutureDays.coerceAtLeast(1) else 1
     var offsetDays by rememberSaveable(futureDays) { mutableStateOf(0) }
     val page = offsetDays.coerceIn(0, futureDays - 1)
+    val listingPage = if (channelsOnly) 0 else page
     val today = remember(now / HOUR_MS) { (now / SLOT_MS) * SLOT_MS }
     val guideStart = today - pastHours * HOUR_MS
-    val gridStart = if (page == 0) guideStart else today + page * 24 * HOUR_MS
-    val gridEnd = today + (page + 1) * 24 * HOUR_MS
+    val gridStart = if (listingPage == 0) guideStart else today + listingPage * 24 * HOUR_MS
+    val gridEnd = today + (listingPage + 1) * 24 * HOUR_MS
     val listState = rememberLazyListState()
     val hScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -346,7 +361,7 @@ private fun GuideGrid(
     }
     // Keep the previous frame during a same-profile Guide refresh. A profile change
     // must also invalidate in-flight reads, even when channel keys are identical.
-    var cachedPrograms by remember(profileGeneration, windowed, page) { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
+    var cachedPrograms by remember(profileGeneration, windowed, listingPage) { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
     var guideReadComplete by remember(profileGeneration, channels, generation, gridStart, windowed) { mutableStateOf(false) }
     var archivePrograms by remember(profileGeneration, playlists, channels, generation, gridStart, windowed) {
         mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap())
@@ -459,7 +474,7 @@ private fun GuideGrid(
         settings.effectiveGuideSize == "COMPACT" && !settings.twoLineChannelNames -> 52.dp
         else -> 64.dp
     } * guideScale.coerceAtLeast(1f)
-    val rulerHeight = if (windowed) 42.dp else 34.dp
+    val rulerHeight = if (windowed) 8.dp + 34.dp * density.fontScale.coerceAtLeast(1f) else 34.dp
     var lastHourWidth by rememberSaveable { mutableStateOf(hourWidth.value) }
     LaunchedEffect(hourWidth) {
         if (windowed && lastHourWidth != hourWidth.value) {
@@ -488,7 +503,8 @@ private fun GuideGrid(
     // Jump to now only on first open; coming back from a channel keeps the guide where it was.
     var jumpedToNow by rememberSaveable { mutableStateOf(false) }
     var lastPage by rememberSaveable { mutableStateOf(0) }
-    LaunchedEffect(page, guideReadComplete, channels.isNotEmpty()) {
+    LaunchedEffect(page, channelsOnly, guideReadComplete, channels.isNotEmpty()) {
+        if (channelsOnly) return@LaunchedEffect
         if (!jumpedToNow || lastPage != page) {
             if (page == 0 && windowed && (!guideReadComplete || channels.isEmpty())) return@LaunchedEffect
             hScroll.scrollTo(if (page == 0) livePosition() else 0)
@@ -500,7 +516,8 @@ private fun GuideGrid(
     val archives = remember(profileGeneration, generation, playlists) {
         com.nuvio.app.features.livetv.data.GuideArchive()
     }
-    LaunchedEffect(profileGeneration, channels, gridStart, gridEnd, generation, now / HOUR_MS, archives, windowed, manualAssignments) {
+    LaunchedEffect(profileGeneration, channels, gridStart, gridEnd, generation, now / HOUR_MS, archives, windowed, manualAssignments, channelsOnly) {
+        if (channelsOnly) return@LaunchedEffect
         snapshotFlow {
             val rows = listState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
                 channels.getOrNull(info.index)?.takeIf { it.key == info.key }
@@ -555,7 +572,6 @@ private fun GuideGrid(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(tokens.colors.background).statusBarsPadding().liveTvSideInsets()) {
-        val tv = LocalTvSurface.current
         val searchFocus = remember { FocusRequester() }
         if (tv != null) {
             // Register only for the lifetime of this page. Leave text editing and
@@ -567,7 +583,7 @@ private fun GuideGrid(
                         if (searching) searchFocus.requestFocus() else searching = true
                         true
                     }
-                    searching -> false
+                    searching || channelsOnly -> false
                     key == Key.MoveHome -> { jumpToNow(); true }
                     key == Key.PageUp -> { offsetDays = (page - 1).coerceAtLeast(0); true }
                     key == Key.PageDown -> { offsetDays = (page + 1).coerceAtMost(futureDays - 1); true }
@@ -595,7 +611,7 @@ private fun GuideGrid(
                     active = languageActive || coverageActive,
                 )
                 Spacer(Modifier.width(NuvioTokens.Space.s8))
-                if (windowed && futureDays > 1) {
+                if (windowed && !channelsOnly && futureDays > 1) {
                     IconButton(enabled = page > 0, onClick = { offsetDays = page - 1 }, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.Filled.ChevronLeft, contentDescription = "Previous guide day",
                             tint = if (page > 0) tokens.colors.textPrimary else tokens.colors.textMuted.copy(alpha = 0.45f))
@@ -606,9 +622,21 @@ private fun GuideGrid(
                             tint = if (page + 1 < futureDays) tokens.colors.textPrimary else tokens.colors.textMuted.copy(alpha = 0.45f))
                     }
                 }
-                GuideRoundButton(icon = Icons.Filled.Schedule, description = stringResource(Res.string.livetv_guide_now), onClick = ::jumpToNow)
+                if (!channelsOnly) GuideRoundButton(
+                    icon = Icons.Filled.Schedule, description = stringResource(Res.string.livetv_guide_now), onClick = ::jumpToNow,
+                )
         }
         if (tv != null) {
+            TvGuideToolbar(tab, now, back = {
+                if (searching) { searching = false; query = "" } else onBack()
+            }, select = { next ->
+                if (tab != next) {
+                    tab = next
+                    searching = false
+                    query = ""
+                    cursor = null
+                }
+            }, controls = controls)
             // Wheel scrolling can dispose the hovered row without focusing its replacement.
             // Only keep a selection while its station is on screen.
             val highlightedKey = cursor?.first?.key
@@ -623,11 +651,11 @@ private fun GuideGrid(
             }
             val chosen = visibleSelection?.first ?: channels.getOrNull(listState.firstVisibleItemIndex)
             val listing = visibleSelection?.second ?: programs[chosen?.key]?.firstOrNull {
-                if (page == 0) it.isLive(now) else it.stopMs > gridStart && it.startMs < gridEnd
+                if (listingPage == 0) it.isLive(now) else it.stopMs > gridStart && it.startMs < gridEnd
             }
-            TvGuideHeader(chosen, listing, now, onBack, {
+            TvGuideHeader(chosen, listing, now) {
                 if (chosen != null && listing != null) detail = chosen to listing
-            }, controls)
+            }
         } else NuvioScreenHeader(
             title = stringResource(Res.string.livetv_guide),
             includeStatusBarPadding = false,
@@ -694,8 +722,11 @@ private fun GuideGrid(
                     else -> SportsDates.shortDayLabel(edge)
                 }
             }
-            WindowsGuideGroups(sections, current, allowAll, settings.showGroupCounts, hScroll,
-                with(density) { (hourWidth / 2).roundToPx() }, day, rowHeight) { id ->
+            WindowsGuideGroups(
+                sections, current, allowAll, settings.showGroupCounts, settings.groupIcons,
+                hScroll.takeUnless { channelsOnly }, with(density) { (hourWidth / 2).roundToPx() },
+                if (channelsOnly) stringResource(Res.string.livetv_manage_groups) else day, rowHeight, rulerHeight,
+            ) { id ->
                 if (current != id) {
                     listState.requestScrollToItem(0)
                     cursor = null
@@ -720,10 +751,14 @@ private fun GuideGrid(
                     },
                 )
             }
-            Box(modifier = Modifier.weight(1f).fillMaxHeight()
+            if (!channelsOnly) Box(modifier = Modifier.weight(1f).fillMaxHeight()
                 .then(if (com.nuvio.app.isDesktop) Modifier.guideMouse(null, hScroll) else Modifier)
                 .horizontalScroll(hScroll, enabled = false)) {
-                Row(modifier = Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+                val clockPill = windowed && settings.showNowLine && now in gridStart until gridEnd
+                Row(
+                    modifier = Modifier.fillMaxHeight().padding(bottom = if (clockPill) 3.dp else 0.dp),
+                    verticalAlignment = if (clockPill) Alignment.Bottom else Alignment.CenterVertically,
+                ) {
                     var t = gridStart
                     while (t < gridEnd) {
                         val current = now >= t && now < t + SLOT_MS
@@ -747,13 +782,20 @@ private fun GuideGrid(
                     }
                 }
                 if (tv == null) NowLine(gridStart, now, ::pxPerMs, height = rulerHeight)
+                else if (clockPill) {
+                    val at = with(density) { ((now - gridStart) * pxPerMs()).toDp() }
+                    Text(formatClock(now), modifier = Modifier.offset(x = (at - 38.dp).coerceAtLeast(0.dp))
+                        .width(76.dp).background(tvRed, RoundedCornerShape(12.dp)).padding(vertical = 3.dp),
+                        color = Color.White, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                }
             }
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize()
-                .then(if (com.nuvio.app.isDesktop) Modifier.guideMouse(listState, hScroll) else Modifier),
+                .then(if (com.nuvio.app.isDesktop) Modifier.guideMouse(listState, hScroll.takeUnless { channelsOnly }) else Modifier),
             verticalArrangement = Arrangement.spacedBy(RowGap),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(top = NuvioTokens.Space.s2, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
         ) {
@@ -776,19 +818,53 @@ private fun GuideGrid(
                 val provider = programs[channel.key].orEmpty()
                 val event = scheduledPrograms[channel.key]?.takeIf { guideReadComplete && channel.key in cachedPrograms && it.stopMs > now }
                 val display = remember(channel, provider, event) { EventGuidePrograms.merge(channel, provider, event) }
-                val quality = if (settings.showQualityBadges) {
+                val quality = if (showBadges && settings.showQualityBadges) {
                     val measured = GuideQuality.lastPlayed(channel, userState.channelQuality)
                     remember(channel, measured) { GuideQuality.badge(channel, measured) }
                 } else null
+                val favorite = showBadges && channel.key in state.favoriteKeys
+                val running = (if (channelsOnly) display else provider).firstOrNull {
+                    it.eventScheduleEstimatedEnd == null && it.isLive(now)
+                }
                 androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides guideDensity) {
-                    GuideRow(
+                    if (channelsOnly) Row(
+                        Modifier.fillMaxWidth().height(rowHeight).padding(start = 6.dp, end = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GuideChannelTile(channel, settings, quality, favorite,
+                            onPlay = { onPlayChannel(channel, running?.title) },
+                            modifier = Modifier.width(stationWidth).fillMaxHeight().clip(RoundedCornerShape(14.dp))
+                                .onDesktopSecondaryClick { stationActions = channel }
+                                .guideTarget(channel.key, first = !groupsVisible) { cursor = channel to running })
+                        Column(Modifier.weight(1f)) {
+                            if (running != null) {
+                                Text(running.title, style = MaterialTheme.typography.bodyMedium,
+                                    color = tokens.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (settings.showProgramTimes) Text(
+                                    formatClock(running.startMs) + " – " + formatClock(running.stopMs),
+                                    style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted, maxLines = 1,
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { stationActions = channel },
+                            modifier = Modifier.tvTarget("channel-options:${channel.key}"),
+                        ) {
+                            Icon(
+                                Icons.Filled.MoreHoriz,
+                                contentDescription = stringResource(Res.string.livetv_channel_open_options, channel.name),
+                                tint = tokens.colors.textSecondary,
+                            )
+                        }
+                    } else GuideRow(
                         stationWidth = stationWidth,
                         rowHeight = rowHeight,
                         groupsVisible = groupsVisible,
                         showTimes = !windowed || settings.showProgramTimes,
                         channel = channel,
                         quality = quality,
-                        isFavorite = channel.key in state.favoriteKeys,
+                        isFavorite = favorite,
                         programs = display,
                         loaded = channel.key in cachedPrograms,
                         gridStart = gridStart,
@@ -796,7 +872,7 @@ private fun GuideGrid(
                         now = now,
                         hScroll = hScroll,
                         pxPerMs = ::pxPerMs,
-                        onPlay = { onPlayChannel(channel, programs[channel.key]?.firstOrNull { it.isLive(now) }?.title) },
+                        onPlay = { onPlayChannel(channel, running?.title) },
                         onActions = { stationActions = channel },
                         onHighlight = { cursor = channel to it },
                         onProgram = {
@@ -809,7 +885,7 @@ private fun GuideGrid(
         }
         if (com.nuvio.app.isDesktop) NuvioDesktopVerticalScrollbar(listState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
-        if (com.nuvio.app.isDesktop) NuvioDesktopHorizontalScrollbar(
+        if (com.nuvio.app.isDesktop && !channelsOnly) NuvioDesktopHorizontalScrollbar(
             hScroll, Modifier.fillMaxWidth().padding(start = stationWidth, end = 9.dp).height(12.dp),
         )
         }
@@ -845,6 +921,15 @@ private fun GuideGrid(
             onPlay = { onPlayChannel(station, current?.title) },
             onWatchFromStart = current?.takeIf { LiveTvCatchup.canWatchFromStart(station, it, now) }
                 ?.let { program -> { onPlayCatchup(station, program) } },
+            extraRows = { close ->
+                if (windowed && CurrentGuideStationProbeHost(station.key).channels().size >= 2) {
+                    NuvioBottomSheetActionRow(
+                        title = stringResource(Res.string.livetv_guide_check_action),
+                        icon = Icons.Filled.Tune,
+                        onClick = { close { stationToCheck = station } },
+                    )
+                }
+            },
         )
     }
     stationToCheck?.let { station ->
@@ -1058,6 +1143,12 @@ private fun GuideChannelTile(
                     style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textPrimary,
                     maxLines = if (settings.twoLineChannelNames) 2 else 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (settings.showGuideChannelBadges) {
+                    if (isFavorite) FavoriteBadge(Modifier)
+                    if (channel.catchup != null) Icon(Icons.Filled.History, contentDescription = stringResource(Res.string.livetv_section_catchup),
+                        tint = tokens.colors.textMuted, modifier = Modifier.size(15.dp))
+                    if (quality != null) GuideQualityBadge(quality)
+                }
             }
         } else Column(
             modifier = Modifier
@@ -1106,23 +1197,21 @@ private fun GuideChannelTile(
                 }
             }
         }
-        if (quality != null) {
-            Text(
-                quality,
-                modifier = Modifier.align(Alignment.TopStart).padding(NuvioTokens.Space.s3)
-                    .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(4.dp))
-                    .padding(horizontal = NuvioTokens.Space.s3),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 1,
-            )
-        }
-        // Favorites: a small star on the tile's corner.
-        if (isFavorite) {
-            FavoriteBadge(Modifier.align(Alignment.TopEnd).padding(NuvioTokens.Space.s3))
+        if (tv == null) {
+            if (quality != null) GuideQualityBadge(quality, Modifier.align(Alignment.TopStart).padding(NuvioTokens.Space.s3))
+            if (isFavorite) FavoriteBadge(Modifier.align(Alignment.TopEnd).padding(NuvioTokens.Space.s3))
         }
     }
+}
+
+@Composable
+private fun GuideQualityBadge(quality: String, modifier: Modifier = Modifier) {
+    Text(
+        quality,
+        modifier = modifier.background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(4.dp))
+            .padding(horizontal = NuvioTokens.Space.s3),
+        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
+    )
 }
 
 @Composable

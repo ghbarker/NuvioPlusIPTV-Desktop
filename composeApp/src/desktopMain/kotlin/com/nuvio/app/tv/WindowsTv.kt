@@ -180,7 +180,10 @@ internal object WindowsTv : TvExtensions {
             LiveTvViewState.list.value.visible.any { it.key == channel.key && it.url == channel.url }
 
     override fun preview(channel: LiveChannel): Boolean {
-        if (wideGuide && !LiveTvPreferences.settings.value.showPreview) return false
+        if (wideGuide) {
+            val guide = LiveTvPreferences.settings.value
+            if (!guide.showPreview || guide.openFullscreenOnSelect) return false
+        }
         if (!com.nuvio.app.features.livetv.multiview.isMultiviewSupported || owner?.firstClick != true || pinned?.key == channel.key || !permitted(channel)) return false
         MediaDesk.stop()
         pinned = channel
@@ -632,6 +635,9 @@ internal object WindowsTv : TvExtensions {
             Text("TV Guide in wide windows", color = accent)
             Toggle("Show preview window", guide.showPreview) { on ->
                 LiveTvPreferences.updateSettings { it.copy(showPreview = on) }
+            }
+            Toggle("Full screen when a channel is picked", guide.openFullscreenOnSelect) { on ->
+                LiveTvPreferences.updateSettings { it.copy(openFullscreenOnSelect = on) }
             }
             Toggle("Show info panel", guide.showProgramDetails) { on ->
                 LiveTvPreferences.updateSettings { it.copy(showProgramDetails = on) }

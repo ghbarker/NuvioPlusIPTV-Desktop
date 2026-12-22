@@ -18,7 +18,7 @@ internal class SportsRow(
     /** Where the row opens: the first game that isn't over. */
     val startIndex: Int = 0
 ) {
-    enum class Kind { UPCOMING, TEAM, LEAGUE, WORD }
+    enum class Kind { LIVE_TODAY, UPCOMING, TEAM, LEAGUE, WORD }
 
     /**
      * Where the row opens right now: the first game that isn't over (on now or next); the last game when all are over.
@@ -46,6 +46,7 @@ internal object SportsRows {
     private const val LEAGUE_RESULTS = 16
     /** Results kept in an event league's row (races, fight cards, tournaments): a whole season. */
     private const val SEASON_RESULTS = 80
+    private const val UPCOMING_LIMIT = 24
 
     /** The keys of My Sports' rows (not Live & Upcoming), in your order (see [SportsFollows.order]). */
     fun rowKeys(f: SportsFollows): List<String> {
@@ -67,11 +68,28 @@ internal object SportsRows {
     /**
      * The rows; with [sport], only that sport's: its teams, its leagues and its games ("Football"
      * from the top bar shows Arsenal, England and the Premier League, not the NFL).
+     * A [liveTodayTitle] adds a separate row for timed live and today's games.
      */
-    fun build(known: List<SportsEvent>, follows: SportsFollows, now: Long, sport: Sport? = null, liveUpcomingTitle: String = "Live & Upcoming", isMine: (SportsEvent) -> Boolean): MyTeamsPage =
-        buildVisible(SportsEventListings.visibleKnown(known, follows, now), follows, now, sport, liveUpcomingTitle, isMine)
+    fun build(
+        known: List<SportsEvent>,
+        follows: SportsFollows,
+        now: Long,
+        sport: Sport? = null,
+        liveUpcomingTitle: String = "Live & Upcoming",
+        liveTodayTitle: String? = null,
+        isMine: (SportsEvent) -> Boolean,
+    ): MyTeamsPage =
+        buildVisible(SportsEventListings.visibleKnown(known, follows, now), follows, now, sport, liveUpcomingTitle, liveTodayTitle, isMine)
 
-    private fun buildVisible(known: List<SportsEvent>, follows: SportsFollows, now: Long, sport: Sport?, liveUpcomingTitle: String, isMine: (SportsEvent) -> Boolean): MyTeamsPage {
+    private fun buildVisible(
+        known: List<SportsEvent>,
+        follows: SportsFollows,
+        now: Long,
+        sport: Sport?,
+        liveUpcomingTitle: String,
+        liveTodayTitle: String?,
+        isMine: (SportsEvent) -> Boolean,
+    ): MyTeamsPage {
         if (sport != null) {
             fun of(id: String) = SportsCatalog.league(id)?.sport == sport
             val f = follows.copy(
@@ -80,17 +98,32 @@ internal object SportsRows {
                 pins = follows.pins.filter { of(it) },
                 words = emptyList()
             )
-            return buildVisible(known.filter { of(it.leagueId) }, f, now, null, liveUpcomingTitle, isMine)
+            return buildVisible(known.filter { of(it.leagueId) }, f, now, null, liveUpcomingTitle, liveTodayTitle, isMine)
         }
         val rows = ArrayList<SportsRow>()
 
-        // ---- Live & Upcoming: everything you follow, on now or in the next week
+        // Everything you follow, on now or in the next week.
         val soon = known.filter { ev ->
-            isMine(ev) && (ev.state == GameState.LIVE ||
+            (isMine(ev) || (liveTodayTitle != null && ev.leagueId in follows.pins)) && (ev.state == GameState.LIVE ||
                 (ev.state == GameState.PRE && ev.startMs in (now - 3 * HOUR)..(now + 8 * DAY)))
         }.sortedWith(compareBy<SportsEvent> { if (it.state == GameState.LIVE) 0 else 1 }.thenBy { it.startMs })
-            .take(24)
-        if (soon.isNotEmpty()) rows += SportsRow("up", liveUpcomingTitle, SportsRow.Kind.UPCOMING, events = soon)
+        val (heroes, upcoming) = if (liveTodayTitle != null) {
+            val midnight = SportsDates.dayStart(1, now)
+            val (today, later) = soon.partition { it.hasTime && (it.state == GameState.LIVE || it.startMs < midnight) }
+            today to later.take(UPCOMING_LIMIT)
+        } else {
+            val combined = soon.take(UPCOMING_LIMIT)
+            val featured = combined.filter { it.hasTime && (it.state == GameState.LIVE || it.startMs >= now - HOUR) }.take(8)
+            featured to combined
+        }
+        val topRows = buildList {
+            if (liveTodayTitle != null && heroes.isNotEmpty()) {
+                add(SportsRow("today", liveTodayTitle, SportsRow.Kind.LIVE_TODAY, events = heroes))
+            }
+            if (upcoming.isNotEmpty()) {
+                add(SportsRow("up", liveUpcomingTitle, SportsRow.Kind.UPCOMING, events = upcoming))
+            }
+        }
 
         // Only the followed rows, for this build. The same team id in unrelated sports stays separate.
         val teamGames = if (follows.teams.isEmpty()) emptyMap()
@@ -160,12 +193,9 @@ internal object SportsRows {
             rows += timeline("w:$w", "“$w”", SportsRow.Kind.WORD, games, now)
         }
 
-        // The big card: games and events at a set time (not a week-long tournament).
-        val heroes = soon.filter { it.hasTime && (it.state == GameState.LIVE || (it.state == GameState.PRE && it.startMs >= now - HOUR)) }.take(8)
-        // Your order (Arrange My Sports); Live & Upcoming always first.
+        // Keep the aggregate rows above the user's ordered follows.
         val rank = rowKeys(follows).withIndex().associate { (i, k) -> k to i }
-        val sorted = rows.filter { it.kind == SportsRow.Kind.UPCOMING } +
-            rows.filter { it.kind != SportsRow.Kind.UPCOMING }.sortedBy { rank[it.key] ?: Int.MAX_VALUE }
+        val sorted = topRows + rows.sortedBy { rank[it.key] ?: Int.MAX_VALUE }
         return MyTeamsPage(heroes, sorted)
     }
 

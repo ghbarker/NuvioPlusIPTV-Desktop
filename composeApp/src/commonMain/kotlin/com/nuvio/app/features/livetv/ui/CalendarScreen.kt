@@ -27,15 +27,18 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +48,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,6 +60,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,6 +92,7 @@ import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
@@ -108,6 +115,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.nuvio.app.features.livetv.data.LiveTvTimeZones
 import com.nuvio.app.features.livetv.model.LiveTvClock
+import com.nuvio.app.features.livetv.model.LiveTvSettings
 import com.nuvio.app.features.livetv.sports.GameState
 import com.nuvio.app.features.livetv.sports.SportsDates
 import com.nuvio.app.features.livetv.sports.SportsRepository
@@ -168,6 +176,10 @@ import nuvio.composeapp.generated.resources.livetv_ui_cal_always_use
 import nuvio.composeapp.generated.resources.livetv_ui_cal_always_using
 import nuvio.composeapp.generated.resources.livetv_ui_cal_forget
 import nuvio.composeapp.generated.resources.livetv_ui_cal_forgotten
+import nuvio.composeapp.generated.resources.sharing_f_live_calendar_skip_news_talk
+import nuvio.composeapp.generated.resources.windows_calendar_entry_action
+import nuvio.composeapp.generated.resources.windows_calendar_live_options
+import nuvio.composeapp.generated.resources.windows_calendar_settings
 
 private enum class CalTab { UPCOMING, AIRING, RECENT, FOLLOWING }
 private enum class CalFilter { ALL, SHOWS, MOVIES, SPORTS, ON_TV }
@@ -203,9 +215,11 @@ internal fun CalendarScreen(
     var selectedDay by rememberSaveable { mutableStateOf(SportsDates.dayStart(0)) }
     var weekOffset by rememberSaveable { mutableStateOf(0) }
     var monthOffset by rememberSaveable { mutableStateOf(0) }
-    var menuFor by remember { mutableStateOf<Pair<Int, CalendarEntry>?>(null) }
-    val profile by LiveTvPreferences.activeProfile.collectAsStateWithLifecycle()
-    LaunchedEffect(profile) { menuFor = null }
+    val profile = LiveTvPreferences.activeProfile.collectAsStateWithLifecycle().value
+    val profileGeneration = LiveTvPreferences.activeProfileGenerationFlow.collectAsStateWithLifecycle().value
+    var menuFor by remember(profile, profileGeneration) { mutableStateOf<Pair<Int, CalendarEntry>?>(null) }
+    fun isCurrentProfile() = LiveTvPreferences.activeProfile.value == profile &&
+        LiveTvPreferences.activeProfileGeneration == profileGeneration
     val tab = CalTab.valueOf(tabName)
     val filter = CalFilter.valueOf(filterName)
     val view = CalView.valueOf(viewName)
@@ -237,19 +251,41 @@ internal fun CalendarScreen(
             } && !(settings.calendarHideWatched && e.watched)
         }
     }
-    val open: (CalendarEntry) -> Unit = { e ->
+    fun openPage(e: CalendarEntry) {
+        if (tv && !isCurrentProfile()) return
         if (e.kind == CalendarKind.GAME) e.eventId?.let { LiveTvDeepLinks.handle(LiveTvDeepLinks.sportsGameUrl(it)) }
-        // No page for a show TVmaze alone knows (many news shows): its options instead.
-        else if (e.contentId.startsWith("tvmaze:") || (e.airingFollowId != null && e.contentId.startsWith("air|"))) menuFor = profile to e
         else onOpenTitle(e.type, e.contentId, e.title)
     }
-    val hold: (CalendarEntry) -> Unit = { e -> menuFor = profile to e }
+    val hold: (CalendarEntry) -> Unit = { e -> if (!tv || isCurrentProfile()) menuFor = profile to e }
+    val open: (CalendarEntry) -> Unit = { e ->
+        if (calendarEntryOpensOptions(e, tv, LiveTvPreferences.settings.value.calendarOkAction,
+                CalendarGuide.hits.value[e.key].orEmpty(), profile, LiveTvClock.nowMs())) hold(e)
+        else openPage(e)
+    }
+    fun setSkipNewsTalk(skip: Boolean) {
+        if (tv && !isCurrentProfile()) return
+        LiveTvPreferences.updateSettings { it.copy(calendarSkipNewsTalk = skip) }
+        CalendarRepository.loadAiring(force = true)
+    }
 
     Column(modifier = modifier.fillMaxSize().background(tokens.colors.background).statusBarsPadding().liveTvSideInsets()) {
         if (tv) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val compact = maxWidth < 980.dp
-                TvBrowseBar(stringResource(Res.string.livetv_calendar), onBack) {
+                TvBrowseBar(stringResource(Res.string.livetv_calendar), onBack, actions = {
+                    key(profile, profileGeneration) {
+                        WindowsCalendarSettings(
+                            settings = settings,
+                            setAction = { action ->
+                                if (isCurrentProfile()) LiveTvPreferences.updateSettings { it.copy(calendarOkAction = action) }
+                            },
+                            setHideWatched = { hide ->
+                                if (isCurrentProfile()) LiveTvPreferences.updateSettings { it.copy(calendarHideWatched = hide) }
+                            },
+                            setSkipNewsTalk = ::setSkipNewsTalk,
+                        )
+                    }
+                }) {
                     // Modern keeps a label on the active view and filter. The other choices
                     // retain an accessible name without pushing the clock off the page.
                     @Composable fun choice(label: String, active: Boolean, icon: ImageVector, click: () -> Unit) {
@@ -428,10 +464,7 @@ internal fun CalendarScreen(
                     }
                 }
             }
-            CalTab.AIRING -> AiringTab(airing.entries, airing.loading, airing.problem, settings.calendarSkipNewsTalk, open, hold) { skip ->
-                LiveTvPreferences.updateSettings { it.copy(calendarSkipNewsTalk = skip) }
-                CalendarRepository.loadAiring(force = true)
-            }
+            CalTab.AIRING -> AiringTab(airing.entries, airing.loading, airing.problem, settings.calendarSkipNewsTalk, open, hold, ::setSkipNewsTalk)
             CalTab.RECENT -> RecentTab(
                 entries = pool.filter { (it.airMs ?: it.dayMs) <= now && it.dayMs >= today - 14 * DAY_MS }
                     .sortedWith(compareByDescending<CalendarEntry> { it.dayMs }.thenByDescending { it.airMs ?: 0L }),
@@ -445,8 +478,44 @@ internal fun CalendarScreen(
             })
         }
     }
-    menuFor?.takeIf { it.first == profile }?.let { (owner, e) ->
-        EntrySheet(e, ownerProfile = owner, followed = CalendarRepository.isFollowed(e), hits = guideHits[e.key].orEmpty(), onDismiss = { menuFor = null }, onOpen = { open(e) })
+    menuFor?.takeIf { it.first == profile && (!tv || isCurrentProfile()) }?.let { (owner, e) ->
+        val hits = guideHits[e.key].orEmpty().let { if (tv) it.filter { hit -> hit.ownerProfile == owner } else it }
+        EntrySheet(e, ownerProfile = owner, followed = CalendarRepository.isFollowed(e), hits = hits,
+            onDismiss = { menuFor = null }, onOpen = { openPage(e) })
+    }
+}
+
+@Composable
+private fun WindowsCalendarSettings(
+    settings: LiveTvSettings,
+    setAction: (String) -> Unit,
+    setHideWatched: (Boolean) -> Unit,
+    setSkipNewsTalk: (Boolean) -> Unit,
+) {
+    val title = stringResource(Res.string.windows_calendar_settings)
+    var expanded by remember { mutableStateOf(false) }
+    PlatformBackHandler(enabled = expanded) { expanded = false }
+    Box {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.tvTarget(title)) {
+            Icon(Icons.Filled.Settings, title, tint = MaterialTheme.nuvio.colors.textPrimary)
+        }
+        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            @Composable fun choice(label: String, checked: Boolean, click: () -> Unit) {
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    modifier = Modifier.semantics { selected = checked },
+                    trailingIcon = { if (checked) Icon(Icons.Filled.Check, contentDescription = null) },
+                    onClick = click,
+                )
+            }
+            Text(stringResource(Res.string.windows_calendar_entry_action),
+                style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            choice(stringResource(Res.string.windows_calendar_live_options), settings.calendarOkAction != "PAGE") { setAction("LIVE") }
+            choice(stringResource(Res.string.livetv_calendar_open), settings.calendarOkAction == "PAGE") { setAction("PAGE") }
+            androidx.compose.material3.HorizontalDivider()
+            choice(stringResource(Res.string.livetv_calendar_unwatched_only), settings.calendarHideWatched) { setHideWatched(!settings.calendarHideWatched) }
+            choice(stringResource(Res.string.sharing_f_live_calendar_skip_news_talk), settings.calendarSkipNewsTalk) { setSkipNewsTalk(!settings.calendarSkipNewsTalk) }
+        }
     }
 }
 

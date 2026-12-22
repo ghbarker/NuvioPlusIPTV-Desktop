@@ -30,12 +30,73 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.CalendarViewDay
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.delay
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.action_back
+import nuvio.composeapp.generated.resources.livetv_header_guide
+import nuvio.composeapp.generated.resources.livetv_manage_channels
+import org.jetbrains.compose.resources.stringResource
+
+internal enum class TvGuideTab(val id: String) {
+    Guide("guide"), Channels("channels");
+
+    companion object {
+        fun opening(setting: String, previous: String?): TvGuideTab =
+            if ((if (setting == "last") previous else setting) == Channels.id) Channels else Guide
+    }
+}
+
+@Composable
+internal fun TvGuideToolbar(
+    tab: TvGuideTab,
+    now: Long,
+    back: () -> Unit,
+    select: (TvGuideTab) -> Unit,
+    controls: @Composable RowScope.() -> Unit,
+) {
+    val colors = MaterialTheme.nuvio.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        IconButton(onClick = back, modifier = Modifier.size(36.dp).tvTarget("guide-back", first = true)) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(Res.string.action_back), tint = colors.textPrimary)
+        }
+        for (choice in TvGuideTab.entries) {
+            val selected = choice == tab
+            val foreground = if (selected) colors.background else colors.textPrimary
+            Row(
+                Modifier.height(40.dp).clip(RoundedCornerShape(20.dp))
+                    .background(if (selected) colors.textPrimary else colors.surface)
+                    .tvTarget(choice)
+                    .selectable(selected, role = Role.Tab) { select(choice) }
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(if (choice == TvGuideTab.Guide) Icons.Filled.CalendarViewDay else Icons.Filled.LiveTv,
+                    contentDescription = null, tint = foreground, modifier = Modifier.size(18.dp))
+                Text(
+                    stringResource(if (choice == TvGuideTab.Guide) Res.string.livetv_header_guide else Res.string.livetv_manage_channels),
+                    color = foreground, fontSize = 14.sp, maxLines = 1,
+                )
+            }
+        }
+        controls()
+        Spacer(Modifier.weight(1f))
+        Text(formatClock(now), color = colors.textSecondary, fontSize = 14.sp, maxLines = 1)
+    }
+}
 
 @Composable
 internal fun TvGuideHeader(
-    channel: LiveChannel?, program: EpgProgram?, now: Long, back: () -> Unit,
-    details: () -> Unit, controls: @Composable RowScope.() -> Unit
+    channel: LiveChannel?, program: EpgProgram?, now: Long, details: () -> Unit,
 ) {
     val settings by LiveTvPreferences.settings.collectAsState()
     val generation by LiveTvRepository.guideGeneration.collectAsState()
@@ -50,10 +111,10 @@ internal fun TvGuideHeader(
         full = optionalGuideDetails { LiveTvRepository.programDetails(channel.key, program.startMs) }
             ?.takeIf { program.matchesGuideAiring(it) }
     }
+    if (!settings.showPreview && (!settings.showProgramDetails || channel == null)) return
     val show = full ?: program
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
-        val height = if (!settings.showPreview && !settings.showProgramDetails) 44.dp
-            else (maxWidth * .15f).coerceIn(136.dp, 176.dp).coerceAtMost(maxHeight * .31f)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
+        val height = (maxWidth * .15f).coerceIn(128.dp, 176.dp).coerceAtMost(maxHeight * .31f)
         Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (settings.showProgramDetails && channel != null && this@BoxWithConstraints.maxWidth >= 880.dp &&
                 (settings.showPosters || settings.showChannelLogos)) {
@@ -69,23 +130,16 @@ internal fun TvGuideHeader(
                 }
             }
             Column(Modifier.weight(1f)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = back, modifier = Modifier.size(36.dp).tvTarget("guide", first = true)) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White)
-                    }
-                    val label = if (settings.showProgramDetails && channel != null) buildList {
+                if (settings.showProgramDetails && channel != null) {
+                    val label = buildList {
                         if (settings.phoneChannelNumbers) add(channel.number.toString())
                         add(channel.name)
                         if (settings.showPlaylistInInfo && channel.sourceName.isNotBlank()) add(channel.sourceName)
-                    }.joinToString("  ·  ") else "TV Guide"
-                    Text(label.uppercase(), Modifier.weight(1f).padding(horizontal = 6.dp),
+                    }.joinToString("  ·  ")
+                    Text(label.uppercase(), Modifier.fillMaxWidth().padding(horizontal = 6.dp),
                         overflow = TextOverflow.Ellipsis, fontSize = 13.sp, lineHeight = 17.sp,
                         color = Color.LightGray, maxLines = 1, fontWeight = FontWeight.Bold)
-                    controls()
-                    Text(formatClock(now), fontSize = 14.sp, color = Color.White, maxLines = 1,
-                        modifier = Modifier.padding(start = 4.dp))
-                }
-                if (settings.showProgramDetails && channel != null) {
+                    Spacer(Modifier.height(4.dp))
                     Column(Modifier.fillMaxWidth().tvTarget(channel.key, first = true)
                         .clickable(enabled = program != null, onClick = details).padding(horizontal = 6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

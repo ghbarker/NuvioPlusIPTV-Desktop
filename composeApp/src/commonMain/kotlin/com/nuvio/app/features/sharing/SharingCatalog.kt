@@ -138,6 +138,8 @@ internal object SharingCatalog {
         SharingField("live","guide_search_catalog","Guide search: catalogs",SharingCategory.GUIDE,"Guide & catch-up",true,false,null,emptyList(),true,null,null,false),
         SharingField("live","guide_search_live","Guide search: Live TV",SharingCategory.GUIDE,"Guide & catch-up",true,false,null,emptyList(),true,null,null,false),
         SharingField("live","guide_search_ondemand","Guide search: On Demand",SharingCategory.GUIDE,"Guide & catch-up",true,false,null,emptyList(),true,null,null,false),
+        SharingField("live","open_live_tv_tab","Open Live TV on tab",SharingCategory.GUIDE,"Guide & catch-up",true,false,null,emptyList(),true,null,null,false),
+        SharingField("live","modern_guide_badges","Guide channel badges",SharingCategory.GUIDE,"Guide & catch-up",true,false,null,emptyList(),true,null,null,false),
         SharingField("live","guide_size","Guide size",SharingCategory.GUIDE,"Guide & catch-up",true,false,null,emptyList(),true,null,null,false),
         SharingField("live","epg_sources","Guide sources",SharingCategory.GUIDE,"Guide & catch-up",false,false,null,emptyList(),true,null,null,false),
         SharingField("live","phone_catchup_cache","Catch-up cache",SharingCategory.GUIDE,"Guide & catch-up",true,true,null,emptyList(),true,null,null,false),

@@ -157,8 +157,8 @@ class TvSurfaceTest {
             var allowAll by mutableStateOf(true)
             val scene = ImageComposeScene(width = 182, height = 400, density = Density(1f)) {
                 NuvioTheme(darkTheme = true) {
-                    WindowsGuideGroups(groups, "g18", allowAll, true,
-                        remember { ScrollState(0) }, 96, "Today", 52.dp) { choices += it }
+                    WindowsGuideGroups(groups, "g18", allowAll, counts = true, icons = true,
+                        time = remember { ScrollState(0) }, stepPx = 96, day = "Today", rowHeight = 52.dp) { choices += it }
                 }
             }
             try {

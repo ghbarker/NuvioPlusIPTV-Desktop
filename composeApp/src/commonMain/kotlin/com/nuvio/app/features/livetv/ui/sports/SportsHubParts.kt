@@ -1,6 +1,8 @@
 package com.nuvio.app.features.livetv.ui.sports
 
 import com.nuvio.app.core.ui.onDesktopSecondaryClick
+import com.nuvio.app.LocalTvSurface
+import com.nuvio.app.isWindows
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,14 +43,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +84,7 @@ import com.nuvio.app.features.livetv.sports.GameState
 import com.nuvio.app.features.livetv.sports.League
 import com.nuvio.app.features.livetv.sports.Side
 import com.nuvio.app.features.livetv.sports.Sport
+import com.nuvio.app.features.livetv.sports.SportsAutoplay
 import com.nuvio.app.features.livetv.sports.SportsCatalog
 import com.nuvio.app.features.livetv.sports.SportsEvent
 import com.nuvio.app.features.livetv.sports.SportsFollows
@@ -88,6 +106,7 @@ import nuvio.composeapp.generated.resources.compose_search_clear
 import nuvio.composeapp.generated.resources.iptv_rec_watch
 import nuvio.composeapp.generated.resources.iptv_sports_live
 import nuvio.composeapp.generated.resources.iptv_sports_open
+import nuvio.composeapp.generated.resources.livetv_sports_match_info
 import nuvio.composeapp.generated.resources.livetv_sports_all_leagues
 import nuvio.composeapp.generated.resources.livetv_sports_extra_channels
 import nuvio.composeapp.generated.resources.livetv_sports_full_table
@@ -134,6 +153,35 @@ internal fun SportsSearchBar(query: String, onQuery: (String) -> Unit, modifier:
     )
 }
 
+@Composable
+internal fun Modifier.sportsCardDetails(wideWindows: Boolean, openDetails: () -> Unit): Modifier {
+    val secondaryClick = onDesktopSecondaryClick(openDetails)
+    if (!wideWindows) return secondaryClick
+    val label = stringResource(Res.string.livetv_sports_match_info)
+    var detailsKey by remember { mutableStateOf<Key?>(null) }
+    return secondaryClick
+        .semantics {
+            customActions = listOf(CustomAccessibilityAction(label) { openDetails(); true })
+        }
+        .onFocusChanged { if (!it.hasFocus) detailsKey = null }
+        .onPreviewKeyEvent { event ->
+            val detailsShortcut = !event.isAltPressed && !event.isCtrlPressed && !event.isMetaPressed &&
+                (event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed))
+            when {
+                event.type == KeyEventType.KeyDown && detailsShortcut -> {
+                    detailsKey = event.key
+                    true
+                }
+                event.type == KeyEventType.KeyUp && event.key == detailsKey -> {
+                    detailsKey = null
+                    openDetails()
+                    true
+                }
+                else -> false
+            }
+        }
+}
+
 // ------------------------------------------------------------------ the big card
 
 /** The big card's colours: the first team's on the left, the second's on the right (a league's colour for an event). */
@@ -151,7 +199,7 @@ private fun lerpDark(c: Color): Color = androidx.compose.ui.graphics.lerp(c, Col
 
 /**
  * The big swipe card: a game at a time (live first), in the teams' colours, with the score or the
- * start time and the channel it's on. Tap opens the game. [label]: a small heading on the card
+ * start time and the channel it's on. [onOpen] handles primary activation. [label]: a small heading on the card
  * ("YOUR TEAMS" on My Sports).
  */
 @Composable
@@ -163,6 +211,7 @@ internal fun FeaturedGames(
     use24h: Boolean,
     hideScores: Boolean,
     onOpen: (SportsEvent) -> Unit,
+    onOpenDetails: ((SportsEvent) -> Unit)?,
     modifier: Modifier = Modifier,
     label: String? = null,
 ) {
@@ -171,7 +220,8 @@ internal fun FeaturedGames(
     Box(modifier = modifier.fillMaxWidth().height(188.dp)) {
         HorizontalPager(state = pager, pageSpacing = NuvioTokens.Space.s8, key = { games.getOrNull(it)?.id ?: it }) { page ->
             val ev = games.getOrNull(page) ?: return@HorizontalPager
-            FeaturedCard(ev, matches[ev.id], follows, now, use24h, hideScores, label, onClick = { onOpen(ev) })
+            val details = if (onOpenDetails != null) Modifier.sportsCardDetails(true) { onOpenDetails(ev) } else Modifier
+            FeaturedCard(ev, matches[ev.id], follows, now, use24h, hideScores, label, modifier = details) { onOpen(ev) }
         }
         if (games.size > 1) {
             Row(
@@ -195,13 +245,14 @@ private fun FeaturedCard(
     use24h: Boolean,
     hideScores: Boolean,
     label: String?,
+    modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val league = SportsCatalog.league(ev.leagueId)
     val sides = ev.ordered(league?.sport ?: Sport.OTHER)
     val showScore = ev.hasScore && !hideScores
     Box(
-        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(NuvioTokens.Radius.xl)).background(featuredBrush(sides, league)).clickable(onClick = onClick),
+        modifier = modifier.fillMaxSize().clip(RoundedCornerShape(NuvioTokens.Radius.xl)).background(featuredBrush(sides, league)).clickable(onClick = onClick),
     ) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))))
         Row(
@@ -330,13 +381,15 @@ private fun LiveChannelCard(item: LiveOnChannel, now: Long, use24h: Boolean, hid
     val league = SportsCatalog.league(ev.leagueId)
     val sides = ev.ordered(league?.sport ?: Sport.OTHER)
     val showScore = ev.hasScore && !hideScores
+    val wideWindows = isWindows && LocalTvSurface.current != null
+    val details = { if (wideWindows) SportsAutoplay.openDetails(ev, actions) else actions.onOpenGame(ev) }
     Column(
         modifier = Modifier
             .width(252.dp)
             .clip(tokens.shapes.card)
             .background(tokens.colors.surface)
-            .onDesktopSecondaryClick { actions.onOpenGame(ev) }
-            .combinedClickable(onClick = { actions.onPlay(m.channel, ev.title) }, onLongClick = { actions.onOpenGame(ev) }, onClickLabel = stringResource(Res.string.iptv_rec_watch))
+            .sportsCardDetails(wideWindows, details)
+            .combinedClickable(onClick = { actions.onPlay(m.channel, ev.title) }, onLongClick = details, onClickLabel = stringResource(Res.string.iptv_rec_watch))
             .padding(NuvioTokens.Space.s12),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
     ) {

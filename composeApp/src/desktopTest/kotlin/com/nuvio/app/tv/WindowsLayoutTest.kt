@@ -11,6 +11,9 @@ import com.nuvio.app.*
 import com.nuvio.app.features.livetv.model.*
 import com.nuvio.app.features.livetv.data.LiveTvPreferencesStore
 import com.nuvio.app.features.livetv.data.PrefValue
+import com.nuvio.app.features.livetv.data.LiveTvKeys
+import com.nuvio.app.features.livetv.data.LiveTvBackup
+import com.nuvio.app.features.livetv.ui.TvGuideTab
 import com.nuvio.app.features.settings.tvSearchEntries
 import kotlin.test.*
 
@@ -101,6 +104,38 @@ class WindowsLayoutTest {
         assertFalse(reopened.currentSettings().sideMenuFit)
         assertFalse(reopened.currentSettings().sideMenuLine)
         assertEquals("search,home,future", reopened.currentSettings().sideMenuOrder)
+    }
+
+    @Test fun guideTabsReadTheTvChoiceAndRememberTheLastTabOnThisProfile() {
+        fun restore(data: Map<String, PrefValue>) = LiveTvPreferencesStore().apply {
+            installPersistence(load = { data }, save = {})
+        }
+
+        val store = restore(mapOf("open_live_tv_tab" to PrefValue.Str("channels"), "modern_guide_badges" to PrefValue.Bool(false)))
+        assertEquals(TvGuideTab.Channels, TvGuideTab.opening(store.currentSettings().openLiveTvTab, null))
+        assertFalse(store.currentSettings().showGuideChannelBadges)
+        store.updateSettings { it.copy(openLiveTvTab = "last", showGuideChannelBadges = true) }
+        store.setLastLiveTvTab("channels", profile = 1)
+
+        val reopened = restore(store.rawData.value)
+        assertTrue(reopened.currentSettings().showGuideChannelBadges)
+        assertEquals(TvGuideTab.Channels,
+            TvGuideTab.opening(reopened.currentSettings().openLiveTvTab, reopened.lastLiveTvTab(1)))
+        reopened.onProfileChanged(2)
+        assertNull(reopened.lastLiveTvTab(2))
+        reopened.setLastLiveTvTab("channels", profile = 1)
+        assertNull(reopened.lastLiveTvTab(2))
+        reopened.setLastLiveTvTab("guide", profile = 2)
+        assertEquals("guide", reopened.lastLiveTvTab(2))
+        assertTrue(LiveTvKeys.isDeviceLocalSettingKey("desktop_last_live_tv_tab_p2"))
+        val sync = LiveTvBackup.exportForSync(reopened.rawData.value)
+        assertFalse("desktop_last_live_tv_tab" in sync)
+        assertFalse("desktop_last_live_tv_tab_p2" in sync)
+        assertTrue("open_live_tv_tab" in sync)
+        assertTrue("modern_guide_badges" in sync)
+        reopened.onProfileChanged(1)
+        assertEquals("channels", reopened.lastLiveTvTab(1))
+        assertEquals(TvGuideTab.Guide, TvGuideTab.opening("newer-value", "channels"))
     }
 
     @Test fun musicAndVideoShortcutsRemainSeparate() {

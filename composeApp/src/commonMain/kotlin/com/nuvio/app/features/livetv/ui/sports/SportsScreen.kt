@@ -1,6 +1,7 @@
 package com.nuvio.app.features.livetv.ui.sports
 
 import com.nuvio.app.core.ui.onDesktopSecondaryClick
+import com.nuvio.app.isWindows
 import com.nuvio.app.features.livetv.ui.liveTvSideInsets
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.ScreenActivityEffect
@@ -63,6 +64,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -210,6 +213,7 @@ fun SportsScreen(
     }
     var tabIndex by rememberSaveable { mutableIntStateOf(if (follows.isEmpty) SportsTab.ALL.ordinal else SportsTab.MINE.ordinal) }
     val tab = SportsTab.entries[tabIndex.coerceIn(0, SportsTab.entries.lastIndex)]
+    val withSearch = tab == SportsTab.MINE || tab == SportsTab.ALL
     androidx.compose.runtime.SideEffect {
         if (tab == SportsTab.MINE) SportsWatchSelection.select(mine = true)
     }
@@ -231,7 +235,10 @@ fun SportsScreen(
 
     Column(modifier = modifier.fillMaxSize().background(tokens.colors.background).statusBarsPadding().liveTvSideInsets()) {
         val tvMode = LocalTvSurface.current != null
+        val wideWindows = isWindows && tvMode
         var searchOpen by rememberSaveable { mutableStateOf(false) }
+        var requestSearchFocus by remember { mutableStateOf(false) }
+        val searchFocus = remember { FocusRequester() }
         if (!tvMode) SportsHubHeader(
             title = stringResource(Res.string.livetv_sports),
             time = sportsClock(now),
@@ -267,8 +274,12 @@ fun SportsScreen(
             if (tvMode) {
                 if (LocalTvSurface.current?.sportsClock != false) Text(sportsClock(now), color = tokens.colors.textPrimary)
                 if (loading || matching) NuvioLoadingIndicator(size = NuvioTokens.Space.s16)
-                IconButton(onClick = { searchOpen = !searchOpen; searchQuery = "" }) {
-                    Icon(Icons.Filled.Search, "Search", tint = tokens.colors.textPrimary)
+                if (withSearch || !wideWindows) IconButton(onClick = {
+                    searchOpen = !searchOpen
+                    searchQuery = ""
+                    requestSearchFocus = wideWindows && searchOpen
+                }) {
+                    Icon(Icons.Filled.Search, stringResource(Res.string.livetv_sports_search), tint = tokens.colors.textPrimary)
                 }
                 if (isMultiviewSupported) IconButton(onClick = actions.onOpenMultiview) {
                     Icon(Icons.Filled.GridView, "Multiview", tint = tokens.colors.textPrimary)
@@ -293,9 +304,13 @@ fun SportsScreen(
         problem?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.danger, modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        val withSearch = tab == SportsTab.MINE || tab == SportsTab.ALL
         if (withSearch && (!tvMode || searchOpen || searchQuery.isNotBlank())) {
-            SportsSearchBar(searchQuery, { searchQuery = it }, Modifier.padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s4))
+            if (wideWindows && requestSearchFocus) LaunchedEffect(searchFocus) {
+                requestSearchFocus = false
+                searchFocus.requestFocus()
+            }
+            val focus = if (wideWindows) Modifier.focusRequester(searchFocus) else Modifier
+            SportsSearchBar(searchQuery, { searchQuery = it }, focus.padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s4))
         }
         if (withSearch && searchQuery.isNotBlank()) {
             SportsSearchTab(known, follows, actions, searchQuery)
@@ -388,30 +403,38 @@ private fun MySportsTab(
     val repo = SportsRepository
     val tables by repo.standings.collectAsStateWithLifecycle()
     LaunchedEffect(follows.teams) { runCatching { repo.loadTeamTables() } }
-    val inputs = remember(known, follows, now / 60_000L) { MySportsInputs(known, follows, now) }
+    val tvMode = LocalTvSurface.current != null
+    val wideWindows = isWindows && tvMode
+    val inputs = remember(known, follows, now / 60_000L, wideWindows) { MySportsInputs(known, follows, now, wideWindows) }
     val currentInputs by rememberUpdatedState(inputs)
-    var prepared by remember { mutableStateOf<PreparedSportsPage<SportsFollows, MyTeamsPage>?>(null) }
+    var prepared by remember { mutableStateOf<PreparedSportsPage<Pair<SportsFollows, Boolean>, MyTeamsPage>?>(null) }
     LaunchedEffect(Unit) {
-        snapshotFlow { currentInputs }.prepareSportsPages({ it.follows }) { input ->
+        snapshotFlow { currentInputs }.prepareSportsPages({ it.follows to it.separateToday }) { input ->
             buildMySportsPage(input, ::isMine)
         }.collect { prepared = it }
     }
-    val ready = prepared?.forQuery(follows)
+    val ready = prepared?.forQuery(follows to wideWindows)
     val page = ready ?: emptyMySportsPage
     if (follows.isEmpty) {
         EmptyNote(stringResource(Res.string.livetv_sports_nothing_followed), stringResource(Res.string.livetv_sports_pick_teams), onPick)
         return
     }
-    val tvMode = LocalTvSurface.current != null
     var selection by rememberSaveable { mutableStateOf<String?>(null) }
     if (tvMode && LocalTvSurface.current?.sportsHero != false) {
-        val game = remember(page, selection) {
+        val game = remember(page, selection, wideWindows) {
             selection?.let { id -> page.rows.firstNotNullOfOrNull { row -> row.events.firstOrNull { it.id == id } } }
-                ?: page.heroes.firstOrNull() ?: page.rows.firstOrNull()?.events?.firstOrNull()
+                ?: page.heroes.firstOrNull()
+                ?: if (wideWindows) page.rows.firstNotNullOfOrNull { it.events.getOrNull(it.startAt(now)) }
+                else page.rows.firstOrNull()?.events?.firstOrNull()
         }
-        if (game != null) TvSportsGame(game, follows, now, use24h, settings.hideScores, channelCount(game, matches),
-            true, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).height(150.dp)
-                .tvTarget(game.id, first = true), { onHighlights(game) }) { actions.onOpenGame(game) }
+        if (game != null) {
+            val details = if (wideWindows) Modifier.sportsCardDetails(true) { SportsAutoplay.openDetails(game, actions) } else Modifier
+            TvSportsGame(game, follows, now, use24h, settings.hideScores, channelCount(game, matches),
+                true, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).height(150.dp)
+                    .then(details).tvTarget(game.id, first = true), { onHighlights(game) }) {
+                if (wideWindows) SportsAutoplay.selectGame(game, actions) else actions.onOpenGame(game)
+            }
+        }
     }
     SportsColumn(
         modifier = Modifier.fillMaxSize(),
@@ -422,7 +445,7 @@ private fun MySportsTab(
             item(key = "hero") {
                 FeaturedGames(
                     page.heroes, matches, follows, now, use24h, settings.hideScores,
-                    onOpen = actions.onOpenGame, label = stringResource(Res.string.livetv_sports_your_teams),
+                    onOpen = actions.onOpenGame, onOpenDetails = null, label = stringResource(Res.string.livetv_sports_your_teams),
                     modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16),
                 )
             }
@@ -442,7 +465,9 @@ private fun MySportsTab(
                 ) {
                     items(row.events, key = { it.id }) { ev ->
                         if (tvMode) TvSportsGame(ev, follows, now, use24h, settings.hideScores, channelCount(ev, matches),
-                            false, Modifier.width(248.dp).onDesktopSecondaryClick { actions.onOpenGame(ev) }.tvTarget(ev.id, row.events.first().id == ev.id,
+                            false, Modifier.width(248.dp).sportsCardDetails(wideWindows) {
+                                if (wideWindows) SportsAutoplay.openDetails(ev, actions) else actions.onOpenGame(ev)
+                            }.tvTarget(ev.id, row.events.first().id == ev.id,
                                 row.events.last().id == ev.id) { selection = ev.id }.padding(4.dp),
                             { onHighlights(ev) }) { SportsAutoplay.selectGame(ev, actions) }
                         else RowCard(
@@ -666,6 +691,7 @@ private fun AllEventsTab(
             Spacer(Modifier.height(NuvioTokens.Space.s4))
         }
         val tvRows = LocalTvSurface.current?.sportsRows == true
+    val wideWindows = isWindows && LocalTvSurface.current != null
         val row: @Composable (List<SportsEvent>) -> Unit = { games ->
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
@@ -673,7 +699,9 @@ private fun AllEventsTab(
             ) {
                 items(games, key = { it.id }) { ev ->
                     TvSportsGame(ev, follows, now, use24h, settings.hideScores, channelCount(ev, matches),
-                        false, Modifier.width(248.dp).onDesktopSecondaryClick { actions.onOpenGame(ev) }.tvTarget(ev.id, ev.id == games.first().id,
+                        false, Modifier.width(248.dp).sportsCardDetails(wideWindows) {
+                            if (wideWindows) SportsAutoplay.openDetails(ev, actions) else actions.onOpenGame(ev)
+                        }.tvTarget(ev.id, ev.id == games.first().id,
                             ev.id == games.last().id).padding(4.dp),
                         { onHighlights(ev) }) { SportsAutoplay.selectGame(ev, actions) }
                 }
@@ -726,7 +754,13 @@ private fun AllEventsTab(
             } else {
                 // ---- the big card and live on your channels
                 if (heroes.isNotEmpty()) {
-                    item(key = "hero") { FeaturedGames(heroes, matches, follows, now, use24h, settings.hideScores, onOpen = actions.onOpenGame) }
+                    item(key = "hero") {
+                        FeaturedGames(
+                            heroes, matches, follows, now, use24h, settings.hideScores,
+                            onOpen = { if (wideWindows) SportsAutoplay.selectGame(it, actions) else actions.onOpenGame(it) },
+                            onOpenDetails = if (wideWindows) ({ SportsAutoplay.openDetails(it, actions) }) else null,
+                        )
+                    }
                 }
                 if (liveItems.isNotEmpty()) {
                     item(key = "live-row") { LiveOnChannelsRow(liveItems, now, use24h, settings.hideScores, actions) }

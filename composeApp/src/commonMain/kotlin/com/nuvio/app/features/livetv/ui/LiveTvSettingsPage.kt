@@ -580,6 +580,12 @@ import nuvio.composeapp.generated.resources.livetv_sports_score_chip_description
 import nuvio.composeapp.generated.resources.livetv_sports_show_condensed
 import nuvio.composeapp.generated.resources.livetv_sports_show_condensed_description
 import nuvio.composeapp.generated.resources.livetv_sports_show_highlights
+import nuvio.composeapp.generated.resources.livetv_guide_open_tab
+import nuvio.composeapp.generated.resources.livetv_guide_last_tab
+import nuvio.composeapp.generated.resources.livetv_guide_channel_badges
+import nuvio.composeapp.generated.resources.livetv_guide_channel_badges_description
+import nuvio.composeapp.generated.resources.livetv_header_guide
+import nuvio.composeapp.generated.resources.livetv_manage_channels
 import nuvio.composeapp.generated.resources.livetv_sports_show_highlights_description
 import nuvio.composeapp.generated.resources.livetv_show_tab_description
 import nuvio.composeapp.generated.resources.livetv_stream_format
@@ -1138,6 +1144,27 @@ internal fun LiveTvSettingsBody(
                     isTablet = isTablet,
                 ) { value ->
                     update { it.copy(openGroup = value, rememberLastGroup = value == "LAST") }
+                }
+                if (com.nuvio.app.LocalTvSurface.current != null) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    GuideChoiceRow(
+                        title = stringResource(Res.string.livetv_guide_open_tab),
+                        options = listOf(
+                            "guide" to stringResource(Res.string.livetv_header_guide),
+                            "channels" to stringResource(Res.string.livetv_manage_channels),
+                            "last" to stringResource(Res.string.livetv_guide_last_tab),
+                        ),
+                        selected = settings.openLiveTvTab,
+                        isTablet = isTablet,
+                    ) { value -> update { it.copy(openLiveTvTab = value) } }
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.livetv_guide_channel_badges),
+                        description = stringResource(Res.string.livetv_guide_channel_badges_description),
+                        checked = settings.showGuideChannelBadges,
+                        isTablet = isTablet,
+                        onCheckedChange = { on -> update { it.copy(showGuideChannelBadges = on) } },
+                    )
                 }
                 SettingsGroupDivider(isTablet = isTablet)
                 if (com.nuvio.app.features.livetv.multiview.isMultiviewSupported) {

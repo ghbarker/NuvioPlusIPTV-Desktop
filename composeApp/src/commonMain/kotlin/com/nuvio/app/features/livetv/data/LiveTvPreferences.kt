@@ -97,6 +97,9 @@ internal object LiveTvKeys {
     const val zapMode = "zap_mode"
     const val autoPlayLast = "auto_play_last"
     const val openGroup = "open_group"
+    const val openLiveTvTab = "open_live_tv_tab"
+    const val showGuideChannelBadges = "modern_guide_badges"
+    const val lastLiveTvTab = "desktop_last_live_tv_tab"
     const val rememberGroup = "remember_group"
     const val fullscreenOnSelect = "fullscreen_on_select"
     const val bannerSeconds = "banner_seconds"
@@ -353,7 +356,7 @@ internal object LiveTvKeys {
         .removePrefix("tv_setting_v1_live_").removePrefix("tv_setting_v1_")
     fun isRecordingOptimizationKey(key: String): Boolean = nativeKey(key) == recordingOptimization
     fun isRecordingRetentionConsentKey(key: String): Boolean = nativeKey(key) == "recording_retention_confirmed_days"
-    fun isDeviceLocalSettingKey(key: String): Boolean = nativeKey(key) in PHONE_ONLY_SETTINGS || isRecordingOptimizationKey(key) || isRecordingRetentionConsentKey(key)
+    fun isDeviceLocalSettingKey(key: String): Boolean = nativeKey(key) in PHONE_ONLY_SETTINGS || nativeKey(key) == lastLiveTvTab || isRecordingOptimizationKey(key) || isRecordingRetentionConsentKey(key)
     /** Also matches each profile's own copy ("recent_p2"). */
     val SYNC_EXCLUDED: Set<String> = object : AbstractSet<String>() {
         override val size get() = SYNC_EXCLUDED_BASE.size
@@ -1354,6 +1357,8 @@ internal open class LiveTvPreferencesStore {
             zapMode = p.str(LiveTvKeys.zapMode)?.let { v -> ZapMode.entries.firstOrNull { it.name == v } } ?: d.zapMode,
             autoPlayLastChannel = p.bool(LiveTvKeys.autoPlayLast) ?: d.autoPlayLastChannel,
             openGroup = p.str(LiveTvKeys.openGroup).orEmpty(),
+            openLiveTvTab = p.str(LiveTvKeys.openLiveTvTab) ?: d.openLiveTvTab,
+            showGuideChannelBadges = p.bool(LiveTvKeys.showGuideChannelBadges) ?: d.showGuideChannelBadges,
             rememberLastGroup = p.bool(LiveTvKeys.rememberGroup) ?: d.rememberLastGroup,
             openFullscreenOnSelect = p.bool(LiveTvKeys.fullscreenOnSelect) ?: d.openFullscreenOnSelect,
             infoBannerSeconds = p.int(LiveTvKeys.bannerSeconds) ?: d.infoBannerSeconds,
@@ -1774,6 +1779,8 @@ internal open class LiveTvPreferencesStore {
         p[LiveTvKeys.autoPlayLast] = s.autoPlayLastChannel
         p[LiveTvKeys.rememberGroup] = s.effectiveOpenGroup == "LAST"
         if (s.openGroup.isNotEmpty()) p[LiveTvKeys.openGroup] = s.openGroup
+        p[LiveTvKeys.openLiveTvTab] = s.openLiveTvTab
+        p[LiveTvKeys.showGuideChannelBadges] = s.showGuideChannelBadges
         p[LiveTvKeys.fullscreenOnSelect] = s.openFullscreenOnSelect
         p[LiveTvKeys.bannerSeconds] = s.infoBannerSeconds
         p[LiveTvKeys.playlistRefresh] = s.playlistRefreshHours
@@ -2724,6 +2731,12 @@ internal open class LiveTvPreferencesStore {
     }
 
     fun setLastGroup(groupId: String) = edit { it[my(LiveTvKeys.lastGroup)] = groupId }
+
+    internal fun lastLiveTvTab(profile: Int): String? = _data.value.str(own(LiveTvKeys.lastLiveTvTab, profile))
+
+    internal fun setLastLiveTvTab(tab: String, profile: Int) = edit {
+        if (profile == currentProfile) it[own(LiveTvKeys.lastLiveTvTab, profile)] = tab
+    }
 
     // ---------- sync ----------
 

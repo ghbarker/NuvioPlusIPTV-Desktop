@@ -9,7 +9,9 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_sports_live_today
 import nuvio.composeapp.generated.resources.livetv_sports_live_upcoming
+import nuvio.composeapp.generated.resources.livetv_sports_upcoming
 import org.jetbrains.compose.resources.getString
 
 /** A finished page belongs to the selection that requested it, including empty pages. */
@@ -41,7 +43,12 @@ internal data class SportsDayQuery(
     val leaguePick: String? = null,
 )
 
-internal class MySportsInputs(val known: List<SportsEvent>, val follows: SportsFollows, val now: Long)
+internal class MySportsInputs(
+    val known: List<SportsEvent>,
+    val follows: SportsFollows,
+    val now: Long,
+    val separateToday: Boolean = false,
+)
 
 internal suspend fun buildMySportsPage(
     input: MySportsInputs,
@@ -58,7 +65,11 @@ internal suspend fun buildMySportsPage(
             return event
         }
     }
-    val page = SportsRows.build(known, input.follows, input.now, liveUpcomingTitle = getString(Res.string.livetv_sports_live_upcoming)) { isMine(it, input.follows) }
+    val upcomingTitle = getString(if (input.separateToday) Res.string.livetv_sports_upcoming else Res.string.livetv_sports_live_upcoming)
+    val liveTodayTitle = if (input.separateToday) getString(Res.string.livetv_sports_live_today) else null
+    val page = SportsRows.build(known, input.follows, input.now, liveUpcomingTitle = upcomingTitle, liveTodayTitle = liveTodayTitle) {
+        isMine(it, input.follows)
+    }
     context.ensureActive()
     return page
 }

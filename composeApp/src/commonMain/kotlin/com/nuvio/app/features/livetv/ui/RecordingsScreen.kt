@@ -365,6 +365,7 @@ internal fun RecordingsScreen(
                 androidx.compose.material3.IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.livetv_ui_rec_settings), tint = tokens.colors.textPrimary)
                 }
+                WindowsNewRecordingButton()
             }) {
                 com.nuvio.app.TvChoice(tabLabel(stringResource(Res.string.livetv_rec_recorded), recorded.size), tab == TAB_RECORDED) { pickedTab = TAB_RECORDED }
                 com.nuvio.app.TvChoice(tabLabel(stringResource(Res.string.livetv_rec_scheduled), schedules.size), tab == TAB_SCHEDULED) { pickedTab = TAB_SCHEDULED }

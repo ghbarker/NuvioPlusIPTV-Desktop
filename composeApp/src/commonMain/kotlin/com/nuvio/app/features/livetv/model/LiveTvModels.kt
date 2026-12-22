@@ -737,7 +737,9 @@ data class LiveTvSettings(
     /** Rows on the launcher home screen: "sports", "favorites", "recent" (comma separated; empty = none). */
     val launcherRows: String = "",
     /** Show passive playlist, EPG and On Demand update progress while content is available. */
-    val showImportProgress: Boolean = true
+    val showImportProgress: Boolean = true,
+    val openLiveTvTab: String = "guide",
+    val showGuideChannelBadges: Boolean = true,
 )
 
 data class LiveUserState(

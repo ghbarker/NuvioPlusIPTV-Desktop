@@ -183,6 +183,7 @@
 <string name="livetv_rec_not_owned_by_phone">This recording isn't owned by this phone</string>
 <string name="livetv_rec_keep_save_failed">The recording's keep choice couldn't be saved</string>
 <string name="livetv_sports_live_upcoming">Live &amp; Upcoming</string>
+<string name="livetv_sports_live_today">Live and today</string>
 <string name="livetv_rec_optimization_waiting_idle">Waiting until playback and recording are idle</string>
 <string name="livetv_rec_optimization_could_not_finish">Conversion could not finish; the saved recording was kept</string>
 <string name="livetv_rec_optimization_converted">Converted to HEVC</string>
@@ -666,4 +667,9 @@
 <string name="livetv_calendar_a_channel_gone">a channel no longer in your playlist</string>
     <string name="livetv_sort_a_z">Sort by name (A–Z)</string>
     <string name="livetv_fix_match_guide_scope">Used everywhere this title airs, on every channel, and for its recordings</string>
+    <string name="livetv_channel_open_options">Options for %1$s</string>
+    <string name="livetv_guide_open_tab">Open Live TV on tab</string>
+    <string name="livetv_guide_last_tab">Last used tab</string>
+    <string name="livetv_guide_channel_badges">Guide channel badges</string>
+    <string name="livetv_guide_channel_badges_description">Favorites, catch-up and quality</string>
 </resources>
