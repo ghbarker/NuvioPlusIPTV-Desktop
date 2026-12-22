@@ -16,6 +16,24 @@ bool videoId(const std::wstring& id) {
         id.find_first_not_of(L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") == std::wstring::npos;
 }
 
+struct MediaSelection {
+    std::wstring id, ticket, start;
+};
+
+bool mediaSelection(const std::wstring& path, MediaSelection& result) {
+    const auto first = wcslen(playerPrefix);
+    const auto middle = path.find(L'/', first);
+    const auto last = middle == std::wstring::npos ? middle : path.find(L'/', middle + 1);
+    if (last == std::wstring::npos) return false;
+    const auto number = [](const std::wstring& value) {
+        return !value.empty() && (value.size() == 1 || value.front() != L'0') &&
+            (value.size() < 10 || (value.size() == 10 && value <= L"2147483647")) &&
+            value.find_first_not_of(L"0123456789") == std::wstring::npos;
+    };
+    result = {path.substr(first, middle - first), path.substr(middle + 1, last - middle - 1), path.substr(last + 1)};
+    return videoId(result.id) && number(result.ticket) && number(result.start);
+}
+
 constexpr char mediaFrame[] = R"FRAME(<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">
 <title>NuTube</title>
@@ -23,31 +41,48 @@ constexpr char mediaFrame[] = R"FRAME(<!doctype html>
 <body><div id="screen"></div>
 <script>
 'use strict';
-let id = location.pathname.slice(1);
+const route = /^\/([a-zA-Z0-9_-]{11})\/(0|[1-9][0-9]{0,9})\/(0|[1-9][0-9]{0,9})$/.exec(location.pathname);
+let id = route?.[1], ticket = Number(route?.[2]);
+const start = Number(route?.[3]);
+const number = value => Number.isInteger(value) && value >= 0 && value <= 2147483647;
 let player, ready = false, error = 0;
 let active = !document.hidden;
+let switching = false;
+const current = () => {
+    if (!ready) return false;
+    try { return new URL(player.getVideoUrl()).searchParams.get('v') === id; }
+    catch { return false; }
+};
 window.onYouTubeIframeAPIReady = () => {
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(id)) return;
+    if (!id || !number(ticket) || !number(start)) return;
     player = new YT.Player('screen', {
         width:'100%', height:'100%', videoId:id,
-        playerVars:{controls:1, playsinline:1, origin:location.origin},
+        playerVars:{controls:1, playsinline:1, origin:location.origin, start},
         events:{
             onReady() {
                 ready = true;
                 if (active && !document.hidden) player.playVideo();
             },
-            onError(e) { error = Number(e.data) || 1; }
+            onStateChange(e) {
+                if ((e.data === 1 || e.data === 2 || e.data === 5) && current()) switching = false;
+            },
+            onAutoplayBlocked() { if (current()) switching = false; },
+            onError(e) { if (!switching || current()) error = Number(e.data) || 1; }
         }
     });
 };
 // Keep the visible provider player, volume and playback session when changing
 // tracks. A new document can require another click to start every song.
-window.selectItem = next => {
-    if (!ready || !/^[a-zA-Z0-9_-]{11}$/.test(next)) return false;
-    if (active && !document.hidden) player.loadVideoById(next, 0);
-    else player.cueVideoById(next, 0);
+window.selectItem = (next, request, seconds) => {
+    // An overlapping request needs a fresh player to avoid reusing a late event
+    // from the current frame (including A -> B -> A).
+    if (!ready || switching || !/^[a-zA-Z0-9_-]{11}$/.test(next) || !number(request) || !number(seconds)) return false;
     id = next;
+    ticket = request;
     error = 0;
+    switching = true;
+    if (active && !document.hidden) player.loadVideoById(next, seconds);
+    else player.cueVideoById(next, seconds);
     return true;
 };
 window.transport = command => {
@@ -73,12 +108,15 @@ window.setActive = value => {
     if (!value) window.transport(121);
 };
 document.addEventListener('visibilitychange', () => window.setActive(!document.hidden));
-window.readPlayer = () => ({
-    id, error, ready, state: ready ? player.getPlayerState() : -1,
-    position: ready ? Math.floor(player.getCurrentTime() || 0) : 0,
-    duration: ready ? Math.floor(player.getDuration() || 0) : 0,
-    muted: ready && player.isMuted()
-});
+window.readPlayer = () => {
+    const loaded = !switching && current();
+    return {
+        id, ticket, error, ready: loaded, state: loaded ? player.getPlayerState() : -1,
+        position: loaded ? Math.floor(player.getCurrentTime() || 0) : 0,
+        duration: loaded ? Math.floor(player.getDuration() || 0) : 0,
+        muted: loaded && player.isMuted()
+    };
+};
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body></html>)FRAME";

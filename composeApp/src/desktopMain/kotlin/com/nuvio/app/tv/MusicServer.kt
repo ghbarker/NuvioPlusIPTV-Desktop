@@ -27,7 +27,9 @@ internal enum class MusicQuality(val label: String, val rate: Int) {
     Original("Original", 0), High("320 kbps", 320), Medium("192 kbps", 192), Low("128 kbps", 128)
 }
 
-internal data class ServerTrack(val song: LibraryTrack, val remoteId: String, val suffix: String)
+internal data class ServerTrack(
+    val song: LibraryTrack, val remoteId: String, val suffix: String, val coverArt: String? = null
+)
 
 internal class MusicServer(address: String, private val user: String, private val password: String) : MusicSource {
     private val base = address.trim().trimEnd('/').toHttpUrl().also {
@@ -93,11 +95,17 @@ internal class MusicServer(address: String, private val user: String, private va
                 disc = it.text("discNumber").toIntOrNull() ?: 1,
                 duration = it.text("duration").toIntOrNull() ?: 0
             )
-            ServerTrack(song, remote, it.text("suffix").lowercase())
+            ServerTrack(song, remote, it.text("suffix").lowercase(), it.text("coverArt").ifBlank { null })
         }
     }
 
     override fun playback(track: ServerTrack) = signed("stream", "id" to track.remoteId, "format" to "raw")
+
+    fun artwork(track: ServerTrack): Call? = track.coverArt?.let { id ->
+        client.newCall(signed("getCoverArt", "id" to id, "size" to "640")).apply {
+            timeout().timeout(12, TimeUnit.SECONDS)
+        }
+    }
 
     override fun audio(track: ServerTrack, quality: MusicQuality): Call {
         val id = "id" to track.remoteId

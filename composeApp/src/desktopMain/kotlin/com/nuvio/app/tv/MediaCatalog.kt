@@ -17,12 +17,15 @@ import java.net.URLEncoder
 @Serializable
 internal data class MediaTile(
     val path: String, val title: String, val author: String = "", val duration: String = "", val art: String = "",
+    val live: Boolean = false,
 ) {
     val videoId: String? get() = path.removePrefix("/watch?v=").removePrefix("/shorts/")
-        .takeIf { it.length == 11 && (path == "/watch?v=$it" || path == "/shorts/$it") }
+        .takeIf { it.matches(videoIdPattern) && (path == "/watch?v=$it" || path == "/shorts/$it") }
     val playable get() = videoId != null
     val isShort get() = path.startsWith("/shorts/")
 }
+
+private val videoIdPattern = Regex("[a-zA-Z0-9_-]{11}")
 
 @Serializable
 internal data class MediaPage(val cards: List<MediaTile> = emptyList(), val web: Boolean = false)
@@ -46,18 +49,20 @@ internal object MediaLinks {
         if (text.length > 262144) return null
         val page = runCatching { Json.decodeFromString<MediaPage>(text) }.getOrNull() ?: return null
         if (page.web) return MediaPage(web = true)
-        val cards = page.cards.asSequence().filter { it.path.matches(path) && it.title.isNotBlank() }
-            .distinctBy { it.path }.take(240).map {
-                it.copy(title = it.title.replace(unsafe, "").take(170), author = it.author.replace(unsafe, "").take(100),
-                    duration = it.duration.replace(unsafe, "").take(16),
-                    art = it.art.takeIf(image::matches).orEmpty())
-            }.toList()
+        val cards = page.cards.asSequence().mapNotNull(::safeTile).distinctBy { it.path }.take(240).toList()
         return MediaPage(cards)
+    }
+
+    fun safeTile(tile: MediaTile): MediaTile? {
+        if (!tile.path.matches(path)) return null
+        val title = tile.title.replace(unsafe, "").trim().take(170).takeIf { it.isNotBlank() } ?: return null
+        return tile.copy(title = title, author = tile.author.replace(unsafe, "").take(100),
+            duration = tile.duration.replace(unsafe, "").take(16), art = tile.art.takeIf(image::matches).orEmpty())
     }
 }
 
 internal class MediaCatalog(private val music: Boolean) {
-    class Page(val label: String, val path: String, val tile: MediaTile? = null) {
+    class Page(val label: String, val path: String, val tile: MediaTile? = null, val fromStart: Boolean = false) {
         var cards by mutableStateOf<List<MediaTile>>(emptyList())
         var selected by mutableStateOf<String?>(null)
         var index = 0
@@ -65,12 +70,10 @@ internal class MediaCatalog(private val music: Boolean) {
         var keepViewport = false
     }
 
+    private var videoSettings: NuTubeSettings? = null
+    private var videoTabs by mutableStateOf(MediaLinks.videos.toMap(), referentialEqualityPolicy())
     private var shortsHidden by mutableStateOf(false)
-    val tabs get() = when {
-        music -> MediaLinks.music
-        shortsHidden -> MediaLinks.videos - "Shorts"
-        else -> MediaLinks.videos
-    }
+    val tabs get() = if (music) MediaLinks.music else videoTabs
     val visibleCards get() = if (shortsHidden) current.cards.filterNot { it.isShort } else current.cards
     private val trail = mutableStateListOf<Page>()
     var current by mutableStateOf(Page("Home", "/"))
@@ -90,24 +93,69 @@ internal class MediaCatalog(private val music: Boolean) {
     private var originalPlayer by mutableStateOf(false)
     val playing get() = current.tile?.takeIf { web && !originalPlayer }
     val targetPath get() = playing?.videoId?.let { "/player/$it" } ?: current.path
+    var musicRepeat by mutableStateOf(MusicRepeatMode.Off)
+        private set
 
-    fun neighbour(step: Int): MediaTile? {
+    fun playbackPath(resume: Int): String {
+        val id = playing?.videoId ?: return targetPath
+        val start = if (current.fromStart) 0 else resume.coerceAtLeast(0)
+        return "/player/$id/$request/$start"
+    }
+
+    fun neighbour(step: Int): MediaTile? = neighbour(step, allowLive = true)
+        ?: if (music && step == 1 && musicRepeat == MusicRepeatMode.All && playing != null) {
+            trail.lastOrNull()?.cards?.firstOrNull { it.playable }
+        } else null
+
+    private fun neighbour(step: Int, allowLive: Boolean): MediaTile? {
         val source = trail.lastOrNull() ?: return null
         val item = playing ?: return null
         if (step != 1 && step != -1) return null
-        var i = source.cards.indexOf(item)
+        var i = source.cards.indexOfFirst { it.path == item.path }
         if (i < 0) return null
         while (true) {
             i += step
             val next = source.cards.getOrNull(i) ?: return null
-            if (next.playable && (!shortsHidden || !next.isShort)) return next
+            if (next.playable && (allowLive || !next.live) && next.videoId != item.videoId &&
+                (!shortsHidden || !next.isShort)) return next
         }
     }
 
     fun move(step: Int) {
         val item = neighbour(step) ?: return
+        switchTo(item)
+    }
+
+    private fun switchTo(item: MediaTile) {
         trail.last().selected = item.path
         open(Page(item.title, item.path, item), true)
+    }
+
+    fun finishVideo(ticket: Int, autoplay: Boolean) {
+        if (music || request != ticket || playing == null) return
+        val next = if (autoplay && playing?.live == false) neighbour(1, allowLive = false) else null
+        if (next != null) switchTo(next) else back()
+    }
+
+    fun cycleMusicRepeat() {
+        if (!music) return
+        val modes = MusicRepeatMode.entries
+        musicRepeat = modes[(musicRepeat.ordinal + 1) % modes.size]
+    }
+
+    fun finishMusic(ticket: Int, autoplay: Boolean) {
+        val item = playing ?: return
+        if (!music || request != ticket) return
+        when {
+            musicRepeat == MusicRepeatMode.One -> open(Page(item.title, item.path, item), true)
+            autoplay || musicRepeat == MusicRepeatMode.All -> move(1)
+        }
+    }
+
+    fun restart() {
+        if (music) return
+        val item = playing ?: return
+        open(Page(item.title, item.path, item, fromStart = true), true)
     }
 
     fun useProvider() {
@@ -120,15 +168,35 @@ internal class MediaCatalog(private val music: Boolean) {
     val canReturn get() = search || web || hasHistory
     val canReturnToCards get() = web && current.tile == null && visibleCards.isNotEmpty()
 
-    fun setHideShorts(value: Boolean) {
-        if (music || shortsHidden == value) return
+    fun setHideShorts(value: Boolean, preferred: String? = null) {
+        if (music) return
         shortsHidden = value
-        if (value && current.path == MediaLinks.videos["Shorts"]) tab("Home")
+        updateVideoTabs(preferred)
     }
 
-    fun tab(label: String) {
+    fun configureVideoTabs(settings: NuTubeSettings, hideShorts: Boolean) {
+        if (music) return
+        val first = videoSettings == null && request == 0 && current.path == "/"
+        videoSettings = settings
+        setHideShorts(hideShorts, preferred = if (first) settings.initialTab(hideShorts) else null)
+    }
+
+    private fun updateVideoTabs(preferred: String? = null) {
+        val labels = videoSettings?.visibleTabs(shortsHidden)
+            ?: MediaLinks.videos.keys.filter { !shortsHidden || it != "Shorts" }
+        // Map equality ignores order, but the order here is what the tab bar displays.
+        if (labels != videoTabs.keys.toList()) videoTabs = labels.associateWith(MediaLinks.videos::getValue)
+        val hiddenCurrent = current.path in MediaLinks.videos.values && current.path !in videoTabs.values
+        val next = preferred ?: videoTabs.keys.first().takeIf { hiddenCurrent }
+        if (next != null && tabs[next] != current.path) openTab(next, remember = false)
+    }
+
+    fun tab(label: String) = openTab(label, remember = true)
+
+    private fun openTab(label: String, remember: Boolean) {
         val path = tabs[label] ?: return
         trail.clear()
+        if (remember) videoSettings?.remember(label)
         open(Page(label, path), label == "Shorts")
     }
 
@@ -141,6 +209,15 @@ internal class MediaCatalog(private val music: Boolean) {
         if ((shortsHidden && tile.isShort) || current.cards.none { it == tile }) return
         current.selected = tile.path
         push(Page(tile.title, tile.path, tile.takeIf { it.playable }), tile.playable)
+    }
+
+    fun playFromHistory(tile: MediaTile) {
+        if (music || !tile.playable || tile.live || (shortsHidden && tile.isShort)) return
+        if (playing != null || originalPlayer) {
+            open(Page(tile.title, tile.path, tile), true)
+        } else {
+            push(Page(tile.title, tile.path, tile), true)
+        }
     }
 
     private fun push(page: Page, site: Boolean) {
@@ -170,8 +247,13 @@ internal class MediaCatalog(private val music: Boolean) {
     fun back(): Boolean {
         when {
             search -> search = false
-            trail.isNotEmpty() -> open(trail.removeAt(trail.lastIndex), false)
-            web -> tab("Home")
+            trail.isNotEmpty() -> {
+                val returned = trail.removeAt(trail.lastIndex)
+                if (!music && returned.path in MediaLinks.videos.values && returned.path !in tabs.values) {
+                    openTab(tabs.keys.first(), remember = false)
+                } else open(returned, false)
+            }
+            web -> openTab(tabs.keys.first(), remember = false)
             else -> return false
         }
         return true

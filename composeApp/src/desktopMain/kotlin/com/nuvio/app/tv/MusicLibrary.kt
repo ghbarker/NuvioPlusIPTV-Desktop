@@ -218,6 +218,12 @@ internal class MusicLibrary(
             else old.playlists + (key to ids.distinct().filter { it in old.tracks }))
     }
 
+    fun addToPlaylist(name: String, id: String) = modify { old ->
+        val key = name.trim().take(80)
+        if (key.isEmpty() || id !in old.tracks) return@modify old
+        old.copy(playlists = old.playlists + (key to (old.playlists[key].orEmpty() + id).distinct()))
+    }
+
     fun destination(folder: File?) = modify { old ->
         if (folder == null) old.copy(folder = null)
         else {

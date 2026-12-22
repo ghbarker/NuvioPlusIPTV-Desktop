@@ -169,6 +169,7 @@ private fun setWindowsMedia(settings: DeskSettings, music: Boolean, enabled: Boo
             }
             Toggle(stringResource(Res.string.windows_media_nutube_clock), settings.nuTubeClock) { settings.change("nutube_clock", it) }
             Toggle(stringResource(Res.string.windows_media_nutube_hide_shorts), settings.nuTubeHideShorts) { settings.change("nutube_hide_shorts", it) }
+            NuTubeParityOptions(settings.id, settings.nuTubeHideShorts)
         }
         Text(page.title + " uses YouTube inside Nuvio over your Windows connection. Website sign-in and availability depend on Google.",
             style = MaterialTheme.typography.bodyMedium)

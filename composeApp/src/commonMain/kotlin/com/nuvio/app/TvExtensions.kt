@@ -9,6 +9,7 @@
 package com.nuvio.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import com.nuvio.app.features.livetv.model.LiveChannel
 import com.nuvio.app.features.player.PlayerChapter
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
@@ -27,6 +28,7 @@ internal val LocalTvDownloads = androidx.compose.runtime.staticCompositionLocalO
 
 internal interface TvExtensions {
     @Composable fun rememberDownloads(account: String, profile: Int): TvDownloads? = null
+    @Composable fun homeContinueVideos(sectionPadding: Dp): (@Composable () -> Unit)? = null
     fun movieFolder(): com.nuvio.app.features.downloads.DownloadFolder? = null
     val sportsSearch: com.nuvio.app.features.livetv.sports.SportsSearchCache? get() = null
     fun canPlayExternally(request: com.nuvio.app.features.player.ExternalPlayerPlaybackRequest, playerId: String?): Boolean = false

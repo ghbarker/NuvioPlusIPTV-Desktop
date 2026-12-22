@@ -78,15 +78,21 @@ internal fun EmbeddedMedia(
         }
     }
     val catalog = section.catalog
-    LaunchedEffect(catalog, options.hideShorts) { catalog.setHideShorts(options.hideShorts) }
+    val settings = remember(section) { if (section.music) null else NuTubeSettings.forProfile(section.profile) }
+    val history = remember(section) { if (section.music) null else NuTubeHistory.forProfile(section.profile) }
+    val videoTabs = settings?.visibleTabs(options.hideShorts)
+    LaunchedEffect(catalog, options.hideShorts, videoTabs) {
+        if (settings != null) catalog.configureVideoTabs(settings, options.hideShorts)
+    }
     val epoch by section.attached.collectAsState()
     val ticket = catalog.request
     LaunchedEffect(ticket, epoch) {
-        if (epoch == 0L) return@LaunchedEffect
+        if (epoch == 0L || ticket != catalog.request) return@LaunchedEffect
         val append = catalog.append
         if (append) section.navigate(112)
         else if (ticket != 0 || catalog.current.path != "/") {
-            if (!NativePlayerBridge.mediaOpen(epoch, catalog.targetPath)) {
+            val resume = catalog.playing?.let { history?.resume(it) } ?: 0
+            if (!NativePlayerBridge.mediaOpen(epoch, catalog.playbackPath(resume))) {
                 if (catalog.playing != null) catalog.useProvider() else catalog.expired(ticket, append)
                 return@LaunchedEffect
             }
@@ -112,7 +118,11 @@ internal fun EmbeddedMedia(
             if (tile != null) NowPlayingHeader(section, tile) else MediaToolbar(section, options.showClock, localTracks)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (!minimized && !catalog.web) MediaGrid(section, options.columns)
+            if (!minimized && !catalog.web) {
+                val entries = history?.entries?.collectAsState()?.value.orEmpty()
+                val progress = remember(entries) { entries.associate { it.tile.videoId to it.percent } }
+                MediaGrid(section, options.columns, progress)
+            }
             // Retain one browser instance while switching between native pages and playback.
             CompositionLocalProvider(LocalDensity provides LocalNuvioPlatformDensity.current) {
                 SwingPanel(factory = { host }, modifier = if (catalog.web && !minimized) Modifier.fillMaxSize()
@@ -120,7 +130,7 @@ internal fun EmbeddedMedia(
             }
         }
         if (!minimized && tile != null) {
-            key(ticket) { OnlineTransport(section, tile, epoch, advanceMusic) }
+            key(ticket) { OnlineTransport(section, tile, epoch, advanceMusic, settings, history) }
         }
     }
 }
@@ -174,7 +184,7 @@ internal fun MediaToolbar(section: MediaDesk.Room, showClock: Boolean = false, l
 }
 
 @Composable
-internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0) {
+internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progress: Map<String?, Int> = emptyMap()) {
     val model = section.catalog
     val page = model.current
     val cards = model.visibleCards
@@ -221,6 +231,11 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0) {
                                     .padding(6.dp).background(Color.Black.copy(.82f), RoundedCornerShape(4.dp))
                                     .padding(horizontal = 6.dp, vertical = 3.dp), color = Color.White,
                                     style = MaterialTheme.typography.labelMedium)
+                                val percent = progress[card.videoId] ?: 0
+                                if (!card.live && percent > 0) {
+                                    LinearProgressIndicator({ percent / 100f },
+                                        Modifier.align(Alignment.BottomCenter).fillMaxWidth())
+                                }
                             }
                             Text(card.title, Modifier.padding(6.dp), color = Color.White, maxLines = if (music) 1 else 2,
                                 fontWeight = FontWeight.SemiBold, overflow = TextOverflow.Ellipsis)

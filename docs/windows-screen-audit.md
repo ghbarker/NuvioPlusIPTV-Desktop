@@ -23,12 +23,16 @@ TV reference is [Brian’s dev at `17f0909a7`](https://github.com/homelessbrian/
 
 With Hide Shorts enabled, Previous and Next now skip hidden clips as well. The Windows Music queue updates the running sequence when a track is removed, including for Navidrome and WebDAV. Clear upcoming keeps the current song playing.
 
+NuTube stores progress on this PC for each Windows app profile. Open an unfinished video to resume, use Start from beginning to replay it, or turn on **Continue Watching on Home** in NuTube settings. Autoplay uses the loaded videos in order and skips hidden Shorts and live entries. Settings also let you reorder tabs, hide tabs, and reopen the last used tab. These functions use playback information from the official embedded player.
+
+Music’s native Now Playing screen gives the active local, Navidrome or WebDAV queue a single place for transport, repeat, shuffle, sleep timer and live speed, equalizer and skip-silence settings. Its tabs show lyrics, queue, track information and options. It can read local LRC and plain-text lyrics, and offers a manual lyrics lookup. The official online Music player has repeat controls for the loaded queue.
+
 | Area | TV behavior still missing from the Windows app |
 | --- | --- |
-| NuTube browsing | Reorder and hide tabs, open the last used tab, apply native search filters, and hide watched or upcoming videos, words, or channels. Windows has its own card grid, search, saved column count, clock and Hide Shorts. |
-| NuTube playback | Autoplay the next video, resume unfinished videos across app sessions and optionally show them on Nuvio Home. TV also exposes preferred subtitles, quality, content region, thumbnail previews and playback settings directly. Windows video controls use the provider player. |
+| NuTube browsing | Native search filters and filters for watched or upcoming videos, words, or channels. |
+| NuTube playback | Related-video autoplay beyond the loaded Windows queue, and more app controls for preferred subtitles, quality, content region and thumbnail previews. |
 | NuTube account and downloads | TV has native device sign-in and account switching, video and playlist actions, and management of offline videos. Windows opens provider pages in a separate web session for each app profile. Offline video access needs a supported download source. |
-| Music player | Repeat one or all, shuffle a running queue, adjust playback settings during a track, and use TV’s expanded Now Playing screen with timed lyrics, radio and music video switching. Windows has a native local player with a sleep timer and equalizer presets, and a separate embedded online player that pauses when hidden. |
+| Music player | TV radio, music video switching and its native player for the online catalog. The Windows embedded online player pauses when hidden. |
 | Music library and services | TV has native Discover, an account-backed library, additional Music sources and Last.fm scrobbling. Windows already supports local playlists, likes, history, album downloads, Navidrome, WebDAV and Party. How these interact with each provider account needs testing. |
 | Music downloads and settings | TV has an account-backed Google Drive uploader and background transfers. Windows exports to a selected folder, including a mounted cloud folder, and keeps transfers tied to the open profile. TV also puts Navidrome and WebDAV in Music Integrations and includes the feature switches in shared setup. |
 

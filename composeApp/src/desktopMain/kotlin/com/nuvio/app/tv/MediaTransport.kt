@@ -22,7 +22,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.desktop.NativePlayerBridge
 import com.nuvio.app.tvTarget
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -31,17 +34,37 @@ import kotlinx.serialization.json.Json
 @Serializable
 internal data class OnlineStatus(
     val id: String, val ready: Boolean, val state: Int, val position: Int,
-    val duration: Int, val muted: Boolean, val error: Int,
+    val duration: Int, val muted: Boolean, val error: Int, val ticket: Int = 0,
 ) {
     val usable get() = ready && error == 0
     val playing get() = state == 1 || state == 3
     companion object {
-        fun parse(raw: String?, expected: String): OnlineStatus? {
+        fun parse(raw: String?, expected: String, ticket: Int? = null): OnlineStatus? {
             if (raw == null || raw.length > 512) return null
             return runCatching { Json.decodeFromString<OnlineStatus>(raw) }.getOrNull()?.takeIf {
-                it.id == expected && it.state in -1..5 && it.position >= 0 && it.duration >= 0
+                it.id == expected && (ticket == null || it.ticket == ticket) &&
+                    it.state in -1..5 && it.position >= 0 && it.duration >= 0
             }
         }
+    }
+}
+
+internal class NuTubePlayback(private val tile: MediaTile, private val ticket: Int) {
+    private var played = false
+    private var ended = false
+    var progress: Pair<Int, Int>? = null
+        private set
+
+    fun observe(sample: OnlineStatus): Boolean {
+        if (ended || !sample.usable || sample.id != tile.videoId || sample.ticket != ticket) return false
+        if (sample.state == 1) played = true
+        if (!played) return false
+        ended = sample.state == 0
+        if (!tile.live && sample.duration > 0 && (sample.position > 0 || ended)) {
+            val position = if (ended) sample.duration else sample.position.coerceAtMost(sample.duration)
+            progress = position to sample.duration
+        }
+        return ended
     }
 }
 
@@ -65,6 +88,11 @@ internal fun NowPlayingHeader(room: MediaDesk.Room, tile: MediaTile) {
             if (tile.author.isNotBlank()) Text(tile.author, color = Color.LightGray,
                 style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (!room.music && !tile.live) {
+            IconButton(room.catalog::restart, Modifier.tvTarget("mediaRestart")) {
+                Icon(Icons.Outlined.Replay, "Start from beginning", tint = Color.White)
+            }
+        }
         OutlinedButton(room.catalog::useProvider, Modifier.tvTarget("mediaOriginal")) {
             Text(if (room.music) "Open YouTube Music" else "Watch on YouTube", color = Color.White)
         }
@@ -72,7 +100,10 @@ internal fun NowPlayingHeader(room: MediaDesk.Room, tile: MediaTile) {
 }
 
 @Composable
-internal fun OnlineTransport(room: MediaDesk.Room, tile: MediaTile, epoch: Long, advanceMusic: Boolean) {
+internal fun OnlineTransport(
+    room: MediaDesk.Room, tile: MediaTile, epoch: Long, advanceMusic: Boolean,
+    videoSettings: NuTubeSettings?, history: NuTubeHistory?,
+) {
     val model = room.catalog
     val ticket = model.request
     val id = tile.videoId ?: return
@@ -81,27 +112,50 @@ internal fun OnlineTransport(room: MediaDesk.Room, tile: MediaTile, epoch: Long,
     var waiting by remember(epoch, id) { mutableStateOf(false) }
     LaunchedEffect(epoch, ticket) {
         if (epoch == 0L) return@LaunchedEffect
-        var played = false
+        var playback = NuTubePlayback(tile, ticket)
+        var saved: Pair<Int, Int>? = null
+        var sampledAt = 0L
+        var savedAt = 0L
+        var previousState: Int? = null
         var attempts = 0
-        while (room.epoch == epoch && MediaDesk.room.value === room && ticket == model.request) {
-            val sample = OnlineStatus.parse(NativePlayerBridge.mediaCards(epoch), id)
-            if (sample != null) {
-                status = sample
-                if (sample.error != 0) break
-                if (sample.state == 1) played = true
-                if (sample.state == 0 && played) {
-                    played = false
-                    if (room.music && advance && model.neighbour(1) != null) {
-                        model.move(1)
-                        break
+        suspend fun saveProgress() {
+            val entry = playback.progress ?: return
+            if (history == null || entry == saved) return
+            withContext(Dispatchers.IO) { history.record(tile, entry.first, entry.second, sampledAt) }
+            saved = entry
+            savedAt = System.nanoTime()
+        }
+        try {
+            while (room.epoch == epoch && MediaDesk.room.value === room && ticket == model.request) {
+                val sample = OnlineStatus.parse(NativePlayerBridge.mediaCards(epoch), id, ticket)
+                if (sample != null) {
+                    status = sample
+                    if (sample.error != 0) break
+                    val before = playback.progress
+                    val ended = playback.observe(sample)
+                    if (playback.progress != before) sampledAt = System.currentTimeMillis()
+                    val paused = sample.state == 2 && previousState != 2
+                    if (ended || paused || saved == null || System.nanoTime() - savedAt >= 10_000_000_000L) saveProgress()
+                    previousState = sample.state
+                    if (ended) {
+                        if (room.epoch == epoch && MediaDesk.room.value === room) {
+                            if (room.music) model.finishMusic(ticket, advance)
+                            else model.finishVideo(ticket, autoplay = videoSettings?.autoplay == true)
+                        }
+                        if (!room.music || ticket != model.request) break
+                        playback = NuTubePlayback(tile, ticket)
                     }
                 }
+                if (++attempts == 35) waiting = true
+                delay(if (sample?.usable == true && !sample.playing) 650L else 280L)
             }
-            if (++attempts == 35) waiting = true
-            delay(if (sample?.usable == true && !sample.playing) 650L else 280L)
+        } finally {
+            withContext(NonCancellable) { saveProgress() }
         }
     }
-    PlaybackBar(status, waiting, model.neighbour(-1) != null, model.neighbour(1) != null, model::move) {
+    PlaybackBar(status, waiting, model.neighbour(-1) != null, model.neighbour(1) != null, model::move,
+        musicRepeat = model.musicRepeat.takeIf { room.music }, cycleRepeat = model::cycleMusicRepeat,
+        live = tile.live) {
         if (ticket == model.request && room.epoch == epoch) room.navigate(it)
     }
 }
@@ -109,13 +163,14 @@ internal fun OnlineTransport(room: MediaDesk.Room, tile: MediaTile, epoch: Long,
 @Composable
 internal fun PlaybackBar(
     state: OnlineStatus?, waiting: Boolean, previous: Boolean, next: Boolean,
-    move: (Int) -> Unit, command: (Int) -> Unit,
+    move: (Int) -> Unit, musicRepeat: MusicRepeatMode? = null, cycleRepeat: () -> Unit = {}, live: Boolean = false,
+    command: (Int) -> Unit,
 ) {
     val active = state?.usable == true
     val playing = state?.playing == true
     val muted = state?.muted == true
     val duration = state?.duration ?: 0
-    val seek = active && duration > 0
+    val seek = active && duration > 0 && !live
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         @Composable fun action(icon: ImageVector, label: String, enabled: Boolean, click: () -> Unit) {
@@ -139,6 +194,10 @@ internal fun PlaybackBar(
         }
         action(if (muted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
             if (muted) "Unmute" else "Mute", active) { command(if (muted) 125 else 124) }
+        if (musicRepeat != null) {
+            action(if (musicRepeat == MusicRepeatMode.One) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat,
+                "Repeat ${musicRepeat.label.lowercase()}", active, cycleRepeat)
+        }
     }
 }
 

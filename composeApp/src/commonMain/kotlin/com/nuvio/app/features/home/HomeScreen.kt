@@ -1169,6 +1169,7 @@ fun HomeScreen(
         }
 
         val tv = com.nuvio.app.LocalTvSurface.current
+        val windowsContinueVideos = com.nuvio.app.tvExtensions?.homeContinueVideos(homeSectionPadding)
         var featured by remember(tv) { mutableStateOf<MetaPreview?>(null) }
         val selectPoster: (MetaPreview) -> Unit = remember(tv) { { featured = it } }
         val viewport = maxHeight
@@ -1235,10 +1236,10 @@ fun HomeScreen(
                 }
             }
 
-            if (calendarSettings.videosEnabled) {
-                com.nuvio.app.features.livetv.ui.MediaPages.continueVideos?.let { content ->
-                    item(key = "home_nutube_progress", contentType = "nutube") { content() }
-                }
+            val continueVideos = windowsContinueVideos ?: com.nuvio.app.features.livetv.ui.MediaPages.continueVideos
+                .takeIf { calendarSettings.videosEnabled }
+            if (continueVideos != null) {
+                item(key = "home_nutube_progress", contentType = "nutube") { continueVideos() }
             }
             when {
                 isInitialHomeContentLoading -> {

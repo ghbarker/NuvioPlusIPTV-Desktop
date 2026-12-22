@@ -47,7 +47,7 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
     bool foreground = true, shown = false;
     int width = -1, height = -1;
     ComPtr<ICoreWebView2Environment> runtime;
-    std::wstring frameUrl;
+    std::wstring frameUrl, selectedPlayerId;
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> view;
     bool music = false, background = false, failed = false, initialized = false;
@@ -103,7 +103,8 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                 const img = row.querySelector('img');
                 const art = (img?.currentSrc || img?.src || '').split('?')[0].slice(0,480);
                 seen.add(path);
-                cards.push({path,title,author,duration,art});
+                const live = !music && !!row.querySelector('ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"],.badge-style-type-live-now');
+                cards.push({path,title,author,duration,art,live});
             }
             return {cards};
         })())CAT", Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
@@ -127,16 +128,20 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
             if (requestedRoom != epoch || pendingMediaPath.empty()) return;
             path.swap(pendingMediaPath);
         }
-        const auto id = path.rfind(playerPrefix, 0) == 0 ? path.substr(wcslen(playerPrefix)) : std::wstring{};
-        const bool playable = videoId(id);
-        const auto target = playable ? std::wstring(playerOrigin) + id : std::wstring(home()) + path.substr(1);
+        MediaSelection item;
+        const bool playable = path.rfind(playerPrefix, 0) == 0;
+        if (playable && !mediaSelection(path, item)) return;
+        const auto target = playable ? std::wstring(playerOrigin) + path.substr(wcslen(playerPrefix)) :
+            std::wstring(home()) + path.substr(1);
         const auto selection = ++selectionId;
-        if (playable && !frameUrl.empty() && !navigating) {
+        const bool sameItem = playable && item.id == selectedPlayerId;
+        selectedPlayerId = playable ? item.id : std::wstring{};
+        if (playable && !sameItem && !frameUrl.empty() && !navigating) {
             LPWSTR source = nullptr;
             const bool samePage = SUCCEEDED(view->get_Source(&source)) && source && frameUrl == source;
             CoTaskMemFree(source);
             if (samePage) {
-                const auto script = L"window.selectItem?.('" + id + L"')";
+                const auto script = L"window.selectItem?.('" + item.id + L"'," + item.ticket + L"," + item.start + L")";
                 if (SUCCEEDED(view->ExecuteScript(script.c_str(), Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
                     [weak=weak_from_this(),selection,target](HRESULT code, LPCWSTR json) -> HRESULT {
                         auto room = weak.lock();
@@ -428,6 +433,8 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_mediaOpen(
     std::wstring path = toWide(jstringToUtf8(env, target));
     if (path.empty() || path.front() != '/' || path.find(L"//") != std::wstring::npos ||
         path.find_first_of(L"\\\r\n") != std::wstring::npos) return JNI_FALSE;
+    MediaSelection item;
+    if (path.rfind(playerPrefix, 0) == 0 && !mediaSelection(path, item)) return JNI_FALSE;
     std::lock_guard<std::mutex> guard(mediaLock);
     if (epoch != mediaEpoch.load()) return JNI_FALSE;
     ++mediaRequest;

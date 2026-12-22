@@ -54,4 +54,46 @@ class MusicPlaybackQueueTest {
         assertNull(cleared.adjacent(current, -1))
         assertNull(cleared.adjacent(current, 1))
     }
+    @Test fun repeatModesDistinguishAutomaticAndManualAdvance() {
+        val queue = MusicPlaybackQueue("profile", false, listOf(before, current, after))
+
+        assertNull(queue.afterEnd(after, autoplay = true, repeat = MusicRepeatMode.Off))
+        assertNull(queue.afterEnd(current, autoplay = false, repeat = MusicRepeatMode.Off))
+        assertSame(after, queue.afterEnd(current, autoplay = true, repeat = MusicRepeatMode.Off))
+        assertSame(current, queue.afterEnd(current, autoplay = false, repeat = MusicRepeatMode.One))
+        assertSame(before, queue.afterEnd(after, autoplay = false, repeat = MusicRepeatMode.All))
+        assertSame(after, queue.skipTarget(current, 1, MusicRepeatMode.One))
+        assertNull(queue.skipTarget(after, 1, MusicRepeatMode.One))
+        assertSame(before, queue.skipTarget(after, 1, MusicRepeatMode.All))
+        assertNull(queue.skipTarget(next, 1, MusicRepeatMode.All))
+    }
+
+    @Test fun turningShuffleOffRestoresOrderWithoutRevivingRemovedTracks() {
+        val queue = MusicPlaybackQueue("profile", false, listOf(before, current, after, next))
+        val shuffled = queue.toggleShuffle(current, kotlin.random.Random(4))
+        assertEquals(listOf(current, before, after, next).toSet(), shuffled.entries.toSet())
+        assertSame(current, shuffled.entries.first())
+
+        val restored = shuffled.without(after, current).toggleShuffle(current)
+        assertEquals(listOf(before, current, next), restored.entries)
+    }
+
+    @Test fun editingSavedFilesDuringShufflePreservesActiveEntryAndRestoresSavedOrder() {
+        val added = File("Added.wav")
+        val queue = MusicPlaybackQueue("profile", true, listOf(before, current, after))
+        val edited = queue.toggleShuffle(current, kotlin.random.Random(4))
+            .withLocalFiles(listOf(after.file!!, current.file!!, added))
+
+        assertSame(current, edited.entries.first())
+        assertEquals(listOf(after.file, current.file, added), edited.toggleShuffle(current).entries.map { it.file })
+    }
+
+    @Test fun movingAnEntryKeepsTheSameTrackObjectsAndBounds() {
+        val queue = MusicPlaybackQueue("profile", true, listOf(before, current, after))
+        assertSame(queue, queue.move(before, -1))
+        val moved = queue.move(current, 1)
+        assertEquals(listOf(before, after, current), moved.entries)
+        assertSame(current, moved.adjacent(after, 1))
+    }
+
 }

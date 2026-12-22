@@ -216,25 +216,27 @@ internal fun MusicBrowser(
         }
     }
     addToList?.let { song ->
-        var name by remember(song) { mutableStateOf("") }
-        fun add(target: String) {
-            library.playlist(target, shelf.playlists[target].orEmpty() + song.id)
+        MusicPlaylistPicker(song, shelf, dismiss = { addToList = null }) { target ->
+            library.addToPlaylist(target, song.id)
             addToList = null
         }
-        AlertDialog(onDismissRequest = { addToList = null }, title = { Text("Add to playlist") },
-            text = {
-                Column {
-                    OutlinedTextField(name, { name = it.take(80) }, singleLine = true, label = { Text("New playlist") })
-                    LazyColumn(Modifier.heightIn(max = 210.dp)) {
-                        items(shelf.playlists.keys.toList()) { key ->
-                            TextButton(onClick = { add(key) }) { Text(key) }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton({ add(name.trim()) }, enabled = name.isNotBlank()) { Text("Add") } },
-            dismissButton = { TextButton({ addToList = null }) { Text("Cancel") } })
     }
+}
+
+@Composable
+internal fun MusicPlaylistPicker(song: LibraryTrack, shelf: MusicShelf, dismiss: () -> Unit, add: (String) -> Unit) {
+    var name by remember(song) { mutableStateOf("") }
+    AlertDialog(onDismissRequest = dismiss, title = { Text("Add to playlist") }, text = {
+        Column {
+            OutlinedTextField(name, { name = it.take(80) }, singleLine = true, label = { Text("New playlist") })
+            LazyColumn(Modifier.heightIn(max = 210.dp)) {
+                items(shelf.playlists.keys.toList()) { key ->
+                    TextButton(onClick = { add(key) }) { Text(key) }
+                }
+            }
+        }
+    }, confirmButton = { TextButton({ add(name.trim()) }, enabled = name.isNotBlank()) { Text("Add") } },
+        dismissButton = { TextButton(dismiss) { Text("Cancel") } })
 }
 
 @Composable

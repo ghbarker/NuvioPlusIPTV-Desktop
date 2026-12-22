@@ -13,6 +13,7 @@ import com.nuvio.app.features.player.desktop.NativePlayerBridge
 import com.nuvio.app.features.trailer.desktop.LibMpv
 import java.io.File
 import com.nuvio.app.features.vpn.WindowsPlaybackVpn
+import com.nuvio.app.features.vpn.WindowsPreparedMedia
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import java.security.MessageDigest
@@ -41,7 +42,26 @@ internal enum class MusicTone(val label: String, private val band: String?) {
     }
 }
 
+private data class MusicPlaybackSettings(
+    val autoplay: Boolean,
+    val speed: Float,
+    val skipSilence: Boolean,
+    val tone: MusicTone,
+) {
+    val speedOption get() = (speed.takeIf(Float::isFinite)?.coerceIn(0.5f, 2f) ?: 1f).toString()
+    val filters get() = tone.filters(skipSilence).orEmpty()
+}
+
 internal object MediaDesk {
+    private class AudioSession(
+        val profile: String?,
+        val silentTest: Boolean,
+        val ticket: WindowsPlaybackVpn.Ticket?,
+        val completed: (() -> Unit)?,
+        val started: (MusicEntry) -> Unit,
+        var settings: MusicPlaybackSettings,
+    )
+
     private fun worker(name: String) = Executors.newSingleThreadExecutor { job ->
         Thread(job, name).apply { isDaemon = true }
     }
@@ -51,6 +71,43 @@ internal object MediaDesk {
     val status = MutableStateFlow("")
     private val playbackQueue = MutableStateFlow<MusicPlaybackQueue?>(null)
     val queue = playbackQueue.asStateFlow()
+    private var audioSession: AudioSession? = null
+    private val playbackRepeat = MutableStateFlow(MusicRepeatMode.Off)
+    val repeatMode = playbackRepeat.asStateFlow()
+
+    @Synchronized fun updatePlaybackSettings(
+        profile: String, autoplay: Boolean, speed: Float, skipSilence: Boolean, tone: MusicTone,
+    ) {
+        val session = audioSession?.takeIf { it.profile == profile } ?: return
+        session.settings = MusicPlaybackSettings(autoplay, speed, skipSilence, tone)
+    }
+
+    @Synchronized fun cycleRepeat(profile: String) {
+        if (audioSession?.profile != profile) return
+        val modes = MusicRepeatMode.entries
+        playbackRepeat.value = modes[(playbackRepeat.value.ordinal + 1) % modes.size]
+    }
+
+    @Synchronized fun toggleShuffle(profile: String) {
+        val active = playbackQueue.value?.takeIf { it.profile == profile && (it.entries.size > 1 || it.shuffled) } ?: return
+        playbackQueue.value = active.toggleShuffle(current.value)
+    }
+
+    @Synchronized fun moveQueueItem(profile: String, item: MusicEntry, direction: Int): List<File>? {
+        val active = playbackQueue.value?.takeIf { it.profile == profile } ?: return null
+        val moved = active.move(item, direction)
+        if (moved === active) return null
+        playbackQueue.value = moved
+        return if (moved.savedLocal && !moved.shuffled) moved.entries.mapNotNull { it.file } else null
+    }
+
+    @Synchronized fun playQueued(profile: String, item: MusicEntry, expectedCurrent: MusicEntry? = null) {
+        val session = audioSession?.takeIf { it.profile == profile } ?: return
+        if (expectedCurrent != null && current.value !== expectedCurrent) return
+        if (item !in playbackQueue.value?.entries.orEmpty() || item.file in deletingCopies) return
+        startTracks(session, item)
+    }
+
     private val deletingCopies = mutableSetOf<File>()
     val current = MutableStateFlow<MusicEntry?>(null)
     private var pendingOpen: Job? = null
@@ -120,6 +177,8 @@ internal object MediaDesk {
         if (room.value?.epoch?.let { it != 0L } == true) runCatching { NativePlayerBridge.closeMediaRoom() }
         room.value = null
         playbackQueue.value = null
+        audioSession = null
+        playbackRepeat.value = MusicRepeatMode.Off
         current.value = null
         progress.value = null
         pendingSeek = null
@@ -197,7 +256,7 @@ internal object MediaDesk {
     @Synchronized fun finishCopyDeletion(reserved: Set<File>, removed: Set<File>) {
         if (removed.isNotEmpty()) {
             playbackQueue.value?.let { active ->
-                playbackQueue.value = active.copy(entries = active.entries.filterNot { it.file in removed })
+                playbackQueue.value = active.filterEntries { it.file !in removed }
             }
         }
         deletingCopies.removeAll(reserved)
@@ -216,13 +275,29 @@ internal object MediaDesk {
         profile: String? = null, savedLocal: Boolean = false,
         completed: (() -> Unit)? = null, started: (MusicEntry) -> Unit = {}
     ) {
-        if (entries.getOrNull(start)?.file in deletingCopies) return
-        stop()
-        if (start !in entries.indices) return
-        val id = generation.get()
-        val first = entries[start]
+        val first = entries.getOrNull(start) ?: return
+        if (first.file in deletingCopies) return
+        val repeat = playbackRepeat.value.takeIf { profile != null && audioSession?.profile == profile }
+            ?: MusicRepeatMode.Off
         val ticket = if (entries.any { it.source != null }) WindowsPlaybackVpn.current() else null
+        stop()
+        val session = AudioSession(profile, silentTest, ticket, completed, started,
+            MusicPlaybackSettings(autoplay, speed, skipSilence, tone))
+        audioSession = session
+        playbackRepeat.value = repeat
         playbackQueue.value = MusicPlaybackQueue(profile, savedLocal, entries)
+        startTracks(session, first)
+    }
+
+    // The caller holds the lock. Reuse the queue and its timer when selecting one of its entries.
+    private fun startTracks(session: AudioSession, first: MusicEntry) {
+        val id = generation.incrementAndGet()
+        pendingOpen?.cancel()
+        pendingOpen = null
+        paused.value = false
+        status.value = ""
+        progress.value = null
+        pendingSeek = null
         current.value = first
         tracks.execute {
             val result = runCatching {
@@ -234,7 +309,8 @@ internal object MediaDesk {
                     val local = item.file
                     if (local != null) check(supportedAudio(local) && local.isFile)
                     val player = checkNotNull(api.mpv_create())
-                    var stream: com.nuvio.app.features.vpn.WindowsPreparedMedia? = null
+                    var stream: WindowsPreparedMedia? = null
+                    var endedNaturally = false
                     try {
                         if (local == null) {
                             val opening = Job()
@@ -243,7 +319,7 @@ internal object MediaDesk {
                                 pendingOpen = opening
                             }
                             try {
-                                runBlocking(opening) { stream = item.prepare(checkNotNull(ticket)) }
+                                runBlocking(opening) { stream = item.prepare(checkNotNull(session.ticket)) }
                             } finally {
                                 opening.complete()
                                 synchronized(this) { if (pendingOpen === opening) pendingOpen = null }
@@ -252,13 +328,19 @@ internal object MediaDesk {
                         val options = mutableMapOf("config" to "no", "video" to "no", "ytdl" to "no",
                             "audio-display" to "no", "sub-auto" to "no", "idle" to "yes",
                             "load-scripts" to "no", "audio-file-auto" to "no")
-                        options["speed"] = speed.coerceIn(0.5f, 2f).toString()
-                        tone.filters(skipSilence)?.let { options["af"] = it }
+                        var applied = synchronized(this) {
+                            if (generation.get() != id) return@execute
+                            session.settings
+                        }
+                        var held = paused.value
+                        if (held) options["pause"] = "yes"
+                        options["speed"] = applied.speedOption
+                        applied.filters.takeIf(String::isNotEmpty)?.let { options["af"] = it }
                         if (local == null) {
                             options["stream-lavf-o"] = "http_proxy="
                             options["load-unsafe-playlists"] = "no"
                         }
-                        if (silentTest) options["ao"] = "null"
+                        if (session.silentTest) options["ao"] = "null"
                         options.forEach { (name, value) -> check(api.mpv_set_option_string(player, name, value) >= 0) }
                         check(api.mpv_initialize(player) >= 0)
                         // A newer selection or Stop may arrive during native initialization.
@@ -273,9 +355,25 @@ internal object MediaDesk {
                         var reported = false
                         var nextRead = 0L
                         var duration = 0
-                        var held = false
                         while (generation.get() == id) {
-                            if (local == null) WindowsPlaybackVpn.requireCurrent(checkNotNull(ticket))
+                            if (local == null) WindowsPlaybackVpn.requireCurrent(checkNotNull(session.ticket))
+                            val wanted = synchronized(this) {
+                                if (generation.get() != id) return@execute
+                                session.settings
+                            }
+                            if (wanted != applied) {
+                                val speedAccepted = wanted.speedOption == applied.speedOption ||
+                                    api.mpv_set_property_string(player, "speed", wanted.speedOption) >= 0
+                                val filtersAccepted = wanted.filters == applied.filters ||
+                                    api.mpv_set_property_string(player, "af", wanted.filters) >= 0
+                                applied = wanted
+                                synchronized(this) {
+                                    if (generation.get() == id) {
+                                        status.value = if (speedAccepted && filtersAccepted) ""
+                                            else "Could not apply the playback setting."
+                                    }
+                                }
+                            }
                             if (held != paused.value) {
                                 held = paused.value
                                 api.mpv_set_property_string(player, "pause", if (held) "yes" else "no")
@@ -295,7 +393,7 @@ internal object MediaDesk {
                                 val position = seconds("time-pos")
                                 if (position != null && !reported && generation.get() == id) {
                                     reported = true
-                                    started(item)
+                                    session.started(item)
                                 }
                                 if (duration > 0 && position != null) synchronized(this) {
                                     if (generation.get() == id) progress.value = TrackProgress(item, position, duration)
@@ -305,7 +403,10 @@ internal object MediaDesk {
                             when (event.getInt(0)) {
                                 LibMpv.EVENT_SHUTDOWN -> error("Player shutdown")
                                 LibMpv.EVENT_END_FILE -> {
-                                    check(event.getPointer(16)?.getInt(0) != LibMpv.END_FILE_REASON_ERROR)
+                                    val reason = event.getPointer(16)?.getInt(0)
+                                    check(reason != LibMpv.END_FILE_REASON_ERROR)
+                                    // libmpv emits end-file on cancellation too. Only natural EOF advances the queue.
+                                    endedNaturally = reason == 0
                                     break
                                 }
                             }
@@ -316,10 +417,11 @@ internal object MediaDesk {
                     synchronized(this) {
                         if (generation.get() != id) return@execute
                         val active = playbackQueue.value
-                        val available = if (deletingCopies.isEmpty()) active else active?.copy(
-                            entries = active.entries.filterNot { it.file in deletingCopies }
-                        )
-                        next = if (autoplay) available?.adjacent(item, 1) else null
+                        val available = if (deletingCopies.isEmpty()) active
+                            else active?.filterEntries { it.file !in deletingCopies }
+                        next = if (endedNaturally) {
+                            available?.afterEnd(item, session.settings.autoplay, playbackRepeat.value)
+                        } else null
                         next?.let {
                             progress.value = null
                             pendingSeek = null
@@ -333,6 +435,9 @@ internal object MediaDesk {
                     setSleep(0)
                     if (result.isFailure) status.value = "Could not play this track. Check the file, server or connection."
                     playbackQueue.value = null
+                    audioSession = null
+                    playbackRepeat.value = MusicRepeatMode.Off
+                    val completed = session.completed
                     if (result.isSuccess && completed != null) java.awt.EventQueue.invokeLater {
                         if (generation.get() == id) {
                             completed()

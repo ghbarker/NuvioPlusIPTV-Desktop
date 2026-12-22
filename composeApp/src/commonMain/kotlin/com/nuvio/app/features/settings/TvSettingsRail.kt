@@ -125,8 +125,8 @@ internal fun tvSearchEntries(): List<SettingsSearchEntry> = TvOption.entries.map
     val description = when (option) {
         TvOption.Menu -> "Open on, startup page, sidebar order, fit side menu, divider line, show or hide pages, preview and layout"
         TvOption.Downloads -> "Movie and music folders, copy to Drive, audio download quality"
-        TvOption.Music -> "Music library, liked songs, playlists, play while browsing, autoplay, equalizer, speed and skip silence"
-        TvOption.NuTube -> "Show NuTube, YouTube, liked videos, playlists and watch later"
+        TvOption.Music -> "Music library, liked songs, playlists, play while browsing, autoplay, live equalizer, playback speed and skip silence"
+        TvOption.NuTube -> "Show NuTube, YouTube, Continue Watching on Home, resume, autoplay, choose and reorder tabs, remember last tab"
         TvOption.Controls -> "Shortcuts, keys, navigation, mouse wheel and guide scrolling"
         TvOption.Vpn -> "VPN profiles, WireGuard, OpenVPN, protection and routing"
     }

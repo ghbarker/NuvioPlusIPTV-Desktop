@@ -154,10 +154,10 @@ Windows opens with a TV layout in windows at least 860 × 480 logical pixels. Re
 
 ### Music and NuTube
 
-- **Music** opens the online music catalogue first. Choose **My music** → **Add local files**, then select a track. The queue supports pause, resume, seeking, previous, next, shuffle, removal, playback speed, silence skipping and optional autoplay. Speed and silence changes apply on the next play.
+- **Music** opens the online music catalogue first. Choose **My music** → **Add local files**, then play a track and open **Now Playing** for lyrics, queue, track information and options. Repeat and shuffle apply to the current queue. Speed, equalizer and silence skipping can change while a local or server track is playing.
 - **NuTube** presents the supported YouTube links in a Windows grid and keeps playback inside the app. Each account and profile gets separate directories for Music and NuTube. Website sessions stay on this PC. A playback-only VPN does not cover these views or the webhook receiver. Use the Windows network settings for those connections.
 - Windows controls include play, pause, mute, skip back 10 seconds and skip ahead 30 seconds. Seeking requires a known duration. These controls work with the visible [YouTube player](https://developers.google.com/youtube/iframe_api_reference) in WebView2. Account access, availability and the stream itself remain with the provider. If embedding is unavailable, open the original page from the player header.
-- The embedded player pauses when hidden. **Keep music playing while browsing** is available for local tracks. Starting video playback stops music. Android's online media engine, offline YouTube and NuTube downloads and the NuTube Continue Watching row remain platform differences.
+- Turn on **Continue Watching on Home** under **Settings → NuTube** to show unfinished videos. Embedded NuTube playback resumes from its saved position, and autoplay uses the loaded list. Tab order, visibility, last tab and playback progress are stored for this Windows profile. The embedded player pauses when hidden. **Keep music playing while browsing** is available for local tracks. Android's separate online media engine and offline YouTube downloads remain platform differences.
 
 ### My music and Downloads
 
