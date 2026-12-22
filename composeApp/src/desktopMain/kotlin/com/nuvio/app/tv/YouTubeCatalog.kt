@@ -14,7 +14,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
-/** Official Data API responses. The player remains the official iframe. */
+/** Official Data API responses for browsing and account actions. */
 internal class YouTubeCatalog(
     private val key: String,
     private val access: suspend () -> String? = { null },
@@ -25,8 +25,11 @@ internal class YouTubeCatalog(
 ) {
     data class Result(val cards: List<MediaTile>, val next: String? = null)
 
-    private suspend fun request(path: String, params: Map<String, String>, body: JsonObject? = null): JsonObject? {
+    private suspend fun request(
+        path: String, params: Map<String, String>, body: JsonObject? = null, authenticated: Boolean = false,
+    ): JsonObject? {
         val token = access()
+        if ((authenticated || body != null) && token == null) return null
         if (key.isBlank() && token == null) return null
         val url = base.newBuilder().addPathSegment(path).apply {
             params.forEach { (k, v) -> addQueryParameter(k, v) }
@@ -54,22 +57,22 @@ internal class YouTubeCatalog(
 
     suspend fun playlists(next: String? = null): Result? = request("playlists",
         buildMap { put("part", "snippet"); put("mine", "true"); put("maxResults", "50")
-            if (next != null) put("pageToken", next) })?.let(::result)
+            if (next != null) put("pageToken", next) }, authenticated = true)?.let(::result)
 
     suspend fun subscriptions(next: String? = null): Result? = request("subscriptions",
         buildMap { put("part", "snippet"); put("mine", "true"); put("maxResults", "50")
-            if (next != null) put("pageToken", next) })?.let(::result)
+            if (next != null) put("pageToken", next) }, authenticated = true)?.let(::result)
 
     suspend fun liked(next: String? = null): Result? = request("videos",
         buildMap { put("part", "snippet"); put("myRating", "like"); put("maxResults", "50")
-            if (next != null) put("pageToken", next) })?.let(::result)
+            if (next != null) put("pageToken", next) }, authenticated = true)?.let(::result)
 
     suspend fun musicDiscover(region: String, next: String? = null): Result? = request("videos",
         buildMap { put("part", "snippet"); put("chart", "mostPopular"); put("videoCategoryId", "10")
             put("regionCode", region); put("maxResults", "50"); if (next != null) put("pageToken", next) })?.let(::result)
 
     suspend fun createPlaylist(title: String): Boolean {
-        if (title.isBlank() || title.length > 150 || access() == null) return false
+        if (title.isBlank() || title.length > 150) return false
         val body = buildJsonObject {
             putJsonObject("snippet") { put("title", title.trim()) }
             putJsonObject("status") { put("privacyStatus", "private") }
@@ -97,7 +100,7 @@ internal class YouTubeCatalog(
     }
 
     suspend fun like(video: String, liked: Boolean): Boolean {
-        if (!video.matches(Regex("[A-Za-z0-9_-]{11}")) || access() == null) return false
+        if (!video.matches(Regex("[A-Za-z0-9_-]{11}"))) return false
         val token = access() ?: return false
         val url = base.newBuilder().addPathSegment("videos").addPathSegment("rate")
             .addQueryParameter("id", video).addQueryParameter("rating", if (liked) "like" else "none").build()
@@ -107,8 +110,7 @@ internal class YouTubeCatalog(
     }
 
     suspend fun addToPlaylist(video: String, playlist: String): Boolean {
-        if (!video.matches(Regex("[A-Za-z0-9_-]{11}")) || !playlist.matches(Regex("[A-Za-z0-9_-]{2,160}")) ||
-            access() == null) return false
+        if (!video.matches(Regex("[A-Za-z0-9_-]{11}")) || !playlist.matches(Regex("[A-Za-z0-9_-]{2,160}"))) return false
         val body = buildJsonObject { putJsonObject("snippet") {
             put("playlistId", playlist)
             putJsonObject("resourceId") { put("kind", "youtube#video"); put("videoId", video) }

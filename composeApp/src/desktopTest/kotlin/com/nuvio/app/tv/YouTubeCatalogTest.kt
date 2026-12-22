@@ -8,6 +8,73 @@ import okhttp3.OkHttpClient
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 class YouTubeCatalogTest {
+    @Test fun searchRecoversAfterTheServerReturns() = runBlocking {
+        val online = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        var connected = false
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            if (!connected) throw java.io.IOException("Offline fixture")
+            chain.proceed(chain.request())
+        }.build()
+        val api = YouTubeCatalog("public-key", client = client,
+            base = "http://127.0.0.1:${online.address.port}/".toHttpUrl())
+        online.createContext("/") { exchange ->
+            val body = """{"items":[{"id":{"videoId":"12345678901"},"snippet":{"title":"Recovered"}}]}""".toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        online.start()
+        try {
+            assertNull(api.search("test", "US"))
+            connected = true
+            assertEquals("Recovered", api.search("test", "US")?.cards?.single()?.title)
+        } finally { online.stop(0) }
+    }
+
+    @Test fun accountListsAndWritesFailClosedWhenAuthorizationIsUnavailable() = runBlocking {
+        var calls = 0
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            calls++
+            exchange.sendResponseHeaders(401, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val base = "http://127.0.0.1:${server.address.port}/".toHttpUrl()
+            val anonymous = YouTubeCatalog("public-key", client = OkHttpClient(), base = base)
+            assertNull(anonymous.playlists())
+            assertNull(anonymous.subscriptions())
+            assertNull(anonymous.liked())
+            assertFalse(anonymous.addToPlaylist("12345678901", "PLfixture"))
+            assertEquals(0, calls)
+            val expired = YouTubeCatalog("public-key", access = { "expired" }, client = OkHttpClient(), base = base)
+            assertFalse(expired.like("12345678901", true))
+            assertEquals(1, calls)
+        } finally { server.stop(0) }
+    }
+
+    @Test fun playlistWritesUseOneAccountGrantAndNeverFallBackToAnApiKey() = runBlocking {
+        var calls = 0
+        var authorization: String? = null
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            calls++
+            authorization = exchange.requestHeaders.getFirst("Authorization")
+            exchange.sendResponseHeaders(200, 2)
+            exchange.responseBody.use { it.write("{}".toByteArray()) }
+        }
+        server.start()
+        try {
+            var grants = 0
+            val api = YouTubeCatalog("public-key", access = { if (grants++ == 0) "expired" else null },
+                client = OkHttpClient(), base = "http://127.0.0.1:${server.address.port}/".toHttpUrl())
+            assertTrue(api.createPlaylist("Test"))
+            assertEquals(1, grants, "Resolve the selected account once for a write")
+            assertEquals(1, calls)
+            assertEquals("Bearer expired", authorization, "A write must never use the public API key")
+        } finally { server.stop(0) }
+    }
+
     @Test fun accountActionsUseSelectedAuthorizationAndRejectAnonymousWrites() = runBlocking {
         val calls = mutableListOf<Triple<String, String, String>>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
