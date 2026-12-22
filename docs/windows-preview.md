@@ -1,6 +1,6 @@
 # Nuvio + IPTV for Windows
 
-## Windows 1.1.19 (local preview)
+## Windows 1.1.19
 
 - **Menu & features** sets the opening page, menu order, visibility, divider, automatic fit and where to find Discover. Move pages with the arrows or Alt + Up or Down. Press F6 to open or leave the menu, Alt + 1 through 9 for visible pages, or Ctrl + comma for Settings.
 - **TV Guides** offers Compact, Standard, Large and Extra large. Open on the last group, Favorites or the first available group. Ctrl + F searches channels and programmes. Ctrl + Page Up or Page Down changes the Guide day. Ctrl + Home returns to now.
