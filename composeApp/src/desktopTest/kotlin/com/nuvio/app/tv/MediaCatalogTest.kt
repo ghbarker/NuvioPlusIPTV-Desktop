@@ -14,6 +14,9 @@ import androidx.compose.ui.*
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.getOrNull
 import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nuvio.app.*
@@ -26,6 +29,47 @@ class MediaCatalogTest {
     private val video = MediaTile("/watch?v=abcdefghijk", "Demo")
     private val list = MediaTile("/playlist?list=PL123", "Concerts")
     private val feed = MediaPage(listOf(video, list))
+
+    @Test fun videoGridLoadsNearTheEndOnceAndKeepsItsPosition() = runBlocking {
+        withContext(Dispatchers.Main) {
+            val owner = object : LifecycleOwner {
+                override val lifecycle = LifecycleRegistry.createUnsafe(this)
+            }
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            val room = MediaDesk.Room("paging-fixture", false, false)
+            val model = room.catalog
+            fun batch(start: Int) = List(40) {
+                val id = (start + it).toString().padStart(11, '0')
+                MediaTile("/watch?v=$id", "Video $id")
+            }
+            model.receive(0, MediaPage(batch(0)), false)
+            val scene = ImageComposeScene(900, 500, Density(1f)) {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalTvSurface provides TvSurface()) {
+                    NuvioTheme(darkTheme = true) { MediaGrid(room) }
+                }
+            }
+            fun SemanticsNode.walk(): Sequence<SemanticsNode> = sequenceOf(this) + children.asSequence().flatMap { it.walk() }
+            suspend fun settle() = repeat(10) { scene.render(System.nanoTime()).close(); delay(16) }
+            try {
+                settle()
+                assertEquals(0, model.request)
+                val grid = scene.semanticsOwners.asSequence().flatMap { it.unmergedRootSemanticsNode.walk() }
+                    .first { it.config.getOrNull(SemanticsActions.ScrollToIndex) != null }
+                assertTrue(grid.config[SemanticsActions.ScrollToIndex].action?.invoke(36) == true)
+                settle()
+                assertEquals(1, model.request)
+                settle()
+                assertEquals(1, model.request)
+                assertTrue(model.receive(1, MediaPage(batch(40)), true))
+                settle()
+                assertEquals(80, model.current.cards.size)
+                assertEquals(1, model.request)
+            } finally {
+                scene.close()
+                owner.lifecycle.currentState = Lifecycle.State.DESTROYED
+            }
+        }
+    }
 
     @Test fun safeLinksAndArtworkOnly() {
         val response = """{"cards":[

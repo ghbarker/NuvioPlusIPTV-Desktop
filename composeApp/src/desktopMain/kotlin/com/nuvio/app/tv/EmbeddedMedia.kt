@@ -41,6 +41,7 @@ import com.nuvio.app.features.player.desktop.NativePlayerBridge
 import java.awt.Canvas
 import java.awt.EventQueue
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collect
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.windows_media_empty_filtered_cards
 import org.jetbrains.compose.resources.stringResource
@@ -231,6 +232,18 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
         val active = cards.getOrNull(target)
         val music = section.music
         val scope = rememberCoroutineScope()
+        // Match TV's paging: fetch the next page as the last visible row approaches.
+        // The model marks the request in flight synchronously, so repeated layout
+        // changes cannot start duplicate requests.
+        LaunchedEffect(grid, page, model, music) {
+            if (music) return@LaunchedEffect
+            snapshotFlow {
+                Triple(grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1,
+                    model.visibleCards.size, !model.loading && !model.end && !model.apiProblem && !model.web)
+            }.collect { (lastVisible, count, ready) ->
+                if (ready && count > 0 && lastVisible >= (count - 8).coerceAtLeast(0)) model.more()
+            }
+        }
         DisposableEffect(grid) {
             onDispose {
                 page.index = grid.firstVisibleItemIndex
@@ -317,7 +330,7 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
                     }
                     if (page.cards.isNotEmpty() && !model.loading) item(span = { GridItemSpan(maxLineSpan) }) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                            if (!model.end) TextButton({ model.more() }) { Text("Show more") }
+                            if (music && !model.end) TextButton({ model.more() }) { Text("Show more") }
                             TextButton({ model.original() }) { Text("Open original page") }
                         }
                     }
