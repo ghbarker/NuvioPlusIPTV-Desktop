@@ -62,6 +62,8 @@ data class DownloadItem(
     val playlistSource: PlaylistDownloadSource? = null,
     /** On Demand downloads: the title's group ("movie:<playlist>:<group>"), so profiles that hide it don't see it. */
     val vodCategory: String? = null,
+    /** Public video identity is stored; expiring stream URLs are resolved again on each attempt. */
+    val nuTubeDownloadHeight: Int? = null,
 ) {
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null

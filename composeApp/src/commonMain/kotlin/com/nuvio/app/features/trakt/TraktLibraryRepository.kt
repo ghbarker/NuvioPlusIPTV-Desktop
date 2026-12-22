@@ -66,6 +66,7 @@ object TraktLibraryRepository {
     private val refreshJobMutex = Mutex()
     private val refreshMutex = Mutex()
     private var refreshJob: Job? = null
+    private val generation = MutableStateFlow(0L)
     private var lastRefreshAtMs: Long = 0L
     private var lastListTabsRefreshAtMs: Long = 0L
 
@@ -88,6 +89,8 @@ object TraktLibraryRepository {
     }
 
     fun onProfileChanged() {
+        generation.value += 1
+        refreshJob?.cancel()
         hasLoaded = false
         lastRefreshAtMs = 0L
         lastListTabsRefreshAtMs = 0L
@@ -96,6 +99,8 @@ object TraktLibraryRepository {
     }
 
     fun clearLocalState() {
+        generation.value += 1
+        refreshJob?.cancel()
         hasLoaded = false
         lastRefreshAtMs = 0L
         lastListTabsRefreshAtMs = 0L
@@ -152,6 +157,7 @@ object TraktLibraryRepository {
 
     private suspend fun refreshOnce(force: Boolean) {
         refreshMutex.withLock {
+            val requestGeneration = generation.value
             val now = TraktPlatformClock.nowEpochMs()
             val current = _uiState.value
             val cacheWindowMs = if (force) FORCE_REFRESH_DEDUP_MS else SNAPSHOT_CACHE_TTL_MS
@@ -175,6 +181,7 @@ object TraktLibraryRepository {
 
             val result = runCatching {
                 fetchSnapshot(headers) { partialState ->
+                    if (generation.value != requestGeneration) return@fetchSnapshot
                     _uiState.value = partialState.copy(
                         isLoading = true,
                         hasLoaded = true,
@@ -182,10 +189,14 @@ object TraktLibraryRepository {
                     )
                 }
             }
+            if (generation.value != requestGeneration) return
             result.exceptionOrNull()?.let { error ->
                 if (error is CancellationException) throw error
                 log.w(error) { "Failed to refresh Trakt library" }
-                _uiState.value = _uiState.value.copy(
+                // A failed page must not replace a previously complete cached library
+                // with the incomplete progress snapshot.
+                val retained = if (current.entriesByList.values.any { it.isNotEmpty() }) current else _uiState.value
+                _uiState.value = retained.copy(
                     isLoading = false,
                     hasLoaded = true,
                     errorMessage = traktLibraryLoadErrorMessage(error),

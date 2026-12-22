@@ -24,6 +24,7 @@ internal data class MediaTile(
     val videoId: String? get() = path.removePrefix("/watch?v=").removePrefix("/shorts/")
         .takeIf { it.matches(videoIdPattern) && (path == "/watch?v=$it" || path == "/shorts/$it") }
     val playable get() = videoId != null
+    val catalogKey get() = playlistItemId.takeIf { it.isNotBlank() }?.let { "playlist-item:$it" } ?: path
     val isShort get() = path.startsWith("/shorts/")
     val isChannel get() = path.matches(channelPathPattern)
 }
@@ -63,7 +64,8 @@ internal object MediaLinks {
         return tile.copy(title = title, author = tile.author.replace(unsafe, "").take(100),
             duration = tile.duration.replace(unsafe, "").take(16), art = tile.art.takeIf(image::matches).orEmpty(),
             channel = tile.channel.takeIf(channelPathPattern::matches).orEmpty(),
-            shelf = tile.shelf.replace(unsafe, "").trim().take(100))
+            shelf = tile.shelf.replace(unsafe, "").trim().take(100),
+            playlistItemId = tile.playlistItemId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,128}")) }.orEmpty())
     }
 }
 
@@ -135,7 +137,7 @@ internal class MediaCatalog(private val music: Boolean) {
         private set
     private var editedMusicQueue by mutableStateOf<List<MediaTile>?>(null)
     val musicQueue: List<MediaTile> get() = if (music && playing != null) {
-        editedMusicQueue ?: trail.lastOrNull()?.cards.orEmpty().filter { it.playable }.distinctBy { it.videoId }
+        editedMusicQueue ?: trail.lastOrNull()?.cards.orEmpty().filter { it.playable }.distinctBy { it.catalogKey }
     } else emptyList()
     var showMusicQueue by mutableStateOf(false)
     private var recommendations by mutableStateOf<List<MediaTile>>(emptyList())
@@ -144,6 +146,7 @@ internal class MediaCatalog(private val music: Boolean) {
         private set
     var apiProblem by mutableStateOf(false)
         private set
+    private var failedApiAppend = false
     val hasRadio get() = music && recommendations.isNotEmpty()
 
     fun acceptRecommendations(ticket: Int, items: List<MediaTile>) {
@@ -156,7 +159,7 @@ internal class MediaCatalog(private val music: Boolean) {
     fun startRadio(): Boolean {
         val item = playing?.takeIf { music } ?: return false
         if (recommendations.isEmpty()) return false
-        editedMusicQueue = (musicQueue + recommendations).distinctBy { it.videoId }
+        editedMusicQueue = (musicQueue + recommendations).distinctBy { it.catalogKey }
         showMusicQueue = true
         return item.videoId != null
     }
@@ -165,8 +168,13 @@ internal class MediaCatalog(private val music: Boolean) {
         if (ticket != request || web) return
         loading = false
         apiProblem = result == null
-        if (result == null) { end = true; return }
-        current.cards = (if (append) current.cards + result.cards else result.cards).distinctBy { it.path }.take(240)
+        if (result == null) {
+            failedApiAppend = append
+            // Keep the continuation token and existing cards until the user retries.
+            end = !append
+            return
+        }
+        current.cards = (if (append) current.cards + result.cards else result.cards).distinctBy { it.catalogKey }.take(240)
         apiNext = result.next
         end = apiNext == null || current.cards.size >= 240
     }
@@ -188,7 +196,7 @@ internal class MediaCatalog(private val music: Boolean) {
         if (step != 1 && step != -1) return null
         if (music) {
             val queue = musicQueue
-            val index = queue.indexOfFirst { it.videoId == item.videoId }
+            val index = queue.indexOfFirst { it.catalogKey == item.catalogKey }
             return if (index < 0) null else queue.getOrNull(index + step)
         }
         val visible = visibleVideo(source)
@@ -210,7 +218,7 @@ internal class MediaCatalog(private val music: Boolean) {
 
     private fun switchTo(item: MediaTile) {
         val source = trail.lastOrNull() ?: return
-        if (source.cards.any { it.path == item.path }) source.selected = item.path
+        if (source.cards.any { it.catalogKey == item.catalogKey }) source.selected = item.catalogKey
         playing?.videoId?.let { playedRecommendations.add(it) }
         if (playedRecommendations.size > 240) playedRecommendations.remove(playedRecommendations.first())
         open(Page(item.title, item.path, item), true)
@@ -231,16 +239,16 @@ internal class MediaCatalog(private val music: Boolean) {
     }
 
     fun playMusicFromQueue(item: MediaTile) {
-        if (item in musicQueue && item.videoId != playing?.videoId) switchTo(item)
+        if (item in musicQueue && item.catalogKey != playing?.catalogKey) switchTo(item)
     }
 
     fun removeFromMusicQueue(item: MediaTile) {
         val queue = musicQueue
-        if (item in queue && item.videoId != playing?.videoId) editedMusicQueue = queue - item
+        if (item in queue && item.catalogKey != playing?.catalogKey) editedMusicQueue = queue - item
     }
 
     fun moveMusicQueueItem(item: MediaTile, step: Int) {
-        if (step != -1 && step != 1 || item.videoId == playing?.videoId) return
+        if (step != -1 && step != 1 || item.catalogKey == playing?.catalogKey) return
         val queue = musicQueue
         val from = queue.indexOf(item)
         val to = from + step
@@ -354,7 +362,7 @@ internal class MediaCatalog(private val music: Boolean) {
 
     fun select(tile: MediaTile) {
         if (tile !in current.cards || (!music && !visibleVideo(current)(tile))) return
-        current.selected = tile.path
+        current.selected = tile.catalogKey
         push(Page(tile.title, tile.path, tile.takeIf { it.playable }), tile.playable)
     }
 
@@ -426,6 +434,14 @@ internal class MediaCatalog(private val music: Boolean) {
 
     fun more() { if (!loading && !end) { append = true; loading = true; request++ } }
 
+    fun retryApi() {
+        if (!apiProblem || loading) return
+        append = failedApiAppend
+        apiProblem = false
+        loading = true
+        request++
+    }
+
     fun receive(id: Int, page: MediaPage, append: Boolean): Boolean {
         if (id != request || web) return false
         if (page.web) { original(); return true }
@@ -434,7 +450,7 @@ internal class MediaCatalog(private val music: Boolean) {
         if (append && cards.size == current.cards.size) return false
         // A restored page can already include several batches. Keep its position
         // until a fresh response covers the selected item or the user reloads.
-        if (!append && current.selected != null && cards.none { it.path == current.selected } && current.cards.isNotEmpty()) {
+        if (!append && current.selected != null && cards.none { it.catalogKey == current.selected } && current.cards.isNotEmpty()) {
             loading = false
             end = true
             return true

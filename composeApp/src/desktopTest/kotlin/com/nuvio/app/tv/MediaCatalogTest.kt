@@ -26,6 +26,36 @@ import kotlinx.coroutines.*
 import kotlin.test.*
 
 class MediaCatalogTest {
+    @Test fun repeatedPlaylistTracksKeepTheirOccurrenceInTheMusicQueue() {
+        val model = MediaCatalog(true)
+        val first = video.copy(playlistItemId = "first")
+        val second = video.copy(playlistItemId = "second")
+        model.receiveApi(model.request, YouTubeCatalog.Result(listOf(first, second)), false)
+        model.select(first)
+        assertEquals(listOf(first, second), model.musicQueue)
+        assertEquals(second, model.neighbour(1))
+        model.move(1)
+        assertEquals(second, model.playing)
+        assertEquals(first, model.neighbour(-1))
+    }
+    @Test fun failedContinuationRetriesWithoutDiscardingCardsOrToken() {
+        val model = MediaCatalog(false)
+        model.receiveApi(model.request, YouTubeCatalog.Result(listOf(video), "next"), false)
+        model.more()
+        val failed = model.request
+        model.receiveApi(failed, null, true)
+        assertEquals(listOf(video), model.current.cards)
+        assertEquals("next", model.apiNext)
+        assertTrue(model.apiProblem)
+        model.retryApi()
+        assertTrue(model.append)
+        assertTrue(model.loading)
+        assertEquals(failed + 1, model.request)
+        model.receiveApi(failed, YouTubeCatalog.Result(listOf(list)), true)
+        assertEquals(listOf(video), model.current.cards)
+        model.receiveApi(model.request, YouTubeCatalog.Result(listOf(list)), true)
+        assertEquals(listOf(video, list), model.current.cards)
+    }
     private val video = MediaTile("/watch?v=abcdefghijk", "Demo")
     private val list = MediaTile("/playlist?list=PL123", "Concerts")
     private val feed = MediaPage(listOf(video, list))

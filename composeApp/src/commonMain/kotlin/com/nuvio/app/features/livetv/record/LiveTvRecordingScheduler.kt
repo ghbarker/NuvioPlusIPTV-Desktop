@@ -67,13 +67,22 @@ import nuvio.composeapp.generated.resources.livetv_rec_schedule_set
 import nuvio.composeapp.generated.resources.livetv_rec_schedule_set_catchup
 import nuvio.composeapp.generated.resources.livetv_rec_schedule_set_clash
 import nuvio.composeapp.generated.resources.livetv_rec_schedule_saving_catchup
+import nuvio.composeapp.generated.resources.livetv_rec_schedule_save_failed
 import nuvio.composeapp.generated.resources.livetv_rec_unknown_problem
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import nuvio.composeapp.generated.resources.livetv_series_backup_switching
 
-internal enum class KeywordRecordingResult { ADDED, ALREADY_EXISTS, INVALID }
+internal enum class KeywordRecordingResult { ADDED, ALREADY_EXISTS, INVALID, SAVE_FAILED }
+
+internal fun commitRecordingSnapshot(write: () -> Boolean, publish: () -> Unit): Boolean {
+    val saved = try { write() } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) { false }
+    if (saved) publish()
+    return saved
+}
 
 /**
  * Scheduled recordings: shows set to record from the guide, recordings set by hand, and series
@@ -170,8 +179,11 @@ internal object LiveTvRecordingScheduler {
             days = days,
         )
         scope.launch {
-            mutex.withLock { _repeats.value = _repeats.value + rule; save() }
-            expandRepeats()
+            val saved = mutex.withLock {
+                val next = _repeats.value + rule
+                persistNewRecording(repeats = next) { _repeats.value = next }
+            }
+            if (saved) expandRepeats()
         }
         val daysTextEn = when (RecordingRules.daysKind(days)) {
             RecordingRules.RepeatDaysKind.EVERY_DAY -> "every day"
@@ -354,8 +366,8 @@ internal object LiveTvRecordingScheduler {
                 val (pre, post) = paddingFor(rule.id)
                 s.copy(preMs = pre, postMs = post)
             } else s
-            _schedules.value = (_schedules.value + queued).sortedBy { it.startMs }
-            save()
+            val next = (_schedules.value + queued).sortedBy { it.startMs }
+            if (!persistNewRecording(schedules = next) { _schedules.value = next }) return
             arm(queued)
         }
     }
@@ -459,8 +471,8 @@ internal object LiveTvRecordingScheduler {
         val takePicked = program.stopMs > LiveTvClock.nowMs() && (!newOnly || RecordingRules.isNewTitle(program.title))
         scope.launch {
             mutex.withLock {
-                _series.value = _series.value + rule
-                save()
+                val next = _series.value + rule
+                if (!persistNewRecording(series = next) { _series.value = next }) return@launch
             }
             if (takePicked) {
                 val (s, _) = prepare(channel, program, rule.id)
@@ -491,8 +503,9 @@ internal object LiveTvRecordingScheduler {
             if (_series.value.any { it.matchKeyword && it.channel.key == ChannelPlacement.baseKeyOf(channel.key) && it.keyword == rule.keyword }) {
                 return@withContext KeywordRecordingResult.ALREADY_EXISTS
             }
-            _series.value = _series.value + rule
-            save()
+            val next = _series.value + rule
+            if (!persistNewRecording(series = next) { _series.value = next })
+                return@withContext KeywordRecordingResult.SAVE_FAILED
         }
         scope.launch { expandSeries() }
         KeywordRecordingResult.ADDED
@@ -798,7 +811,11 @@ internal object LiveTvRecordingScheduler {
     private fun arm(s: RecordingSchedule) {
         val at = RecordingRules.fireTime(s)
         if (!com.nuvio.app.isDesktop && at <= LiveTvClock.nowMs()) { fire(s.id); return }
-        runCatching { RecordingPlatform.scheduleAlarm(s.id, at) }
+        runCatching { RecordingPlatform.scheduleAlarm(s.id, at) }.onFailure {
+            RecordingNotices.show(LiveTvRecorder.text("The recording alarm could not be saved. Check available storage and try again.") {
+                getString(Res.string.livetv_rec_schedule_save_failed)
+            })
+        }
     }
 
     /** An alarm went off (or a time already passed): start the recording or the download. */
@@ -1045,6 +1062,29 @@ internal object LiveTvRecordingScheduler {
 
     // ------------------------------------------------------------------ saving
 
+    /** Publish and arm a newly created recording only after its complete snapshot is durable. */
+    private fun persistNewRecording(
+        schedules: List<RecordingSchedule> = _schedules.value,
+        series: List<SeriesRule> = _series.value,
+        repeats: List<RepeatRule> = _repeats.value,
+        publish: () -> Unit,
+    ): Boolean {
+        // Other platforms retain their existing storage path until atomic writes are available.
+        if (!com.nuvio.app.isDesktop) {
+            publish()
+            save()
+            return true
+        }
+        val saved = commitRecordingSnapshot(
+            write = { LiveTvFiles.writeSmallAtomic(LiveTvDirs.STATE, FILE, encodedState(schedules, series = series, repeats = repeats)) { true } },
+            publish = publish,
+        )
+        if (!saved) RecordingNotices.show(LiveTvRecorder.text("Could not save the recording schedule. Check available storage and try again.") {
+            getString(Res.string.livetv_rec_schedule_save_failed)
+        })
+        return saved
+    }
+
     private fun save() {
         runCatching {
             LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, encodedState())
@@ -1052,10 +1092,11 @@ internal object LiveTvRecordingScheduler {
     }
 
     private fun encodedState(schedules: List<RecordingSchedule> = _schedules.value,
-        receipts: List<CalendarReceipt> = calendarReceipts): String = buildJsonObject {
+        receipts: List<CalendarReceipt> = calendarReceipts,
+        series: List<SeriesRule> = _series.value, repeats: List<RepeatRule> = _repeats.value): String = buildJsonObject {
         put("schedules", buildJsonArray { schedules.forEach { add(it.toJson()) } })
-        put("series", buildJsonArray { _series.value.forEach { add(it.toJson()) } })
-        put("repeats", buildJsonArray { _repeats.value.forEach { add(it.toJson()) } })
+        put("series", buildJsonArray { series.forEach { add(it.toJson()) } })
+        put("repeats", buildJsonArray { repeats.forEach { add(it.toJson()) } })
         if (receipts.isNotEmpty()) put("phoneCalendarReceipts", buildJsonArray { receipts.takeLast(100).forEach {
             add(buildJsonObject { put("tag", it.tag); put("id", it.scheduleId) })
         } })

@@ -70,14 +70,16 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
         if (!lib.owns(source)) return
         WindowsTv.stopPreview()
         MediaDesk.playEntries(entries, index, settings.autoplay, settings.speed, settings.skipSilence,
-            tone = settings.tone, profile = settings.id, savedLocal = savedLocal, lastFm = lib.lastFm,
+            tone = settings.tone, profile = settings.id, savedLocal = savedLocal, lastFm = lib.lastFm, quality = settings.streamQuality,
+            fadeSeconds = settings.fadeSeconds,
             started = { it.file?.let(lib::played) })
     }
 
     private fun play(index: Int) {
         WindowsTv.stopPreview()
         MediaDesk.play(settings.queue, index, settings.autoplay, settings.speed, settings.skipSilence,
-            tone = settings.tone, profile = settings.id, lastFm = library?.lastFm, started = { library?.played(it) })
+            tone = settings.tone, profile = settings.id, lastFm = library?.lastFm, quality = settings.streamQuality,
+            fadeSeconds = settings.fadeSeconds, started = { library?.played(it) })
     }
 
     fun playQueued(item: MusicEntry) = playQueued(item, expectedCurrent = null)

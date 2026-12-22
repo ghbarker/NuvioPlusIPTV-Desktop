@@ -92,7 +92,8 @@ internal object TrailerExtractionPlatform {
 
     fun describeUrl(url: String): String {
         val parsed = url.toHttpUrlOrNull()
-        return "host=${parsed?.host ?: "unknown"} itag=${parsed?.queryParameter("itag") ?: "unknown"}"
+        val itag = parsed?.queryParameter("itag")?.takeIf { it.matches(Regex("[0-9]{1,5}")) }
+        return "host=${parsed?.host ?: "unknown"} itag=${itag ?: "unknown"}"
     }
 
     suspend fun performRequest(
@@ -186,8 +187,8 @@ internal object TrailerExtractionPlatform {
             else -> "adaptive_video_only"
         }
         diagnostic("selected mode=$mode")
-        diagnostic("source videoUrl=$videoUrl")
-        diagnostic("source audioUrl=${audioUrl ?: "none"}")
+        diagnostic("source video ${describeUrl(videoUrl)}")
+        diagnostic("source audio ${audioUrl?.let(::describeUrl) ?: "none"}")
         TrailerPlaybackSource(
             videoUrl = videoUrl,
             audioUrl = audioUrl,

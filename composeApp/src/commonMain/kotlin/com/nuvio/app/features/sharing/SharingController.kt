@@ -65,11 +65,11 @@ internal object SharingController: SharingValues {
         CustomPosterUrlRepository.onProfileChanged()
         TrackingSettingsRepository.onProfileChanged()
     }
-    suspend fun run(mutates:Boolean=true,action:suspend ()->Unit) {
-        if(!mutex.tryLock()) return
+    suspend fun run(mutates:Boolean=true,action:suspend ()->Unit):Boolean {
+        if(!mutex.tryLock()) return false
         busy.value=true; message.value=null
         var transaction:Long?=null
-        try {transaction=SharingTransactions.begin();kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {action()} } catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(e:Exception) { message.value=e.message ?: "Settings could not be saved." }
+        return try {transaction=SharingTransactions.begin();kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {action()}; true } catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(e:Exception) { message.value=e.message ?: "Settings could not be saved."; false }
         finally {transaction?.let(SharingTransactions::finish);busy.value=false;mutex.unlock();if(mutates) LiveTvPreferences.platformSettingsChanged()}
     }
     suspend fun setScope(field:SharingField,scope:SharingScope) {

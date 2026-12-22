@@ -140,13 +140,21 @@ internal class NativePlayerController(
     @Volatile
     private var currentVolumeLevel = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
     private var paneMuted = false
+    private var outputGainDb = 0
+    private fun outputVolume(level: Float): Float = desktopOutputVolume(level, outputGainDb)
+
+    @Synchronized
+    override fun setOutputGainDb(db: Int) {
+        outputGainDb = db.coerceIn(-12, 6)
+        if (handle != 0L) NativePlayerBridge.setVolume(handle, if (paneMuted) 0f else outputVolume(currentVolumeLevel))
+    }
 
     // Audio focus in Multi-view must not change the user's volume slider or saved preference.
     @Synchronized
     override fun setMuted(muted: Boolean) {
         if (paneMuted == muted) return
         paneMuted = muted
-        if (handle != 0L) NativePlayerBridge.setVolume(handle, if (muted) 0f else currentVolumeLevel)
+        if (handle != 0L) NativePlayerBridge.setVolume(handle, if (muted) 0f else outputVolume(currentVolumeLevel))
     }
     @Volatile private var pendingAudioDelayMs: Int? = null
     private var pendingSubtitleDelayMs: Int? = null
@@ -852,7 +860,7 @@ internal class NativePlayerController(
             rememberedVolumeLevel = nextLevel
             currentVolumeLevel = nextLevel
             DesktopPlayerVolumeStorage.saveVolumeLevel(nextLevel)
-            NativePlayerBridge.setVolume(current, if (paneMuted) 0f else nextLevel)
+            NativePlayerBridge.setVolume(current, if (paneMuted) 0f else outputVolume(nextLevel))
             controlsState = controlsState.copy(volumeLevel = nextLevel)
             updateControls(controlsState)
         }
@@ -864,7 +872,7 @@ internal class NativePlayerController(
         if (current != 0L) {
             val nextLevel = level.coerceDesktopPlayerVolumeLevel()
             currentVolumeLevel = nextLevel
-            NativePlayerBridge.setVolume(current, if (paneMuted) 0f else nextLevel)
+            NativePlayerBridge.setVolume(current, if (paneMuted) 0f else outputVolume(nextLevel))
             controlsState = controlsState.copy(volumeLevel = nextLevel)
             updateControls(controlsState)
         }
@@ -876,7 +884,7 @@ internal class NativePlayerController(
         if (current == 0L) return
         val level = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
         currentVolumeLevel = level
-        NativePlayerBridge.setVolume(current, if (paneMuted) 0f else level)
+        NativePlayerBridge.setVolume(current, if (paneMuted) 0f else outputVolume(level))
         controlsState = controlsState.copy(volumeLevel = level)
         log.d { "applied remembered volume level=$level handle=$current" }
     }

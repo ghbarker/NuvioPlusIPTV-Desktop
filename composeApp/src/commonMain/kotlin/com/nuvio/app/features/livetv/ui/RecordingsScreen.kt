@@ -15,6 +15,7 @@ import com.nuvio.app.features.livetv.record.RecordingRename
 import com.nuvio.app.features.livetv.record.RecordingMoves
 import androidx.compose.material.icons.filled.Bookmark
 import nuvio.composeapp.generated.resources.livetv_rec_keep_forever
+import nuvio.composeapp.generated.resources.livetv_rec_schedule_save_failed
 import nuvio.composeapp.generated.resources.livetv_rec_kept_forever
 import nuvio.composeapp.generated.resources.livetv_rec_keep_error
 import nuvio.composeapp.generated.resources.livetv_rec_rename_changed
@@ -1266,6 +1267,7 @@ internal fun ManualRecordingDialog(channel: LiveChannel, scheduleOnly: Boolean, 
             val problem = when (keywordError) {
                 KeywordRecordingResult.ALREADY_EXISTS -> Res.string.livetv_rec_keyword_duplicate
                 KeywordRecordingResult.INVALID -> Res.string.livetv_rec_keyword_invalid
+                KeywordRecordingResult.SAVE_FAILED -> Res.string.livetv_rec_schedule_save_failed
                 else -> null
             }
             problem?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = tokens.colors.danger) }

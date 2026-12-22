@@ -483,6 +483,17 @@ fun LibraryScreen(
                     onRetry = { serverShelvesRequest++ },
                 )
             } else {
+                if (shouldShowLibraryRefreshWarning(uiState.errorMessage, uiState.sections.isNotEmpty())) {
+                    item(key = "library-refresh-warning") {
+                        HomeEmptyStateCard(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            title = stringResource(Res.string.library_load_failed),
+                            message = uiState.errorMessage.orEmpty(),
+                            actionLabel = stringResource(Res.string.action_retry),
+                            onActionClick = retryLibraryLoad,
+                        )
+                    }
+                }
                 when {
                     !uiState.isLoaded || (uiState.isLoading && uiState.sections.isEmpty()) -> {
                         if (displaySettings.layoutMode == LibraryLayoutMode.VERTICAL) {

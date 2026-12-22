@@ -16,7 +16,7 @@ const playReady = 'com.microsoft.playready.recommendation';
 const legacy = 'com.microsoft.playready';
 const widevine = 'com.widevine.alpha';
 
-async function exercise(requested, supported, error = null) {
+async function exercise(requested, supported, error = null, positionMs = 0) {
     const messages = [], probes = [], selected = [];
     const elements = new Map();
     const document = {
@@ -31,7 +31,7 @@ async function exercise(requested, supported, error = null) {
             return elements.get(key);
         }
     };
-    let receive, configured, filter;
+    let receive, configured, filter, startTime;
     const webview = {
         postMessage: json => messages.push(JSON.parse(json)),
         addEventListener: (_, fn) => { receive = data => fn({data}); }
@@ -42,7 +42,8 @@ async function exercise(requested, supported, error = null) {
         async attach() {}
         configure(config) { configured = config; }
         getNetworkingEngine() { return {registerRequestFilter(fn) { filter = fn; }, registerResponseFilter() {}}; }
-        async load() {
+        async load(manifest, position) {
+            startTime = position;
             if (error === 'cdm') throw {category: 6, code: 6002};
             if (error) this.error({ detail: { category: error, severity: 2 } });
         }
@@ -64,13 +65,15 @@ async function exercise(requested, supported, error = null) {
             util: {Error: {Severity: {RECOVERABLE: 1}, Category: {DRM: 6, NETWORK: 1}, Code: {FAILED_TO_CREATE_CDM: 6002}}}},
         fetch: async () => ({ok: true, json: async () => ({keySystem: requested, manifest: 'demo.mpd'})})
     });
-    receive({type: 'start', play: true});
+    receive({type: 'start', play: true, positionMs});
     await new Promise(resolve => setImmediate(resolve));
     const reason = messages.find(m => m.type === 'error')?.reason;
-    return {reason, probes, configured, selected, receive, messages, filter};
+    return {reason, probes, configured, selected, receive, messages, filter, startTime};
 }
 
 (async () => {
+    assert.equal((await exercise(widevine, widevine, null, 60000)).startTime, 60);
+    assert.equal((await exercise(widevine, widevine)).startTime, null);
     const denied = await exercise(widevine, legacy);
     assert.equal(denied.reason, 'widevine');
     assert.deepEqual(denied.probes, [widevine]);

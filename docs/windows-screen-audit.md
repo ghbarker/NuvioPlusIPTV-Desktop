@@ -1,5 +1,20 @@
 # Windows and TV screen review
 
+## December 22 full Windows polish verification
+
+The Windows clock now follows the shared 24-hour preference used by the Guide and Calendar. The packaged app was launched on a separate Windows desktop with fresh app-data directories. Fullscreen and restore were exercised there without switching the user's desktop.
+
+The desktop test suite covers navigation, Guide, Sports, Calendar, settings, playback controls, Music and NuTube through their respective automated fixtures. Optional offscreen captures exercise the actual details hero and Music Home components with locally supplied artwork. These captures use sample data and do not represent a signed-in account or a live provider session. The capture test is enabled by setting `NUVIO_VISUAL_POLISH_DIR` to a private fixture directory.
+
+## December 22 screen polish
+
+Reference [Brian’s TV dev](https://github.com/homelessbrian/NuvioPlusIPTV/tree/95e2911fdf6caba18b9d13660ee9442998d04624).
+The Windows wide layout reuses the shared Guide, Sports, Calendar and Settings screens. The separate channel browser now places groups on the left in full width, preserves the selected group across reopening, and uses the shared PIN dialog for locked groups. In a narrow preview pane, groups use a dropdown. Channel rows and the programme preview show the shared channel logo.
+
+Common Windows actions now have recognizable icons and settings switches have larger, consistent rows. Keyboard and mouse interactions remain available. The offscreen channel-browser test exercises group selection and All. The desktop test suite and MSI build passed.
+
+The shared screens still have platform-specific paths. Live provider data, signed-in catalogs and visual comparison at every window size remain separate checks. The older notes below describe earlier passes and their limitations.
+
 December 21, 2026 · Windows 1.1.19 local preview compared with
 [Brian’s Android TV dev at f67d90a](https://github.com/homelessbrian/NuvioPlusIPTV/tree/f67d90a0195e63e2e3ee8e451f06817736613405).
 The Windows starting point was 73d04660e. This review covers the wide TV layout, with a keyboard and mouse.

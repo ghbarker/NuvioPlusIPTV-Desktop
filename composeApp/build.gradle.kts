@@ -337,7 +337,7 @@ val desktopHost = System.getProperty("os.name").lowercase()
 val desktopEnabled = providers.gradleProperty("nuvio.windows").orNull == "true" ||
     providers.gradleProperty("nuvio.desktop").orNull == "true"
 val windowsDesktopEnabled = desktopEnabled && desktopHost.startsWith("windows")
-val windowsVersion = "1.1.22"
+val windowsVersion = "1.1.23"
 val appVersionConfigFile = rootProject.file("iosApp/Configuration/Version.xcconfig")
 val releaseAppVersionName = providers.gradleProperty("nuvio.app.versionName").orNull
     ?: readXcconfigValue(appVersionConfigFile, "MARKETING_VERSION")
@@ -1140,6 +1140,7 @@ if (windowsDesktopEnabled) {
 
     val windowsRecordingToolsDir = providers.gradleProperty("nuvio.windows.recordingToolsDir")
         .map { file(it) }
+    val windowsMediaToolsDir = providers.gradleProperty("nuvio.windows.mediaToolsDir").map { file(it) }
     val windowsWireGuardDir = providers.gradleProperty("nuvio.windows.wireGuardDir").map { file(it) }
     val recordingResources = layout.buildDirectory.dir("windows-recording-resources")
     val recordingToolsHashes = mapOf(
@@ -1148,10 +1149,15 @@ if (windowsDesktopEnabled) {
         "comskip.exe" to "a84937a169ad2e2f34d552ca5a0cd8a0c299483c37c1298c9124206fd1bc1e5a",
     )
     val prepareWindowsRecordingTools = tasks.register<Sync>("prepareWindowsRecordingTools") {
-        val directory = windowsRecordingToolsDir.orNull
+        val recordingDirectory = windowsRecordingToolsDir.orNull
+        val directory = recordingDirectory ?: windowsMediaToolsDir.orNull
+        val selectedTools = if (recordingDirectory != null) recordingToolsHashes.keys
+            else recordingToolsHashes.keys - "comskip.exe"
+        val notices = if (recordingDirectory != null) listOf("LICENSE-FFmpeg.txt", "LICENSE-Comskip.txt", "SOURCES.txt")
+            else listOf("LICENSE-FFmpeg.txt", "SOURCES.txt")
         from(directory?.let(::listOf).orEmpty()) {
             into("common/recording-tools")
-            include(recordingToolsHashes.keys + listOf("LICENSE-FFmpeg.txt", "LICENSE-Comskip.txt", "SOURCES.txt"))
+            include(selectedTools + notices)
         }
         val vpnTools = windowsWireGuardDir.orNull
         from(vpnTools?.let(::listOf).orEmpty()) {
@@ -1179,7 +1185,8 @@ if (windowsDesktopEnabled) {
         }
         if (directory != null) {
             doFirst {
-                for ((name, hash) in recordingToolsHashes) {
+                for (name in selectedTools) {
+                    val hash = recordingToolsHashes.getValue(name)
                     val tool = directory.resolve(name)
                     check(tool.isFile) { "Missing Windows recording tool $name" }
                     val digest = MessageDigest.getInstance("SHA-256")
@@ -1195,7 +1202,7 @@ if (windowsDesktopEnabled) {
                         "Windows recording tool checksum mismatch for $name"
                     }
                 }
-                check(listOf("LICENSE-FFmpeg.txt", "LICENSE-Comskip.txt", "SOURCES.txt").all { directory.resolve(it).isFile }) {
+                check(notices.all { directory.resolve(it).isFile }) {
                     "Windows recording tool notices are missing"
                 }
             }

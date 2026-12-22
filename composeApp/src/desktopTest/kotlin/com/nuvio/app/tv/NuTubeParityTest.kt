@@ -87,6 +87,7 @@ class NuTubeParityTest {
         assertEquals(second, catalog.playing)
 
         val otherProfile = MediaCatalog(false)
+        NuTubeSettings(store("two")).setHideUpcoming(false)
         otherProfile.configureVideoTabs(NuTubeSettings(store("two")), hideShorts = false, NuTubeHistory(store("other-history")))
         otherProfile.receive(0, MediaPage(cards), false)
         assertEquals(cards, otherProfile.visibleCards)
@@ -132,6 +133,7 @@ class NuTubeParityTest {
         assertEquals("/player/12345678901/${catalog.request}/42/1/fr-CA", catalog.playbackPath(42))
 
         val other = MediaCatalog(false)
+        NuTubeSettings(store("two")).setCaptionsOn(false)
         other.configureVideoTabs(NuTubeSettings(store("two")), hideShorts = false)
         other.playFromHistory(first)
         assertEquals("/player/12345678901/${other.request}/42", other.playbackPath(42))

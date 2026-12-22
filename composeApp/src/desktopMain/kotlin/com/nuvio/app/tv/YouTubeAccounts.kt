@@ -35,9 +35,12 @@ private data class YouTubeVault(
 )
 
 /** Local, profile-scoped credentials. Nothing in this vault participates in settings sync. */
-internal class YouTubeAccounts(private val store: DesktopStorage.Store) {
-    private val client = OkHttpClient.Builder().addInterceptor(appWebVpn(redirects = false))
-        .followRedirects(false).callTimeout(20, TimeUnit.SECONDS).build()
+internal class YouTubeAccounts(
+    private val store: DesktopStorage.Store,
+    private val client: Call.Factory = OkHttpClient.Builder().addInterceptor(appWebVpn(redirects = false))
+        .followRedirects(false).callTimeout(20, TimeUnit.SECONDS).build(),
+    private val tokenEndpoint: HttpUrl = "https://oauth2.googleapis.com/token".toHttpUrl(),
+) {
     private var vault = read()
     var revision by mutableIntStateOf(0)
         private set
@@ -92,7 +95,7 @@ internal class YouTubeAccounts(private val store: DesktopStorage.Store) {
         val form = FormBody.Builder().apply {
             (fields + mapOf("client_id" to clientId, "client_secret" to secret)).forEach { (k, v) -> add(k, v) }
         }.build()
-        val request = Request.Builder().url("https://oauth2.googleapis.com/token").post(form).build()
+        val request = Request.Builder().url(tokenEndpoint).post(form).build()
         return client.newCall(request).readMusicResponse<JsonObject?>(null) { response ->
             if (!response.isSuccessful) return@readMusicResponse null
             val source = response.body?.source() ?: return@readMusicResponse null

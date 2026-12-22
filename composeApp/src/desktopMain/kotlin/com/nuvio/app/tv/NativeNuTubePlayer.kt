@@ -8,6 +8,8 @@
 package com.nuvio.app.tv
 
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -19,16 +21,41 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.player.PlayerEngineController
+import com.nuvio.app.features.player.PlatformPlayerSurface
+import com.nuvio.app.features.player.PlayerControlsAction
+import com.nuvio.app.features.player.PlayerControlsState
+import com.nuvio.app.features.player.PlayerControlSubtitleLanguageItem
+import com.nuvio.app.features.player.PlayerControlSubtitleOptionItem
+import com.nuvio.app.features.player.PlayerResizeMode
+import com.nuvio.app.features.player.next
 import com.nuvio.app.features.player.desktop.toggleDesktopAppFullscreen
 import com.nuvio.app.features.trailer.TrailerPlaybackResolver
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
-import com.nuvio.app.features.trailer.TrailerPlaybackState
-import com.nuvio.app.features.trailer.TrailerPlayer
 import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import java.io.File
 
-/** Uses the same native player and controls as the app's trailer playback. */
+/** Retry at most once, and never reopen a stream after its VPN route changes. */
+internal fun nativeMediaRecoveryPosition(
+    attempt: Int, routeCurrent: Boolean, snapshot: PlayerPlaybackSnapshot, originalPosition: Long,
+): Long? {
+    if (attempt != 0 || !routeCurrent) return null
+    return if (snapshot.isOpening) originalPosition.coerceAtLeast(0L) else snapshot.positionMs.coerceAtLeast(0L)
+}
+
+internal fun preferredNativeCaption(
+    tracks: List<com.nuvio.app.features.player.SubtitleTrack>, enabled: Boolean, language: String,
+): Int {
+    if (!enabled) return -1
+    val wanted = language.trim().lowercase().replace('_', '-')
+    return (tracks.firstOrNull { wanted.isNotEmpty() && it.language?.lowercase()?.replace('_', '-') == wanted }
+        ?: tracks.firstOrNull { wanted.isNotEmpty() && it.language?.lowercase()?.substringBefore('-') == wanted.substringBefore('-') }
+        ?: tracks.firstOrNull { it.isSelected }
+        ?: tracks.firstOrNull())?.index ?: -1
+}
+
+/** Uses the app's native player and playback controls. */
 @Composable
 internal fun NativeNuTubePlayer(
     videoId: String,
@@ -40,6 +67,15 @@ internal fun NativeNuTubePlayer(
     onBack: () -> Unit,
     title: String = "",
     onController: (PlayerEngineController?) -> Unit = {},
+    captionsEnabled: Boolean? = null,
+    captionLanguage: String = "",
+    preferredHeight: Int = 0,
+    sponsorSettings: NuTubeSettings? = null,
+    musicAddonProfile: String? = null,
+    musicArtist: String = "",
+    resolve: suspend (String) -> TrailerPlaybackSource? = TrailerPlaybackResolver::resolveFromYouTubeUrl,
+    downloadCaption: suspend (com.nuvio.app.features.trailer.TrailerCaption, WindowsPlaybackVpn.Ticket) -> File? =
+        ::downloadNuTubeCaption,
 ) {
     val ticket by WindowsPlaybackVpn.changes.collectAsState()
     val progress by rememberUpdatedState(onProgress)
@@ -47,20 +83,53 @@ internal fun NativeNuTubePlayer(
     val unavailable by rememberUpdatedState(onUnavailable)
     val controllerChanged by rememberUpdatedState(onController)
     key(videoId, ticket) {
-        val state = remember {
-            TrailerPlaybackState().also {
-                it.snapshot = it.snapshot.copy(positionMs = initialPositionMs.coerceAtLeast(0L))
-            }
-        }
+        var controller by remember { mutableStateOf<PlayerEngineController?>(null) }
+        var snapshot by remember { mutableStateOf(PlayerPlaybackSnapshot()) }
+        var resize by remember { mutableStateOf(PlayerResizeMode.Fit) }
+        var trackRevision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        var recoveryAttempt by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        var resumeAt by remember { mutableStateOf(initialPositionMs.coerceAtLeast(0L)) }
+        var resumePlaying by remember { mutableStateOf(true) }
         var source by remember { mutableStateOf<TrailerPlaybackSource?>(null) }
         var loading by remember { mutableStateOf(true) }
-        LaunchedEffect(videoId, ticket) {
+        var localFile by remember { mutableStateOf(false) }
+        var addonFailed by remember { mutableStateOf(false) }
+        var addonMedia by remember { mutableStateOf<com.nuvio.app.features.vpn.WindowsPreparedMedia?>(null) }
+        DisposableEffect(Unit) { onDispose { addonMedia?.close() } }
+        LaunchedEffect(videoId, ticket, recoveryAttempt, preferredHeight) {
             try {
+                if (recoveryAttempt > 0) delay(500L)
                 if (!WindowsPlaybackVpn.isCurrent(ticket) || !videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) {
                     unavailable()
                     return@LaunchedEffect
                 }
-                val resolved = TrailerPlaybackResolver.resolveFromYouTubeUrl("https://www.youtube.com/watch?v=$videoId")
+                val url = "https://www.youtube.com/watch?v=$videoId"
+                val codec = sponsorSettings?.preferredCodec ?: "auto"
+                if (musicAddonProfile != null && !addonFailed && addonMedia == null) {
+                    val ticketAtStart = ticket
+                    val alternate = WindowsMusicAddons.forProfile(musicAddonProfile).resolve(title, musicArtist, ticketAtStart)
+                    if (alternate != null) {
+                        try {
+                            val prepared = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.nuvio.app.features.vpn.prepareWindowsMedia(ticketAtStart, alternate, emptyMap(), null, null)
+                            }
+                            addonMedia = prepared
+                            source = TrailerPlaybackSource(videoUrl = prepared.url)
+                            loading = false
+                            return@LaunchedEffect
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: Exception) { addonFailed = true }
+                    }
+                }
+                val offline = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val repository = com.nuvio.app.features.downloads.DownloadsRepository
+                    repository.findPlayableDownloadByVideoId("nutube:$videoId")?.let(repository::playableLocalFileUri)
+                }
+                localFile = offline != null
+                val resolved = if (offline != null) TrailerPlaybackSource(videoUrl = offline)
+                else if (preferredHeight > 0 || codec != "auto") {
+                    com.nuvio.app.features.trailer.InAppYouTubeExtractor().extractPlaybackSource(url, preferredHeight, codec)
+                } else resolve(url)
                 if (!WindowsPlaybackVpn.isCurrent(ticket) || resolved == null) {
                     unavailable()
                     return@LaunchedEffect
@@ -74,44 +143,230 @@ internal fun NativeNuTubePlayer(
             }
         }
         var reportedEnd by remember { mutableStateOf(false) }
-        LaunchedEffect(source, loading) {
-            if (loading || source == null) return@LaunchedEffect
-            try {
-                // TrailerPlaybackState.controller is intentionally not Compose state.
-                while (state.controller == null && state.error == null) delay(16)
-                controllerChanged(state.controller)
-                kotlinx.coroutines.awaitCancellation()
-            } finally {
-                controllerChanged(null)
+        var requestedCaption by remember { mutableStateOf<Int?>(null) }
+        var activeCaption by remember { mutableStateOf<Int?>(null) }
+        var captionError by remember { mutableStateOf(false) }
+        val captionFiles = remember { mutableListOf<File>() }
+        DisposableEffect(Unit) { onDispose { captionFiles.forEach { it.delete() } } }
+        LaunchedEffect(controller) {
+            controllerChanged(controller)
+        }
+        LaunchedEffect(controller, sponsorSettings?.volumeOffsetDb) {
+            controller?.setOutputGainDb(sponsorSettings?.volumeOffsetDb ?: 0)
+        }
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            onDispose { controllerChanged(null) }
+        }
+        val subtitleTracks = remember(controller, snapshot.isOpening, snapshot.durationMs, trackRevision) {
+            if (snapshot.isOpening) emptyList() else controller?.getSubtitleTracks().orEmpty()
+        }
+        var embeddedTracks by remember { mutableStateOf(emptyList<com.nuvio.app.features.player.SubtitleTrack>()) }
+        LaunchedEffect(subtitleTracks, activeCaption, requestedCaption) {
+            if (activeCaption == null && requestedCaption == null) embeddedTracks = subtitleTracks
+        }
+        var captionPreferenceApplied by remember { mutableStateOf(false) }
+        LaunchedEffect(controller, subtitleTracks, source, snapshot.isOpening, captionsEnabled, captionLanguage) {
+            if (!captionPreferenceApplied && captionsEnabled != null && controller != null && !snapshot.isOpening) {
+                val separate = source?.captions.orEmpty()
+                if (subtitleTracks.isEmpty() && separate.isEmpty()) return@LaunchedEffect
+                captionPreferenceApplied = true
+                if (subtitleTracks.isNotEmpty()) {
+                    val index = preferredNativeCaption(subtitleTracks, captionsEnabled, captionLanguage)
+                    controller?.selectSubtitleTrack(index)
+                } else if (captionsEnabled) {
+                    val lang = captionLanguage.trim().lowercase().replace('_', '-')
+                    requestedCaption = separate.indexOfFirst { it.language.lowercase() == lang }.takeIf { it >= 0 }
+                        ?: separate.indexOfFirst { it.language.lowercase().substringBefore('-') == lang.substringBefore('-') }.takeIf { it >= 0 }
+                        ?: 0
+                }
+                trackRevision++
             }
         }
-        LaunchedEffect(state.snapshot, state.error, loading) {
-            if (!loading) {
-                if (state.error != null) {
-                    unavailable()
-                } else {
-                    progress(state.snapshot)
-                    if (state.snapshot.isEnded && !reportedEnd) {
+        val mediaReady = !snapshot.isOpening && (snapshot.durationMs > 0 || snapshot.isPlaying && snapshot.positionMs > 0)
+        LaunchedEffect(requestedCaption, controller, source, ticket, mediaReady) {
+            val index = requestedCaption ?: return@LaunchedEffect
+            if (!mediaReady) return@LaunchedEffect
+            val player = controller ?: return@LaunchedEffect
+            val track = source?.captions?.getOrNull(index) ?: return@LaunchedEffect
+            val file = downloadCaption(track, ticket)
+            if (file == null) {
+                captionError = true
+                requestedCaption = null
+                return@LaunchedEffect
+            }
+            captionFiles.add(file)
+            if (!WindowsPlaybackVpn.isCurrent(ticket)) return@LaunchedEffect
+            activeCaption = index
+            player.setSubtitleUri(file.absolutePath)
+            trackRevision++
+        }
+        LaunchedEffect(captionError) {
+            if (captionError) { delay(3000); captionError = false }
+        }
+        val subtitleOptions = embeddedTracks.map { track ->
+            val language = track.language?.takeIf { it.isNotBlank() } ?: "__unknown__"
+            PlayerControlSubtitleOptionItem(
+                id = "builtin:${track.index}", languageKey = language, kind = "builtIn",
+                index = track.index, title = track.label.ifBlank { "Track ${track.index + 1}" },
+                metadata = track.language.orEmpty(), formatBadge = track.formatBadge?.label.orEmpty(),
+                isSelected = track.isSelected && activeCaption == null,
+            )
+        } + source?.captions.orEmpty().mapIndexed { index, track ->
+            PlayerControlSubtitleOptionItem(
+                id = "separate:$index", languageKey = track.language, kind = "builtIn",
+                index = 100_000 + index, title = track.label,
+                metadata = if (track.generated) "Auto-generated" else "",
+                isSelected = activeCaption == index,
+            )
+        }
+        val selectedSubtitle = subtitleOptions.firstOrNull { it.isSelected }
+        val languages = listOf(PlayerControlSubtitleLanguageItem("__off__", "Off", isSelected = selectedSubtitle == null)) +
+            subtitleOptions.groupBy { it.languageKey }.map { (language, options) ->
+                PlayerControlSubtitleLanguageItem(language, if (language == "__unknown__") "Unknown" else language,
+                    options.size, options.any { it.isSelected })
+            }
+        val controls = PlayerControlsState(
+            title = title, providerName = "YouTube", pauseOverlayEnabled = false,
+            isPlaying = snapshot.isPlaying, isLoading = snapshot.isLoading,
+            durationMs = snapshot.durationMs, positionMs = snapshot.positionMs,
+            bufferedPositionMs = snapshot.bufferedPositionMs,
+            resizeModeLabel = resize.name, playbackSpeedLabel = "${snapshot.playbackSpeed}x",
+            subtitleLanguageItems = languages, subtitleOptionItems = subtitleOptions,
+            selectedSubtitleLanguageKey = selectedSubtitle?.languageKey ?: "__off__",
+            selectedSubtitleOptionId = selectedSubtitle?.id.orEmpty(),
+        )
+        var segments by remember { mutableStateOf(emptyList<NuTubeSegment>()) }
+        var skipped by remember { mutableStateOf(emptySet<String>()) }
+        var notice by remember { mutableStateOf("") }
+        var ask by remember { mutableStateOf<NuTubeSegment?>(null) }
+        val sponsorEnabled = sponsorSettings?.sponsorEnabled == true
+        val categories = sponsorSettings?.sponsorCategories.orEmpty()
+        LaunchedEffect(videoId, ticket, sponsorEnabled, categories, localFile) {
+            segments = emptyList()
+            skipped = emptySet()
+            ask = null
+            if (sponsorEnabled && categories.isNotEmpty() && !localFile) {
+                segments = loadNuTubeSegments(videoId, categories, ticket)
+            }
+        }
+        LaunchedEffect(snapshot.positionMs, snapshot.isPlaying, segments, controller, sponsorEnabled) {
+            val player = controller ?: return@LaunchedEffect
+            if (!sponsorEnabled || !snapshot.isPlaying) return@LaunchedEffect
+            val segment = segments.firstOrNull {
+                snapshot.positionMs >= it.startMs && snapshot.positionMs < it.endMs && it.id !in skipped
+            }
+            if (segment == null) { ask = null; return@LaunchedEffect }
+            if (sponsorSettings?.sponsorAsk == true) {
+                ask = segment
+            } else {
+                skipped = skipped + segment.id
+                player.seekTo(segment.endMs)
+                if (sponsorSettings?.sponsorNotice == true) notice = "Skipped ${segment.category}"
+            }
+        }
+        LaunchedEffect(notice) {
+            if (notice.isNotEmpty()) { delay(2500); notice = "" }
+        }
+        if (source != null && !loading) key(recoveryAttempt) {
+            androidx.compose.foundation.layout.Box(modifier) {
+            PlatformPlayerSurface(
+                sourceUrl = source!!.videoUrl,
+                sourceAudioUrl = source!!.audioUrl,
+                sourceHeaders = if (addonMedia != null || localFile) emptyMap() else
+                    com.nuvio.app.features.trailer.TrailerExtractionPlatform.defaultHeaders +
+                    mapOf("Referer" to "https://www.youtube.com/"),
+                useYoutubeChunkedPlayback = !localFile && addonMedia == null, modifier = Modifier.fillMaxSize(),
+                initialPositionMs = resumeAt, playWhenReady = resumePlaying, resizeMode = resize,
+                playerControlsState = controls,
+                onPlayerControlsAction = { action ->
+                    when (action) {
+                        PlayerControlsAction.Back -> { onBack(); true }
+                        PlayerControlsAction.ResizeMode -> { resize = resize.next(); true }
+                        else -> false
+                    }
+                },
+                onPlayerControlsEvent = { type, value ->
+                    when (type) {
+                        "toggleFullscreen" -> { toggleDesktopAppFullscreen(); true }
+                        "selectAudioTrack" -> {
+                            val tracks = controller?.getAudioTracks().orEmpty()
+                            val index = tracks.firstOrNull { it.id == value.toInt().toString() }?.index
+                                ?: tracks.firstOrNull { it.index == value.toInt() }?.index
+                            if (index != null) controller?.selectAudioTrack(index)
+                            trackRevision++
+                            true
+                        }
+                        "selectBuiltInSubtitleTrack" -> {
+                            val index = value.toInt()
+                            if (index >= 100_000 && source?.captions?.getOrNull(index - 100_000) != null) {
+                                requestedCaption = index - 100_000
+                            } else if (index == -1 || embeddedTracks.any { it.index == index }) {
+                                requestedCaption = null
+                                if (activeCaption != null) controller?.clearExternalSubtitle()
+                                activeCaption = null
+                                controller?.selectSubtitleTrack(index)
+                                trackRevision++
+                            }
+                            true
+                        }
+                        else -> false
+                    }
+                },
+                onControllerReady = { controller = it },
+                onSnapshot = {
+                    snapshot = it
+                    progress(it)
+                    if (it.isEnded && !reportedEnd) {
                         reportedEnd = true
                         ended()
-                    } else if (!state.snapshot.isEnded) {
-                        reportedEnd = false
+                    } else if (!it.isEnded) reportedEnd = false
+                },
+                onError = { error ->
+                    if (error != null && source != null) {
+                        if (addonMedia != null) {
+                            addonMedia?.close()
+                            addonMedia = null
+                            addonFailed = true
+                            resumeAt = snapshot.positionMs.coerceAtLeast(0L)
+                            source = null
+                            loading = true
+                            recoveryAttempt++
+                            return@PlatformPlayerSurface
+                        }
+                        val position = nativeMediaRecoveryPosition(
+                            recoveryAttempt, WindowsPlaybackVpn.isCurrent(ticket), snapshot, resumeAt,
+                        )
+                        if (position != null) {
+                            resumeAt = position
+                            resumePlaying = snapshot.isPlaying || snapshot.isOpening
+                            source = null
+                            loading = true
+                            recoveryAttempt++
+                        } else unavailable()
                     }
+                },
+            )
+            if (ask != null || notice.isNotEmpty()) {
+                androidx.compose.foundation.layout.Column(
+                    androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
+                ) {
+                    ask?.let { segment ->
+                        androidx.compose.material3.Button({
+                            skipped = skipped + segment.id
+                            controller?.seekTo(segment.endMs)
+                            ask = null
+                            if (sponsorSettings?.sponsorNotice == true) notice = "Skipped ${segment.category}"
+                        }) { androidx.compose.material3.Text("Skip ${segment.category}") }
+                    }
+                    if (notice.isNotEmpty()) androidx.compose.material3.Text(notice)
                 }
             }
+            }
+        } else {
+            androidx.compose.foundation.layout.Box(modifier,
+                contentAlignment = androidx.compose.ui.Alignment.Center) {
+                com.nuvio.app.core.ui.NuvioLoadingIndicator()
+            }
         }
-        TrailerPlayer(
-            source = source,
-            sourceHeaders = com.nuvio.app.features.trailer.TrailerExtractionPlatform.defaultHeaders + mapOf("Referer" to "https://www.youtube.com/"),
-            state = state,
-            isLoading = loading,
-            errorMessage = null,
-            onRetry = null,
-            modifier = modifier,
-            title = title,
-            onBack = onBack,
-            onToggleFullscreen = { toggleDesktopAppFullscreen() },
-            onEscapeFullscreen = { toggleDesktopAppFullscreen() },
-        )
     }
 }

@@ -666,8 +666,15 @@ internal fun PlayerScreenRuntime.openSourcesPanel() {
 
 internal fun PlayerScreenRuntime.openEpisodesPanel() {
     if (playerMetaVideos.isEmpty()) {
+        val requestPlaybackKey = activePlaybackKey
+        val requestType = parentMetaType
+        val requestId = parentMetaId
         scope.launch {
-            playerMetaVideos = MetaDetailsRepository.fetch(parentMetaType, parentMetaId)?.videos ?: emptyList()
+            val videos = MetaDetailsRepository.fetch(requestType, requestId)?.videos ?: return@launch
+            // A slow lookup can finish after switching content or playback sources.
+            if (activePlaybackKey == requestPlaybackKey && parentMetaType == requestType && parentMetaId == requestId) {
+                playerMetaVideos = videos
+            }
         }
     }
     showEpisodesPanel = true

@@ -16,6 +16,19 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal actual val sportsProbeSupported: Boolean get() = LibMpv.instance != null
 
+// Match the player's public request headers without forwarding credentials to
+// arbitrary redirect targets from a background probe.
+internal fun sportsProbeHeaderOptions(headers: Map<String, String>): Map<String, String> = buildMap {
+    headers.forEach { (name, value) ->
+        if (value.isBlank() || value.any { it == '\r' || it == '\n' || it == '\u0000' }) return@forEach
+        when {
+            name.equals("User-Agent", true) -> put("user-agent", value)
+            name.equals("Referer", true) -> put("referrer", value)
+            name.equals("Origin", true) -> put("http-header-fields", "Origin: ${value.replace("\\", "\\\\").replace(",", "\\,")}")
+        }
+    }
+}
+
 internal actual suspend fun probeSportsSource(source: SportsProbeSource): SportsProbeResult {
     fun result(status: SportsProbeStatus, detail: String) =
         SportsProbeResult(status, checkedAtMs = LiveTvClock.nowMs(), detail = detail)
@@ -45,14 +58,12 @@ internal actual suspend fun probeSportsSource(source: SportsProbeSource): Sports
                 "msg-level" to "all=no", "ao" to "null", "vo" to "null", "sid" to "no", "hwdec" to "no",
                 "audio-display" to "no", "network-timeout" to (timeout / 1000.0).toString(),
             ))
+                putAll(sportsProbeHeaderOptions(media.headers))
                 if (media.url.startsWith("http://127.0.0.1:")) put("stream-lavf-o", "http_proxy=")
             }
             if (options.any { (name, value) -> api.mpv_set_option_string(player, name, value) < 0 } ||
                 api.mpv_initialize(player) < 0
             ) return@withContext result(SportsProbeStatus.UNVERIFIED, "Player unavailable")
-            media.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let {
-                api.mpv_set_property_string(player, "user-agent", it.value)
-            }
             if (!WindowsPlaybackVpn.isCurrent(ticket) ||
                 api.mpv_command(player, arrayOf("loadfile", media.url, "replace")) < 0
             ) {

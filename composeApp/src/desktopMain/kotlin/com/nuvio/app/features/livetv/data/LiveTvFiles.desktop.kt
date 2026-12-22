@@ -364,7 +364,7 @@ internal actual object LiveTvFiles {
         }
     }
 
-    private val schedulerFiles = setOf("recording_schedules.json", "calendar_phone_plans_v1.json")
+    private val schedulerFiles = setOf("recording_schedules.json", "calendar_phone_plans_v1.json", "desktop-recording-alarms.json")
 
     actual fun readSmallAtomic(dir: String, name: String, maxBytes: Int): String? =
         if (dir != LiveTvDirs.STATE || name !in schedulerFiles || maxBytes !in 1..(4 * 1024 * 1024)) null

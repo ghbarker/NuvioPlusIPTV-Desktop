@@ -20,6 +20,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
@@ -292,29 +294,54 @@ class TvSurfaceTest {
                 override val lifecycle = LifecycleRegistry.createUnsafe(this)
             }
             lifecycleOwner.lifecycle.currentState = Lifecycle.State.RESUMED
+            var pageLeft = -1f
             val scene = ImageComposeScene(width = 1080, height = 640, density = Density(1f)) {
                 CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
                     Box(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize().padding(start = 64.dp)
+                            .onGloballyPositioned { pageLeft = it.positionInRoot().x })
                         TvRail(surface, AppScreenTab.Home, false, { fail("hover navigated") },
                             {}, {}, null, null, null, false, null)
                     }
                 }
             }
             try {
+                var frame = System.nanoTime()
+                fun animate() {
+                    repeat(20) {
+                        frame += 16_666_667L
+                        scene.render(frame).close()
+                    }
+                }
                 fun move(x: Float) {
                     scene.sendPointerEvent(PointerEventType.Move, Offset(x, 122f), type = PointerType.Mouse)
-                    repeat(3) { scene.render(System.nanoTime()).close() }
+                    animate()
                 }
-                scene.render(System.nanoTime()).close()
+                animate()
+                val initialPageLeft = pageLeft
                 move(400f)
                 assertFalse(surface.expanded)
                 move(28f)
                 assertTrue(surface.expanded)
+                assertEquals(initialPageLeft, pageLeft)
                 assertFalse(surface.menu)
                 move(208f)
                 assertTrue(surface.expanded)
                 move(400f)
                 assertFalse(surface.expanded)
+                assertEquals(initialPageLeft, pageLeft)
+                // Reverse the hover animation before it finishes, as when crossing
+                // the sidebar boundary repeatedly with a mouse.
+                repeat(4) {
+                    scene.sendPointerEvent(PointerEventType.Move, Offset(28f, 122f), type = PointerType.Mouse)
+                    repeat(3) { frame += 16_666_667L; scene.render(frame).close() }
+                    scene.sendPointerEvent(PointerEventType.Move, Offset(400f, 122f), type = PointerType.Mouse)
+                    repeat(3) { frame += 16_666_667L; scene.render(frame).close() }
+                }
+                animate()
+                assertFalse(surface.expanded)
+                assertFalse(surface.menu)
+                assertEquals(initialPageLeft, pageLeft)
                 surface.menu = true
                 move(28f)
                 move(400f)

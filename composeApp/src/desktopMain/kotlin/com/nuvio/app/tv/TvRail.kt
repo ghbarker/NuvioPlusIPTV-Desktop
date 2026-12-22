@@ -9,6 +9,9 @@
 package com.nuvio.app.tv
 
 import androidx.compose.foundation.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +22,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -71,6 +77,11 @@ internal fun TvRail(
     // Mouse expansion is temporary. Only a deliberate menu action should move focus.
     DisposableEffect(surface) { onDispose { surface.railHovered = false; surface.shortcut = { false } } }
     val expanded = surface.expanded
+    val reveal = animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "sidebar reveal",
+    )
     fun dismiss() {
         surface.railHovered = false
         if (!surface.menu) return
@@ -178,7 +189,12 @@ internal fun TvRail(
     BoxWithConstraints(Modifier.fillMaxHeight()) {
         val divider = dividerAt > 0
         val buttonHeight = menuButtonHeight(maxHeight.value, items.size, live.sideMenuFit, divider).dp
-        Column(Modifier.width(if (expanded) 230.dp else 64.dp).fillMaxHeight()
+        Box(Modifier.layout { measurable, constraints ->
+            val width = (64.dp.toPx() + 166.dp.toPx() * reveal.value).toInt()
+                .coerceIn(constraints.minWidth, constraints.maxWidth)
+            val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(width, child.height) { child.place(0, 0) }
+        }.fillMaxHeight().clipToBounds()
             .onPointerEvent(PointerEventType.Enter) { event ->
                 if (event.changes.any { it.type == PointerType.Mouse }) surface.railHovered = true
             }
@@ -188,7 +204,9 @@ internal fun TvRail(
                     dismiss()
                     true
                 } else false
-            }.padding(horizontal = 9.dp, vertical = 12.dp),
+            }) {
+        Column(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(230.dp)
+            .fillMaxHeight().padding(horizontal = 9.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
             IconButton(onClick = { if (surface.menu) dismiss() else surface.menu = true },
                 modifier = Modifier.width(46.dp).height(40.dp)) {
@@ -213,7 +231,8 @@ internal fun TvRail(
                         Box(Modifier.width(46.dp), contentAlignment = Alignment.Center) {
                             Icon(item.icon, item.label, Modifier.size(23.dp), tint = tint)
                         }
-                        if (expanded) {
+                        Row(Modifier.weight(1f).graphicsLayer { alpha = reveal.value },
+                                verticalAlignment = Alignment.CenterVertically) {
                             Text(item.label, Modifier.weight(1f), color = tint, fontSize = 16.sp, maxLines = 1)
                             if (i < pageCount && i < 9) Text("Alt " + (i + 1), Modifier.padding(end = 10.dp),
                                 color = tint.copy(alpha = .82f), fontSize = 12.sp)
@@ -230,6 +249,7 @@ internal fun TvRail(
             }
             // Settings stays reachable even when the playlist tools fill the menu.
             destination(items.lastIndex, items.last())
+        }
         }
     }
 }

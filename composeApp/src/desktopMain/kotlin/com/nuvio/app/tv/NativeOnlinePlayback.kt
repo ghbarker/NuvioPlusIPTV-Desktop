@@ -108,10 +108,13 @@ internal fun NativeOnlinePlayback(
                         TextButton(model::useProvider) { Text("Open original page") }
                     }
                 }
-            } else key(attempt) {
+            } else key(ticket, attempt) {
                 NativeNuTubePlayer(id, Modifier.fillMaxSize(), resume * 1000L,
                     onProgress = { snapshot = it }, onEnded = {}, onUnavailable = { failed = true },
-                    onBack = room::goBack, title = tile.title, onController = { controller = it })
+                    onBack = room::goBack, title = tile.title, onController = { controller = it },
+                    captionsEnabled = videoSettings?.captionsOn, captionLanguage = videoSettings?.captionLanguage.orEmpty(),
+                    preferredHeight = videoSettings?.preferredHeight ?: 0, sponsorSettings = videoSettings,
+                    musicAddonProfile = room.profile.takeIf { room.music }, musicArtist = tile.author)
             }
         }
         if (!failed) {

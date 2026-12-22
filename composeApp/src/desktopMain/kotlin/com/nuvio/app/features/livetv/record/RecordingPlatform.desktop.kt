@@ -29,7 +29,7 @@ internal actual object RecordingPlatform {
     private const val ALARMS = "desktop-recording-alarms.json"
     private val alarms = DesktopRecordingAlarms(
         load = { LiveTvFiles.readSmall(LiveTvDirs.STATE, ALARMS) },
-        save = { LiveTvFiles.writeSmall(LiveTvDirs.STATE, ALARMS, it) },
+        save = { check(LiveTvFiles.writeSmallAtomic(LiveTvDirs.STATE, ALARMS, it)) { "Could not save recording alarms" } },
         fire = LiveTvAlarms::dispatch,
         onNextRecording = { WindowsRecordingWake.installed?.update(it) },
     )

@@ -19,6 +19,25 @@ import okhttp3.*
 import okhttp3.RequestBody.Companion.toRequestBody
 
 class MusicStreamingTest {
+    @Test fun streamingQualityOnlyChangesSupportedServerRequests() {
+        val server = MusicServer("https://example.test", "fixture", "fixture")
+        val track = ServerTrack(LibraryTrack("id", "Title"), "song", "flac")
+        assertEquals("raw", server.playback(track, MusicStreamQuality.Original).url.queryParameter("format"))
+        for (quality in listOf(MusicStreamQuality.Low, MusicStreamQuality.Medium, MusicStreamQuality.High)) {
+            val url = server.playback(track, quality).url
+            assertEquals("mp3", url.queryParameter("format"))
+            assertEquals(quality.kbps.toString(), url.queryParameter("maxBitRate"))
+        }
+    }
+
+    @Test fun fadesRespectSpeedAndUnknownDurations() {
+        assertEquals(100, musicFadeVolume(0, 10000, 1f, 0))
+        assertEquals(100, musicFadeVolume(0, 0, 1f, 2))
+        assertEquals(0, musicFadeVolume(0, 10000, 1f, 2))
+        assertEquals(50, musicFadeVolume(1000, 10000, 1f, 2))
+        assertEquals(50, musicFadeVolume(9000, 10000, 1f, 2))
+        assertEquals(50, musicFadeVolume(2000, 20000, 2f, 2))
+    }
     private val local = InetAddress.getByName("127.0.0.1") as Inet4Address
     private val client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).build()
 

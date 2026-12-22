@@ -153,6 +153,7 @@ object DownloadsRepository {
         folder: DownloadFolder? = null,
         playlistSource: PlaylistDownloadSource? = null,
         vodCategory: String? = null,
+        nuTubeDownloadHeight: Int? = null,
     ): DownloadEnqueueResult {
         ensureLoaded()
 
@@ -260,6 +261,7 @@ object DownloadsRepository {
             folder = destination,
             playlistSource = playlistSource,
             vodCategory = vodCategory ?: playlistSource?.categoryUid,
+            nuTubeDownloadHeight = nuTubeDownloadHeight,
         )
 
         currentItems.add(0, item)

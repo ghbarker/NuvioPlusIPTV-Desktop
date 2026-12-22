@@ -55,8 +55,8 @@ internal class DesktopRecordingAlarms(
 
     @Synchronized fun schedule(id: String, atMs: Long) {
         if (closed || pending[id] == atMs) return
-        pending[id] = atMs
-        try { persist() } finally { arm() }
+        replacePending(pending.toMutableMap().apply { put(id, atMs) })
+        arm()
     }
 
     @Synchronized fun scheduleIfCurrent(id: String, atMs: Long, current: () -> Boolean): Boolean {
@@ -66,8 +66,18 @@ internal class DesktopRecordingAlarms(
     }
 
     @Synchronized fun cancel(id: String) {
-        if (closed || pending.remove(id) == null) return
-        try { persist() } finally { arm() }
+        if (closed || id !in pending) return
+        replacePending(pending.toMutableMap().apply { remove(id) })
+        arm()
+    }
+
+    private fun replacePending(next: Map<String, Long>) {
+        // A failed disk write must leave the previous alarm and its timer intact.
+        save(Json.encodeToString(next))
+        pending.clear()
+        pending.putAll(next)
+        _queued.value = next.toMap()
+        if (started) onNextRecording(nextRecording())
     }
 
     private fun persist() {

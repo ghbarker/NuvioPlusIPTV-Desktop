@@ -9,6 +9,29 @@ import kotlinx.coroutines.flow.first
 import kotlin.test.*
 
 class DesktopRecordingAlarmTest {
+    @Test fun failedWritesLeaveExistingAlarmsUnchanged() {
+        var fail = false
+        var stored = ""
+        DesktopRecordingAlarms({ null }, { if (fail) error("disk full") else stored = it }, { null }).use { alarms ->
+            alarms.schedule("existing", Long.MAX_VALUE)
+            val before = stored
+            fail = true
+            assertFails { alarms.schedule("new", 123L) }
+            assertFails { alarms.cancel("existing") }
+            assertEquals(mapOf("existing" to Long.MAX_VALUE), alarms.queued.value)
+            assertEquals(before, stored)
+        }
+    }
+
+    @Test fun recordingSnapshotPublishesOnlyAfterSuccessfulWrite() {
+        var published = false
+        assertFalse(commitRecordingSnapshot({ false }) { published = true })
+        assertFalse(published)
+        assertFalse(commitRecordingSnapshot({ error("disk full") }) { published = true })
+        assertFalse(published)
+        assertTrue(commitRecordingSnapshot({ true }) { published = true })
+        assertTrue(published)
+    }
     @Test fun dispatchKeepsAppAliveWithoutBlockingOtherAlarms() {
         val delivered = LinkedBlockingQueue<String>()
         val first = kotlinx.coroutines.Job()

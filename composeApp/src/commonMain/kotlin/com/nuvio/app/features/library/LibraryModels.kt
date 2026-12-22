@@ -6,6 +6,9 @@ import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.tracking.TrackingAttributedItem
 import kotlinx.serialization.Serializable
 
+internal fun shouldShowLibraryRefreshWarning(error: String?, hasSections: Boolean): Boolean =
+    hasSections && !error.isNullOrBlank()
+
 @Serializable
 data class LibraryItem(
     val id: String,

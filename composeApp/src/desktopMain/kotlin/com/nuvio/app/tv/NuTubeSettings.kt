@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.tvTarget
+import com.nuvio.app.TvChoice
 import java.util.Locale
 
 private const val FILTER_TEXT_LIMIT = 6000
@@ -43,7 +44,7 @@ internal class NuTubeSettings(private val store: DesktopStorage.Store) {
     val rememberLastTab get() = restoreLastTab
     private var watchedHidden by mutableStateOf(read("hide_watched", false))
     val hideWatched get() = watchedHidden
-    private var upcomingHidden by mutableStateOf(read("hide_upcoming", false))
+    private var upcomingHidden by mutableStateOf(read("hide_upcoming", true))
     val hideUpcoming get() = upcomingHidden
     private var liveHidden by mutableStateOf(read("hide_live", false))
     val hideLive get() = liveHidden
@@ -51,10 +52,59 @@ internal class NuTubeSettings(private val store: DesktopStorage.Store) {
     private var hiddenChannels by mutableStateOf(filterTerms(store.rawGet("hidden_channels").orEmpty()))
     val hiddenWordsText get() = hiddenWords.joinToString("\n")
     val hiddenChannelsText get() = hiddenChannels.joinToString("\n")
-    private var loadCaptions by mutableStateOf(read("captions_on", false))
+    private var loadCaptions by mutableStateOf(read("captions_on", true))
     val captionsOn get() = loadCaptions
     private var preferredCaptionTag by mutableStateOf(normalizeCaptionTag(store.rawGet("caption_language").orEmpty()).orEmpty())
     val captionLanguage get() = preferredCaptionTag
+    var preferredHeight by mutableIntStateOf(store.rawGet("preferred_height")?.toIntOrNull()
+        ?.takeIf { it in qualityChoices } ?: 0)
+        private set
+    fun updatePreferredHeight(height: Int) {
+        if (height !in qualityChoices) return
+        put("preferred_height", height.toString())
+        preferredHeight = height
+    }
+    var preferredCodec by mutableStateOf(store.rawGet("video_codec")?.takeIf { it in codecChoices } ?: "auto")
+        private set
+    fun updatePreferredCodec(codec: String) {
+        if (codec !in codecChoices) return
+        put("video_codec", codec)
+        preferredCodec = codec
+    }
+    var volumeOffsetDb by mutableIntStateOf(store.rawGet("volume_offset_db")?.toIntOrNull()?.coerceIn(-12, 6) ?: 0)
+        private set
+    fun updateVolumeOffset(value: Int) {
+        val next = value.coerceIn(-12, 6)
+        put("volume_offset_db", next.toString())
+        volumeOffsetDb = next
+    }
+    var videoPreviews by mutableStateOf(read("video_previews", false))
+        private set
+    fun updateVideoPreviews(value: Boolean) { put("video_previews", value.toString()); videoPreviews = value }
+    var deArrowTitles by mutableStateOf(read("dearrow_titles", false))
+        private set
+    var deArrowThumbnails by mutableStateOf(read("dearrow_thumbnails", false))
+        private set
+    fun updateDeArrowTitles(value: Boolean) { put("dearrow_titles", value.toString()); deArrowTitles = value }
+    fun updateDeArrowThumbnails(value: Boolean) { put("dearrow_thumbnails", value.toString()); deArrowThumbnails = value }
+    var sponsorEnabled by mutableStateOf(read("sponsor_enabled", false))
+        private set
+    var sponsorAsk by mutableStateOf(read("sponsor_ask", false))
+        private set
+    var sponsorNotice by mutableStateOf(read("sponsor_notice", true))
+        private set
+    var sponsorCategories by mutableStateOf(store.rawGet("sponsor_categories")?.split(',')
+        ?.filter { it in nuTubeSponsorCategories }?.toSet() ?: setOf("sponsor", "selfpromo", "interaction"))
+        private set
+    fun updateSponsorEnabled(value: Boolean) { put("sponsor_enabled", value.toString()); sponsorEnabled = value }
+    fun updateSponsorAsk(value: Boolean) { put("sponsor_ask", value.toString()); sponsorAsk = value }
+    fun updateSponsorNotice(value: Boolean) { put("sponsor_notice", value.toString()); sponsorNotice = value }
+    fun setSponsorCategory(category: String, value: Boolean) {
+        if (category !in nuTubeSponsorCategories) return
+        val next = if (value) sponsorCategories + category else sponsorCategories - category
+        put("sponsor_categories", next.joinToString(","))
+        sponsorCategories = next
+    }
     private var regionCode by mutableStateOf(store.rawGet("region_code").orEmpty())
     val region get() = regionCode
     fun setRegion(value: String): Boolean {
@@ -186,6 +236,8 @@ internal class NuTubeSettings(private val store: DesktopStorage.Store) {
     }
 
     companion object {
+        val codecChoices = listOf("auto", "avc", "vp9", "av1")
+        val qualityChoices = listOf(0, 360, 480, 720, 1080, 1440, 2160)
         private val profiles = mutableMapOf<String, NuTubeSettings>()
 
         @Synchronized fun forProfile(profile: String): NuTubeSettings = profiles.getOrPut(profile) {
@@ -201,8 +253,53 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
     Toggle("Continue Watching on Home", settings.continueWatchingOnHome, settings::setContinueWatchingOnHome)
     Toggle("Autoplay next video", settings.autoplay, settings::setAutoplay)
     Toggle("Remember last tab", settings.rememberLastTab, settings::setRememberLastTab)
+    Text("Preferred video quality", style = MaterialTheme.typography.titleMedium)
+    Text("Used when the source offers a matching format. Available quality can vary by video.",
+        style = MaterialTheme.typography.bodySmall)
+    NuTubeSettings.qualityChoices.chunked(3).forEach { choices ->
+        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            choices.forEach { height ->
+                TvChoice(if (height == 0) "Auto" else "${height}p", settings.preferredHeight == height) {
+                    settings.updatePreferredHeight(height)
+                }
+            }
+        }
+    }
+    Text("Preferred video codec", style = MaterialTheme.typography.titleMedium)
+    Text("Uses another codec when the preferred format is unavailable.", style = MaterialTheme.typography.bodySmall)
+    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        NuTubeSettings.codecChoices.forEach { codec ->
+            TvChoice(if (codec == "avc") "H.264" else codec.uppercase(), settings.preferredCodec == codec) {
+                settings.updatePreferredCodec(codec)
+            }
+        }
+    }
+    Text("Player volume offset Â· ${settings.volumeOffsetDb} dB", style = MaterialTheme.typography.titleMedium)
+    androidx.compose.material3.Slider(
+        value = settings.volumeOffsetDb.toFloat(),
+        onValueChange = { settings.updateVolumeOffset(kotlin.math.round(it).toInt()) },
+        valueRange = -12f..6f, steps = 17,
+    )
     NuTubeFilterOptions(settings)
     NuTubeCaptionOptions(settings)
+    Toggle("Silent video previews on focus", settings.videoPreviews, settings::updateVideoPreviews)
+    if (settings.videoPreviews) Text("Previews require bundled FFmpeg tools and load after focus settles.", style = MaterialTheme.typography.bodySmall)
+    Toggle("DeArrow community titles", settings.deArrowTitles, settings::updateDeArrowTitles)
+    Toggle("DeArrow community thumbnails", settings.deArrowThumbnails, settings::updateDeArrowThumbnails)
+    if (settings.deArrowTitles || settings.deArrowThumbnails) {
+        Text("Visible video IDs are sent to DeArrow through your playback route to request community artwork and titles.",
+            style = MaterialTheme.typography.bodySmall)
+    }
+    Toggle("SponsorBlock", settings.sponsorEnabled, settings::updateSponsorEnabled)
+    if (settings.sponsorEnabled) {
+        Text("Fetch community segment times from SponsorBlock when playing a video. A hash prefix is sent through your playback route.",
+            style = MaterialTheme.typography.bodySmall)
+        Toggle("Ask before skipping", settings.sponsorAsk, settings::updateSponsorAsk)
+        Toggle("Show skip notice", settings.sponsorNotice, settings::updateSponsorNotice)
+        nuTubeSponsorCategories.forEach { (id, label) ->
+            Toggle(label, id in settings.sponsorCategories) { settings.setSponsorCategory(id, it) }
+        }
+    }
     var region by remember(settings.region) { mutableStateOf(settings.region) }
     var invalidRegion by remember(settings) { mutableStateOf(false) }
     OutlinedTextField(region, { region = it.take(2); invalidRegion = false }, Modifier.fillMaxWidth(),

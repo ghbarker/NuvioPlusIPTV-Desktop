@@ -21,7 +21,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 // Windows adaptation of the Navidrome flows in Brian's TV fork and Nuvio One
 // (zoga2o3-ops and contributors). Only the user's own server supplies media files.
-internal data class MusicCollection(val id: String, val name: String, val artist: String, val playlist: Boolean)
+internal data class MusicCollection(
+    val id: String, val name: String, val artist: String, val playlist: Boolean, val coverArt: String? = null,
+)
 
 internal enum class MusicQuality(val label: String, val rate: Int) {
     Original("Original", 0), High("320 kbps", 320), Medium("192 kbps", 192), Low("128 kbps", 128)
@@ -78,7 +80,8 @@ internal class MusicServer(address: String, private val user: String, private va
         else query("getAlbumList2", "type" to "newest", "size" to PAGE.toString(), "offset" to offset.toString())
             .rows("albumList2", "album")
         return items.filter { it.text("id").isNotBlank() }.map {
-            MusicCollection(it.text("id"), it.text("name").ifBlank { it.text("title") }, it.text("artist"), playlist)
+            MusicCollection(it.text("id"), it.text("name").ifBlank { it.text("title") }, it.text("artist"),
+                playlist, it.text("coverArt").ifBlank { null })
         }
     }
 
@@ -120,8 +123,14 @@ internal class MusicServer(address: String, private val user: String, private va
 
     override fun playback(track: ServerTrack) = signed("stream", "id" to track.remoteId, "format" to "raw")
 
-    fun artwork(track: ServerTrack): Call? = track.coverArt?.let { id ->
-        client.newCall(signed("getCoverArt", "id" to id, "size" to "640")).apply {
+    override fun playback(track: ServerTrack, quality: MusicStreamQuality) =
+        if (quality == MusicStreamQuality.Original) playback(track)
+        else signed("stream", "id" to track.remoteId, "format" to "mp3", "maxBitRate" to quality.kbps.toString())
+
+    fun artwork(track: ServerTrack): Call? = artwork(track.coverArt, 640)
+
+    fun artwork(id: String?, size: Int): Call? = id?.takeIf { it.isNotBlank() }?.let {
+        client.newCall(signed("getCoverArt", "id" to it, "size" to size.coerceIn(64, 640).toString())).apply {
             timeout().timeout(12, TimeUnit.SECONDS)
         }
     }

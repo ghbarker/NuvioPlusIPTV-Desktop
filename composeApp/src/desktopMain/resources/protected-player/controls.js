@@ -236,13 +236,14 @@
                     }
                 }
             });
-            await currentPlayer.load(options.manifest);
+            // Let Shaka start at the requested position even before the media element
+            // exposes a seekable range. A late seekable range must not discard resume.
+            await currentPlayer.load(options.manifest, seekRequested > 0 ? seekRequested : null);
             if (owner !== generation) return;
             if (failed) return;
             opened = true;
             status.hidden = true;
             refreshTracks();
-            if (seekRequested > 0 && video.seekable.length) video.currentTime = seekRequested;
             seekRequested = 0;
             applyRequestedPlayback();
             publishSnapshot();

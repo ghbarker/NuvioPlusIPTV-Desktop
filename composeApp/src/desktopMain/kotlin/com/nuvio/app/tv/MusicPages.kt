@@ -32,10 +32,27 @@ import com.nuvio.app.features.livetv.ui.browseMouse
 
 // Library sections and album-based offline browsing follow Nuvio One and Brian's TV fork.
 private enum class LibraryPage(val label: String) {
-    Songs("Songs"), Discover("Discover"), Albums("Albums"), Artists("Artists"), Playlists("Playlists"), Liked("Liked"),
+    Home("Home"), Songs("Songs"), Discover("Discover"), Albums("Albums"), Artists("Artists"), Playlists("Playlists"), Liked("Liked"),
     History("History"), Downloads("Downloads"), Server("Navidrome"), WebDav("WebDAV"), Party("Party"), Queue("Queue"), Playback("Playback")
 }
 private enum class SongOrder(val label: String) { Recent("Recently added"), Title("A–Z"), Plays("Most played") }
+
+private val LibraryPage.icon get() = when (this) {
+    LibraryPage.Home -> Icons.Outlined.Home
+    LibraryPage.Songs -> Icons.Outlined.MusicNote
+    LibraryPage.Discover -> Icons.Outlined.Explore
+    LibraryPage.Albums -> Icons.Outlined.Album
+    LibraryPage.Artists -> Icons.Outlined.Person
+    LibraryPage.Playlists -> Icons.Outlined.QueueMusic
+    LibraryPage.Liked -> Icons.Outlined.FavoriteBorder
+    LibraryPage.History -> Icons.Outlined.History
+    LibraryPage.Downloads -> Icons.Outlined.Download
+    LibraryPage.Server -> Icons.Outlined.Storage
+    LibraryPage.WebDav -> Icons.Outlined.Folder
+    LibraryPage.Party -> Icons.Outlined.Groups
+    LibraryPage.Queue -> Icons.Outlined.List
+    LibraryPage.Playback -> Icons.Outlined.Tune
+}
 
 @Composable
 internal fun MusicBrowser(
@@ -49,10 +66,10 @@ internal fun MusicBrowser(
     val pending by library.pending.collectAsState()
     val current by MediaDesk.current.collectAsState()
     var page by remember(library, downloadsOnly) {
-        mutableStateOf(if (downloadsOnly) LibraryPage.Downloads else LibraryPage.Songs)
+        mutableStateOf(if (downloadsOnly) LibraryPage.Downloads else LibraryPage.Home)
     }
     var order by remember { mutableStateOf(SongOrder.Recent) }
-    var detail by remember(page) { mutableStateOf<String?>(null) }
+    var detail by remember { mutableStateOf<String?>(null) }
     var search by remember(page, detail) { mutableStateOf("") }
     var removeSongs by remember { mutableStateOf<List<LibraryTrack>>(emptyList()) }
     var addToList by remember { mutableStateOf<LibraryTrack?>(null) }
@@ -64,11 +81,17 @@ internal fun MusicBrowser(
             LibraryPage.entries.forEach { tab ->
                 val label = if (tab == LibraryPage.Downloads && pending.isNotEmpty())
                     tab.label + " (" + pending.size + ")" else tab.label
-                TvChoice(label, tab == page) { page = tab; detail = null }
+                TvChoice(label, tab == page, tab.icon) { page = tab; detail = null }
             }
         }
     }
     when (page) {
+        LibraryPage.Home -> {
+            MusicHomeShelves(shelf, onOpenAlbum = { album ->
+                page = LibraryPage.Albums; detail = album
+            }, onPlay = { tracks, index -> play(tracks, index) }, onLibrary = { page = LibraryPage.Songs })
+            return
+        }
         LibraryPage.Playback -> { options(); return }
         LibraryPage.Queue -> { queue(); return }
         LibraryPage.Server -> { MusicServerPage(library, play, stream); return }
@@ -168,7 +191,8 @@ internal fun MusicBrowser(
                 }
             } else {
                 itemsIndexed(visible, key = { _, song -> "song-" + song.id }) { index, song ->
-                    MusicLine(song.title, song.byline, current?.file?.path == song.path, { play(visible, index) }) {
+                    MusicLine(song.title, song.byline, current?.file?.path == song.path, { play(visible, index) },
+                        leading = { MusicCover(null, null, song.path?.let { java.io.File(it) }, Modifier.size(48.dp)) }) {
                         IconButton(onClick = { library.like(song.id) }) {
                             Icon(if (song.liked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
                                 if (song.liked) "Unlike" else "Like")
@@ -272,6 +296,7 @@ internal val LibraryTrack.byline: String get() = listOfNotNull(
 
 @Composable
 internal fun MusicLine(title: String, subtitle: String, playing: Boolean = false, open: (() -> Unit)? = null,
+                       leading: (@Composable () -> Unit)? = null,
                        actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onSurface.copy(alpha = .06f),
         MaterialTheme.shapes.medium).padding(start = 12.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
@@ -279,10 +304,12 @@ internal fun MusicLine(title: String, subtitle: String, playing: Boolean = false
         val action = if (open == null) Modifier else Modifier.tvTarget(title).clickable(onClick = open)
         Row(Modifier.weight(1f).then(action).padding(8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(if (playing) Icons.AutoMirrored.Outlined.VolumeUp else Icons.Outlined.MusicNote,
+            if (leading != null) leading()
+            else Icon(if (playing) Icons.AutoMirrored.Outlined.VolumeUp else Icons.Outlined.MusicNote,
                 if (playing) "Now playing" else null, tint = MaterialTheme.colorScheme.primary)
-            Column {
-                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.weight(1f)) {
+                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
+                    color = if (playing) MaterialTheme.colorScheme.primary else LocalContentColor.current)
                 if (subtitle.isNotEmpty()) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = .75f))
             }

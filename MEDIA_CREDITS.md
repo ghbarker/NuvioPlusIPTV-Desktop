@@ -29,3 +29,22 @@ their rights. These adaptations are distributed under the [GNU GPL v3](LICENSE).
 | Song.kt | [BitChord](https://github.com/kushagrasinghx/BitChord) by Kushagra Singh and contributors, via [Nuvio One Models.kt](https://github.com/zoga2o3-ops/Nuvio-One/blob/54951ad0aca957299fea1d38f13b76e08097ff60/app/src/main/java/com/music/bitchord/data/model/Models.kt) | Reduced song model for personal music |
 
 The Mobile port also adapts the TV MusicSession, protected profile storage, library traversal and channel name cleaner. The Android video interface uses the existing Mobile trailer resolver and AndroidX Media3. The Mobile additions are credited to ghbarker and preserve the existing project licence.
+
+## Windows media follow-up
+
+The Windows Music add-on settings and matching workflow were adapted from
+[Nuvio + IPTV's Music add-on implementation](https://github.com/homelessbrian/NuvioPlusIPTV/blob/17f0909a7e7830b0e0ff0513bda8d8c3ce16b6e4/music-tv/kotlin/com/nuvio/tv/music/MusicAddons.kt),
+which credits [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One/blob/54951ad0aca957299fea1d38f13b76e08097ff60/app/src/main/java/com/nuvio/tv/music/MusicAddons.kt)
+by zoga2o3-ops, samde and contributors. The Windows implementation uses its own
+profile storage, network routing and native playback.
+
+SponsorBlock and DeArrow community data are provided by their respective
+projects. See [SponsorBlock](https://github.com/ajayyy/SponsorBlock) and
+[DeArrow](https://github.com/ajayyy/DeArrow). Their optional integrations
+default to off on Windows.
+
+The Windows media tools build can bundle FFmpeg and ffprobe from
+[Gyan's FFmpeg builds](https://github.com/GyanD/codexffmpeg/releases/tag/9.1).
+The package includes the license and source notice. The corresponding
+[FFmpeg source](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz) is available
+from FFmpeg. The build verifies the archive and executable checksums.

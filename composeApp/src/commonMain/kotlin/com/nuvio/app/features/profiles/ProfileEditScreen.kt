@@ -519,7 +519,7 @@ fun ProfileEditScreen(
                                     usesPrimaryAddons = usesPrimaryAddons,
                                 )
                             } else {
-                                ProfileRepository.updateProfile(
+                                val saved = ProfileRepository.updateProfile(
                                     profileIndex = currentProfile!!.profileIndex,
                                     name = name,
                                     avatarColorHex = avatarColorHex,
@@ -529,7 +529,7 @@ fun ProfileEditScreen(
                                     profileBackgroundUrl = selectedBackgroundUrl,
                                     usesPrimaryAddons = usesPrimaryAddons,
                                 )
-                                ProfileCreationResult.Created
+                                if (saved) ProfileCreationResult.Created else ProfileCreationResult.Failed
                             }
                         } finally {
                             isSaving = false
@@ -561,7 +561,7 @@ fun ProfileEditScreen(
                                     onSaved()
                                 }
                             }
-                            ProfileCreationResult.Failed -> createError = Res.string.profile_create_failed
+                            ProfileCreationResult.Failed -> createError = if (isNew) Res.string.profile_create_failed else Res.string.profile_update_failed
                             ProfileCreationResult.LimitReached -> createError = Res.string.profile_create_limit_reached
                             ProfileCreationResult.SignInRequired -> createError = Res.string.profile_create_sign_in_required
                         }

@@ -34,6 +34,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,6 +55,8 @@ object MetaDetailsRepository {
     val uiState: StateFlow<MetaDetailsUiState> = _uiState.asStateFlow()
     private var activeRequestKey: String? = null
     private val cachedMetaByRequestKey = mutableMapOf<String, CachedMetaEntry>()
+    private val cacheGeneration = MutableStateFlow(0L)
+    private val sharedFetches = SharedMetaRequests<Triple<Long, String, String>, MetaDetails?>(scope)
 
     fun load(type: String, id: String) {
         log.d { "load() called — type=$type id=$id" }
@@ -201,6 +204,7 @@ object MetaDetailsRepository {
     }
 
     fun clear() {
+        cacheGeneration.update { it + 1 }
         activeRequestKey = null
         cachedMetaByRequestKey.clear()
         _uiState.value = MetaDetailsUiState()
@@ -209,11 +213,18 @@ object MetaDetailsRepository {
     suspend fun fetch(type: String, id: String, cacheResult: Boolean = true): MetaDetails? {
         val requestKey = "$type:$id"
         cachedMetaByRequestKey[requestKey]?.let { return it.baseMeta }
+        val generation = cacheGeneration.value
+        val result = sharedFetches.get(Triple(generation, type, id)) { fetchUncached(type, id) }
+        if (cacheGeneration.value != generation) return null
+        if (cacheResult && result != null) cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = result)
+        return result
+    }
+
+    private suspend fun fetchUncached(type: String, id: String): MetaDetails? {
         ServerItemRef.parse(id)?.let { ref ->
             return runCatching { ServerCatalog.details(ref).meta }
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrNull()
-                ?.also { if (cacheResult) cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = it) }
         }
 
         val metaLookupId = resolveMetaLookupId(itemId = id, itemType = type)
@@ -225,11 +236,7 @@ object MetaDetailsRepository {
             }
         }
 
-        return (meta ?: tryFetchTmdbFallbackMeta(type = type, id = id))?.also { result ->
-            if (cacheResult) {
-                cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = result)
-            }
-        }
+        return meta ?: tryFetchTmdbFallbackMeta(type = type, id = id)
     }
 
     private fun loadServerMeta(requestKey: String, ref: ServerItemRef) {

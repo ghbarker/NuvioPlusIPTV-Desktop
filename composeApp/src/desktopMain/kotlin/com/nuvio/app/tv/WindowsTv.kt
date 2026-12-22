@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -52,9 +53,6 @@ import com.nuvio.app.features.livetv.ui.sports.SportsChannelPreview
 import com.nuvio.app.features.livetv.ui.sports.stopSportsChannelPreview
 import androidx.compose.foundation.selection.toggleable
 import java.io.File
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import kotlinx.coroutines.*
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.windows_music_now_playing
@@ -72,7 +70,7 @@ internal class DeskSettings(val id: String, val profile: Int) {
         private set
     var nuTubeColumns by mutableStateOf(readNuTubeColumns())
         private set
-    var nuTubeClock by mutableStateOf(read("nutube_clock"))
+    var nuTubeClock by mutableStateOf(read("nutube_clock", true))
         private set
     var nuTubeHideShorts by mutableStateOf(read("nutube_hide_shorts"))
         private set
@@ -95,6 +93,23 @@ internal class DeskSettings(val id: String, val profile: Int) {
         discoverPlace = place
     }
     var autoplay by mutableStateOf(read("autoplay", true))
+    var streamQuality by mutableStateOf(readStreamQuality())
+        private set
+    var fadeSeconds by mutableIntStateOf(readFadeSeconds())
+        private set
+    private fun readFadeSeconds() = store.getInt("fade_seconds_$profile")?.takeIf { it in listOf(0, 2, 4) } ?: 0
+    fun changeFadeSeconds(value: Int) {
+        if (value !in listOf(0, 2, 4)) return
+        store.putInt("fade_seconds_$profile", value)
+        refresh()
+    }
+    private fun readStreamQuality() = MusicStreamQuality.entries.firstOrNull {
+        it.name == store.getString("stream_quality_$profile")
+    } ?: MusicStreamQuality.Original
+    fun changeStreamQuality(value: MusicStreamQuality) {
+        store.putString("stream_quality_$profile", value.name)
+        refresh()
+    }
     var skipSilence by mutableStateOf(read("skip_silence"))
     var speed by mutableStateOf(readSpeed())
     var tone by mutableStateOf(readTone())
@@ -139,7 +154,7 @@ internal class DeskSettings(val id: String, val profile: Int) {
         music = shared?.musicEnabled == true
         videos = shared?.videosEnabled == true
         nuTubeColumns = readNuTubeColumns()
-        nuTubeClock = read("nutube_clock")
+        nuTubeClock = read("nutube_clock", true)
         nuTubeHideShorts = read("nutube_hide_shorts")
         background = read("background", true)
         firstClick = read("first_click", true)
@@ -151,11 +166,13 @@ internal class DeskSettings(val id: String, val profile: Int) {
         modern = read("modern")
         discoverPlace = readDiscovery()
         autoplay = read("autoplay", true)
+        streamQuality = readStreamQuality()
+        fadeSeconds = readFadeSeconds()
         skipSilence = read("skip_silence")
         speed = readSpeed()
         tone = readTone()
         if (!videos) videoToResume = null
-        MediaDesk.updatePlaybackSettings(id, autoplay, speed, skipSilence, tone)
+        MediaDesk.updatePlaybackSettings(id, autoplay, speed, skipSilence, tone, streamQuality, fadeSeconds)
     }
     var queue by mutableStateOf(local.getString("queue").orEmpty().lines().filter(String::isNotBlank)
         .map(::File).filter(::supportedAudio).distinct().take(2000))
@@ -322,6 +339,7 @@ internal object WindowsTv : TvExtensions {
                 }
             }
             var expanded by remember(tab, guide) { mutableStateOf(false) }
+            var browserGroup by remember { mutableStateOf<String?>(null) }
             val current by MediaDesk.current.collectAsState()
             val activeMusicQueue by MediaDesk.queue.collectAsState()
             val hasNowPlaying = current != null && activeMusicQueue?.profile == settings.id
@@ -477,6 +495,7 @@ internal object WindowsTv : TvExtensions {
                         val width = if (expanded && wide) (maxWidth * 0.47f).coerceAtMost(600.dp) else 370.dp
                         if (expanded) {
                             ChannelBrowser(lineup, channel, if (wide && channel != null) width else 0.dp,
+                                group = browserGroup, onGroup = { browserGroup = it },
                                 onClose = { expanded = false }, onTune = {
                                     tune(it)
                                     if (!wide) expanded = false
@@ -504,7 +523,8 @@ internal object WindowsTv : TvExtensions {
                     }
                 }
                 val mediaBounds = Modifier.fillMaxSize().padding(
-                    start = when { shell == null -> 0.dp; shell.expanded -> 230.dp; else -> 64.dp })
+                    // The rail opens over the page so hovering never reflows artwork or video.
+                    start = if (shell == null) 0.dp else 64.dp)
                 room?.let { section ->
                     key(section) {
                         EmbeddedMedia(section, inBackground, mediaBounds, settings.autoplay, settings.nuTubeBrowse) {
@@ -604,19 +624,39 @@ internal object WindowsTv : TvExtensions {
 }
 
 @Composable internal fun Clock() {
-    val clock by produceState("") {
-        val format = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+    val now by produceState(System.currentTimeMillis()) {
         while (true) {
-            val now = LocalTime.now()
-            value = now.format(format)
-            delay((60 - now.second) * 1000L)
+            val current = System.currentTimeMillis()
+            value = current
+            delay(60_000L - Math.floorMod(current, 60_000L))
         }
     }
-    Text(clock, color = Color.White, style = MaterialTheme.typography.labelLarge)
+    Text(formatClock(now), color = Color.White, style = MaterialTheme.typography.labelLarge)
 }
 
 @Composable private fun Action(label: String, click: () -> Unit) {
-    TextButton(onClick = click) { Text(label, color = accent, maxLines = 1) }
+    val icon = when (label) {
+        "Home" -> Icons.Outlined.Home
+        "Sports" -> Icons.Outlined.EmojiEvents
+        "Library" -> Icons.Outlined.LibraryMusic
+        "Search" -> Icons.Outlined.Search
+        "Guide" -> Icons.Outlined.ViewList
+        "Music", "YouTube Music", "My music" -> Icons.Outlined.MusicNote
+        "NuTube" -> Icons.Outlined.OndemandVideo
+        "Menu & features" -> Icons.Outlined.Tune
+        "Pause" -> Icons.Outlined.Pause
+        "Resume" -> Icons.Outlined.PlayArrow
+        "Stop" -> Icons.Outlined.Stop
+        "Done", "Dismiss" -> Icons.Outlined.Close
+        else -> null
+    }
+    TextButton(onClick = click) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(19.dp), tint = accent)
+            Spacer(Modifier.width(7.dp))
+        }
+        Text(label, color = accent, maxLines = 1)
+    }
 }
 
 @Composable private fun Programme(channel: LiveChannel, lineup: LiveTvListState) {
@@ -627,7 +667,13 @@ internal object WindowsTv : TvExtensions {
         }
     }
     val now = listings?.now
-    Text(now?.title ?: channel.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ChannelLogo(channel, 48.dp)
+        Column(Modifier.weight(1f)) {
+            Text(channel.name, color = accent, style = MaterialTheme.typography.labelLarge)
+            Text(now?.title ?: channel.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+    }
     now?.description?.let { Text(it, maxLines = 5, overflow = TextOverflow.Ellipsis) }
     listings?.next?.let { Text("Up next   ·   " + it.title, color = accent) }
     Action(if (channel.key in lineup.favoriteKeys) "Remove favorite" else "Add favorite") {
@@ -635,12 +681,26 @@ internal object WindowsTv : TvExtensions {
     }
 }
 
-@Composable private fun ChannelBrowser(
+@Composable internal fun ChannelBrowser(
     lineup: LiveTvListState, current: LiveChannel?, inset: androidx.compose.ui.unit.Dp,
+    group: String?, onGroup: (String?) -> Unit,
     onClose: () -> Unit, onTune: (LiveChannel) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
-    var group by remember { mutableStateOf<String?>(null) }
+    var unlockGroup by remember { mutableStateOf<com.nuvio.app.features.livetv.model.ChannelGroup?>(null) }
+    fun selectGroup(id: String?) {
+        val section = lineup.sections.firstOrNull { it.group.id == id }
+        if (section?.group?.locked == true) unlockGroup = section.group else onGroup(id)
+    }
+    unlockGroup?.let { locked ->
+        UnlockGroupDialog(locked.id, locked.title, onDismiss = { unlockGroup = null }, onUnlocked = {
+            onGroup(locked.id)
+            unlockGroup = null
+        })
+    }
+    LaunchedEffect(group, lineup.sections) {
+        if (group != null && lineup.sections.none { it.group.id == group }) onGroup(null)
+    }
     val rows = remember(lineup, group, query) {
         val selected = lineup.sections.firstOrNull { it.group.id == group }?.channels ?: lineup.visible
         lineup.guideRows(selected).let { if (query.isBlank()) it else LiveTvViewState.search(it, query) }
@@ -655,14 +715,32 @@ internal object WindowsTv : TvExtensions {
         OutlinedTextField(query, { query = it }, singleLine = true,
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
             label = { Text("Find a channel") })
-        LazyRow(Modifier.fillMaxWidth()) {
-            item { Action("All") { group = null } }
-            items(lineup.sections) { section ->
-                Action((if (section.group.id == group) "✓  " else "") + section.group.title) {
-                    group = section.group.id
+        val sideGroups = inset.value == 0f
+        if (!sideGroups) {
+            var open by remember { mutableStateOf(false) }
+            Box {
+                com.nuvio.app.TvChoice(lineup.sections.firstOrNull { it.group.id == group }?.group?.title ?: "All",
+                    false, Icons.Outlined.ArrowDropDown) { open = true }
+                DropdownMenu(open, { open = false }) {
+                    DropdownMenuItem(text = { Text("All") }, onClick = { selectGroup(null); open = false })
+                    lineup.sections.forEach { section ->
+                        DropdownMenuItem(text = { Text(section.group.title) }, onClick = { selectGroup(section.group.id); open = false })
+                    }
                 }
             }
         }
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (sideGroups) LazyColumn(Modifier.width(190.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(vertical = 8.dp)) {
+            item { com.nuvio.app.TvChoice("All", group == null, Icons.Outlined.ViewList) { selectGroup(null) } }
+            items(lineup.sections, key = { it.group.id }) { section ->
+                com.nuvio.app.TvChoice(section.group.title, group == section.group.id,
+                    if (section.group.locked) Icons.Outlined.Lock else Icons.Outlined.Folder) {
+                    selectGroup(section.group.id)
+                }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight()) {
         val minute by produceState(LiveTvClock.nowMs()) {
             while (true) {
                 delay(30_000)
@@ -702,6 +780,8 @@ internal object WindowsTv : TvExtensions {
                     .border(2.dp, if (focused) accent else Color.Transparent, RoundedCornerShape(9.dp))
                     .onFocusChanged { focused = it.isFocused }
                     .clickable { onTune(channel) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ChannelLogo(channel, 36.dp)
+                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f).padding(end = 6.dp)) {
                         Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1,
                             overflow = TextOverflow.Ellipsis)
@@ -725,6 +805,8 @@ internal object WindowsTv : TvExtensions {
                 }
             }
         }
+        }
+        }
     }
 }
 
@@ -745,8 +827,9 @@ internal object WindowsTv : TvExtensions {
 }
 
 @Composable internal fun Toggle(label: String, value: Boolean, set: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().tvTarget(label).toggleable(value, role = androidx.compose.ui.semantics.Role.Switch,
-        onValueChange = set).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).background(tile, RoundedCornerShape(10.dp))
+        .tvTarget(label).toggleable(value, role = androidx.compose.ui.semantics.Role.Switch,
+        onValueChange = set).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
         Switch(value, null)
     }
@@ -810,6 +893,25 @@ internal object WindowsTv : TvExtensions {
 }
 
 @Composable internal fun MusicPreferences(s: DeskSettings) {
+    WindowsMusicAddonOptions(s.id)
+    Text("Track transitions", style = MaterialTheme.typography.titleMedium)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(0, 2, 4).forEach { seconds ->
+            TvChoice(if (seconds == 0) "Gapless" else "Fade ${seconds}s", s.fadeSeconds == seconds) {
+                s.changeFadeSeconds(seconds)
+            }
+        }
+    }
+    Text("Streaming quality", style = MaterialTheme.typography.titleMedium)
+    Text("Applies to the next track on servers that support conversion. Other sources keep their original quality.",
+        style = MaterialTheme.typography.bodySmall)
+    MusicStreamQuality.entries.chunked(2).forEach { choices ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            choices.forEach { quality ->
+                TvChoice(quality.label, s.streamQuality == quality) { s.changeStreamQuality(quality) }
+            }
+        }
+    }
     Toggle("Play the next local track", s.autoplay) { s.change("autoplay", it) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Equalizer", Modifier.weight(1f))

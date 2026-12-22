@@ -119,7 +119,9 @@ internal fun MusicServerPage(lib: MusicLibrary, play: (List<LibraryTrack>, Int) 
         key(playlist) {
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(albums) { album ->
-                    MusicLine(album.name, album.artist, open = {
+                    MusicLine(album.name, album.artist, leading = {
+                        MusicCover(active, album.coverArt, null, Modifier.size(48.dp))
+                    }, open = {
                         load {
                             songs = withContext(Dispatchers.IO) { active.tracks(album) }
                             selected = album
@@ -132,7 +134,7 @@ internal fun MusicServerPage(lib: MusicLibrary, play: (List<LibraryTrack>, Int) 
         }
     } else {
         RemoteSongs(lib, active, selection.name, songs, play, stream, if (playlist) "Playlists" else "Albums",
-            up = { selected = null })
+            up = { selected = null }, collection = selection)
     }
 }
 
@@ -141,13 +143,28 @@ internal typealias StartMusicStream = (MusicSource, List<ServerTrack>, Int) -> U
 @Composable internal fun RemoteSongs(
     lib: MusicLibrary, source: MusicSource, name: String, songs: List<ServerTrack>,
     play: (List<LibraryTrack>, Int) -> Unit, stream: StartMusicStream, parent: String?,
-    up: () -> Unit, directories: LazyListScope.() -> Unit = {}
+    up: () -> Unit, collection: MusicCollection? = null, directories: LazyListScope.() -> Unit = {}
 ) {
     val shelf by lib.shelf.collectAsState()
     val pending by lib.pending.collectAsState()
     val current by MediaDesk.current.collectAsState()
     val offline = songs.mapNotNull { shelf.tracks[it.song.id] }
     val missing = songs.filter { shelf.tracks[it.song.id] == null && it.song.id !in pending }
+    if (collection != null) {
+        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.large) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                MusicCover(source as? MusicServer, collection.coverArt, null, Modifier.size(104.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(if (collection.playlist) "Playlist" else "Album", style = MaterialTheme.typography.labelLarge)
+                    Text(collection.name, style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (collection.artist.isNotBlank()) Text(collection.artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${songs.size} tracks", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (parent != null) TvChoice(parent, false, click = up)
         Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -162,7 +179,8 @@ internal typealias StartMusicStream = (MusicSource, List<ServerTrack>, Int) -> U
             val job = pending[track.song.id]
             if (job != null) TransferRow(job, lib)
             else MusicLine(track.song.title, track.song.byline, current?.remote?.song?.id == track.song.id,
-                open = { stream(source, songs, index) }) {
+                open = { stream(source, songs, index) },
+                leading = { MusicCover(source as? MusicServer, track.coverArt, null, Modifier.size(48.dp)) }) {
                 TvChoice("Play", false) { stream(source, songs, index) }
                 if (saved != null) TvChoice("Play saved", false) { play(offline, offline.indexOf(saved)) }
                 else TvChoice("Download", false) { lib.save(source, listOf(track)) }

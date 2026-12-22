@@ -26,6 +26,8 @@ interface PlayerEngineController {
     /** Navigation to another playback owner must not turn a pause into a capture request. */
     fun discardLiveTimeshift() {}
     fun setMuted(muted: Boolean) {}
+    /** Temporary output gain for this player. Does not change the saved volume slider. */
+    fun setOutputGainDb(db: Int) {}
     /** Adjusts output volume by [deltaFraction] on a 0..1 scale; true when the platform applied it. */
     fun adjustVolumeBy(deltaFraction: Float): Boolean = false
     fun getAudioTracks(): List<AudioTrack>

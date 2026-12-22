@@ -180,6 +180,7 @@
 <string name="livetv_rec_still_finishing">This recording is still finishing. Try again shortly</string>
 <string name="livetv_rec_details_unreadable">The recording's details couldn't be read</string>
 <string name="livetv_rec_title_save_failed">The recording's title couldn't be saved</string>
+<string name="livetv_rec_schedule_save_failed">The recording schedule could not be saved. Check available storage and try again.</string>
 <string name="livetv_rec_not_owned_by_phone">This recording isn't owned by this phone</string>
 <string name="livetv_rec_keep_save_failed">The recording's keep choice couldn't be saved</string>
 <string name="livetv_sports_live_upcoming">Live &amp; Upcoming</string>

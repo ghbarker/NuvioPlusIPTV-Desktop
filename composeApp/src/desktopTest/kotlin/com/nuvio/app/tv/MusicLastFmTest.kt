@@ -83,4 +83,27 @@ class MusicLastFmTest {
             server.stop(0)
         }
     }
+    @Test
+    fun expiredSessionsAndOfflineEndpointsDoNotReportSuccessfulScrobbles() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                val body = """{"error":9,"message":"Invalid session key"}""".encodeToByteArray()
+                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.responseBody.write(body)
+            }
+        }
+        server.start()
+        val endpoint = "http://127.0.0.1:${server.address.port}/".toHttpUrl()
+        val api = MusicLastFmApi("fixture-key", "fixture-secret", endpoint, OkHttpClient())
+        val play = LastFmPlay(LastFmTrack("Track", "Artist", ""), 42, 60)
+        val account = LastFmSession("fixture", "expired")
+        try {
+            assertEquals(false, api.scrobble(account, play))
+        } finally {
+            server.stop(0)
+        }
+        assertEquals(false, api.scrobble(account, play))
+    }
+
 }

@@ -203,8 +203,8 @@ internal fun MusicOnlineQueue(model: MediaCatalog, watch: () -> Unit) {
     if (model.showMusicQueue) {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 174.dp).padding(horizontal = 12.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            itemsIndexed(queue, key = { _, song -> song.path }) { index, song ->
-                val playing = song.videoId == current?.videoId
+            itemsIndexed(queue, key = { _, song -> song.catalogKey }) { index, song ->
+                val playing = song.catalogKey == current?.catalogKey
                 MusicLine(song.title, song.author, playing, open = { model.playMusicFromQueue(song) }) {
                     if (!playing) {
                         if (index > 0) IconButton({ model.moveMusicQueueItem(song, -1) }, Modifier.tvTarget("Move ${song.title} up")) {
@@ -250,7 +250,7 @@ internal fun PlaybackBar(
         Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             if (!active) {
                 val problem = (state?.error ?: 0) != 0 || waiting
-                Text(if (problem) "Unable to play here. Open the original page above." else "Opening player…",
+                Text(if (problem) "Unable to play here. Open the original page above." else "Opening playerâ€¦",
                     color = Color.LightGray, maxLines = 2, overflow = TextOverflow.Ellipsis)
             } else if (!seek) Text("Live", color = Color.White)
             else MediaSeek(state?.position ?: 0, duration) { command(130000 + (it * 10000).toInt()) }

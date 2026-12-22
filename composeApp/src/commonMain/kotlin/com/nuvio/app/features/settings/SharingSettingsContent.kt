@@ -67,7 +67,7 @@ internal class SharingUiState(val scope:CoroutineScope) {
  fun back() { when {picker!=null->picker=null;preview!=null->preview=null;copy->copy=false} }
  fun toggle(key:String) { open=if(key in open) open-key else open+key }
  fun startCopy() { source=1;targets=emptySet();selected=emptySet();copyCategories=emptySet();preview=null;copy=true }
- fun run(mutates:Boolean=true,action:suspend ()->Unit) {scope.launch {SharingController.run(mutates,action)}}
+ fun run(mutates:Boolean=true,onSuccess:()->Unit={},action:suspend ()->Unit) {scope.launch {if(SharingController.run(mutates,action)) onSuccess()}}
 }
 @Composable
 internal fun rememberSharingUiState(active:Boolean):SharingUiState {
@@ -133,7 +133,9 @@ internal fun LazyListScope.sharingSettingsContent(s:SharingUiState,isTablet:Bool
    item("review-list") {SettingsGroup(isTablet) {
     p.fields.forEachIndexed {i,f-> if(i>0) SettingsGroupDivider(isTablet); SettingsNavigationRow(label(f),stringResource(SharingStrings.category(f.category)),isTablet=isTablet,onClick={}) }
    }}
-   row("apply",{stringResource(Res.string.sharing_apply_copy)},null,!s.busy) {s.run {SharingController.apply(p);s.preview=null;s.copy=false;s.selected=emptySet()}}
+   row("apply",{stringResource(Res.string.sharing_apply_copy)},null,!s.busy) {
+    s.run(onSuccess={s.preview=null;s.copy=false;s.selected=emptySet()}) {SharingController.apply(p)}
+   }
   }
   s.copy -> {
    row("source",{stringResource(Res.string.sharing_copy_from)},{s.profiles.firstOrNull {it.id==s.source}?.name ?: stringResource(Res.string.sharing_main_profile)},!s.busy) {s.picker="source"}
@@ -152,7 +154,9 @@ internal fun LazyListScope.sharingSettingsContent(s:SharingUiState,isTablet:Bool
     }}
    }
    row("review",{stringResource(Res.string.sharing_review_title)},{count(s.selected.size)},!s.busy && s.selected.isNotEmpty() && s.targets.isNotEmpty()) {
-    s.run(mutates=false) {s.preview=SharingController.copier.preview(s.source,s.targets,s.selected.mapNotNull(SharingCatalog.byId::get),SharingPolicy.current)}
+    val source=s.source;val targets=s.targets;val fields=s.selected.mapNotNull(SharingCatalog.byId::get)
+    var result:SharingCopyPreview?=null
+    s.run(mutates=false,onSuccess={s.preview=result}) {result=SharingController.copier.preview(source,targets,fields,SharingPolicy.current)}
    }
   }
   else -> {

@@ -252,7 +252,7 @@ private fun MusicPlayingTrack(
 }
 
 @Composable
-private fun MusicArt(artwork: ImageBitmap?, modifier: Modifier) {
+internal fun MusicArt(artwork: ImageBitmap?, modifier: Modifier) {
     Surface(modifier, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (artwork == null) Icon(Icons.Outlined.MusicNote, null, Modifier.fillMaxSize(.35f))
@@ -378,21 +378,22 @@ private fun NowIcon(icon: ImageVector, label: String, modifier: Modifier = Modif
     IconButton(click, modifier.tvTarget(label), enabled = enabled) { Icon(icon, label) }
 }
 
-private suspend fun loadMusicArtwork(item: MusicEntry, server: MusicServer?): ImageBitmap? {
-    fun decode(bytes: ByteArray): ImageBitmap? = runCatching {
+internal fun decodeMusicArtwork(bytes: ByteArray): ImageBitmap? = runCatching {
         SkiaImage.makeFromEncoded(bytes).use { image ->
             check(image.width in 1..2400 && image.height in 1..2400)
             Bitmap.makeFromImage(image).asComposeImageBitmap()
         }
     }.getOrNull()
+
+internal suspend fun loadMusicArtwork(item: MusicEntry, server: MusicServer?): ImageBitmap? {
     val local = item.file
     if (local != null) return withContext(Dispatchers.IO) {
-        localArtworkFiles(local).firstNotNullOfOrNull { readMusicSidecar(it, musicArtworkLimit)?.let(::decode) }
+        localArtworkFiles(local).firstNotNullOfOrNull { readMusicSidecar(it, musicArtworkLimit)?.let(::decodeMusicArtwork) }
     }
     val call = item.remote?.let { server?.artwork(it) } ?: return null
     return call.readMusicResponse<ImageBitmap?>(null) { response ->
         if (!response.isSuccessful) return@readMusicResponse null
         val bytes = response.body.byteStream().readNBytes(musicArtworkLimit + 1)
-        bytes.takeIf { it.size in 1..musicArtworkLimit }?.let(::decode)
+        bytes.takeIf { it.size in 1..musicArtworkLimit }?.let(::decodeMusicArtwork)
     }
 }

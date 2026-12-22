@@ -47,9 +47,20 @@ private data class MusicPlaybackSettings(
     val speed: Float,
     val skipSilence: Boolean,
     val tone: MusicTone,
+    val quality: MusicStreamQuality = MusicStreamQuality.Original,
+    val fadeSeconds: Int = 0,
 ) {
     val speedOption get() = (speed.takeIf(Float::isFinite)?.coerceIn(0.5f, 2f) ?: 1f).toString()
     val filters get() = tone.filters(skipSilence).orEmpty()
+}
+
+// Fade in and out on the playback clock. Unknown durations and gapless mode stay at full volume.
+internal fun musicFadeVolume(positionMs: Long, durationMs: Long, speed: Float, seconds: Int): Int {
+    if (seconds <= 0 || durationMs <= 0 || !speed.isFinite() || speed <= 0f) return 100
+    val window = seconds.coerceIn(0, 4) * 1000.0 * speed
+    val elapsed = positionMs.coerceAtLeast(0).toDouble()
+    val remaining = (durationMs - positionMs).coerceAtLeast(0).toDouble()
+    return (minOf(elapsed / window, remaining / window, 1.0) * 100).toInt().coerceIn(0, 100)
 }
 
 internal object MediaDesk {
@@ -78,9 +89,11 @@ internal object MediaDesk {
 
     @Synchronized fun updatePlaybackSettings(
         profile: String, autoplay: Boolean, speed: Float, skipSilence: Boolean, tone: MusicTone,
+        quality: MusicStreamQuality = MusicStreamQuality.Original,
+        fadeSeconds: Int = 0,
     ) {
         val session = audioSession?.takeIf { it.profile == profile } ?: return
-        session.settings = MusicPlaybackSettings(autoplay, speed, skipSilence, tone)
+        session.settings = MusicPlaybackSettings(autoplay, speed, skipSilence, tone, quality, fadeSeconds)
     }
 
     @Synchronized fun cycleRepeat(profile: String) {
@@ -288,16 +301,18 @@ internal object MediaDesk {
 
     @Synchronized fun play(files: List<File>, start: Int, autoplay: Boolean = true, speed: Float = 1f,
                            skipSilence: Boolean = false, silentTest: Boolean = false, tone: MusicTone = MusicTone.Flat,
-                           profile: String? = null, lastFm: MusicLastFm? = null, started: (File) -> Unit = {}) {
+                           profile: String? = null, lastFm: MusicLastFm? = null,
+                           quality: MusicStreamQuality = MusicStreamQuality.Original, fadeSeconds: Int = 0, started: (File) -> Unit = {}) {
         playEntries(files.map(::MusicEntry), start, autoplay, speed, skipSilence, silentTest, tone,
-            profile = profile, savedLocal = true, lastFm = lastFm) { item -> item.file?.let(started) }
+            profile = profile, savedLocal = true, lastFm = lastFm, quality = quality, fadeSeconds = fadeSeconds) { item -> item.file?.let(started) }
     }
 
     @Synchronized fun playEntries(
         entries: List<MusicEntry>, start: Int, autoplay: Boolean = true, speed: Float = 1f,
         skipSilence: Boolean = false, silentTest: Boolean = false, tone: MusicTone = MusicTone.Flat,
         profile: String? = null, savedLocal: Boolean = false,
-        completed: (() -> Unit)? = null, lastFm: MusicLastFm? = null, started: (MusicEntry) -> Unit = {}
+        completed: (() -> Unit)? = null, lastFm: MusicLastFm? = null,
+        quality: MusicStreamQuality = MusicStreamQuality.Original, fadeSeconds: Int = 0, started: (MusicEntry) -> Unit = {}
     ) {
         val first = entries.getOrNull(start) ?: return
         if (first.file in deletingCopies) return
@@ -306,7 +321,7 @@ internal object MediaDesk {
         val ticket = if (entries.any { it.source != null }) WindowsPlaybackVpn.current() else null
         stop()
         val session = AudioSession(profile, silentTest, ticket, completed, started, lastFm.takeUnless { silentTest },
-            MusicPlaybackSettings(autoplay, speed, skipSilence, tone))
+            MusicPlaybackSettings(autoplay, speed, skipSilence, tone, quality, fadeSeconds))
         audioSession = session
         playbackRepeat.value = repeat
         playbackQueue.value = MusicPlaybackQueue(profile, savedLocal, entries)
@@ -343,7 +358,8 @@ internal object MediaDesk {
                                 pendingOpen = opening
                             }
                             try {
-                                runBlocking(opening) { stream = item.prepare(checkNotNull(session.ticket)) }
+                                val quality = synchronized(this) { session.settings.quality }
+                                runBlocking(opening) { stream = item.prepare(checkNotNull(session.ticket), quality) }
                             } finally {
                                 opening.complete()
                                 synchronized(this) { if (pendingOpen === opening) pendingOpen = null }
@@ -359,6 +375,7 @@ internal object MediaDesk {
                         var held = paused.value
                         if (held) options["pause"] = "yes"
                         options["speed"] = applied.speedOption
+                        if (applied.fadeSeconds > 0) options["volume"] = "0"
                         applied.filters.takeIf(String::isNotEmpty)?.let { options["af"] = it }
                         if (local == null) {
                             options["stream-lavf-o"] = "http_proxy="
@@ -384,6 +401,7 @@ internal object MediaDesk {
                         var reported = false
                         var nextRead = 0L
                         var durationMs = 0L
+                        var lastVolume = if (applied.fadeSeconds > 0) 0 else 100
                         while (generation.get() == id) {
                             if (local == null) WindowsPlaybackVpn.requireCurrent(checkNotNull(session.ticket))
                             val wanted = synchronized(this) {
@@ -420,6 +438,11 @@ internal object MediaDesk {
                                 nextRead = now + if (held) 1_000_000_000L else 350_000_000L
                                 if (durationMs == 0L) durationMs = millis("duration") ?: 0L
                                 val positionMs = millis("time-pos")
+                                val volume = if (positionMs != null) musicFadeVolume(positionMs, durationMs, wanted.speed, wanted.fadeSeconds) else 100
+                                if (volume != lastVolume) {
+                                    api.mpv_set_property_string(player, "volume", volume.toString())
+                                    lastVolume = volume
+                                }
                                 if (positionMs != null && !reported && generation.get() == id) {
                                     reported = true
                                     session.started(item)

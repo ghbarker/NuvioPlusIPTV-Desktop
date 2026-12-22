@@ -8,6 +8,7 @@
 package com.nuvio.app.tv
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
@@ -205,7 +207,16 @@ internal fun MediaToolbar(section: MediaDesk.Room, showClock: Boolean = false, l
             Row(Modifier.weight(1f).browseMouse(null, scroll).horizontalScroll(scroll),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 catalog.tabs.forEach { (label, path) ->
-                    TvChoice(label, catalog.current.path == path) { catalog.tab(label) }
+                    val icon = if (!section.music) null else when (label) {
+                        "Home" -> Icons.Outlined.Home
+                        "Discover" -> Icons.Outlined.Explore
+                        "Library" -> Icons.Outlined.LibraryMusic
+                        "Liked" -> Icons.Outlined.FavoriteBorder
+                        "Playlists" -> Icons.Outlined.QueueMusic
+                        "History" -> Icons.Outlined.History
+                        else -> null
+                    }
+                    TvChoice(label, catalog.current.path == path, icon) { catalog.tab(label) }
                 }
                 if (section.music) TvChoice("My music", false, Icons.Outlined.LibraryMusic, click = localTracks)
             }
@@ -235,7 +246,7 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
     key(page) {
         val grid = rememberLazyGridState(page.index.coerceAtMost(cards.lastIndex.coerceAtLeast(0)), page.offset)
         val focus = remember { FocusRequester() }
-        val target = cards.indexOfFirst { it.path == page.selected }.coerceAtLeast(0)
+        val target = cards.indexOfFirst { it.catalogKey == page.selected }.coerceAtLeast(0)
         val active = cards.getOrNull(target)
         val music = section.music
         val scope = rememberCoroutineScope()
@@ -284,7 +295,7 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
                 LazyVerticalGrid(columns = GridCells.Fixed(columns), state = grid, modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    itemsIndexed(cards, key = { _, card -> card.path }) { index, card ->
+                    itemsIndexed(cards, key = { _, card -> card.catalogKey }) { index, card ->
                         MediaCard(section, page, card, music, progress,
                             focus.takeIf { index == target }, index % columns == 0) {
                             page.index = grid.firstVisibleItemIndex
@@ -293,7 +304,7 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
                         }
                     }
                     if (model.apiProblem) item(span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton({ model.reload() }) { Text("YouTube request failed. Retry") }
+                        TextButton({ model.retryApi() }) { Text("YouTube request failed. Retry") }
                     }
                     if (!model.loading && cards.isEmpty() && page.cards.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(Res.string.windows_media_empty_filtered_cards), color = Color.LightGray)
@@ -310,8 +321,8 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
         // A mouse click should not cause the keyboard highlight to jump back during a refresh.
         LaunchedEffect(page, active?.path) {
             if (active != null && !model.search && page.selected != null) {
-                if (!page.keepViewport && grid.layoutInfo.visibleItemsInfo.none { it.key == active.path }) grid.scrollToItem(target)
-                if (grid.layoutInfo.visibleItemsInfo.any { it.key == active.path }) focus.requestFocus()
+                if (!page.keepViewport && grid.layoutInfo.visibleItemsInfo.none { it.key == active.catalogKey }) grid.scrollToItem(target)
+                if (grid.layoutInfo.visibleItemsInfo.any { it.key == active.catalogKey }) focus.requestFocus()
             }
             page.keepViewport = false
         }
@@ -325,18 +336,32 @@ private fun MediaCard(
     progress: Map<String?, Int>, focus: FocusRequester?, first: Boolean, select: () -> Unit,
 ) {
     val model = section.catalog
-    var actions by remember(card.path) { mutableStateOf(false) }
+    val settings = remember(section.profile) { NuTubeSettings.forProfile(section.profile) }
+    val branding = rememberDeArrow(card.videoId.takeUnless { music }, settings.deArrowTitles, settings.deArrowThumbnails)
+    var actions by remember(card.catalogKey) { mutableStateOf(false) }
+    var download by remember(card.catalogKey) { mutableStateOf(false) }
+    val hoverSource = remember(card.catalogKey) { MutableInteractionSource() }
+    val hovered by hoverSource.collectIsHoveredAsState()
+    var focused by remember(card.catalogKey) { mutableStateOf(false) }
     val highlight = if (focus != null) Modifier.focusRequester(focus) else Modifier
-    Column(highlight.clip(RoundedCornerShape(12.dp)).tvTarget(card.path, first = first)
+    Column(highlight.clip(RoundedCornerShape(12.dp)).onFocusChanged { focused = it.isFocused }
+        .hoverable(hoverSource).tvTarget(card.catalogKey, first = first)
         .clickable {
             select()
         }) {
         Box(Modifier.fillMaxWidth().aspectRatio(if (music) 1f else 16f/9f)
             .clip(RoundedCornerShape(12.dp)).background(Color(0xff25252b))) {
-            if (card.art.isNotBlank()) AsyncImage(card.art, null, Modifier.fillMaxSize(),
+            if (branding.image != null) androidx.compose.foundation.Image(branding.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else if (card.art.isNotBlank()) AsyncImage(card.art, null, Modifier.fillMaxSize(),
                 contentScale = if (music) ContentScale.Fit else ContentScale.Crop)
             else Icon(if (music) Icons.Outlined.MusicNote else Icons.Outlined.PlayArrow, null,
                 Modifier.align(Alignment.Center).size(42.dp), tint = Color.LightGray)
+            if (!music && card.playable) {
+                IconButton({ download = true }, Modifier.align(Alignment.BottomStart)
+                    .background(Color.Black.copy(alpha = .72f), RoundedCornerShape(8.dp))) {
+                    Icon(Icons.Outlined.Download, "Download video", tint = Color.White)
+                }
+            }
             if (card.duration.isNotBlank()) Text(card.duration, Modifier.align(Alignment.BottomEnd)
                 .padding(6.dp).background(Color.Black.copy(.82f), RoundedCornerShape(4.dp))
                 .padding(horizontal = 6.dp, vertical = 3.dp), color = Color.White,
@@ -355,7 +380,7 @@ private fun MediaCard(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth())
             }
         }
-        Text(card.title, Modifier.padding(6.dp), color = Color.White, maxLines = if (music) 1 else 2,
+        Text(branding.title ?: card.title, Modifier.padding(6.dp), color = Color.White, maxLines = if (music) 1 else 2,
             fontWeight = FontWeight.SemiBold, overflow = TextOverflow.Ellipsis)
         if (card.author.isNotBlank()) Text(card.author, Modifier.padding(horizontal = 6.dp),
             color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -366,6 +391,7 @@ private fun MediaCard(
         if (card.playable) YouTubeVideoActions(section.profile, card, model::reload, close)
         else YouTubePlaylistActions(section.profile, card, model::reload, close)
     }
+    if (download) NuTubeDownloadDialog(card) { download = false }
 }
 
 @Composable
@@ -418,7 +444,7 @@ private fun NuTubeShelves(
                             }
                         }
                     }
-                    if (model.apiProblem) item { TextButton({ model.reload() }) { Text("YouTube request failed. Retry") } }
+                    if (model.apiProblem) item { TextButton({ model.retryApi() }) { Text("YouTube request failed. Retry") } }
                     item { TextButton({ model.original() }) { Text("Open original page") } }
                 }
             }

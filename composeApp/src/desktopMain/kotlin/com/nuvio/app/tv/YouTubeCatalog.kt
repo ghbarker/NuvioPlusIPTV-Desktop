@@ -148,7 +148,7 @@ internal class YouTubeCatalog(
                     snippet.string("channelTitle").orEmpty(), art = art, live = broadcast == "live",
                     upcoming = broadcast == "upcoming", channel = snippet.string("channelId")?.let { "/channel/$it" }.orEmpty(),
                     playlistItemId = item.string("id").orEmpty().takeIf { item.string("kind") == "youtube#playlistItem" }.orEmpty()))
-            }.distinctBy { it.path }.take(50)
+            }.distinctBy { it.catalogKey }.take(50)
         }.getOrDefault(emptyList())
     }
 }
