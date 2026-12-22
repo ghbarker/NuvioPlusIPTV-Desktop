@@ -46,6 +46,7 @@ internal fun TrailerPlayer(
     onBack: (() -> Unit)? = null,
     onToggleFullscreen: (() -> Unit)? = null,
     onEscapeFullscreen: (() -> Unit)? = null,
+    sourceHeaders: Map<String, String> = emptyMap(),
 ) {
     val error = errorMessage ?: state.error
     EnterImmersivePlayerMode(keepScreenAwake = error == null && state.playWhenReady && !state.snapshot.isEnded)
@@ -53,6 +54,7 @@ internal fun TrailerPlayer(
         if (source != null && !isLoading && error == null) {
             TrailerPlaybackSurface(
                 source = source,
+                sourceHeaders = sourceHeaders,
                 state = state,
                 resizeMode = PlayerResizeMode.Fit,
                 onBack = onBack,
@@ -98,6 +100,7 @@ internal fun TrailerPlayer(
 @Composable
 private fun TrailerPlaybackSurface(
     source: TrailerPlaybackSource,
+    sourceHeaders: Map<String, String>,
     state: TrailerPlaybackState,
     resizeMode: PlayerResizeMode,
     onBack: (() -> Unit)?,
@@ -127,6 +130,7 @@ private fun TrailerPlaybackSurface(
     PlatformPlayerSurface(
         sourceUrl = source.videoUrl,
         sourceAudioUrl = source.audioUrl,
+        sourceHeaders = sourceHeaders,
         useYoutubeChunkedPlayback = true,
         modifier = Modifier.fillMaxSize(),
         playWhenReady = state.playWhenReady && !restoringPosition && !state.snapshot.isEnded &&

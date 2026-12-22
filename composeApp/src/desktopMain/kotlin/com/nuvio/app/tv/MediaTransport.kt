@@ -188,7 +188,7 @@ internal fun OnlineTransport(
 }
 
 @Composable
-private fun MusicOnlineQueue(model: MediaCatalog, watch: () -> Unit) {
+internal fun MusicOnlineQueue(model: MediaCatalog, watch: () -> Unit) {
     val queue = model.musicQueue
     val current = model.playing
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),

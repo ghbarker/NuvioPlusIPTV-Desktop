@@ -1,0 +1,153 @@
+/*
+ * Copyright (C) 2026 ghbarker
+ * Originally developed for Nuvio + IPTV
+ * https://github.com/ghbarker/NuvioPlusIPTV-Desktop
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+package com.nuvio.app.tv
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.features.player.PlayerEngineController
+import com.nuvio.app.features.player.PlayerPlaybackSnapshot
+import com.nuvio.app.features.player.desktop.toggleDesktopAppFullscreen
+import com.nuvio.app.TvChoice
+import com.nuvio.app.tvTarget
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+/** Native playback shares the same player surface as the rest of the Windows app. */
+@Composable
+internal fun NativeOnlinePlayback(
+    room: MediaDesk.Room, tile: MediaTile, epoch: Long, advanceMusic: Boolean,
+    videoSettings: NuTubeSettings?, history: NuTubeHistory?,
+) {
+    val model = room.catalog
+    val ticket = model.request
+    val id = tile.videoId ?: return
+    val advance by rememberUpdatedState(advanceMusic)
+    var snapshot by remember(ticket, id) { mutableStateOf<PlayerPlaybackSnapshot?>(null) }
+    var controller by remember(ticket, id) { mutableStateOf<PlayerEngineController?>(null) }
+    var failed by remember(ticket, id) { mutableStateOf(false) }
+    var muted by remember(ticket, id) { mutableStateOf(false) }
+    var attempt by remember(ticket, id) { mutableIntStateOf(0) }
+    val resume = remember(ticket, id) { if (room.music || tile.live || tile.upcoming) 0 else history?.resume(tile) ?: 0 }
+
+    LaunchedEffect(ticket, id, epoch, attempt) {
+        var playback = NuTubePlayback(tile, ticket)
+        var ended = false
+        var saved: Pair<Int, Int>? = null
+        var sampledAt = 0L
+        var savedAt = 0L
+        var lastSample: Pair<Int, Boolean>? = null
+        val submit = room.lastFm?.takeIf { room.music && tile.author.isNotBlank() }?.onTrackStarted()
+        val listen = submit?.let { LastFmListen(System.currentTimeMillis() / 1000) }
+        suspend fun save() {
+            val entry = playback.progress ?: return
+            if (history == null || saved == entry) return
+            withContext(Dispatchers.IO) { history.record(tile, entry.first, entry.second, sampledAt) }
+            saved = entry
+            savedAt = System.nanoTime()
+        }
+        try {
+            while (model.request == ticket && room.epoch == epoch && MediaDesk.room.value === room && !failed) {
+                val s = snapshot
+                if (s != null) {
+                    val sample = OnlineStatus(id, !s.isLoading, when {
+                        s.isEnded -> 0
+                        s.isPlaying -> 1
+                        s.isLoading -> 3
+                        else -> 2
+                    }, (s.positionMs / 1000).toInt().coerceAtLeast(0),
+                        (s.durationMs / 1000).toInt().coerceAtLeast(0), false, 0, ticket)
+                    if (listen != null && submit != null && sample.usable && sample.duration > 0) {
+                        val point = sample.position to sample.playing
+                        if (point != lastSample) {
+                            lastSample = point
+                            listen.sample(LastFmTrack(tile.title, tile.author, ""), sample.position * 1000L,
+                                sample.duration * 1000L, System.nanoTime() / 1_000_000, sample.playing)?.let(submit)
+                        }
+                    }
+                    if (ended && sample.playing) {
+                        playback = NuTubePlayback(tile, ticket)
+                        ended = false
+                    }
+                    val before = playback.progress
+                    val justEnded = playback.observe(sample) && !ended
+                    if (before != playback.progress) sampledAt = System.currentTimeMillis()
+                    if (justEnded || saved == null || System.nanoTime() - savedAt >= 10_000_000_000L) save()
+                    if (justEnded) {
+                        ended = true
+                        if (room.music) model.finishMusic(ticket, advance)
+                        else model.finishVideo(ticket, videoSettings?.autoplay == true)
+                        if (model.request != ticket) break
+                    }
+                }
+                delay(300)
+            }
+        } finally {
+            withContext(NonCancellable) { save() }
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (failed) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Unable to play in the native player. Check your connection or VPN.", color = Color.White)
+                    Row {
+                        TextButton({ failed = false; muted = false; snapshot = null; controller = null; attempt++ }) { Text("Retry") }
+                        TextButton(model::useProvider) { Text("Open original page") }
+                    }
+                }
+            } else key(attempt) {
+                NativeNuTubePlayer(id, Modifier.fillMaxSize(), resume * 1000L,
+                    onProgress = { snapshot = it }, onEnded = {}, onUnavailable = { failed = true },
+                    onBack = room::goBack, title = tile.title, onController = { controller = it })
+            }
+        }
+        if (!failed) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                IconButton({ model.move(-1) }, enabled = model.neighbour(-1) != null) { Icon(Icons.Outlined.SkipPrevious, "Previous") }
+                IconButton({ model.move(1) }, enabled = model.neighbour(1) != null) { Icon(Icons.Outlined.SkipNext, "Next") }
+                val player = controller
+                IconButton({
+                    muted = !muted
+                    player?.setMuted(muted)
+                }, enabled = player != null) {
+                    Icon(if (muted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
+                        if (muted) "Unmute" else "Mute")
+                }
+                var menu by remember(ticket) { mutableStateOf("") }
+                Box {
+                    IconButton({ menu = "audio" }, enabled = player != null) { Icon(Icons.Outlined.VolumeUp, "Audio tracks") }
+                    DropdownMenu(menu == "audio", { menu = "" }) {
+                        val tracks = player?.getAudioTracks().orEmpty()
+                        if (tracks.isEmpty()) DropdownMenuItem(text = { Text("No audio tracks available") }, onClick = { menu = "" })
+                        tracks.forEach { track -> DropdownMenuItem(text = { Text(track.label.ifBlank { "Track ${track.index + 1}" }) }, onClick = { player?.selectAudioTrack(track.index); menu = "" }) }
+                    }
+                }
+                Box {
+                    IconButton({ menu = "subtitles" }, enabled = player != null) { Icon(Icons.Outlined.ClosedCaption, "Subtitles") }
+                    DropdownMenu(menu == "subtitles", { menu = "" }) {
+                        DropdownMenuItem(text = { Text("Off") }, onClick = { player?.selectSubtitleTrack(-1); menu = "" })
+                        player?.getSubtitleTracks().orEmpty().forEach { track ->
+                            DropdownMenuItem(text = { Text(track.label.ifBlank { "Track ${track.index + 1}" }) }, onClick = { player?.selectSubtitleTrack(track.index); menu = "" })
+                        }
+                    }
+                }
+                IconButton({ toggleDesktopAppFullscreen() }) { Icon(Icons.Outlined.Fullscreen, "Fullscreen") }
+                if (room.music) TextButton(model::cycleMusicRepeat) { Text("Repeat: ${model.musicRepeat.label}") }
+            }
+            if (room.music) MusicOnlineQueue(model) { model.useProvider() }
+        }
+    }
+}

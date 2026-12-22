@@ -107,11 +107,13 @@ internal fun appWebVpn(redirects: Boolean = true) = ProviderVpnInterceptor(redir
     openRoute(onlyAppWeb = true)
 }
 
+internal fun playbackSourceVpn() = ProviderVpnInterceptor(redirects = true) { openRoute(onlyAppWeb = false, playbackSource = true) }
+
 private fun openProviderRoute() = openRoute(onlyAppWeb = false)
 
-private fun openRoute(onlyAppWeb: Boolean): ProviderRoute? {
+private fun openRoute(onlyAppWeb: Boolean, playbackSource: Boolean = false): ProviderRoute? {
     val ticket = WindowsPlaybackVpn.current()
-    if (!ticket.includeProviderData || (onlyAppWeb && !ticket.includeAppWeb)) return null
+    if (if (playbackSource) !ticket.enabled else !ticket.includeProviderData || (onlyAppWeb && !ticket.includeAppWeb)) return null
     try {
         val lease = runBlocking { WindowsPlaybackVpn.acquire(ticket) }
         try {

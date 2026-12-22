@@ -94,6 +94,9 @@ internal fun EmbeddedMedia(
     val ticket = catalog.request
     LaunchedEffect(ticket, epoch, accountRevision, region) {
         if (epoch == 0L || ticket != catalog.request) return@LaunchedEffect
+        // Native playback owns the selected video. The browser is only opened on
+        // an explicitly requested provider page.
+        if (catalog.playing != null) return@LaunchedEffect
         val append = catalog.append
         val path = catalog.current.path
         val apiAvailable = accounts.key.isNotBlank() || accounts.selected.isNotBlank()
@@ -120,9 +123,8 @@ internal fun EmbeddedMedia(
         }
         if (append) section.navigate(112)
         else if (ticket != 0 || catalog.current.path != "/") {
-            val resume = catalog.playing?.let { history?.resume(it) } ?: 0
-            if (!NativePlayerBridge.mediaOpen(epoch, catalog.playbackPath(resume))) {
-                if (catalog.playing != null) catalog.useProvider() else catalog.expired(ticket, append)
+            if (!NativePlayerBridge.mediaOpen(epoch, catalog.playbackPath(0))) {
+                catalog.expired(ticket, append)
                 return@LaunchedEffect
             }
         }
@@ -156,19 +158,19 @@ internal fun EmbeddedMedia(
             if (tile != null) NowPlayingHeader(section, tile) else MediaToolbar(section, options.showClock, localTracks)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (!minimized && !catalog.web) {
+            // Keep the native session alive while Music is playing in the background.
+            if (tile != null) {
+                NativeOnlinePlayback(section, tile, epoch, advanceMusic, settings, history)
+            } else if (!minimized && !catalog.web) {
                 val entries = history?.entries?.collectAsState()?.value.orEmpty()
                 val progress = remember(entries) { entries.associate { it.tile.videoId to it.percent } }
                 MediaGrid(section, options.columns, progress)
             }
-            // Retain one browser instance while switching between native pages and playback.
+            // Retain the browser peer for explicitly opened provider pages.
             CompositionLocalProvider(LocalDensity provides LocalNuvioPlatformDensity.current) {
-                SwingPanel(factory = { host }, modifier = if (catalog.web && !minimized) Modifier.fillMaxSize()
+                SwingPanel(factory = { host }, modifier = if (catalog.web && tile == null && !minimized) Modifier.fillMaxSize()
                     else Modifier.size(1.dp), background = Color.Black)
             }
-        }
-        if (!minimized && tile != null) {
-            key(ticket) { OnlineTransport(section, tile, epoch, advanceMusic, settings, history) }
         }
     }
 }

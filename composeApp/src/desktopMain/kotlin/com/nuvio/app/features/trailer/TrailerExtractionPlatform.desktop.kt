@@ -61,7 +61,7 @@ internal object TrailerExtractionPlatform {
         }
     }
 
-    private val httpClient = OkHttpClient.Builder().addInterceptor(com.nuvio.app.features.vpn.appWebVpn())
+    private val httpClient = OkHttpClient.Builder().addInterceptor(com.nuvio.app.features.vpn.playbackSourceVpn())
         .connectTimeout(TRAILER_REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .readTimeout(TRAILER_REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .writeTimeout(TRAILER_REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -70,7 +70,7 @@ internal object TrailerExtractionPlatform {
         .dns(playerAlignedDns)
         .build()
 
-    private val probeClient = OkHttpClient.Builder().addInterceptor(com.nuvio.app.features.vpn.appWebVpn())
+    private val probeClient = OkHttpClient.Builder().addInterceptor(com.nuvio.app.features.vpn.playbackSourceVpn())
         .connectTimeout(2, TimeUnit.SECONDS)
         .readTimeout(2, TimeUnit.SECONDS)
         .followRedirects(true)
@@ -164,11 +164,16 @@ internal object TrailerExtractionPlatform {
         }
         val useSeparatedStreams = separatedVideoUrl != null && separatedAudioUrl != null
         val combinedCandidateUrl = if (!useSeparatedStreams) {
-            combinedUrl?.let { resolveReachableUrlOrNull(it) }
+            // Windows' native player can open a progressive file directly. Prefer it
+            // before an HLS manifest, whose separate renditions may fail independently.
+            val candidates = if (com.nuvio.app.isWindows) {
+                listOfNotNull(bestProgressive?.url, combinedUrl).distinct()
+            } else listOfNotNull(combinedUrl)
+            candidates.firstNotNullOfOrNull { resolveReachableUrlOrNull(it) }
         } else {
             null
         }
-        val videoUrl = if (useSeparatedStreams) separatedVideoUrl else combinedCandidateUrl ?: separatedVideoUrl
+        val videoUrl = if (useSeparatedStreams) separatedVideoUrl else combinedCandidateUrl
         if (videoUrl == null) {
             diagnostic("blocked stage=source reason=no_reachable_video")
             return@withContext null
