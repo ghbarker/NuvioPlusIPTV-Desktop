@@ -100,7 +100,7 @@ internal class MediaCatalog(private val music: Boolean) {
         while (true) {
             i += step
             val next = source.cards.getOrNull(i) ?: return null
-            if (next.playable) return next
+            if (next.playable && (!shortsHidden || !next.isShort)) return next
         }
     }
 

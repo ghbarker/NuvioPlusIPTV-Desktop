@@ -162,6 +162,25 @@ class MediaCatalogTest {
         assertTrue(model.canReturnToCards)
     }
 
+    @Test fun videoNavigationSkipsHiddenShortsInBothDirections() {
+        val first = MediaTile("/watch?v=aaaaaaaaaaa", "First")
+        val short = MediaTile("/shorts/bbbbbbbbbbb", "Short")
+        val last = MediaTile("/watch?v=ccccccccccc", "Last")
+        val model = MediaCatalog(false)
+        model.receive(model.request, MediaPage(listOf(first, short, last)), false)
+        model.select(first)
+        assertEquals(short, model.neighbour(1))
+
+        model.setHideShorts(true)
+        model.move(1)
+        assertEquals(last, model.playing)
+        model.move(-1)
+        assertEquals(first, model.playing)
+
+        model.setHideShorts(false)
+        assertEquals(short, model.neighbour(1))
+    }
+
     @Test fun videoColumnPreferenceFitsTheWindowAndDoesNotAffectMusic() {
         assertEquals(3, mediaGridColumns(800f, music = false, preferred = 0))
         assertEquals(5, mediaGridColumns(800f, music = false, preferred = 5))

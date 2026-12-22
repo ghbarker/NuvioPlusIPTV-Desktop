@@ -11,9 +11,28 @@ The compact desktop layout has its own navigation. Changing window size should n
 
 Windows now opens the grouped Sports settings from both the Sports gear and main Settings. The page covers following and row order, playback, reminders, channel preferences and saved links, and replays and highlights. Channel order uses the existing shared preference. Removing a single channel link leaves the other choices in place. The Video Window preference governs channel selection on game pages and League Networks. Preview and fullscreen stay separate from choosing a stream for a recording or switching a player pane.
 
+On wide Windows layouts, holding Enter or the primary mouse button on a Sports Hub game plays its best eligible feed in the video window. With Video Window off, it plays fullscreen. A regular press still follows Game Autoplay, and right-click opens game details. Holding a finished game uses an eligible archive when available. Windows gamepads currently send a single Enter click for their confirm button, so holding that button still acts as a click. The baseline short-press check also reproduced a timeout to game details with Check Streams First on and automatic channel checks off.
+
 NuTube’s native page can return from the embedded view to the same card list. The online settings page includes columns, clock and native Shorts visibility. These display preferences are saved locally by Windows profile. Music’s Play all and Shuffle use the same selected collection when a search narrows the displayed tracks.
 
-The TV Sports Hub’s held-card preview remains a separate interaction. Windows media enable switches live in its local profile settings, while TV uses the shared Live TV setup. Navidrome and WebDAV setup on Windows is reached through My music. Removing an item from the saved Music queue still needs to propagate to the active playback queue. Account-linked NuTube and Music workflows need end-to-end checks.
+Windows media enable switches live in its local profile settings, while TV uses the shared Live TV setup. Navidrome and WebDAV setup on Windows is reached through My music.
+
+### NuTube and Music follow-up
+
+TV reference is [Brian’s dev at `17f0909a7`](https://github.com/homelessbrian/NuvioPlusIPTV/tree/17f0909a7e7830b0e0ff0513bda8d8c3ce16b6e4). The comparison covers app controls and playback behavior. Signed-in provider pages need separate end-to-end checks.
+
+With Hide Shorts enabled, Previous and Next now skip hidden clips as well. The Windows Music queue updates the running sequence when a track is removed, including for Navidrome and WebDAV. Clear upcoming keeps the current song playing.
+
+| Area | TV behavior still missing from the Windows app |
+| --- | --- |
+| NuTube browsing | Reorder and hide tabs, open the last used tab, apply native search filters, and hide watched or upcoming videos, words, or channels. Windows has its own card grid, search, saved column count, clock and Hide Shorts. |
+| NuTube playback | Autoplay the next video, resume unfinished videos across app sessions and optionally show them on Nuvio Home. TV also exposes preferred subtitles, quality, content region, thumbnail previews and playback settings directly. Windows video controls use the provider player. |
+| NuTube account and downloads | TV has native device sign-in and account switching, video and playlist actions, and management of offline videos. Windows opens provider pages in a separate web session for each app profile. Offline video access needs a supported download source. |
+| Music player | Repeat one or all, shuffle a running queue, adjust playback settings during a track, and use TV’s expanded Now Playing screen with timed lyrics, radio and music video switching. Windows has a native local player with a sleep timer and equalizer presets, and a separate embedded online player that pauses when hidden. |
+| Music library and services | TV has native Discover, an account-backed library, additional Music sources and Last.fm scrobbling. Windows already supports local playlists, likes, history, album downloads, Navidrome, WebDAV and Party. How these interact with each provider account needs testing. |
+| Music downloads and settings | TV has an account-backed Google Drive uploader and background transfers. Windows exports to a selected folder, including a mounted cloud folder, and keeps transfers tied to the open profile. TV also puts Navidrome and WebDAV in Music Integrations and includes the feature switches in shared setup. |
+
+Related TV source [NuTube settings](https://github.com/homelessbrian/NuvioPlusIPTV/blob/17f0909a7e7830b0e0ff0513bda8d8c3ce16b6e4/optional-videos/kotlin/com/nuvio/tv/ui/screens/settings/YouTubeSettingsContent.kt), [NuTube player](https://github.com/homelessbrian/NuvioPlusIPTV/blob/17f0909a7e7830b0e0ff0513bda8d8c3ce16b6e4/optional-videos/kotlin/com/nuvio/tv/youtube/VideoPlayer.kt), [Music Now Playing](https://github.com/homelessbrian/NuvioPlusIPTV/blob/17f0909a7e7830b0e0ff0513bda8d8c3ce16b6e4/music-tv/kotlin/com/nuvio/tv/music/MusicNowPlayingScreen.kt), and [Music Integrations](https://github.com/homelessbrian/NuvioPlusIPTV/blob/17f0909a7e7830b0e0ff0513bda8d8c3ce16b6e4/music-tv/kotlin/com/nuvio/tv/music/MusicIntegrationsScreen.kt).
 
 ## December 22 parity pass
 
@@ -24,7 +43,7 @@ The Windows Guide uses the opening-tab preference from TV and the channel badge 
 
 | Screen | Updated behavior | Further parity checks |
 | --- | --- | --- |
-| Guide and Channels | Separate tabs use one station selection path and retain the selected group. Switching to Channels reads current listings and preserves the selected Guide day. The last tab stays local to the profile. The badge switch is shared. | Compare both TV Guide layouts and check alternate provider streams and live preview continuity with a test provider. |
+| Guide and Channels | Separate tabs use one station selection path and retain the selected group. Switching to Channels reads current listings and preserves the selected Guide day. The last tab stays local to the profile. The badge switch is shared. | Check Modern Guide alternate provider streams and live preview continuity with a test provider. |
 | Sports | My Sports separates live and today's games from upcoming dates. Featured cards respect autoplay. Opening details cancels an earlier autoplay check. Search focuses the text input on supported tabs. | Match the full TV Sports settings panel and check score refresh and stream probing against test feeds. |
 | Calendar | The gear offers filters and a choice between a details page and Live TV options when there is a matching airing. | Verify recurring reminders and live provider playback independently. |
 | Recordings | New recording opens a channel picker and the existing scheduling dialog. The picker respects hidden and locked channels. | Verify unattended capture and storage destinations with an isolated Windows scheduled task. |
