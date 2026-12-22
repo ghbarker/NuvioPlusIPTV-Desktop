@@ -347,26 +347,48 @@ internal class MusicLibrary(
     }
 
     fun removeCopies(tracks: List<LibraryTrack>, onRemoved: (Set<String>) -> Unit = {}) = io.launch {
-        val removed = tracks.mapNotNullTo(hashSetOf()) { it.copy }
-        deleteCopies(tracks).join()
-        shelf.value.tracks.values.forEach { removed.remove(it.copy) }
-        withContext(Dispatchers.Main) { onRemoved(removed) }
+        val reserved = mutableSetOf<File>()
+        val removed = mutableSetOf<File>()
+        try {
+            edit { deleteCopies(it, tracks, reserved, removed) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            problem.value = "Could not save your music library."
+        } finally {
+            try {
+                if (removed.isNotEmpty()) withContext(NonCancellable + Dispatchers.Main) {
+                    onRemoved(removed.mapTo(hashSetOf()) { it.path })
+                }
+            } finally {
+                MediaDesk.finishCopyDeletion(reserved, removed)
+            }
+        }
     }
 
-    private fun deleteCopies(tracks: List<LibraryTrack>) = modify { old ->
+    private fun deleteCopies(
+        old: MusicShelf, tracks: List<LibraryTrack>, reserved: MutableSet<File>, removed: MutableSet<File>
+    ): MusicShelf {
         val replacements = old.tracks.toMutableMap()
         for (item in tracks) {
             val song = replacements[item.id] ?: continue
             val file = song.copy?.takeIf { it == item.copy }?.let(::File) ?: continue
             if (!supportedAudio(file) || !file.name.startsWith("nuvio-$owner-" + song.id + "-") ||
-                file == MediaDesk.current.value?.file || runCatching { Files.deleteIfExists(file.toPath()) }.isFailure) {
+                !MediaDesk.reserveCopyDeletion(file)) {
                 problem.value = "Could not remove a track. Stop playback and check the folder."
                 continue
             }
+            if (runCatching { Files.deleteIfExists(file.toPath()) }.isFailure) {
+                MediaDesk.finishCopyDeletion(setOf(file), emptySet())
+                problem.value = "Could not remove a track. Stop playback and check the folder."
+                continue
+            }
+            reserved.add(file)
+            removed.add(file)
             if (song.source == null) replacements.remove(song.id)
             else replacements[song.id] = song.copy(copy = null)
         }
-        old.copy(tracks = replacements, playlists = old.playlists.mapValues { (_, ids) -> ids.filter { it in replacements } })
+        return old.copy(tracks = replacements, playlists = old.playlists.mapValues { (_, ids) -> ids.filter { it in replacements } })
     }
 
     override fun close() {

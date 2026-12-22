@@ -127,7 +127,8 @@ internal class DeskSettings(val id: String, val profile: Int) {
         tone = readTone()
     }
     var queue by mutableStateOf(local.getString("queue").orEmpty().lines().filter(String::isNotBlank)
-        .map(::File).filter(::supportedAudio))
+        .map(::File).filter(::supportedAudio).distinct().take(2000))
+        private set
     fun change(key: String, value: Boolean) {
         store.putBoolean("${key}_$profile", value)
         refresh()
@@ -139,6 +140,12 @@ internal class DeskSettings(val id: String, val profile: Int) {
     fun replaceQueue(files: List<File>) {
         queue = files.filter(::supportedAudio).distinct().take(2000)
         local.putString("queue", queue.joinToString("\n") { it.absolutePath })
+    }
+    fun removeQueueFiles(paths: Set<String>) {
+        replaceQueue(MediaDesk.editSavedQueue(id, queue) { it.path !in paths })
+    }
+    fun clearQueue() {
+        replaceQueue(MediaDesk.editSavedQueue(id, queue) { false })
     }
 }
 
@@ -701,21 +708,26 @@ internal object WindowsTv : TvExtensions {
     }
 }
 
-@Composable internal fun MusicTransport(s: DeskSettings, titles: Map<String?, String>, remoteCount: Int, play: (Int) -> Unit) {
+@Composable internal fun MusicTransport(
+    titles: Map<String?, String>, queue: MusicPlaybackQueue?, play: (MusicEntry) -> Unit
+) {
     val current by MediaDesk.current.collectAsState()
     val paused by MediaDesk.paused.collectAsState()
     if (current != null) {
-        val at = if (current?.remote != null || current?.index == -1) current?.index ?: -1 else s.queue.indexOf(current?.file)
         val progress by MediaDesk.progress.collectAsState()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(titles[current?.path] ?: current?.title.orEmpty(), Modifier.weight(1f), maxLines = 1,
                 overflow = TextOverflow.Ellipsis, color = Color.White)
-            if (at > 0) IconButton({ play(at - 1) }, Modifier.tvTarget("localPrevious")) {
-                Icon(Icons.Outlined.SkipPrevious, "Previous track")
+            queue?.adjacent(current, -1)?.let { previous ->
+                IconButton({ play(previous) }, Modifier.tvTarget("localPrevious")) {
+                    Icon(Icons.Outlined.SkipPrevious, "Previous track")
+                }
             }
             Action(if (paused) "Resume" else "Pause") { MediaDesk.paused.value = !paused }
-            if (at >= 0 && at < (if (current?.remote != null) remoteCount - 1 else s.queue.lastIndex)) IconButton({ play(at + 1) }, Modifier.tvTarget("localNext")) {
-                Icon(Icons.Outlined.SkipNext, "Next track")
+            queue?.adjacent(current, 1)?.let { next ->
+                IconButton({ play(next) }, Modifier.tvTarget("localNext")) {
+                    Icon(Icons.Outlined.SkipNext, "Next track")
+                }
             }
             Action("Stop") { MediaDesk.stop() }
         }
@@ -742,22 +754,25 @@ internal object WindowsTv : TvExtensions {
 
 @Composable internal fun MusicQueue(s: DeskSettings, titles: Map<String?, String>, play: (Int) -> Unit) {
     val current by MediaDesk.current.collectAsState()
+    val queue by MediaDesk.queue.collectAsState()
+    val playing = current?.file?.takeIf { queue?.profile == s.id && queue?.savedLocal == true }
     Column {
         Row {
             if (s.queue.isNotEmpty()) {
                 Action("Shuffle") { s.replaceQueue(s.queue.shuffled()); play(0) }
-                Action("Clear") { MediaDesk.stop(); s.replaceQueue(emptyList()) }
+                if (playing == null || s.queue.size > 1) {
+                    Action(if (playing == null) "Clear" else "Clear upcoming") { s.clearQueue() }
+                }
             }
         }
         Text("Local queue   ·   ${s.queue.size} tracks", color = accent)
         LazyColumn(Modifier.fillMaxSize()) {
-            itemsIndexed(s.queue) { index, file ->
+            itemsIndexed(s.queue, key = { _, file -> file.path }) { index, file ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(titles[file.path] ?: file.nameWithoutExtension, Modifier.weight(1f).clickable { play(index) }.padding(10.dp),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current?.file == file) accent else Color.White)
-                    Action("Remove") {
-                        if (current?.file == file) MediaDesk.stop()
-                        s.replaceQueue(s.queue - file)
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (playing == file) accent else Color.White)
+                    if (playing != file) {
+                        Action("Remove") { s.removeQueueFiles(setOf(file.path)) }
                     }
                 }
             }

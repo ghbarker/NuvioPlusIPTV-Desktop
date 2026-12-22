@@ -55,26 +55,34 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
             val files = picker.selectedFiles.filter(::supportedAudio)
             library?.add(files)
             settings.replaceQueue(settings.queue + files)
+            MediaDesk.updateSavedQueue(settings.id, settings.queue)
         }
     }
 
     private fun playStream(source: MusicSource, list: List<ServerTrack>, index: Int) {
-        stream(index, list.mapIndexed { position, track -> MusicEntry(source, track, position) })
+        playEntries(list.map { MusicEntry(source, it) }, index)
     }
 
-    private fun stream(index: Int, streaming: List<MusicEntry> = MediaDesk.streaming.value) {
+    private fun playEntries(entries: List<MusicEntry>, index: Int, savedLocal: Boolean = false) {
         val lib = library ?: return
-        val source = streaming.getOrNull(index)?.source ?: return
-        if (source !== lib.server.value && source !== lib.dav.value) return
+        val item = entries.getOrNull(index) ?: return
+        val source = item.source
+        if (source != null && source !== lib.server.value && source !== lib.dav.value) return
         WindowsTv.stopPreview()
-        MediaDesk.playEntries(streaming, index, settings.autoplay, settings.speed, settings.skipSilence,
-            tone = settings.tone)
+        MediaDesk.playEntries(entries, index, settings.autoplay, settings.speed, settings.skipSilence,
+            tone = settings.tone, profile = settings.id, savedLocal = savedLocal,
+            started = { it.file?.let(lib::played) })
     }
 
     private fun play(index: Int) {
         WindowsTv.stopPreview()
         MediaDesk.play(settings.queue, index, settings.autoplay, settings.speed, settings.skipSilence,
-            tone = settings.tone, started = { library?.played(it) })
+            tone = settings.tone, profile = settings.id, started = { library?.played(it) })
+    }
+
+    private fun playQueued(item: MusicEntry) {
+        val queue = MediaDesk.queue.value?.takeIf { it.profile == settings.id } ?: return
+        playEntries(queue.entries, queue.entries.indexOf(item), queue.savedLocal)
     }
 
     private fun playTracks(tracks: List<LibraryTrack>, index: Int) {
@@ -102,26 +110,33 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
             }
         }
         val current by MediaDesk.current.collectAsState()
-        val streaming by MediaDesk.streaming.collectAsState()
-        MusicTransport(settings, titles, streaming.size) { index ->
-            if (current?.source == null) play(index) else stream(index)
-        }
+        val active by MediaDesk.queue.collectAsState()
+        val ownedQueue = active?.takeIf { it.profile == settings.id }
+        MusicTransport(titles, ownedQueue, ::playQueued)
         LibraryMessage(lib)
         MusicBrowser(lib, downloadsOnly, ::playTracks, ::playStream,
             queue = {
-                if (current?.source != null && streaming.isNotEmpty()) {
-                    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        itemsIndexed(streaming) { index, row ->
-                            MusicLine(row.title, row.remote?.song?.byline.orEmpty(), current === row, { stream(index) })
+                if (ownedQueue != null && !ownedQueue.savedLocal) {
+                    Column {
+                        if (ownedQueue.entries.size > 1) {
+                            TextButton({ MediaDesk.clearQueue(settings.id) }) { Text("Clear upcoming") }
+                        }
+                        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(ownedQueue.entries, key = { it }) { row ->
+                                val playing = current === row
+                                MusicLine(row.title, row.remote?.song?.byline.orEmpty(), playing, { playQueued(row) }) {
+                                    if (!playing) {
+                                        TextButton({ MediaDesk.removeQueueItem(settings.id, row) }) { Text("Remove") }
+                                    }
+                                }
+                            }
                         }
                     }
                 } else MusicQueue(settings, titles, ::play)
             },
             options = { MusicOptions(settings) },
             remove = { songs ->
-                lib.removeCopies(songs, onRemoved = { removed ->
-                    settings.replaceQueue(settings.queue.filter { it.path !in removed })
-                })
+                lib.removeCopies(songs, onRemoved = settings::removeQueueFiles)
             })
     }
 }

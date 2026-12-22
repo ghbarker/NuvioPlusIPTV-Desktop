@@ -72,7 +72,7 @@ internal class MusicParty(
         val room = state.value
         val songs = library()
         val first = room.requests.firstOrNull { it.approved && songs[it.id]?.path != null }
-        val entry = first?.let { MusicEntry(File(checkNotNull(songs[it.id]?.path)), -1) }
+        val entry = first?.let { MusicEntry(File(checkNotNull(songs[it.id]?.path))) }
         if (entry == null && active != null && MediaDesk.current.value === active) MediaDesk.stop()
         active = entry
         state.value = room.copy(playing = first, votes = emptySet(),

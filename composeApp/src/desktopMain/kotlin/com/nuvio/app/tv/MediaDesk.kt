@@ -19,6 +19,7 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 internal fun mediaProfile(account: String, profile: Int): String =
     MessageDigest.getInstance("SHA-256").digest("$account/$profile".encodeToByteArray())
@@ -48,7 +49,9 @@ internal object MediaDesk {
     private val tracks = worker("local-audio")
     private val generation = AtomicLong()
     val status = MutableStateFlow("")
-    val streaming = MutableStateFlow<List<MusicEntry>>(emptyList())
+    private val playbackQueue = MutableStateFlow<MusicPlaybackQueue?>(null)
+    val queue = playbackQueue.asStateFlow()
+    private val deletingCopies = mutableSetOf<File>()
     val current = MutableStateFlow<MusicEntry?>(null)
     private var pendingOpen: Job? = null
     val paused = MutableStateFlow(false)
@@ -116,7 +119,7 @@ internal object MediaDesk {
         pendingOpen = null
         if (room.value?.epoch?.let { it != 0L } == true) runCatching { NativePlayerBridge.closeMediaRoom() }
         room.value = null
-        streaming.value = emptyList()
+        playbackQueue.value = null
         current.value = null
         progress.value = null
         pendingSeek = null
@@ -164,35 +167,70 @@ internal object MediaDesk {
         }
     }
 
+    @Synchronized fun updateSavedQueue(profile: String, files: List<File>) {
+        val active = playbackQueue.value?.takeIf { it.profile == profile && it.savedLocal } ?: return
+        if (current.value?.file in files) playbackQueue.value = active.withLocalFiles(files)
+    }
+
+    @Synchronized fun editSavedQueue(profile: String, files: List<File>, keep: (File) -> Boolean): List<File> {
+        val active = playbackQueue.value?.takeIf { it.profile == profile && it.savedLocal }
+        val playing = if (active == null) null else current.value?.file
+        val remaining = files.filter { it == playing || keep(it) }
+        if (active != null) playbackQueue.value = active.withLocalFiles(remaining)
+        return remaining
+    }
+
+    @Synchronized fun removeQueueItem(profile: String, item: MusicEntry) {
+        val active = playbackQueue.value?.takeIf { it.profile == profile && !it.savedLocal } ?: return
+        playbackQueue.value = active.without(item, current.value)
+    }
+
+    @Synchronized fun clearQueue(profile: String) {
+        val active = playbackQueue.value?.takeIf { it.profile == profile && !it.savedLocal } ?: return
+        playbackQueue.value = active.keepCurrent(current.value)
+    }
+
+    // Reserve before deleting on the library worker so neither manual play nor EOF can open the copy.
+    @Synchronized fun reserveCopyDeletion(file: File): Boolean =
+        current.value?.file != file && deletingCopies.add(file)
+
+    @Synchronized fun finishCopyDeletion(reserved: Set<File>, removed: Set<File>) {
+        if (removed.isNotEmpty()) {
+            playbackQueue.value?.let { active ->
+                playbackQueue.value = active.copy(entries = active.entries.filterNot { it.file in removed })
+            }
+        }
+        deletingCopies.removeAll(reserved)
+    }
+
     @Synchronized fun play(files: List<File>, start: Int, autoplay: Boolean = true, speed: Float = 1f,
                            skipSilence: Boolean = false, silentTest: Boolean = false, tone: MusicTone = MusicTone.Flat,
-                           started: (File) -> Unit = {}) {
-        playEntries(files.mapIndexed { index, file -> MusicEntry(file, index) }, start,
-            autoplay, speed, skipSilence, silentTest, tone) { item -> item.file?.let(started) }
+                           profile: String? = null, started: (File) -> Unit = {}) {
+        playEntries(files.map(::MusicEntry), start, autoplay, speed, skipSilence, silentTest, tone,
+            profile = profile, savedLocal = true) { item -> item.file?.let(started) }
     }
 
     @Synchronized fun playEntries(
         entries: List<MusicEntry>, start: Int, autoplay: Boolean = true, speed: Float = 1f,
         skipSilence: Boolean = false, silentTest: Boolean = false, tone: MusicTone = MusicTone.Flat,
+        profile: String? = null, savedLocal: Boolean = false,
         completed: (() -> Unit)? = null, started: (MusicEntry) -> Unit = {}
     ) {
+        if (entries.getOrNull(start)?.file in deletingCopies) return
         stop()
         if (start !in entries.indices) return
         val id = generation.get()
-        val queue = entries.drop(start).take(if (autoplay) entries.size else 1)
-        val ticket = if (queue.any { it.source != null }) WindowsPlaybackVpn.current() else null
-        if (ticket != null) streaming.value = entries
-        current.value = queue.first()
+        val first = entries[start]
+        val ticket = if (entries.any { it.source != null }) WindowsPlaybackVpn.current() else null
+        playbackQueue.value = MusicPlaybackQueue(profile, savedLocal, entries)
+        current.value = first
         tracks.execute {
             val result = runCatching {
                 val api = checkNotNull(LibMpv.instance)
-                for (item in queue) {
-                    synchronized(this) {
-                        if (generation.get() != id) return@execute
-                        progress.value = null
-                        pendingSeek = null
-                        current.value = item
-                    }
+                var next: MusicEntry? = first
+                while (next != null) {
+                    val item = next
+                    if (generation.get() != id) return@execute
                     val local = item.file
                     if (local != null) check(supportedAudio(local) && local.isFile)
                     val player = checkNotNull(api.mpv_create())
@@ -275,13 +313,26 @@ internal object MediaDesk {
                     } finally {
                         try { stream?.close() } finally { api.mpv_terminate_destroy(player) }
                     }
+                    synchronized(this) {
+                        if (generation.get() != id) return@execute
+                        val active = playbackQueue.value
+                        val available = if (deletingCopies.isEmpty()) active else active?.copy(
+                            entries = active.entries.filterNot { it.file in deletingCopies }
+                        )
+                        next = if (autoplay) available?.adjacent(item, 1) else null
+                        next?.let {
+                            progress.value = null
+                            pendingSeek = null
+                            current.value = it
+                        }
+                    }
                 }
             }
             synchronized(this) {
                 if (id == generation.get()) {
                     setSleep(0)
                     if (result.isFailure) status.value = "Could not play this track. Check the file, server or connection."
-                    streaming.value = emptyList()
+                    playbackQueue.value = null
                     if (result.isSuccess && completed != null) java.awt.EventQueue.invokeLater {
                         if (generation.get() == id) {
                             completed()

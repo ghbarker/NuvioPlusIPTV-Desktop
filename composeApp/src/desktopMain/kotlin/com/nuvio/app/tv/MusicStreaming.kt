@@ -22,13 +22,13 @@ internal interface MusicSource {
 }
 
 internal class MusicEntry private constructor(
-    val file: File?, val source: MusicSource?, val remote: ServerTrack?, val index: Int
+    val file: File?, val source: MusicSource?, val remote: ServerTrack?
 ) {
     val path get() = file?.path
     val title get() = remote?.song?.title ?: file?.nameWithoutExtension.orEmpty()
 
-    constructor(file: File, index: Int) : this(file, null, null, index)
-    constructor(source: MusicSource, remote: ServerTrack, index: Int) : this(null, source, remote, index)
+    constructor(file: File) : this(file, null, null)
+    constructor(source: MusicSource, remote: ServerTrack) : this(null, source, remote)
 }
 
 private val musicTransport = OkHttpClient.Builder().readTimeout(35, TimeUnit.SECONDS)
