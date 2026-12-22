@@ -150,7 +150,7 @@ internal object MediaDesk {
             pendingSeek = fraction.coerceIn(0f, 1f)
         }
     }
-    class Room(val profile: String, val music: Boolean, val background: Boolean) {
+    class Room(val profile: String, val music: Boolean, val background: Boolean, val lastFm: MusicLastFm? = null) {
         val catalog = MediaCatalog(music)
         val attached = MutableStateFlow(0L)
         @Volatile var epoch = 0L
@@ -210,10 +210,10 @@ internal object MediaDesk {
         status.value = ""
     }
 
-    @Synchronized fun browse(profile: String, music: Boolean, background: Boolean) {
+    @Synchronized fun browse(profile: String, music: Boolean, background: Boolean, lastFm: MusicLastFm? = null) {
         if (room.value?.let { it.profile == profile && it.music == music && it.background == (music && background) } == true) return
         stop()
-        room.value = Room(profile, music, music && background)
+        room.value = Room(profile, music, music && background, lastFm.takeIf { music })
     }
 
     @Synchronized fun attach(section: Room, parent: Long) {

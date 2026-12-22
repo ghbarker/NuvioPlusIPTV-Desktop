@@ -19,6 +19,11 @@ import kotlinx.coroutines.sync.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Call
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.sun.jna.platform.win32.Crypt32Util
+import java.util.Base64
 
 @Serializable
 internal data class LibraryTrack(
@@ -131,9 +136,30 @@ internal class MusicLibrary(
 
     val pending = MutableStateFlow<Map<String, MusicTransfer>>(emptyMap())
     val problem = MutableStateFlow<String?>(null)
-    val lastFm = MusicLastFmApi.configured()?.let { MusicLastFm(it, store, io, problem) }
+    private fun lastFmApi(): MusicLastFmApi? = runCatching {
+        val saved = store.rawGet("lastfm_client") ?: return MusicLastFmApi.configured()
+        val bytes = Crypt32Util.cryptUnprotectData(Base64.getDecoder().decode(saved))
+        val fields = try { bytes.decodeToString().split('\n', limit = 2) } finally { bytes.fill(0) }
+        if (fields.size == 2) MusicLastFmApi.from(fields[0], fields[1]) else null
+    }.getOrNull()
+    var lastFm by mutableStateOf(lastFmApi()?.let { MusicLastFm(it, store, io, problem) })
+        private set
+
+    suspend fun configureLastFm(key: String, secret: String): Boolean = withContext(Dispatchers.IO) {
+        val api = MusicLastFmApi.from(key.trim(), secret.trim()) ?: return@withContext false
+        val bytes = "${key.trim()}\n${secret.trim()}".encodeToByteArray()
+        val protected = try { Base64.getEncoder().encodeToString(Crypt32Util.cryptProtectData(bytes)) }
+            finally { bytes.fill(0) }
+        lastFm?.save(null, false)
+        store.updateRaw { it["lastfm_client"] = protected }
+        lastFm?.deactivate()
+        lastFm = MusicLastFm(api, store, io, problem)
+        true
+    }
     val server = MutableStateFlow<MusicServer?>(null)
     val dav = MutableStateFlow<MusicWebDav?>(null)
+    val radio = MusicRadio(store)
+    fun owns(source: MusicSource?) = source == null || source === server.value || source === dav.value || source === radio
     fun connect(server: MusicServer?, remember: Boolean = false) =
         changeServer("server", this.server, server, remember)
     fun connectDav(server: MusicWebDav?, remember: Boolean = false) =

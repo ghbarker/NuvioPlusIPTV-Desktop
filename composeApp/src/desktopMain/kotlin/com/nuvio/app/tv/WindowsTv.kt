@@ -341,7 +341,7 @@ internal object WindowsTv : TvExtensions {
                 inBackground = false
                 expanded = false
                 panel = null
-                MediaDesk.browse(settings.id, music, settings.background)
+                MediaDesk.browse(settings.id, music, settings.background, host.library?.lastFm)
             }
             val requestedVideo = settings.videoToResume
             LaunchedEffect(settings, requestedVideo, settings.videos) {

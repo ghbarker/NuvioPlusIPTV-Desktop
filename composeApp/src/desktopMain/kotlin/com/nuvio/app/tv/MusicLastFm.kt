@@ -126,11 +126,14 @@ internal class MusicLastFmApi(
     private fun JsonObject.string(field: String) = (get(field) as? JsonPrimitive)?.contentOrNull
 
     companion object {
+        fun from(key: String, secret: String): MusicLastFmApi? {
+            if (!key.matches(Regex("[a-fA-F0-9]{32}")) || !secret.matches(Regex("[a-fA-F0-9]{32}"))) return null
+            return MusicLastFmApi(key, secret)
+        }
         fun configured(): MusicLastFmApi? {
             val key = System.getenv("NUVIO_LASTFM_API_KEY")?.trim().orEmpty()
             val secret = System.getenv("NUVIO_LASTFM_API_SECRET")?.trim().orEmpty()
-            if (!key.matches(Regex("[a-fA-F0-9]{32}")) || !secret.matches(Regex("[a-fA-F0-9]{32}"))) return null
-            return MusicLastFmApi(key, secret)
+            return from(key, secret)
         }
     }
 }
@@ -146,6 +149,13 @@ internal class MusicLastFm(
     @Volatile private var grant: Grant? = null
     private val _status = MutableStateFlow<LastFmStatus?>(null)
     val status = _status.asStateFlow()
+
+    @Synchronized fun deactivate() {
+        grant?.job?.cancel()
+        grant = null
+        account = null
+        _status.value = null
+    }
 
     @Synchronized
     fun restore() {

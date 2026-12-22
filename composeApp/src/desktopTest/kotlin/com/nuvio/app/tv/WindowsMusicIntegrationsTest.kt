@@ -42,7 +42,7 @@ class WindowsMusicIntegrationsTest {
             withContext(Dispatchers.Main) {
                 val scene = ImageComposeScene(680, 500, Density(1f)) {
                     MaterialTheme {
-                        Column { WindowsMusicIntegrations(library, { _, _ -> }, { _, _, _ -> }) }
+                        Column { WindowsMusicIntegrations("settings-fixture", library, { _, _ -> }, { _, _, _ -> }) }
                     }
                 }
                 try {

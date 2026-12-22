@@ -55,6 +55,15 @@ internal class NuTubeSettings(private val store: DesktopStorage.Store) {
     val captionsOn get() = loadCaptions
     private var preferredCaptionTag by mutableStateOf(normalizeCaptionTag(store.rawGet("caption_language").orEmpty()).orEmpty())
     val captionLanguage get() = preferredCaptionTag
+    private var regionCode by mutableStateOf(store.rawGet("region_code").orEmpty())
+    val region get() = regionCode
+    fun setRegion(value: String): Boolean {
+        val code = value.trim().uppercase(Locale.ROOT)
+        if (code.isNotEmpty() && (code.length != 2 || code !in Locale.getISOCountries())) return false
+        put("region_code", code)
+        regionCode = code
+        return true
+    }
     val captionPath get() = if (captionLanguage.isNotEmpty() || captionsOn) {
         "/${if (captionsOn) 1 else 0}/${captionLanguage.ifEmpty { "-" }}"
     } else ""
@@ -194,6 +203,14 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
     Toggle("Remember last tab", settings.rememberLastTab, settings::setRememberLastTab)
     NuTubeFilterOptions(settings)
     NuTubeCaptionOptions(settings)
+    var region by remember(settings.region) { mutableStateOf(settings.region) }
+    var invalidRegion by remember(settings) { mutableStateOf(false) }
+    OutlinedTextField(region, { region = it.take(2); invalidRegion = false }, Modifier.fillMaxWidth(),
+        label = { Text("Content region") }, placeholder = { Text("Automatic") }, singleLine = true,
+        supportingText = { Text(if (invalidRegion) "Use a two-letter country code" else "For example US or GB") },
+        isError = invalidRegion)
+    OutlinedButton({ invalidRegion = !settings.setRegion(region) }, enabled = region != settings.region) { Text("Save region") }
+    YouTubeAccountOptions(profile)
     OutlinedButton({ editing = !editing }, Modifier.tvTarget("nutube-tab-editor")) {
         Text(if (editing) "Done customizing tabs" else "Customize tabs")
     }

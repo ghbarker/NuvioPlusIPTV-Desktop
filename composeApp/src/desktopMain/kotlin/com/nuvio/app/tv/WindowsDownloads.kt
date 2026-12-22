@@ -67,7 +67,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
         val lib = library ?: return
         val item = entries.getOrNull(index) ?: return
         val source = item.source
-        if (source != null && source !== lib.server.value && source !== lib.dav.value) return
+        if (!lib.owns(source)) return
         WindowsTv.stopPreview()
         MediaDesk.playEntries(entries, index, settings.autoplay, settings.speed, settings.skipSilence,
             tone = settings.tone, profile = settings.id, savedLocal = savedLocal, lastFm = lib.lastFm,
@@ -85,7 +85,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
     private fun playQueued(item: MusicEntry, expectedCurrent: MusicEntry?) {
         val lib = library ?: return
         val source = item.source
-        if (source != null && source !== lib.server.value && source !== lib.dav.value) return
+        if (!lib.owns(source)) return
         WindowsTv.stopPreview()
         MediaDesk.playQueued(settings.id, item, expectedCurrent)
     }
@@ -103,7 +103,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
     fun applyMix(queue: MusicPlaybackQueue, item: MusicEntry, mix: List<MusicEntry>) {
         val lib = library ?: return
         if (queue.profile != settings.id) return
-        if (item.source != null && item.source !== lib.server.value && item.source !== lib.dav.value) return
+        if (!lib.owns(item.source)) return
         MediaDesk.applyMusicMix(queue, item, mix)?.let(settings::replaceQueue)
     }
 
@@ -140,7 +140,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
     @Composable fun Integrations() {
         val lib = library ?: return
         TvChoice("Add local files", selected = false, Icons.Outlined.LibraryMusic, click = ::chooseMusic)
-        WindowsMusicIntegrations(lib, ::playTracks, ::playStream)
+        WindowsMusicIntegrations(settings.id, lib, ::playTracks, ::playStream)
     }
 
     @Composable fun Library(downloadsOnly: Boolean = false, onNowPlaying: (() -> Unit)? = null) {

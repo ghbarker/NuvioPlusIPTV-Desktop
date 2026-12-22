@@ -80,15 +80,42 @@ internal fun EmbeddedMedia(
     val catalog = section.catalog
     val settings = remember(section) { if (section.music) null else NuTubeSettings.forProfile(section.profile) }
     val history = remember(section) { if (section.music) null else NuTubeHistory.forProfile(section.profile) }
+    val accounts = remember(section.profile) { YouTubeAccounts.forProfile(section.profile) }
+    val accountRevision = accounts.revision
+    val api = remember(accounts, accountRevision) { YouTubeCatalog(accounts.key, accounts::access) }
+    val region = NuTubeSettings.forProfile(section.profile).region
     val videoTabs = settings?.visibleTabs(options.hideShorts)
     LaunchedEffect(catalog, options.hideShorts, videoTabs, history) {
         if (settings != null) catalog.configureVideoTabs(settings, options.hideShorts, history)
     }
     val epoch by section.attached.collectAsState()
     val ticket = catalog.request
-    LaunchedEffect(ticket, epoch) {
+    LaunchedEffect(ticket, epoch, accountRevision, region) {
         if (epoch == 0L || ticket != catalog.request) return@LaunchedEffect
         val append = catalog.append
+        val path = catalog.current.path
+        val apiAvailable = accounts.key.isNotBlank() || accounts.selected.isNotBlank()
+        val signedIn = accounts.selected.isNotBlank()
+        val apiPage = apiAvailable && (catalog.current.videoSearch || path.startsWith("/search?q=") ||
+            section.music && path == "/explore" ||
+            path.startsWith("/playlist?list=") || signedIn && path in setOf("/feed/playlists", "/feed/subscriptions", "/feed/you", "/playlist?list=LL", "/library", "/library/playlists", "/playlist?list=LM"))
+        if (!catalog.web && apiPage) {
+            val next = catalog.apiNext.takeIf { append }
+            val result = when {
+                section.music && path == "/explore" ->
+                    api.musicDiscover(region.ifBlank { java.util.Locale.getDefault().country.ifBlank { "US" } }, next)
+                catalog.current.videoSearch || path.startsWith("/search?q=") ->
+                    api.search(java.net.URLDecoder.decode(path.substringAfter('='), Charsets.UTF_8),
+                        region.ifBlank { java.util.Locale.getDefault().country.ifBlank { "US" } }, next)
+                path.startsWith("/playlist?list=") && path !in setOf("/playlist?list=LL", "/playlist?list=LM") ->
+                    api.playlistItems(path.substringAfter("list="), next)
+                path == "/feed/subscriptions" -> api.subscriptions(next)
+                path in setOf("/playlist?list=LL", "/playlist?list=LM") -> api.liked(next)
+                else -> api.playlists(next)
+            }
+            catalog.receiveApi(ticket, result, append)
+            return@LaunchedEffect
+        }
         if (append) section.navigate(112)
         else if (ticket != 0 || catalog.current.path != "/") {
             val resume = catalog.playing?.let { history?.resume(it) } ?: 0
@@ -109,6 +136,15 @@ internal fun EmbeddedMedia(
             if (page != null && catalog.receive(ticket, page, append)) return@LaunchedEffect
         }
         catalog.expired(ticket, append)
+    }
+    LaunchedEffect(ticket, accountRevision, region) {
+        val playing = catalog.playing ?: return@LaunchedEffect
+        if (accounts.key.isBlank() && accounts.selected.isBlank()) return@LaunchedEffect
+        if (!section.music && settings?.autoplay != true) return@LaunchedEffect
+        val query = if (section.music) listOf(playing.author, playing.title).filter(String::isNotBlank).joinToString(" ")
+            else playing.title
+        val result = api.search(query, region.ifBlank { java.util.Locale.getDefault().country.ifBlank { "US" } }, type = "video")
+        if (MediaDesk.room.value === section) catalog.acceptRecommendations(ticket, result?.cards.orEmpty())
     }
     val panel = if (minimized) Modifier.size(1.dp) else bounds.background(Color(0xff0c0c0e))
         .clickable(remember(section) { MutableInteractionSource() }, null) {}
@@ -229,6 +265,7 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
                     contentPadding = PaddingValues(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     itemsIndexed(cards, key = { _, card -> card.path }) { index, card ->
+                        var actions by remember(card.path) { mutableStateOf(false) }
                         val highlight = if (index == target) Modifier.focusRequester(focus) else Modifier
                         Column(highlight.clip(RoundedCornerShape(12.dp)).tvTarget(card.path, first = index % columns == 0)
                             .clickable {
@@ -246,6 +283,14 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
                                     .padding(6.dp).background(Color.Black.copy(.82f), RoundedCornerShape(4.dp))
                                     .padding(horizontal = 6.dp, vertical = 3.dp), color = Color.White,
                                     style = MaterialTheme.typography.labelMedium)
+                                if ((card.playable || card.path.startsWith("/playlist?list=") &&
+                                    page.path in setOf("/feed/playlists", "/library/playlists")) &&
+                                    YouTubeAccounts.forProfile(section.profile).selected.isNotBlank()) {
+                                    IconButton({ actions = true }, Modifier.align(Alignment.TopEnd)
+                                        .background(Color.Black.copy(alpha = .72f), RoundedCornerShape(8.dp))) {
+                                        Icon(Icons.Outlined.MoreVert, "YouTube video actions", tint = Color.White)
+                                    }
+                                }
                                 val percent = progress[card.videoId] ?: 0
                                 if (!card.live && !card.upcoming && percent > 0) {
                                     LinearProgressIndicator({ percent / 100f },
@@ -258,6 +303,14 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
                                 color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall)
                         }
+                        if (actions) {
+                            val close = { actions = false }
+                            if (card.playable) YouTubeVideoActions(section.profile, card, model::reload, close)
+                            else YouTubePlaylistActions(section.profile, card, model::reload, close)
+                        }
+                    }
+                    if (model.apiProblem) item(span = { GridItemSpan(maxLineSpan) }) {
+                        TextButton({ model.reload() }) { Text("YouTube request failed. Retry") }
                     }
                     if (!model.loading && cards.isEmpty() && page.cards.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(Res.string.windows_media_empty_filtered_cards), color = Color.LightGray)

@@ -1,0 +1,65 @@
+package com.nuvio.app.tv
+
+import kotlin.test.*
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrl
+
+class YouTubeCatalogTest {
+    @Test fun mapsOfficialSearchResultsAndRejectsInvalidIds() {
+        val page = YouTubeCatalog.decode("""{"items":[{"id":{"kind":"youtube#video","videoId":"12345678901"},"snippet":{"title":"A & B","channelTitle":"Studio","channelId":"UCabc","liveBroadcastContent":"upcoming","thumbnails":{"high":{"url":"https://i.ytimg.com/vi/12345678901/hqdefault.jpg"}}}},{"id":{"kind":"youtube#video","videoId":"../bad"},"snippet":{"title":"Bad"}}]}""")
+        assertEquals(1, page.size)
+        assertEquals("/watch?v=12345678901", page.single().path)
+        assertTrue(page.single().upcoming)
+        assertEquals("/channel/UCabc", page.single().channel)
+    }
+
+    @Test fun rejectsUnsafeOAuthCallbacksAndKeepsPkceStable() {
+        assertEquals("abc", YouTubeOAuth.callbackCode("/?state=abc&code=abc", "abc"))
+        assertNull(YouTubeOAuth.callbackCode("/?state=wrong&code=abc", "abc"))
+        assertNull(YouTubeOAuth.callbackCode("/?state=abc&error=access_denied", "abc"))
+        assertEquals("ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0", YouTubeOAuth.challenge("abc"))
+    }
+
+    @Test fun searchUsesRegionAndPaginationAndKeepsCredentialsOutOfResults() = runBlocking {
+        var query = ""
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/search") { exchange ->
+            query = exchange.requestURI.rawQuery
+            val data = """{"nextPageToken":"next","items":[{"id":{"videoId":"12345678901"},"snippet":{"title":"Video"}}]}""".toByteArray()
+            exchange.sendResponseHeaders(200, data.size.toLong())
+            exchange.responseBody.use { it.write(data) }
+        }
+        server.start()
+        try {
+            val catalog = YouTubeCatalog("test-key", client = OkHttpClient(),
+                base = "http://127.0.0.1:${server.address.port}/".toHttpUrl())
+            val page = catalog.search("hello world", "GB", "previous")
+            assertEquals("next", page?.next)
+            assertEquals("Video", page?.cards?.single()?.title)
+            assertTrue(query.contains("regionCode=GB"))
+            assertTrue(query.contains("pageToken=previous"))
+        } finally { server.stop(0) }
+    }
+
+    @Test fun recommendationsCannotReplaceAnotherPlaybackAndRadioPreservesQueue() {
+        val first = MediaTile("/watch?v=12345678901", "First")
+        val second = MediaTile("/watch?v=abcdefghijk", "Second")
+        val third = MediaTile("/watch?v=abcdefghij2", "Third")
+        val model = MediaCatalog(true)
+        model.receive(0, MediaPage(listOf(first, second)), false)
+        model.select(first)
+        val ticket = model.request
+        model.acceptRecommendations(ticket - 1, listOf(third))
+        assertFalse(model.hasRadio)
+        model.acceptRecommendations(ticket, listOf(first, third))
+        assertTrue(model.startRadio())
+        assertEquals(listOf(first, second, third), model.musicQueue)
+        model.move(1)
+        model.acceptRecommendations(ticket, listOf(third))
+        assertFalse(model.hasRadio)
+        assertEquals(second, model.playing)
+    }
+}

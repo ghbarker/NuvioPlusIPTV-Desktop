@@ -23,16 +23,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.TvChoice
 import com.nuvio.app.core.ui.PlatformBackHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private enum class MusicIntegration { Navidrome, WebDav }
+private enum class MusicIntegration { Navidrome, WebDav, Radio }
 
 @Composable
 internal fun WindowsMusicIntegrations(
+    profile: String,
     library: MusicLibrary,
     play: (List<LibraryTrack>, Int) -> Unit,
     stream: StartMusicStream,
@@ -50,7 +52,10 @@ internal fun WindowsMusicIntegrations(
         TvChoice(if (webDav == null) "Connect WebDAV" else "Open WebDAV", selected = false) {
             selected = MusicIntegration.WebDav
         }
+        TvChoice("Internet radio", selected = false) { selected = MusicIntegration.Radio }
+        LastFmSetup(library)
         library.lastFm?.let { LastFmSettings(it) }
+        YouTubeAccountOptions(profile)
         LibraryMessage(library)
         return
     }
@@ -63,6 +68,40 @@ internal fun WindowsMusicIntegrations(
         when (integration) {
             MusicIntegration.Navidrome -> MusicServerPage(library, play, stream)
             MusicIntegration.WebDav -> WebDavBrowser(library, play, stream)
+            MusicIntegration.Radio -> MusicRadioPage(library.radio, stream)
+        }
+    }
+}
+
+@Composable
+private fun LastFmSetup(library: MusicLibrary) {
+    val scope = rememberCoroutineScope()
+    var open by remember(library) { mutableStateOf(false) }
+    var key by remember(library) { mutableStateOf("") }
+    var secret by remember(library) { mutableStateOf("") }
+    var message by remember(library) { mutableStateOf<String?>(null) }
+    var busy by remember(library) { mutableStateOf(false) }
+    TvChoice(if (library.lastFm == null) "Set up Last.fm" else "Last.fm API setup", open) { open = !open }
+    message?.let { Text(it) }
+    if (!open) return
+    Text("Enter the API key and shared secret for your registered Last.fm application. Changing them disconnects the saved Last.fm session.")
+    androidx.compose.material3.OutlinedTextField(key, { key = it.take(32) }, label = { Text("API key") },
+        visualTransformation = PasswordVisualTransformation(), singleLine = true)
+    androidx.compose.material3.OutlinedTextField(secret, { secret = it.take(32) }, label = { Text("Shared secret") },
+        visualTransformation = PasswordVisualTransformation(), singleLine = true)
+    TvChoice("Save Last.fm setup", false) {
+        if (!busy) {
+            busy = true
+            scope.launch {
+                try {
+                    if (library.configureLastFm(key, secret)) {
+                        key = ""; secret = ""; open = false
+                        message = "Last.fm setup saved."
+                    } else message = "Enter a 32-character hexadecimal key and secret."
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { message = "Could not save Last.fm setup." }
+                finally { busy = false }
+            }
         }
     }
 }

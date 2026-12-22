@@ -18,6 +18,7 @@ import java.net.URLEncoder
 internal data class MediaTile(
     val path: String, val title: String, val author: String = "", val duration: String = "", val art: String = "",
     val live: Boolean = false, val upcoming: Boolean = false, val channel: String = "",
+    val playlistItemId: String = "",
 ) {
     val videoId: String? get() = path.removePrefix("/watch?v=").removePrefix("/shorts/")
         .takeIf { it.matches(videoIdPattern) && (path == "/watch?v=$it" || path == "/shorts/$it") }
@@ -36,7 +37,7 @@ internal object MediaLinks {
     val videos = linkedMapOf("Home" to "/", "Subscriptions" to "/feed/subscriptions", "Channels" to "/feed/channels",
         "Shorts" to "/shorts/", "Gaming" to "/gaming", "History" to "/feed/history", "Library" to "/feed/you",
         "Playlists" to "/feed/playlists", "Watch later" to "/playlist?list=WL", "Liked" to "/playlist?list=LL")
-    val music = linkedMapOf("Home" to "/", "Explore" to "/explore", "Library" to "/library",
+    val music = linkedMapOf("Home" to "/", "Discover" to "/explore", "Library" to "/library",
         "Liked" to "/playlist?list=LM", "Playlists" to "/library/playlists", "History" to "/history")
     private val path = Regex("""/(?:watch\?v=[a-zA-Z0-9_-]{11}|shorts/[a-zA-Z0-9_-]{11}|playlist\?list=[a-zA-Z0-9_-]{2,160}|(?:channel/|browse/|@)[a-zA-Z0-9_.-]{1,160})""")
     private val image = Regex("""https://(?:i(?:[1-4])?\.ytimg\.com|yt3\.(?:ggpht|googleusercontent)\.com|lh3\.googleusercontent\.com)/[a-zA-Z0-9_./=+%-]{1,450}""")
@@ -135,6 +136,38 @@ internal class MediaCatalog(private val music: Boolean) {
         editedMusicQueue ?: trail.lastOrNull()?.cards.orEmpty().filter { it.playable }.distinctBy { it.videoId }
     } else emptyList()
     var showMusicQueue by mutableStateOf(false)
+    private var recommendations by mutableStateOf<List<MediaTile>>(emptyList())
+    private val playedRecommendations = LinkedHashSet<String>()
+    var apiNext by mutableStateOf<String?>(null)
+        private set
+    var apiProblem by mutableStateOf(false)
+        private set
+    val hasRadio get() = music && recommendations.isNotEmpty()
+
+    fun acceptRecommendations(ticket: Int, items: List<MediaTile>) {
+        if (request != ticket || playing == null) return
+        recommendations = items.filter { it.playable && !it.live && !it.upcoming && it.videoId != playing?.videoId &&
+            it.videoId !in playedRecommendations }
+            .distinctBy { it.videoId }
+    }
+
+    fun startRadio(): Boolean {
+        val item = playing?.takeIf { music } ?: return false
+        if (recommendations.isEmpty()) return false
+        editedMusicQueue = (musicQueue + recommendations).distinctBy { it.videoId }
+        showMusicQueue = true
+        return item.videoId != null
+    }
+
+    fun receiveApi(ticket: Int, result: YouTubeCatalog.Result?, append: Boolean) {
+        if (ticket != request || web) return
+        loading = false
+        apiProblem = result == null
+        if (result == null) { end = true; return }
+        current.cards = (if (append) current.cards + result.cards else result.cards).distinctBy { it.path }.take(240)
+        apiNext = result.next
+        end = apiNext == null || current.cards.size >= 240
+    }
 
     fun playbackPath(resume: Int): String {
         val id = playing?.videoId ?: return targetPath
@@ -158,13 +191,14 @@ internal class MediaCatalog(private val music: Boolean) {
         }
         val visible = visibleVideo(source)
         var i = source.cards.indexOfFirst { it.path == item.path }
-        if (i < 0) return null
-        while (true) {
+        if (i >= 0) while (true) {
             i += step
-            val next = source.cards.getOrNull(i) ?: return null
+            val next = source.cards.getOrNull(i) ?: break
             if (next.playable && (allowLive || (!next.live && !next.upcoming)) && next.videoId != item.videoId &&
                 visible(next)) return next
         }
+        if (step != 1) return null
+        return recommendations.firstOrNull { visible(it) && it.videoId != item.videoId }
     }
 
     fun move(step: Int) {
@@ -173,7 +207,10 @@ internal class MediaCatalog(private val music: Boolean) {
     }
 
     private fun switchTo(item: MediaTile) {
-        trail.last().selected = item.path
+        val source = trail.lastOrNull() ?: return
+        if (source.cards.any { it.path == item.path }) source.selected = item.path
+        playing?.videoId?.let { playedRecommendations.add(it) }
+        if (playedRecommendations.size > 240) playedRecommendations.remove(playedRecommendations.first())
         open(Page(item.title, item.path, item), true)
     }
 
@@ -329,6 +366,10 @@ internal class MediaCatalog(private val music: Boolean) {
     }
 
     private fun push(page: Page, site: Boolean) {
+        if (site) {
+            playedRecommendations.clear()
+            page.tile?.videoId?.let(playedRecommendations::add)
+        }
         if (trail.size >= 8) trail.removeAt(0)
         trail.add(current)
         open(page, site)
@@ -348,6 +389,9 @@ internal class MediaCatalog(private val music: Boolean) {
         append = false
         loading = !site
         end = false
+        apiNext = null
+        apiProblem = false
+        recommendations = emptyList()
         request++
     }
 

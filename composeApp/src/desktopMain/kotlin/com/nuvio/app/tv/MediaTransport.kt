@@ -121,6 +121,9 @@ internal fun OnlineTransport(
         var savedAt = 0L
         var previousState: Int? = null
         var attempts = 0
+        val submit = room.lastFm?.takeIf { room.music && tile.author.isNotBlank() }?.onTrackStarted()
+        val listen = submit?.let { LastFmListen(System.currentTimeMillis() / 1000) }
+        var lastSample: Pair<Int, Boolean>? = null
         suspend fun saveProgress() {
             val entry = playback.progress ?: return
             if (history == null || entry == saved) return
@@ -134,6 +137,15 @@ internal fun OnlineTransport(
                 if (sample != null) {
                     status = sample
                     if (sample.error != 0) break
+                    if (listen != null && submit != null && sample.usable && sample.duration > 0) {
+                        val eligible = sample.state == 1 && !sample.muted
+                        val point = sample.position to eligible
+                        if (point != lastSample) {
+                            lastSample = point
+                            listen.sample(LastFmTrack(tile.title, tile.author, ""), sample.position * 1000L,
+                                sample.duration * 1000L, System.nanoTime() / 1_000_000, eligible)?.let(submit)
+                        }
+                    }
                     val before = playback.progress
                     val ended = playback.observe(sample)
                     if (playback.progress != before) sampledAt = System.currentTimeMillis()
@@ -181,6 +193,7 @@ private fun MusicOnlineQueue(model: MediaCatalog, watch: () -> Unit) {
             model.showMusicQueue = !model.showMusicQueue
         }
         if (model.musicMixTracks().isNotEmpty()) TvChoice("Start mix", false, Icons.Outlined.Radio, click = model::startMusicMix)
+        if (model.hasRadio) TvChoice("Start radio", false, Icons.Outlined.Radio) { model.startRadio() }
         TvChoice("Watch on YouTube", false, Icons.Outlined.Videocam, click = watch)
     }
     if (model.showMusicQueue) {
