@@ -19,7 +19,9 @@ internal object YouTubeOAuth {
     fun challenge(verifier: String): String =
         encode(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
 
-    fun callbackCode(target: String, expectedState: String): String? = runCatching {
+    data class Callback(val code: String? = null, val denied: Boolean = false)
+
+    fun callback(target: String, expectedState: String): Callback? = runCatching {
         val uri = URI(target)
         if (uri.isAbsolute || uri.rawPath != "/" || uri.rawFragment != null) return null
         val pairs = uri.rawQuery.orEmpty().split('&').map {
@@ -28,7 +30,10 @@ internal object YouTubeOAuth {
         }
         if (pairs.map { it.first }.distinct().size != pairs.size) return null
         val params = pairs.toMap()
-        if (params["error"] != null || params["state"] != expectedState) return null
-        params["code"]?.takeIf { it.isNotBlank() && it.length <= 2048 }
+        if (params["state"] != expectedState) return null
+        if (params["error"] != null) return Callback(denied = true)
+        params["code"]?.takeIf { it.isNotBlank() && it.length <= 2048 }?.let { Callback(code = it) }
     }.getOrNull()
+
+    fun callbackCode(target: String, expectedState: String): String? = callback(target, expectedState)?.code
 }

@@ -20,6 +20,9 @@ class YouTubeCatalogTest {
         assertEquals("abc", YouTubeOAuth.callbackCode("/?state=abc&code=abc", "abc"))
         assertNull(YouTubeOAuth.callbackCode("/?state=wrong&code=abc", "abc"))
         assertNull(YouTubeOAuth.callbackCode("/?state=abc&error=access_denied", "abc"))
+        assertTrue(YouTubeOAuth.callback("/?state=abc&error=access_denied", "abc")?.denied == true)
+        assertNull(YouTubeOAuth.callback("/?state=wrong&error=access_denied", "abc"))
+        assertNull(YouTubeOAuth.callback("/?state=abc&state=abc&code=abc", "abc"))
         assertEquals("ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0", YouTubeOAuth.challenge("abc"))
     }
 

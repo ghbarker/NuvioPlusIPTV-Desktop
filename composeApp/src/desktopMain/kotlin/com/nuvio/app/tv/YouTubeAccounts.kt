@@ -134,7 +134,7 @@ internal class YouTubeAccounts(private val store: DesktopStorage.Store) {
                 .addQueryParameter("code_challenge_method", "S256").build()
             Desktop.getDesktop().browse(url.toUri())
             val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(3)
-            var received: String? = null
+            var received: YouTubeOAuth.Callback? = null
             while (received == null && System.nanoTime() < deadline) {
                 ensureActive()
                 val socket = try { server.accept() } catch (_: SocketTimeoutException) { continue }
@@ -147,12 +147,12 @@ internal class YouTubeAccounts(private val store: DesktopStorage.Store) {
                         append(c.toChar())
                     } }
                     val parts = line.trim().split(' ')
-                    received = if (parts.size == 3 && parts[0] == "GET") YouTubeOAuth.callbackCode(parts[1], state) else null
+                    received = if (parts.size == 3 && parts[0] == "GET") YouTubeOAuth.callback(parts[1], state) else null
                     val message = "You can close this window and return to Nuvio."
                     it.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: ${message.length}\r\n\r\n$message").toByteArray())
                 }
             }
-            val authCode = received ?: return@withContext false
+            val authCode = received?.code ?: return@withContext false
             val response = token(mapOf("grant_type" to "authorization_code", "code" to authCode,
                 "code_verifier" to verifier, "redirect_uri" to redirect)) ?: return@withContext false
             response
