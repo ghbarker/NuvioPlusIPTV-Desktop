@@ -240,7 +240,12 @@ class LiveTvEndRecoveryTest {
             val launch = assertNotNull(PlayerLaunchStore.get(id))
             val runtime = runtime(launch.sourceUrl, launch.providerAddonId).apply { scope = backgroundScope }
             assertTrue(LiveTvPlayback.isCatchup(runtime.activeSourceUrl))
-            assertFinal(runtime)
+            // The provider may end a short copy early and trigger a carry-on.
+            // At the actual programme end, the replay must finish normally.
+            val completed = ended.copy(positionMs = 3_600_000L, durationMs = 3_600_000L)
+            eof(runtime, snapshot = completed)
+            assertFalse(runtime.shouldPlay)
+            assertNull(runtime.liveEndReconnectJob)
             PlayerLaunchStore.remove(id)
         } finally {
             LiveTvPreferences.edit { it.clear(); it.putAll(oldPreferences) }

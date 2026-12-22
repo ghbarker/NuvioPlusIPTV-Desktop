@@ -93,8 +93,9 @@ private fun <T> selectDebridFile(
     }
 
     if (episodePattern != null) return null
-    // Providers rename files, so a missed hint can't make a lone video ambiguous.
-    if (names.isNotEmpty()) return playable.singleOrNull()
+    // An explicit filename may refer to a different episode or a sample. Do not
+    // silently select it just because it is the only playable file.
+    if (names.isNotEmpty() || resolve.episode != null || episode != null) return null
 
     resolve.fileIdx?.let { index ->
         return files.getOrNull(index)?.takeIf(isPlayable)
@@ -144,20 +145,6 @@ private fun <T> List<T>.matchingFiles(name: String, path: (T) -> String): List<T
         if (matches.isNotEmpty()) return matches
     }
 
-    // Some addons send the release/folder name without an extension.
-    if (!name.hasVideoExtension()) {
-        val releaseName = name.substringAfterLast('/')
-        for (ignoreCase in listOf(false, true)) {
-            val matches = filter {
-                path(it)
-                    .normalizedPath()
-                    .substringAfterLast('/')
-                    .substringBeforeLast('.')
-                    .equals(releaseName, ignoreCase = ignoreCase)
-            }
-            if (matches.isNotEmpty()) return matches
-        }
-    }
     return emptyList()
 }
 

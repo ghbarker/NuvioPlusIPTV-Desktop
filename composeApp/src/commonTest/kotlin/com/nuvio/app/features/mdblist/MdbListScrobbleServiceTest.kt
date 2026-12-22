@@ -39,7 +39,8 @@ class MdbListScrobbleServiceTest {
                 service(harness).scrobble(harness.repository.currentScope(), action, TrackingScrobbleEvent(media, progress))
 
                 val request = harness.http.engine.requests.last()
-                assertEquals("/scrobble/${action.wireValue}", request.path)
+                val prefix = if (com.nuvio.app.isDesktop) "/v2" else ""
+                assertEquals("$prefix/scrobble/${action.wireValue}", request.path)
                 assertEquals(expected, mdbListResponseElement(request.body).objectValue().text("progress")!!.toDouble(), 0.0)
                 assertTrue(harness.repository.currentSnapshot()!!.watched.isEmpty())
                 if (start) assertTrue(harness.repository.currentSnapshot()!!.playback.isEmpty())
@@ -60,7 +61,8 @@ class MdbListScrobbleServiceTest {
 
         assertTrue(harness.repository.currentSnapshot()?.watched?.isEmpty() == true)
         assertTrue(harness.repository.currentSnapshot()?.playback?.isEmpty() == true)
-        assertEquals(listOf("/scrobble/start"), harness.http.engine.requests.map { it.path })
+        val prefix = if (com.nuvio.app.isDesktop) "/v2" else ""
+        assertEquals(listOf("$prefix/scrobble/start"), harness.http.engine.requests.map { it.path })
     }
 
     @Test

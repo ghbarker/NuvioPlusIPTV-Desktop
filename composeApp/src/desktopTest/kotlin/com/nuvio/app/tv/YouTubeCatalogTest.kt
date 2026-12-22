@@ -8,6 +8,37 @@ import okhttp3.OkHttpClient
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 class YouTubeCatalogTest {
+    @Test fun accountActionsUseSelectedAuthorizationAndRejectAnonymousWrites() = runBlocking {
+        val calls = mutableListOf<Triple<String, String, String>>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                val body = it.requestBody.bufferedReader().readText()
+                synchronized(calls) { calls += Triple(it.requestMethod, it.requestURI.toString(),
+                    it.requestHeaders.getFirst("Authorization").orEmpty() + body) }
+                val response = "{}".toByteArray()
+                it.sendResponseHeaders(200, response.size.toLong())
+                it.responseBody.write(response)
+            }
+        }
+        server.start()
+        try {
+            val base = "http://127.0.0.1:${server.address.port}/".toHttpUrl()
+            val anonymous = YouTubeCatalog("fixture-key", client = OkHttpClient(), base = base)
+            assertFalse(anonymous.like("12345678901", true))
+            assertFalse(anonymous.addToPlaylist("12345678901", "PLfixture"))
+            val account = YouTubeCatalog("", access = { "fixture-token" }, client = OkHttpClient(), base = base)
+            assertTrue(account.like("12345678901", true))
+            assertTrue(account.addToPlaylist("12345678901", "PLfixture"))
+            assertTrue(account.deletePlaylist("PLfixture"))
+            val recorded = synchronized(calls) { calls.toList() }
+            assertEquals(listOf("POST", "POST", "DELETE"), recorded.map { it.first })
+            assertTrue(recorded.all { it.third.startsWith("Bearer fixture-token") })
+            assertTrue(recorded[0].second.contains("rating=like"))
+            assertTrue(recorded[1].third.contains("PLfixture"))
+        } finally { server.stop(0) }
+    }
+
     @Test fun mapsOfficialSearchResultsAndRejectsInvalidIds() {
         val page = YouTubeCatalog.decode("""{"items":[{"id":{"kind":"youtube#video","videoId":"12345678901"},"snippet":{"title":"A & B","channelTitle":"Studio","channelId":"UCabc","liveBroadcastContent":"upcoming","thumbnails":{"high":{"url":"https://i.ytimg.com/vi/12345678901/hqdefault.jpg"}}}},{"id":{"kind":"youtube#video","videoId":"../bad"},"snippet":{"title":"Bad"}}]}""")
         assertEquals(1, page.size)
