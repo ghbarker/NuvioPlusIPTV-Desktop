@@ -17,7 +17,8 @@ function show(host, pathname, consent = false, live = false, upcoming = false, b
     const origin = 'https://' + host;
     const row = {
         getClientRects: () => [1],
-        closest: () => null,
+        closest: selector => selector.includes('ytd-rich-section-renderer')
+            ? {querySelector: () => ({textContent: ' Recommended   for you '})} : null,
         querySelector(selector) {
             if (selector.includes('#channel-name a')) return byline ? {href: byline} : null;
             if (selector.startsWith('a[')) return {href: '/watch?v=abcdefghijk&secret=never'};
@@ -50,4 +51,7 @@ assert.equal(upcoming.channel, '/@Example');
 assert.equal(show('www.youtube.com', '/', false, false, false,
     'https://example.org/@Example').cards[0].channel, '');
 assert.ok(show('accounts.google.com', '/').web);
+assert.equal(show('www.youtube.com', '/').cards[0].shelf, 'Recommended for you');
+assert.equal(show('music.youtube.com', '/').cards[0].shelf, '');
+assert.equal(show('www.youtube.com', '/results').cards[0].shelf, '');
 console.log('PASS both catalogues, consent, sign-in, playback, duplicate and query filtering');

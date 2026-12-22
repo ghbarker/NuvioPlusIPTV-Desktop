@@ -87,6 +87,13 @@ class MediaCatalogTest {
         assertTrue(assertNotNull(MediaLinks.decode("""{"web":true}""")).web)
     }
 
+    @Test fun shelfLabelsAreBoundedAndSafe() {
+        val tile = assertNotNull(MediaLinks.safeTile(MediaTile(
+            "/watch?v=abcdefghijk", "Video", shelf = "\u202e" + "A".repeat(120)
+        )))
+        assertEquals("A".repeat(100), tile.shelf)
+    }
+
     @Test fun providerAndQueryStaySeparate() {
         assertEquals("/search?q=Bj%C3%B6rk+%26+live", MediaLinks.search(true," Björk & live "))
         assertEquals("/results?search_query=A%2FB", MediaLinks.search(false,"A/B"))

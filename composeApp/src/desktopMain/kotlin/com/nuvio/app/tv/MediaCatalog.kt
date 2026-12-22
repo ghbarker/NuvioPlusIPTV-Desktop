@@ -19,6 +19,7 @@ internal data class MediaTile(
     val path: String, val title: String, val author: String = "", val duration: String = "", val art: String = "",
     val live: Boolean = false, val upcoming: Boolean = false, val channel: String = "",
     val playlistItemId: String = "",
+    val shelf: String = "",
 ) {
     val videoId: String? get() = path.removePrefix("/watch?v=").removePrefix("/shorts/")
         .takeIf { it.matches(videoIdPattern) && (path == "/watch?v=$it" || path == "/shorts/$it") }
@@ -61,7 +62,8 @@ internal object MediaLinks {
         val title = tile.title.replace(unsafe, "").trim().take(170).takeIf { it.isNotBlank() } ?: return null
         return tile.copy(title = title, author = tile.author.replace(unsafe, "").take(100),
             duration = tile.duration.replace(unsafe, "").take(16), art = tile.art.takeIf(image::matches).orEmpty(),
-            channel = tile.channel.takeIf(channelPathPattern::matches).orEmpty())
+            channel = tile.channel.takeIf(channelPathPattern::matches).orEmpty(),
+            shelf = tile.shelf.replace(unsafe, "").trim().take(100))
     }
 }
 

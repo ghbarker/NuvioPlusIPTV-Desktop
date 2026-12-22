@@ -10,6 +10,7 @@ package com.nuvio.app.tv
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -225,6 +226,10 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
     val model = section.catalog
     val page = model.current
     val cards = model.visibleCards
+    if (!section.music && page.path == "/" && cards.isNotEmpty() && cards.all { it.shelf.isNotBlank() }) {
+        NuTubeShelves(section, page, cards, progress)
+        return
+    }
     key(page) {
         val grid = rememberLazyGridState(page.index.coerceAtMost(cards.lastIndex.coerceAtLeast(0)), page.offset)
         val focus = remember { FocusRequester() }
@@ -278,48 +283,11 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
                     contentPadding = PaddingValues(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     itemsIndexed(cards, key = { _, card -> card.path }) { index, card ->
-                        var actions by remember(card.path) { mutableStateOf(false) }
-                        val highlight = if (index == target) Modifier.focusRequester(focus) else Modifier
-                        Column(highlight.clip(RoundedCornerShape(12.dp)).tvTarget(card.path, first = index % columns == 0)
-                            .clickable {
-                                page.index = grid.firstVisibleItemIndex
-                                page.offset = grid.firstVisibleItemScrollOffset
-                                model.select(card)
-                            }) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(if (music) 1f else 16f/9f)
-                                .clip(RoundedCornerShape(12.dp)).background(Color(0xff25252b))) {
-                                if (card.art.isNotBlank()) AsyncImage(card.art, null, Modifier.fillMaxSize(),
-                                    contentScale = if (music) ContentScale.Fit else ContentScale.Crop)
-                                else Icon(if (music) Icons.Outlined.MusicNote else Icons.Outlined.PlayArrow, null,
-                                    Modifier.align(Alignment.Center).size(42.dp), tint = Color.LightGray)
-                                if (card.duration.isNotBlank()) Text(card.duration, Modifier.align(Alignment.BottomEnd)
-                                    .padding(6.dp).background(Color.Black.copy(.82f), RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 6.dp, vertical = 3.dp), color = Color.White,
-                                    style = MaterialTheme.typography.labelMedium)
-                                if ((card.playable || card.path.startsWith("/playlist?list=") &&
-                                    page.path in setOf("/feed/playlists", "/library/playlists")) &&
-                                    YouTubeAccounts.forProfile(section.profile).selected.isNotBlank()) {
-                                    IconButton({ actions = true }, Modifier.align(Alignment.TopEnd)
-                                        .background(Color.Black.copy(alpha = .72f), RoundedCornerShape(8.dp))) {
-                                        Icon(Icons.Outlined.MoreVert, "YouTube video actions", tint = Color.White)
-                                    }
-                                }
-                                val percent = progress[card.videoId] ?: 0
-                                if (!card.live && !card.upcoming && percent > 0) {
-                                    LinearProgressIndicator({ percent / 100f },
-                                        Modifier.align(Alignment.BottomCenter).fillMaxWidth())
-                                }
-                            }
-                            Text(card.title, Modifier.padding(6.dp), color = Color.White, maxLines = if (music) 1 else 2,
-                                fontWeight = FontWeight.SemiBold, overflow = TextOverflow.Ellipsis)
-                            if (card.author.isNotBlank()) Text(card.author, Modifier.padding(horizontal = 6.dp),
-                                color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (actions) {
-                            val close = { actions = false }
-                            if (card.playable) YouTubeVideoActions(section.profile, card, model::reload, close)
-                            else YouTubePlaylistActions(section.profile, card, model::reload, close)
+                        MediaCard(section, page, card, music, progress,
+                            focus.takeIf { index == target }, index % columns == 0) {
+                            page.index = grid.firstVisibleItemIndex
+                            page.offset = grid.firstVisibleItemScrollOffset
+                            model.select(card)
                         }
                     }
                     if (model.apiProblem) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -342,6 +310,121 @@ internal fun MediaGrid(section: MediaDesk.Room, preferredColumns: Int = 0, progr
             if (active != null && !model.search && page.selected != null) {
                 if (!page.keepViewport && grid.layoutInfo.visibleItemsInfo.none { it.key == active.path }) grid.scrollToItem(target)
                 if (grid.layoutInfo.visibleItemsInfo.any { it.key == active.path }) focus.requestFocus()
+            }
+            page.keepViewport = false
+        }
+    }
+}
+
+
+@Composable
+private fun MediaCard(
+    section: MediaDesk.Room, page: MediaCatalog.Page, card: MediaTile, music: Boolean,
+    progress: Map<String?, Int>, focus: FocusRequester?, first: Boolean, select: () -> Unit,
+) {
+    val model = section.catalog
+    var actions by remember(card.path) { mutableStateOf(false) }
+    val highlight = if (focus != null) Modifier.focusRequester(focus) else Modifier
+    Column(highlight.clip(RoundedCornerShape(12.dp)).tvTarget(card.path, first = first)
+        .clickable {
+            select()
+        }) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (music) 1f else 16f/9f)
+            .clip(RoundedCornerShape(12.dp)).background(Color(0xff25252b))) {
+            if (card.art.isNotBlank()) AsyncImage(card.art, null, Modifier.fillMaxSize(),
+                contentScale = if (music) ContentScale.Fit else ContentScale.Crop)
+            else Icon(if (music) Icons.Outlined.MusicNote else Icons.Outlined.PlayArrow, null,
+                Modifier.align(Alignment.Center).size(42.dp), tint = Color.LightGray)
+            if (card.duration.isNotBlank()) Text(card.duration, Modifier.align(Alignment.BottomEnd)
+                .padding(6.dp).background(Color.Black.copy(.82f), RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 3.dp), color = Color.White,
+                style = MaterialTheme.typography.labelMedium)
+            if ((card.playable || card.path.startsWith("/playlist?list=") &&
+                page.path in setOf("/feed/playlists", "/library/playlists")) &&
+                YouTubeAccounts.forProfile(section.profile).selected.isNotBlank()) {
+                IconButton({ actions = true }, Modifier.align(Alignment.TopEnd)
+                    .background(Color.Black.copy(alpha = .72f), RoundedCornerShape(8.dp))) {
+                    Icon(Icons.Outlined.MoreVert, "YouTube video actions", tint = Color.White)
+                }
+            }
+            val percent = progress[card.videoId] ?: 0
+            if (!card.live && !card.upcoming && percent > 0) {
+                LinearProgressIndicator({ percent / 100f },
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth())
+            }
+        }
+        Text(card.title, Modifier.padding(6.dp), color = Color.White, maxLines = if (music) 1 else 2,
+            fontWeight = FontWeight.SemiBold, overflow = TextOverflow.Ellipsis)
+        if (card.author.isNotBlank()) Text(card.author, Modifier.padding(horizontal = 6.dp),
+            color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodySmall)
+    }
+    if (actions) {
+        val close = { actions = false }
+        if (card.playable) YouTubeVideoActions(section.profile, card, model::reload, close)
+        else YouTubePlaylistActions(section.profile, card, model::reload, close)
+    }
+}
+
+@Composable
+private fun NuTubeShelves(
+    section: MediaDesk.Room, page: MediaCatalog.Page, cards: List<MediaTile>, progress: Map<String?, Int>,
+) {
+    val model = section.catalog
+    val shelves = cards.groupBy { it.shelf }.entries.toList()
+    key(page) {
+        val list = rememberLazyListState(page.index.coerceAtMost(shelves.lastIndex), page.offset)
+        val selectedShelf = shelves.indexOfFirst { row -> row.value.any { it.path == page.selected } }
+        val focus = remember { FocusRequester() }
+        DisposableEffect(list) {
+            onDispose { page.index = list.firstVisibleItemIndex; page.offset = list.firstVisibleItemScrollOffset }
+        }
+        LaunchedEffect(list, page) {
+            snapshotFlow {
+                val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                last to (!model.loading && !model.end && !model.apiProblem && !model.web)
+            }.collect { (last, ready) ->
+                if (ready && last >= (shelves.lastIndex - 1).coerceAtLeast(0)) model.more()
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+            val width = ((maxWidth - 48.dp) / 4).coerceIn(150.dp, 300.dp)
+            Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(page.label, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold)
+                    Text("YouTube", color = Color.LightGray)
+                }
+                if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
+                LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    itemsIndexed(shelves, key = { _, row -> row.key }) { _, row ->
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(row.key, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            val target = row.value.indexOfFirst { it.path == page.selected }
+                            val rowState = rememberLazyListState(target.coerceAtLeast(0))
+                            LazyRow(state = rowState, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                itemsIndexed(row.value, key = { _, card -> card.path }) { index, card ->
+                                    Box(Modifier.width(width)) {
+                                        MediaCard(section, page, card, false, progress, focus.takeIf { index == target }, index == 0) {
+                                            page.index = list.firstVisibleItemIndex
+                                            page.offset = list.firstVisibleItemScrollOffset
+                                            model.select(card)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (model.apiProblem) item { TextButton({ model.reload() }) { Text("YouTube request failed. Retry") } }
+                    item { TextButton({ model.original() }) { Text("Open original page") } }
+                }
+            }
+        }
+        LaunchedEffect(page, selectedShelf, page.selected) {
+            if (selectedShelf >= 0 && !model.search) {
+                if (!page.keepViewport && list.layoutInfo.visibleItemsInfo.none { it.index == selectedShelf }) list.scrollToItem(selectedShelf)
+                if (list.layoutInfo.visibleItemsInfo.any { it.index == selectedShelf }) runCatching { focus.requestFocus() }
             }
             page.keepViewport = false
         }

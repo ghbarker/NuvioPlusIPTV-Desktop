@@ -111,6 +111,9 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                 const duration = clean(row.querySelector('ytd-thumbnail-overlay-time-status-renderer,.fixed-column,.yt-badge-shape__text')?.textContent);
                 const img = row.querySelector('img');
                 const art = (img?.currentSrc || img?.src || '').split('?')[0].slice(0,480);
+                const shelfNode = !music && location.pathname === '/' &&
+                    row.closest('ytd-rich-section-renderer,ytd-rich-shelf-renderer,ytd-shelf-renderer');
+                const shelf = shelfNode ? clean(shelfNode.querySelector('#title,.shelf-title,[id="title"]')?.textContent) : '';
                 seen.add(path);
                 const live = !music && !!row.querySelector('ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"],.badge-style-type-live-now,.yt-badge-shape--live');
                 const upcoming = !music && !live && !!row.querySelector('ytd-thumbnail-overlay-time-status-renderer[overlay-style="UPCOMING"],.badge-style-type-upcoming');
@@ -124,7 +127,7 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                         } catch { /* A malformed link is unusable as a channel identity. */ }
                     }
                 }
-                cards.push({path,title,author,duration,art,live,upcoming,channel});
+                cards.push({path,title,author,duration,art,live,upcoming,channel,shelf});
             }
             return {cards};
         })())CAT", Callback<ICoreWebView2ExecuteScriptCompletedHandler>(

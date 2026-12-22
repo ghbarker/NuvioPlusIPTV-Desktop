@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.desktop.NativePlayerBridge
+import com.nuvio.app.features.player.desktop.toggleDesktopAppFullscreen
 import com.nuvio.app.TvChoice
 import com.nuvio.app.tvTarget
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +99,9 @@ internal fun NowPlayingHeader(room: MediaDesk.Room, tile: MediaTile) {
         }
         OutlinedButton(room.catalog::useProvider, Modifier.tvTarget("mediaOriginal")) {
             Text(if (room.music) "Open YouTube Music" else "Watch on YouTube", color = Color.White)
+        }
+        IconButton({ toggleDesktopAppFullscreen() }, Modifier.tvTarget("mediaFullscreen")) {
+            Icon(Icons.Outlined.Fullscreen, "Toggle window fullscreen", tint = Color.White)
         }
     }
 }
