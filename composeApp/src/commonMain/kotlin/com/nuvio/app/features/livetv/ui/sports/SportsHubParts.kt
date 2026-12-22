@@ -225,6 +225,7 @@ internal fun FeaturedGames(
     onOpenDetails: ((SportsEvent) -> Unit)?,
     modifier: Modifier = Modifier,
     label: String? = null,
+    onHold: ((SportsEvent) -> Unit)? = null,
 ) {
     if (games.isEmpty()) return
     val pager = rememberPagerState { games.size }
@@ -232,7 +233,7 @@ internal fun FeaturedGames(
         HorizontalPager(state = pager, pageSpacing = NuvioTokens.Space.s8, key = { games.getOrNull(it)?.id ?: it }) { page ->
             val ev = games.getOrNull(page) ?: return@HorizontalPager
             val details = if (onOpenDetails != null) Modifier.sportsCardDetails(true) { onOpenDetails(ev) } else Modifier
-            FeaturedCard(ev, matches[ev.id], follows, now, use24h, hideScores, label, modifier = details) { onOpen(ev) }
+            FeaturedCard(ev, matches[ev.id], follows, now, use24h, hideScores, label, modifier = details, onHold = onHold?.let { { it(ev) } }) { onOpen(ev) }
         }
         if (games.size > 1) {
             Row(
@@ -257,13 +258,14 @@ private fun FeaturedCard(
     hideScores: Boolean,
     label: String?,
     modifier: Modifier,
+    onHold: (() -> Unit)?,
     onClick: () -> Unit,
 ) {
     val league = SportsCatalog.league(ev.leagueId)
     val sides = ev.ordered(league?.sport ?: Sport.OTHER)
     val showScore = ev.hasScore && !hideScores
     Box(
-        modifier = modifier.fillMaxSize().clip(RoundedCornerShape(NuvioTokens.Radius.xl)).background(featuredBrush(sides, league)).clickable(onClick = onClick),
+        modifier = modifier.fillMaxSize().clip(RoundedCornerShape(NuvioTokens.Radius.xl)).background(featuredBrush(sides, league)).sportsGameClickable(ev.id, onHold, onClick = onClick),
     ) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))))
         Row(
@@ -368,6 +370,8 @@ internal fun LiveOnChannelsRow(
     use24h: Boolean,
     hideScores: Boolean,
     actions: SportsActions,
+    onHold: ((SportsEvent) -> Unit)? = null,
+    onExplicit: (() -> Unit)? = null,
 ) {
     if (games.isEmpty()) return
     val tokens = MaterialTheme.nuvio
@@ -378,14 +382,18 @@ internal fun LiveOnChannelsRow(
             Text(games.size.toString(), style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted)
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10)) {
-            items(games, key = { it.event.id }) { game -> LiveChannelCard(game, now, use24h, hideScores, actions) }
+            items(games, key = { it.event.id }) { game -> LiveChannelCard(game, now, use24h, hideScores, actions, onHold, onExplicit) }
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LiveChannelCard(item: LiveOnChannel, now: Long, use24h: Boolean, hideScores: Boolean, actions: SportsActions) {
+private fun LiveChannelCard(
+    item: LiveOnChannel, now: Long, use24h: Boolean, hideScores: Boolean, actions: SportsActions,
+    onHold: ((SportsEvent) -> Unit)?,
+    onExplicit: (() -> Unit)?,
+) {
     val tokens = MaterialTheme.nuvio
     val ev = item.event
     val m = item.match
@@ -393,14 +401,25 @@ private fun LiveChannelCard(item: LiveOnChannel, now: Long, use24h: Boolean, hid
     val sides = ev.ordered(league?.sport ?: Sport.OTHER)
     val showScore = ev.hasScore && !hideScores
     val wideWindows = isWindows && LocalTvSurface.current != null
-    val details = { if (wideWindows) SportsAutoplay.openDetails(ev, actions) else actions.onOpenGame(ev) }
+    val details = {
+        onExplicit?.invoke()
+        if (wideWindows) SportsAutoplay.openDetails(ev, actions) else actions.onOpenGame(ev)
+    }
     Column(
         modifier = Modifier
             .width(252.dp)
             .clip(tokens.shapes.card)
             .background(tokens.colors.surface)
             .sportsCardDetails(wideWindows, details)
-            .combinedClickable(onClick = { actions.onPlay(m.channel, ev.title) }, onLongClick = details, onClickLabel = stringResource(Res.string.iptv_rec_watch))
+            .let { tile ->
+                val watch = stringResource(Res.string.iptv_rec_watch)
+                val play = {
+                    onExplicit?.invoke()
+                    actions.onPlay(m.channel, ev.title)
+                }
+                if (onHold == null) tile.combinedClickable(onClick = play, onLongClick = details, onClickLabel = watch)
+                else tile.sportsGameClickable(ev.id, onHold = { onHold(ev) }, onClickLabel = watch, onClick = play)
+            }
             .padding(NuvioTokens.Space.s12),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
     ) {

@@ -318,11 +318,27 @@ fun SportsScreen(
         }
         if (withSearch && searchQuery.isNotBlank()) {
             SportsSearchTab(known, follows, actions, searchQuery)
-        } else when (tab) {
-            SportsTab.MINE -> MySportsTab(known, follows, settings, matches, now, use24h, actions, onHighlights, onPick = { showTeamPicker = true })
-            SportsTab.ALL -> AllEventsTab(events, known, follows, settings, matches, now, use24h, loading, actions, onHighlights)
-            SportsTab.FOLLOWING -> SportsFollowingTab(follows, actions, onPickTeams = { showTeamPicker = true })
-            SportsTab.NETWORKS -> SportsNetworksTab(actions)
+        } else if (withSearch) {
+            val games: @Composable (((SportsEvent) -> Unit)?, (SportsEvent) -> Unit, (() -> Unit)?) -> Unit =
+                { onHold, onSelect, onExplicit ->
+                    val gameActions = if (onExplicit == null) actions else actions.copy(onOpenLeague = { league ->
+                        onExplicit()
+                        actions.onOpenLeague(league)
+                    })
+                    if (tab == SportsTab.MINE) {
+                        MySportsTab(known, follows, settings, matches, now, use24h, gameActions, onHighlights,
+                            onHold, onSelect, onExplicit, onPick = { showTeamPicker = true })
+                    } else {
+                        AllEventsTab(events, known, follows, settings, matches, now, use24h, loading, gameActions,
+                            onHighlights, onHold, onSelect, onExplicit)
+                    }
+                }
+            if (wideWindows) WindowsSportsHubPlayback(settings, actions, games)
+            else games(null, { SportsAutoplay.selectGame(it, actions) }, null)
+        } else if (tab == SportsTab.FOLLOWING) {
+            SportsFollowingTab(follows, actions, onPickTeams = { showTeamPicker = true })
+        } else {
+            SportsNetworksTab(actions)
         }
     }
 
@@ -401,6 +417,9 @@ private fun MySportsTab(
     use24h: Boolean,
     actions: SportsActions,
     onHighlights: (SportsEvent) -> Unit,
+    onHold: ((SportsEvent) -> Unit)?,
+    onSelect: (SportsEvent) -> Unit,
+    onExplicit: (() -> Unit)?,
     onPick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -432,11 +451,15 @@ private fun MySportsTab(
                 else page.rows.firstOrNull()?.events?.firstOrNull()
         }
         if (game != null) {
-            val details = if (wideWindows) Modifier.sportsCardDetails(true) { SportsAutoplay.openDetails(game, actions) } else Modifier
+            val details = if (wideWindows) Modifier.sportsCardDetails(true) {
+                onExplicit?.invoke()
+                SportsAutoplay.openDetails(game, actions)
+            } else Modifier
             TvSportsGame(game, follows, now, use24h, settings.hideScores, channelCount(game, matches),
                 true, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).height(150.dp)
-                    .then(details).tvTarget(game.id, first = true), { onHighlights(game) }) {
-                if (wideWindows) SportsAutoplay.selectGame(game, actions) else actions.onOpenGame(game)
+                    .then(details).tvTarget(game.id, first = true), { onHighlights(game) },
+                onHold = onHold?.let { { it(game) } }) {
+                if (wideWindows) onSelect(game) else actions.onOpenGame(game)
             }
         }
     }
@@ -470,16 +493,17 @@ private fun MySportsTab(
                     items(row.events, key = { it.id }) { ev ->
                         if (tvMode) TvSportsGame(ev, follows, now, use24h, settings.hideScores, channelCount(ev, matches),
                             false, Modifier.width(248.dp).sportsCardDetails(wideWindows) {
+                                onExplicit?.invoke()
                                 if (wideWindows) SportsAutoplay.openDetails(ev, actions) else actions.onOpenGame(ev)
                             }.tvTarget(ev.id, row.events.first().id == ev.id,
                                 row.events.last().id == ev.id) { selection = ev.id }.padding(4.dp),
-                            { onHighlights(ev) }) { SportsAutoplay.selectGame(ev, actions) }
+                            { onHighlights(ev) }, onHold = onHold?.let { { it(ev) } }) { onSelect(ev) }
                         else RowCard(
                             ev, follows, now, use24h, settings.hideScores,
                             modifier = Modifier.onDesktopSecondaryClick { actions.onOpenGame(ev) },
                             channels = channelCount(ev, matches),
                             onHighlights = { onHighlights(ev) },
-                        ) { SportsAutoplay.selectGame(ev, actions) }
+                        ) { onSelect(ev) }
                     }
                 }
             }
@@ -601,6 +625,9 @@ private fun AllEventsTab(
     loading: Boolean,
     actions: SportsActions,
     onHighlights: (SportsEvent) -> Unit,
+    onHold: ((SportsEvent) -> Unit)?,
+    onSelect: (SportsEvent) -> Unit,
+    onExplicit: (() -> Unit)?,
 ) {
     val tokens = MaterialTheme.nuvio
     val repo = SportsRepository
@@ -695,7 +722,7 @@ private fun AllEventsTab(
             Spacer(Modifier.height(NuvioTokens.Space.s4))
         }
         val tvRows = LocalTvSurface.current?.sportsRows == true
-    val wideWindows = isWindows && LocalTvSurface.current != null
+        val wideWindows = isWindows && LocalTvSurface.current != null
         val row: @Composable (List<SportsEvent>) -> Unit = { games ->
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
@@ -704,10 +731,11 @@ private fun AllEventsTab(
                 items(games, key = { it.id }) { ev ->
                     TvSportsGame(ev, follows, now, use24h, settings.hideScores, channelCount(ev, matches),
                         false, Modifier.width(248.dp).sportsCardDetails(wideWindows) {
+                            onExplicit?.invoke()
                             if (wideWindows) SportsAutoplay.openDetails(ev, actions) else actions.onOpenGame(ev)
                         }.tvTarget(ev.id, ev.id == games.first().id,
                             ev.id == games.last().id).padding(4.dp),
-                        { onHighlights(ev) }) { SportsAutoplay.selectGame(ev, actions) }
+                        { onHighlights(ev) }, onHold = onHold?.let { { it(ev) } }) { onSelect(ev) }
                 }
             }
         }
@@ -749,8 +777,8 @@ private fun AllEventsTab(
                 } else items(all, key = { "p/" + it.id }) { ev ->
                     GameCard(
                         ev, follows, now, use24h, settings.hideScores, channels = channelCount(ev, matches),
-                        showLeague = false, onHighlights = { onHighlights(ev) },
-                    ) { SportsAutoplay.selectGame(ev, actions) }
+                        showLeague = false, onHighlights = { onHighlights(ev) }, onHold = onHold?.let { { it(ev) } },
+                    ) { onSelect(ev) }
                 }
                 if (ready == null || loading && all.isEmpty() && page.nextDay == null && !page.noneAhead) {
                     item { Text(stringResource(Res.string.livetv_sports_getting_games), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted, modifier = Modifier.padding(vertical = NuvioTokens.Space.s24)) }
@@ -761,13 +789,17 @@ private fun AllEventsTab(
                     item(key = "hero") {
                         FeaturedGames(
                             heroes, matches, follows, now, use24h, settings.hideScores,
-                            onOpen = { if (wideWindows) SportsAutoplay.selectGame(it, actions) else actions.onOpenGame(it) },
-                            onOpenDetails = if (wideWindows) ({ SportsAutoplay.openDetails(it, actions) }) else null,
+                            onOpen = if (wideWindows) onSelect else actions.onOpenGame,
+                            onOpenDetails = if (wideWindows) ({ event ->
+                                onExplicit?.invoke()
+                                SportsAutoplay.openDetails(event, actions)
+                            }) else null,
+                            onHold = onHold,
                         )
                     }
                 }
                 if (liveItems.isNotEmpty()) {
-                    item(key = "live-row") { LiveOnChannelsRow(liveItems, now, use24h, settings.hideScores, actions) }
+                    item(key = "live-row") { LiveOnChannelsRow(liveItems, now, use24h, settings.hideScores, actions, onHold, onExplicit) }
                 }
                 // ---- the leagues, folded
                 item(key = "leagues-h") {
@@ -812,8 +844,8 @@ private fun AllEventsTab(
                                     androidx.compose.runtime.key(ev.id) {
                                         GameCard(
                                             ev, follows, now, use24h, settings.hideScores, channels = channelCount(ev, matches),
-                                            showLeague = false, onHighlights = { onHighlights(ev) },
-                                        ) { SportsAutoplay.selectGame(ev, actions) }
+                                            showLeague = false, onHighlights = { onHighlights(ev) }, onHold = onHold?.let { { it(ev) } },
+                                        ) { onSelect(ev) }
                                     }
                                 }
                             }

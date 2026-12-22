@@ -45,10 +45,14 @@ internal object SportsAutoplay {
         start(ev, actions, mode, pageMatches = null)
     }
 
-    /** An explicit game details action replaces an earlier automatic selection. */
-    fun openDetails(ev: SportsEvent, actions: SportsActions) {
+    fun cancelPendingSelection() {
         job?.cancel()
         job = null
+    }
+
+    /** An explicit game details action replaces an earlier automatic selection. */
+    fun openDetails(ev: SportsEvent, actions: SportsActions) {
+        cancelPendingSelection()
         actions.onOpenGame(ev)
     }
 

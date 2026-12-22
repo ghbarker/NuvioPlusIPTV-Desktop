@@ -1210,7 +1210,7 @@ private fun Scoreboard(
 private fun sport(ev: SportsEvent): Sport = SportsCatalog.league(ev.leagueId)?.sport ?: Sport.OTHER
 
 /** The programme a channel's catch-up plays for [ev]: its guide listing when it starts with the game, else the game's own times. */
-private fun catchupProgram(ev: SportsEvent, m: ChannelMatch): EpgProgram {
+internal fun catchupProgram(ev: SportsEvent, m: ChannelMatch): EpgProgram {
     val league = SportsCatalog.league(ev.leagueId)
     return m.program?.takeIf { it.startMs <= ev.startMs + 30 * 60_000L }
         ?: EpgProgram(startMs = ev.startMs, stopMs = ev.endMs ?: (ev.startMs + (league?.minutes ?: 180) * 60_000L), title = ev.title)

@@ -595,6 +595,7 @@ internal fun GameCard(
     modifier: Modifier = Modifier,
     showLeague: Boolean = true,
     onHighlights: (() -> Unit)? = null,
+    onHold: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -611,7 +612,7 @@ internal fun GameCard(
             .clip(tokens.shapes.card)
             .background(tokens.colors.surface)
             .let { if (wash != null) it.background(wash) else it }
-            .clickable(onClick = onClick)
+            .sportsGameClickable(ev.id, onHold, onClick = onClick)
             .padding(start = NuvioTokens.Space.s12, end = NuvioTokens.Space.s10, top = NuvioTokens.Space.s10, bottom = NuvioTokens.Space.s10),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
     ) {

@@ -24,7 +24,9 @@ import com.nuvio.app.features.livetv.sports.*
 @Composable
 internal fun TvSportsGame(
     ev: SportsEvent, follows: SportsFollows, now: Long, use24h: Boolean, hideScores: Boolean,
-    channels: Int?, hero: Boolean, modifier: Modifier, highlights: () -> Unit, open: () -> Unit
+    channels: Int?, hero: Boolean, modifier: Modifier, highlights: () -> Unit,
+    onHold: (() -> Unit)? = null,
+    open: () -> Unit,
 ) {
     val league = SportsCatalog.league(ev.leagueId)
     val sport = league?.sport ?: Sport.OTHER
@@ -40,7 +42,7 @@ internal fun TvSportsGame(
     val line = listOfNotNull(dayWord(ev.startMs, now), network,
         channels?.takeIf { it > 0 }?.let { if (it == 1) "1 channel" else "$it channels" }).joinToString("  ·  ")
     val score = if (ev.hasScore && !hideScores) sides.joinToString(" – ") { it.score.orEmpty() } else "VS"
-    Column(modifier.clickable(onClick = open)) {
+    Column(modifier.sportsGameClickable(ev.id, onHold, onClick = open)) {
         Row(Modifier.fillMaxWidth().then(if (hero) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9))
             .clip(RoundedCornerShape(14.dp)).background(featuredBrush(sides, league)).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
