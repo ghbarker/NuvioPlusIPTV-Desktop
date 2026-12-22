@@ -672,4 +672,6 @@
     <string name="livetv_guide_last_tab">Last used tab</string>
     <string name="livetv_guide_channel_badges">Guide channel badges</string>
     <string name="livetv_guide_channel_badges_description">Favorites, catch-up and quality</string>
+<string name="livetv_sports_include_hidden_groups">Include hidden groups</string>
+<string name="livetv_sports_include_hidden_groups_description">Let Sports match channels in groups hidden from Live TV.</string>
 </resources>

@@ -156,6 +156,7 @@ fun SettingsScreen(
     isSelectedTab: Boolean = true,
     onNavigatePage: ((pageName: String, title: String, settingTitle: String?) -> Unit)? = null,
     initialSettingTitle: String? = null,
+    initialGuideSectionName: String? = null,
     onExternalBack: (() -> Unit)? = null,
     showInternalHeader: Boolean = true,
     onSwitchProfile: (() -> Unit)? = null,
@@ -305,7 +306,7 @@ fun SettingsScreen(
                 currentPage = targetPage.name
                 return
             }
-            if (targetPage == SettingsPage.Root && onExternalBack != null) {
+            if (targetPage == SettingsPage.Root && onExternalBack != null && initialGuideSectionName == null) {
                 onExternalBack()
                 return
             }
@@ -419,6 +420,8 @@ fun SettingsScreen(
                 if (maxWidth >= 768.dp) {
                     TabletSettingsScreen(
                         page = page,
+                        initialGuideSection = TvGuideSection.entries.firstOrNull { it.name == initialGuideSectionName }
+                            ?: TvGuideSection.All,
                         scrollToTopRequests = scrollToTopRequests,
                         onPageChange = { openPage(it) },
                         onSearchRow = { openPage(it.page, it.title) },
@@ -915,6 +918,7 @@ private fun rememberSettingsRootSearchRevealConnection(
 @Composable
 private fun TabletSettingsScreen(
     page: SettingsPage,
+    initialGuideSection: TvGuideSection,
     scrollToTopRequests: Flow<Unit>,
     onPageChange: (SettingsPage) -> Unit,
     onSearchRow: (SettingsSearchTarget.Row) -> Unit,
@@ -965,7 +969,7 @@ private fun TabletSettingsScreen(
     val activeCategory = settingsCategoryForName(selectedCategory)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val tv = com.nuvio.app.LocalTvSurface.current
-    var guideSection by rememberSaveable { mutableStateOf(TvGuideSection.All) }
+    var guideSection by rememberSaveable { mutableStateOf(initialGuideSection) }
     val topOffset = if (tv != null) 26.dp else max(statusBarPadding + 24.dp, 48.dp) + 64.dp
 
     LaunchedEffect(page) {
@@ -999,7 +1003,8 @@ private fun TabletSettingsScreen(
                 if (page == SettingsPage.Sharing && sharingState.busy) return
                 tools = tool
                 guideSection = section
-                openInlinePage(target)
+                // Guide, Sports and the other Live TV tabs share one Settings destination.
+                if (target != page || target != SettingsPage.LiveTv) openInlinePage(target)
             }
             TvSettingsTabs(page, guideSection, option,
                 open = { target, section -> selectTab(target, section) },

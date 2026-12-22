@@ -1,6 +1,8 @@
 package com.nuvio.app.features.livetv.ui.sports
 
+import com.nuvio.app.LocalWindowsTvLayout
 import com.nuvio.app.core.ui.onDesktopSecondaryClick
+import com.nuvio.app.isWindows
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -29,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -54,13 +57,19 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.livetv.model.LiveChannel
 import com.nuvio.app.features.livetv.model.LiveTvClock
+import com.nuvio.app.features.livetv.data.LiveTvPreferences
+import com.nuvio.app.features.livetv.data.LiveTvRepository
+import com.nuvio.app.features.livetv.multiview.isMultiviewSupported
+import com.nuvio.app.features.livetv.parental.ParentalControls
 import com.nuvio.app.features.livetv.sports.LeagueNetworks
 import com.nuvio.app.features.livetv.sports.NetworkTile
 import com.nuvio.app.features.livetv.sports.SportsRepository
 import com.nuvio.app.features.livetv.sports.clockText
 import com.nuvio.app.features.livetv.ui.ChannelLogo
 import com.nuvio.app.features.livetv.ui.localizedGuideTitle
+import com.nuvio.app.features.profiles.ProfileRepository
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.compose_player_playing
 import nuvio.composeapp.generated.resources.iptv_rec_watch
 import nuvio.composeapp.generated.resources.iptv_sports_network_no_guide_info
 import nuvio.composeapp.generated.resources.livetv_sports_back_to_automatic
@@ -74,9 +83,32 @@ import nuvio.composeapp.generated.resources.livetv_sports_next_at
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
+private data class NetworkPreview(val networkId: String, val channel: LiveChannel)
+
+private fun networkPreviewPermitted(channel: LiveChannel, profileId: Int, profileGeneration: Long): Boolean {
+    val prefs = LiveTvPreferences
+    if (prefs.activeProfile.value != profileId || prefs.activeProfileGeneration != profileGeneration ||
+        ProfileRepository.activeProfileId != profileId
+    ) return false
+    val settings = SportsRepository.settings.value
+    if (!settings.showInSidebar || !settings.videoWindow ||
+        SportsRepository.leagueNetworks.value.values.none { channel in it } ||
+        channel !in LiveTvRepository.sportsDisplayChannels.value ||
+        prefs.currentPlaylists().none { it.id == channel.sourceId && it.enabled && it.importLive }
+    ) return false
+
+    val user = prefs.currentUserState()
+    val live = prefs.currentSettings()
+    // The network list's filters also have to hold while the native player prepares, after a settings edit.
+    return channel.key !in user.hiddenChannels && !user.hidesPlaylistOf(channel) &&
+        (settings.includeHiddenGroups || channel.groupId !in user.hiddenGroups) &&
+        !ParentalControls.isLocked(channel.groupId, channel.group, live, user.lockedGroups) &&
+        !(ParentalControls.enabled(live) && live.lockAdultContent && ParentalControls.isAdult(channel.name))
+}
+
 /**
  * Networks: each league's own channel (NFL Network, NBA TV, Golf Channel…), found in your
- * playlists by name. Tap plays it; long-press for the other copies or to choose a different one.
+ * playlists by name. Long-press for the other copies or to choose a different one.
  */
 @Composable
 internal fun SportsNetworksTab(actions: SportsActions) {
@@ -98,6 +130,27 @@ internal fun SportsNetworksTab(actions: SportsActions) {
     var menu by remember { mutableStateOf<NetworkTile?>(null) }
     var choosing by remember { mutableStateOf<NetworkTile?>(null) }
     val groups = remember(tiles) { tiles.groupBy { it.network.sport } }
+    val profileId by LiveTvPreferences.activeProfile.collectAsStateWithLifecycle()
+    val profileGeneration by LiveTvPreferences.activeProfileGenerationFlow.collectAsStateWithLifecycle()
+    val videoWindow = isWindows && LocalWindowsTvLayout.current && isMultiviewSupported && settings.videoWindow
+    var preview by remember(profileId, profileGeneration, screenActive, videoWindow) { mutableStateOf<NetworkPreview?>(null) }
+    fun mayPreview(channel: LiveChannel) = screenActive && videoWindow && networkPreviewPermitted(channel, profileId, profileGeneration)
+    val requestedPreview = preview
+    val playlistEnabled = if (requestedPreview != null) {
+        val playlists by LiveTvPreferences.playlists.collectAsStateWithLifecycle()
+        playlists.any { it.id == requestedPreview.channel.sourceId && it.enabled && it.importLive }
+    } else false
+    val selected = requestedPreview?.takeIf { requested ->
+        playlistEnabled && tiles.any { it.network.id == requested.networkId && it.lead == requested.channel } &&
+            mayPreview(requested.channel)
+    }
+    LaunchedEffect(requestedPreview, selected) {
+        if (requestedPreview != null && selected == null && preview == requestedPreview) preview = null
+    }
+    fun openFullscreen(channel: LiveChannel, title: String?) {
+        preview = null
+        actions.onPlay(channel, title)
+    }
 
     BoxWithConstraints {
         val columns = when {
@@ -106,41 +159,65 @@ internal fun SportsNetworksTab(actions: SportsActions) {
             maxWidth >= 600.dp -> 2
             else -> 1
         }
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, top = NuvioTokens.Space.s4, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s24)),
-            verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
-        ) {
-            item(key = "intro") {
-                Text(stringResource(Res.string.livetv_sports_network_intro), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+        val previewHeight = desktopPreviewHeight(maxHeight)
+        Column {
+            if (selected != null) {
+                val channel = selected.channel
+                SportsChannelPreview(
+                    eventId = null,
+                    channel = channel,
+                    active = screenActive,
+                    mayPlayChannel = ::mayPreview,
+                    onFullscreen = {
+                        if (mayPreview(channel)) openFullscreen(channel, onNow[channel.key]?.now?.title)
+                    },
+                    onClose = { preview = null },
+                    modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16),
+                    maxVideoHeight = previewHeight,
+                )
             }
-            groups.forEach { (sport, list) ->
-                item(key = "h_$sport") {
-                    Text(
-                        sport.lowercase().replaceFirstChar { it.uppercase() },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = tokens.colors.textSecondary,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = NuvioTokens.Space.s8),
-                    )
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, top = NuvioTokens.Space.s4, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s24)),
+                verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+            ) {
+                item(key = "intro") {
+                    Text(stringResource(Res.string.livetv_sports_network_intro), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
                 }
-                items(list.chunked(columns), key = { row -> row.first().network.id }) { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8), modifier = Modifier.fillMaxWidth()) {
-                        row.forEach { tile ->
-                            NetworkCard(
-                                tile = tile,
-                                nowText = nowText(tile, onNow, use24h),
-                                live = tile.lead?.let { onNow[it.key]?.now } != null,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    val lead = tile.lead
-                                    if (lead == null) choosing = tile
-                                    else actions.onPlay(lead, onNow[lead.key]?.now?.title)
-                                },
-                                onLongClick = { menu = tile },
-                            )
+                groups.forEach { (sport, list) ->
+                    item(key = "h_$sport") {
+                        Text(
+                            sport.lowercase().replaceFirstChar { it.uppercase() },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = tokens.colors.textSecondary,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = NuvioTokens.Space.s8),
+                        )
+                    }
+                    items(list.chunked(columns), key = { row -> row.first().network.id }) { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8), modifier = Modifier.fillMaxWidth()) {
+                            row.forEach { tile ->
+                                val lead = tile.lead
+                                NetworkCard(
+                                    tile = tile,
+                                    nowText = nowText(tile, onNow, use24h),
+                                    live = lead?.let { onNow[it.key]?.now } != null,
+                                    playing = selected?.networkId == tile.network.id,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        when {
+                                            lead == null -> choosing = tile
+                                            !videoWindow -> openFullscreen(lead, onNow[lead.key]?.now?.title)
+                                            !mayPreview(lead) -> Unit
+                                            selected?.channel == lead -> openFullscreen(lead, onNow[lead.key]?.now?.title)
+                                            else -> preview = NetworkPreview(tile.network.id, lead)
+                                        }
+                                    },
+                                    onLongClick = { menu = tile },
+                                )
+                            }
+                            if (row.size < columns) Spacer(Modifier.weight((columns - row.size).toFloat()))
                         }
-                        if (row.size < columns) Spacer(Modifier.weight((columns - row.size).toFloat()))
                     }
                 }
             }
@@ -148,7 +225,8 @@ internal fun SportsNetworksTab(actions: SportsActions) {
     }
 
     menu?.takeIf { screenActive }?.let { tile ->
-        NetworkMenuSheet(tile, onNow, actions, onChoose = { menu = null; choosing = tile }, onDismiss = { menu = null })
+        NetworkMenuSheet(tile, onNow, actions.copy(onPlay = ::openFullscreen),
+            onChoose = { menu = null; choosing = tile }, onDismiss = { menu = null })
     }
     choosing?.takeIf { screenActive }?.let { tile ->
         val savedFormat = stringResource(Res.string.livetv_sports_network_saved)
@@ -179,6 +257,7 @@ private fun NetworkCard(
     tile: NetworkTile,
     nowText: String,
     live: Boolean,
+    playing: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -214,7 +293,8 @@ private fun NetworkCard(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
-                if (live) Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFE53935)))
+                if (playing) SportsBadge(stringResource(Res.string.compose_player_playing), tokens.colors.accent, tokens.colors.onAccent)
+                else if (live) Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFE53935)))
                 Text(nowText, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

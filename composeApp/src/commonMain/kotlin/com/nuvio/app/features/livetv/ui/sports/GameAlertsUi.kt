@@ -118,23 +118,7 @@ internal fun GameAlertsRow(isTablet: Boolean, onClick: () -> Unit) {
 @Composable
 internal fun GameAlertsSheet(onDismiss: () -> Unit) {
     val tokens = MaterialTheme.nuvio
-    val repo = SportsRepository
-    val settings by repo.settings.collectAsStateWithLifecycle()
-    val notificationsOn = notificationsOnState()
-    var exactAlarms by remember { mutableStateOf(RecordingPlatform.canScheduleExact()) }
-    var pickLead by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    fun update(t: (SportsSettings) -> SportsSettings) = repo.updateSettings(t)
-    /** Turning an alert on: ask for notifications when they're off. */
-    fun turnedOn(on: Boolean) { if (on) GameAlerts.askForNotifications() }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            exactAlarms = RecordingPlatform.canScheduleExact()
-            delay(2_000)
-        }
-    }
-
     NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Text(
             stringResource(Res.string.livetv_game_alerts),
@@ -147,71 +131,93 @@ internal fun GameAlertsSheet(onDismiss: () -> Unit) {
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = NuvioTokens.Space.s16),
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         ) {
-            if (!notificationsOn) {
-                SettingsGroup(isTablet = false) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
-                    ) {
-                        Text(
-                            stringResource(Res.string.livetv_game_alerts_blocked),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = tokens.colors.textPrimary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        DialogButton(
-                            text = stringResource(Res.string.livetv_game_alerts_turn_on),
-                            style = DialogButtonStyle.Primary,
-                            onClick = { GameAlerts.turnOnNotifications() },
-                        )
-                    }
-                }
+            GameAlertsSettings(isTablet = false)
+        }
+    }
+}
+
+@Composable
+internal fun GameAlertsSettings(isTablet: Boolean) {
+    val tokens = MaterialTheme.nuvio
+    val repo = SportsRepository
+    val settings by repo.settings.collectAsStateWithLifecycle()
+    val notificationsOn = notificationsOnState()
+    var exactAlarms by remember { mutableStateOf(RecordingPlatform.canScheduleExact()) }
+    var pickLead by remember { mutableStateOf(false) }
+    fun update(t: (SportsSettings) -> SportsSettings) = repo.updateSettings(t)
+    /** Turning an alert on: ask for notifications when they're off. */
+    fun turnedOn(on: Boolean) { if (on) GameAlerts.askForNotifications() }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            exactAlarms = RecordingPlatform.canScheduleExact()
+            delay(2_000)
+        }
+    }
+
+    if (!notificationsOn) {
+        SettingsGroup(isTablet = isTablet) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
+            ) {
+                Text(
+                    stringResource(Res.string.livetv_game_alerts_blocked),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.colors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                DialogButton(
+                    text = stringResource(Res.string.livetv_game_alerts_turn_on),
+                    style = DialogButtonStyle.Primary,
+                    onClick = { GameAlerts.turnOnNotifications() },
+                )
             }
-            SettingsGroup(isTablet = false) {
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.livetv_game_alerts_starting),
-                    description = stringResource(Res.string.livetv_game_alerts_starting_description),
-                    checked = settings.remindMyTeams,
-                    isTablet = false,
-                    onCheckedChange = { on -> update { it.copy(remindMyTeams = on) }; turnedOn(on) },
-                )
-                SettingsGroupDivider(isTablet = false)
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.livetv_game_alerts_how_early),
-                    description = leadText(settings.remindMinutes),
-                    isTablet = false,
-                    onClick = { pickLead = true },
-                )
-                SettingsGroupDivider(isTablet = false)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.livetv_sports_switch_auto),
-                    description = stringResource(Res.string.livetv_sports_switch_auto_description),
-                    checked = settings.autoSwitch,
-                    isTablet = false,
-                    onCheckedChange = { on -> update { it.copy(autoSwitch = on) } },
-                )
-                SettingsGroupDivider(isTablet = false)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.livetv_game_alerts_scores),
-                    description = stringResource(
-                        if (settings.hideScores) Res.string.livetv_game_alerts_scores_hidden else Res.string.livetv_game_alerts_scores_description,
-                    ),
-                    checked = settings.scoringAlerts && !settings.hideScores,
-                    enabled = !settings.hideScores,
-                    isTablet = false,
-                    onCheckedChange = { on -> update { it.copy(scoringAlerts = on) }; turnedOn(on) },
-                )
-                if (!exactAlarms) {
-                    SettingsGroupDivider(isTablet = false)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.livetv_game_alerts_exact),
-                        description = stringResource(Res.string.livetv_game_alerts_exact_description),
-                        isTablet = false,
-                        onClick = { RecordingPlatform.requestExactAlarms() },
-                    )
-                }
-            }
+        }
+    }
+    SettingsGroup(isTablet = isTablet) {
+        SettingsSwitchRow(
+            title = stringResource(Res.string.livetv_game_alerts_starting),
+            description = stringResource(Res.string.livetv_game_alerts_starting_description),
+            checked = settings.remindMyTeams,
+            isTablet = isTablet,
+            onCheckedChange = { on -> update { it.copy(remindMyTeams = on) }; turnedOn(on) },
+        )
+        SettingsGroupDivider(isTablet = isTablet)
+        SettingsNavigationRow(
+            title = stringResource(Res.string.livetv_game_alerts_how_early),
+            description = leadText(settings.remindMinutes),
+            isTablet = isTablet,
+            onClick = { pickLead = true },
+        )
+        SettingsGroupDivider(isTablet = isTablet)
+        SettingsSwitchRow(
+            title = stringResource(Res.string.livetv_sports_switch_auto),
+            description = stringResource(Res.string.livetv_sports_switch_auto_description),
+            checked = settings.autoSwitch,
+            isTablet = isTablet,
+            onCheckedChange = { on -> update { it.copy(autoSwitch = on) } },
+        )
+        SettingsGroupDivider(isTablet = isTablet)
+        SettingsSwitchRow(
+            title = stringResource(Res.string.livetv_game_alerts_scores),
+            description = stringResource(
+                if (settings.hideScores) Res.string.livetv_game_alerts_scores_hidden else Res.string.livetv_game_alerts_scores_description,
+            ),
+            checked = settings.scoringAlerts && !settings.hideScores,
+            enabled = !settings.hideScores,
+            isTablet = isTablet,
+            onCheckedChange = { on -> update { it.copy(scoringAlerts = on) }; turnedOn(on) },
+        )
+        if (!exactAlarms) {
+            SettingsGroupDivider(isTablet = isTablet)
+            SettingsNavigationRow(
+                title = stringResource(Res.string.livetv_game_alerts_exact),
+                description = stringResource(Res.string.livetv_game_alerts_exact_description),
+                isTablet = isTablet,
+                onClick = { RecordingPlatform.requestExactAlarms() },
+            )
         }
     }
     if (pickLead) {

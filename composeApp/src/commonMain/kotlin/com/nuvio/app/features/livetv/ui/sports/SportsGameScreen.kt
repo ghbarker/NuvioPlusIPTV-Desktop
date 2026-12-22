@@ -723,9 +723,20 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
     val tabs = listOfNotNull(overviewTab, timeline) + extrasTabs
     var tabName by remember(ev.id) { mutableStateOf<String?>(null) }
     val tab = tabs.firstOrNull { it.title == tabName } ?: tabs.firstOrNull()
-    val previewSupported = isMultiviewSupported && ev.state != GameState.POST
+    val wideWindows = com.nuvio.app.isWindows && com.nuvio.app.LocalWindowsTvLayout.current
+    val previewSupported = isMultiviewSupported && ev.state != GameState.POST && (!wideWindows || settings.videoWindow)
     fun mayPreview(channel: LiveChannel): Boolean = previewSupported &&
         SportsChannelChecks.mayPreview(ev.id, checkProfileId, channel)
+    fun selectChannel(channel: LiveChannel) {
+        if (wideWindows && previewSupported) {
+            if (!mayPreview(channel)) return
+            if (channel.key != previewKey) {
+                previewKey = channel.key
+                return
+            }
+        }
+        actions.onPlay(channel, ev.title.takeUnless { ev.state == GameState.POST })
+    }
     val previewChannel = previewKey?.let { key -> candidates.firstOrNull { it.key == key } }
     val previewPermitted = if (previewChannel != null) {
         val user by LiveTvPreferences.userState.collectAsStateWithLifecycle()
@@ -987,7 +998,7 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
                     probe = probeResults[m.channel.key],
                     best = m.channel.key == bestKey,
                     playing = canShowPreview && m.channel.key == previewKey,
-                    onPlay = { c -> actions.onPlay(c.channel, ev.title.takeUnless { ev.state == GameState.POST }) },
+                    onPlay = { selectChannel(it.channel) },
                     onLongPress = { c ->
                         if (c.channel.sourceId != SportsAddonSource.SOURCE_ID || mayPreview(c.channel)) {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress); channelMenu = c

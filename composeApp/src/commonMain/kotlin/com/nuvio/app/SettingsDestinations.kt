@@ -50,6 +50,7 @@ internal fun SettingsRootDestination(
         modifier = Modifier.fillMaxSize(),
         initialPageName = route.pageName,
         initialSettingTitle = route.settingTitle,
+        initialGuideSectionName = route.guideSectionName,
         rootActionsEnabled = false,
         onNavigatePage = { pageName, title, settingTitle ->
             navController.navigate(SettingsPageRoute(pageName, title, settingTitle))

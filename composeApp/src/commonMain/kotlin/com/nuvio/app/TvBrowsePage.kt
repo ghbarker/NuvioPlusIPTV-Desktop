@@ -21,6 +21,7 @@ internal fun AppRoute?.tvBrowsePage(): TvBrowsePage? = when (this) {
     is LiveTvOnDemandRoute, is LiveTvOnDemandSeeAllRoute -> TvBrowsePage.OnDemand
     is DownloadsRoute -> TvBrowsePage.Downloads
     is LiveTvSportsRoute, is LiveTvSportsGameRoute, is LiveTvSportsLeagueRoute -> TvBrowsePage.Sports
+    is SettingsPageRoute -> TvBrowsePage.Sports.takeIf { pageName == "LiveTv" && guideSectionName == "Sports" }
     else -> null
 }
 

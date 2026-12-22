@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Move the teams, leagues and names you follow up or down.</string>
+    <string name="windows_sports_channel_links">Your channel links</string>
+    <string name="windows_sports_channel_links_empty">You have no saved channel links.</string>
+    <string name="windows_sports_channel_links_missing_channel">Channel unavailable</string>
+    <string name="windows_sports_channel_links_remove">Remove channel link for %1$s</string>
+    <string name="windows_sports_league_network_links">League Networks</string>
+</resources>

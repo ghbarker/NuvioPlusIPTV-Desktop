@@ -97,7 +97,9 @@ import com.nuvio.app.features.livetv.sports.StandingsView
 import com.nuvio.app.features.livetv.ui.ChannelLogo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.Res
@@ -185,10 +187,19 @@ internal fun Modifier.sportsCardDetails(wideWindows: Boolean, openDetails: () ->
 // ------------------------------------------------------------------ the big card
 
 /** The big card's colours: the first team's on the left, the second's on the right (a league's colour for an event). */
+@Composable
 internal fun featuredBrush(sides: List<Side>, league: League?): Brush {
     if (sides.size == 2) {
         val a = bandColor(bandBase(sides[0].team))
         val b = bandColor(bandBase(sides[1].team))
+        if (isWindows && LocalTvSurface.current != null) {
+            val designs = remember { SportsRepository.settings.map { it.cardDesign }.distinctUntilChanged() }
+            val design by designs.collectAsStateWithLifecycle(initialValue = SportsRepository.settings.value.cardDesign)
+            if (design == "split") return Brush.horizontalGradient(
+                0f to a, 0.499f to lerpDark(a),
+                0.501f to lerpDark(b), 1f to b,
+            )
+        }
         return Brush.linearGradient(listOf(a, lerpDark(a), lerpDark(b), b))
     }
     val c = bandColor(leagueColor(league))

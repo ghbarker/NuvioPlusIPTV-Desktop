@@ -1179,6 +1179,11 @@ internal fun MainAppContent(
             onOpenGame = { ev -> navController.navigate(LiveTvSportsGameRoute(eventId = ev.id, title = ev.title)) },
             onOpenLeague = { l -> navController.navigate(LiveTvSportsLeagueRoute(leagueId = l.id, title = l.name)) },
             onOpenMultiview = { openSportsMultiview() },
+            onOpenSettings = {
+                navController.navigate(SettingsPageRoute(
+                    pageName = "LiveTv", title = liveTvSportsTitle, guideSectionName = "Sports",
+                )) { launchSingleTop = true }
+            },
             onPlayRecording = { rec -> openRecording(rec) },
             onOpenAddons = { navController.navigate(AddonsSettingsRoute(addonsSettingsTitle)) { launchSingleTop = true } },
         )
@@ -1748,7 +1753,7 @@ internal fun MainAppContent(
             val tvPage = if (wideTv) currentRoute.tvBrowsePage() else null
             val showTvTools = tvExtensions != null && (currentRoute is TabsRoute ||
                 currentRoute is LiveTvGuideRoute || currentRoute is FolderDetailRoute ||
-                currentRoute is CollectionsRoute || tvPage != null)
+                currentRoute is CollectionsRoute || (wideTv && currentRoute is SettingsPageRoute) || tvPage != null)
             val tvUi = surface.takeIf { showTvTools && wideTv }
             fun openTvPage(route: AppRoute) = navController.openTvPage(route, wideTv)
             // Only consume the launch choice on first entry. Never redirect an existing

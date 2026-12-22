@@ -67,6 +67,21 @@ class TvSurfaceTest {
     }
 
     @Test
+    fun sportsSettingsKeepsSportsSelectedAndBackReturnsToTheHub() {
+        val hub = LiveTvSportsRoute()
+        val settings = SettingsPageRoute("LiveTv", "Sports", guideSectionName = "Sports")
+        val stack = NavBackStack<NavKey>().apply { add(TabsRoute); add(hub) }
+        val nav = NuvioNavigator(stack)
+        nav.navigate(settings) { launchSingleTop = true }
+        nav.navigate(settings) { launchSingleTop = true }
+        assertEquals(listOf(TabsRoute, hub, settings), nav.routes)
+        assertEquals(TvBrowsePage.Sports, settings.tvBrowsePage())
+        assertNull(SettingsPageRoute("LiveTv", "Live TV").tvBrowsePage())
+        nav.popBackStack()
+        assertEquals(hub, nav.currentRoute)
+    }
+
+    @Test
     fun switchingWindowsSidebarSectionsKeepsOneRootAndPreservesDetailBack() {
         val stack = NavBackStack<NavKey>().apply { add(TabsRoute) }
         val nav = NuvioNavigator(stack)

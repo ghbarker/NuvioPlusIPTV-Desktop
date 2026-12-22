@@ -78,6 +78,7 @@ data class SettingsPageRoute(
     val pageName: String,
     override val title: String,
     val settingTitle: String? = null,
+    val guideSectionName: String? = null,
 ) : SettingsDestinationRoute
 
 @Serializable

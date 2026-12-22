@@ -169,6 +169,7 @@ data class SportsActions(
     val onPlayRecording: (com.nuvio.app.features.livetv.record.LiveTvRecording) -> Unit = {},
     /** Add-ons (a finished game's "Get Nuvio Live Sports" button). */
     val onOpenAddons: () -> Unit = {},
+    val onOpenSettings: (() -> Unit)? = null,
 )
 
 private enum class SportsTab { MINE, ALL, FOLLOWING, NETWORKS }
@@ -287,8 +288,11 @@ fun SportsScreen(
                 IconButton(onClick = { repo.refreshNow() }) {
                     Icon(Icons.Filled.Refresh, "Refresh", tint = tokens.colors.textPrimary)
                 }
-                IconButton(onClick = { showSettings = true }) {
-                    Icon(Icons.Filled.Tune, "Sports settings", tint = tokens.colors.textPrimary)
+                IconButton(onClick = {
+                    val open = actions.onOpenSettings.takeIf { wideWindows }
+                    if (open != null) open() else showSettings = true
+                }) {
+                    Icon(Icons.Filled.Tune, stringResource(Res.string.livetv_sports_settings), tint = tokens.colors.textPrimary)
                 }
             }
             IconButton(onClick = { repo.updateSettings { it.copy(hideScores = !it.hideScores) } }) {

@@ -137,7 +137,25 @@ internal fun liveTvSettingsSearchEntries(): List<SettingsSearchEntry> {
     row(Res.string.livetv_vod_autoplay, Res.string.livetv_vod_autoplay_description)
 
     section = Res.string.livetv_sports
-    row(Res.string.livetv_game_alerts, Res.string.livetv_game_alerts_description)
+    val windowsSports = com.nuvio.app.isWindows && com.nuvio.app.LocalTvSurface.current != null
+    if (windowsSports) {
+        row(Res.string.windows_sports_follow_teams_leagues, Res.string.windows_sports_follow_description)
+        row(Res.string.windows_sports_arrange)
+        row(Res.string.livetv_sports_region)
+        row(Res.string.sharing_f_live_sports_videowindow, Res.string.windows_sports_video_description)
+        row(Res.string.livetv_sports_only_my_channels, Res.string.livetv_sports_only_my_channels_description)
+        row(Res.string.livetv_sports_include_hidden_groups, Res.string.livetv_sports_include_hidden_groups_description)
+        row(Res.string.windows_sports_find_channels_again, Res.string.windows_sports_find_channels_description)
+        row(Res.string.livetv_sports_channels_from)
+        row(Res.string.windows_sports_links)
+        row(Res.string.livetv_sports_clear_fixes, Res.string.livetv_sports_clear_fixes_description)
+        row(Res.string.livetv_game_alerts_starting, Res.string.livetv_game_alerts_starting_description)
+        row(Res.string.livetv_game_alerts_how_early)
+        row(Res.string.livetv_sports_switch_auto, Res.string.livetv_sports_switch_auto_description)
+        row(Res.string.livetv_game_alerts_scores, Res.string.livetv_game_alerts_scores_description)
+        if (sports.scoreOnInfoBar) row(Res.string.windows_sports_corner_card, Res.string.windows_sports_corner_card_description)
+        row(Res.string.windows_sports_pins, Res.string.windows_sports_pins_description)
+    } else row(Res.string.livetv_game_alerts, Res.string.livetv_game_alerts_description)
     row(Res.string.livetv_sports_preferred_groups)
     row(Res.string.livetv_sports_show, Res.string.livetv_sports_show_description)
     row(Res.string.livetv_sports_best_channel_first, Res.string.livetv_sports_best_channel_first_description)
@@ -148,7 +166,10 @@ internal fun liveTvSettingsSearchEntries(): List<SettingsSearchEntry> {
     row(Res.string.livetv_sports_hide_scores, Res.string.livetv_sports_hide_scores_description)
     if (!sports.hideScores) row(Res.string.livetv_sports_score_delay, Res.string.livetv_sports_score_delay_description)
     row(Res.string.livetv_sports_score_chip, Res.string.livetv_sports_score_chip_description)
-    if (!sports.hideScores) row(Res.string.livetv_goal_popups, Res.string.livetv_goal_popups_description)
+    if (!sports.hideScores) {
+        if (windowsSports) row(Res.string.livetv_windows_other_scores, Res.string.livetv_windows_other_scores_description)
+        else row(Res.string.livetv_goal_popups, Res.string.livetv_goal_popups_description)
+    }
     row(Res.string.livetv_sports_show_highlights, Res.string.livetv_sports_show_highlights_description)
     row(Res.string.livetv_sports_show_condensed, Res.string.livetv_sports_show_condensed_description)
 

@@ -1514,7 +1514,9 @@ internal fun LiveTvSettingsBody(
             }
         }
 
-        if (shows(TvGuideSection.Sports)) SettingsSection(title = stringResource(Res.string.livetv_sports), isTablet = isTablet) {
+        if (shows(TvGuideSection.Sports) && com.nuvio.app.isWindows && com.nuvio.app.LocalTvSurface.current != null) {
+            com.nuvio.app.features.livetv.ui.sports.WindowsSportsSettings(isTablet)
+        } else if (shows(TvGuideSection.Sports)) SettingsSection(title = stringResource(Res.string.livetv_sports), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
                     title = stringResource(Res.string.livetv_sports_show),
@@ -2578,20 +2580,20 @@ internal fun LiveTvSettingsBody(
     }
 }
 
-private enum class SportsChannelCheckMode(val label: StringResource, val description: StringResource) {
+internal enum class SportsChannelCheckMode(val label: StringResource, val description: StringResource) {
     OFF(Res.string.sports_channel_checks_off, Res.string.sports_channel_checks_off_description),
     IDLE(Res.string.sports_channel_checks_idle, Res.string.sports_channel_checks_idle_description),
     WITH_PREVIEW(Res.string.sports_channel_checks_preview, Res.string.sports_channel_checks_preview_description),
 }
 
-private fun sportsChannelCheckMode(enabled: Boolean, withPreview: Boolean): SportsChannelCheckMode = when {
+internal fun sportsChannelCheckMode(enabled: Boolean, withPreview: Boolean): SportsChannelCheckMode = when {
     !enabled -> SportsChannelCheckMode.OFF
     withPreview -> SportsChannelCheckMode.WITH_PREVIEW
     else -> SportsChannelCheckMode.IDLE
 }
 
 @Composable
-private fun SportsChannelChecksDialog(selected: SportsChannelCheckMode, onDismiss: () -> Unit) {
+internal fun SportsChannelChecksDialog(selected: SportsChannelCheckMode, onDismiss: () -> Unit) {
     DialogSurface(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.sports_channel_checks),
@@ -2633,7 +2635,7 @@ private fun ValueLabel(text: String) {
 private fun minutesLabel(m: Int) = if (m == 0) stringResource(Res.string.livetv_ui_none) else pluralStringResource(Res.plurals.livetv_ui_minutes, m, m)
 
 @Composable
-private fun scoreDelayLabel(seconds: Int): String = when {
+internal fun scoreDelayLabel(seconds: Int): String = when {
     seconds <= 0 -> stringResource(Res.string.livetv_sports_score_delay_off)
     seconds < 60 -> stringResource(Res.string.livetv_sports_score_delay_seconds, seconds)
     seconds == 60 -> stringResource(Res.string.livetv_sports_score_delay_one_minute)
@@ -2756,7 +2758,7 @@ private fun vodTabPositionLabel(v: String): String = stringResource(
 )
 
 @Composable
-private fun <T> ChoiceDialog(title: String, options: List<Pair<T, String>>, selected: T, onDismiss: () -> Unit, message: String? = null, onPick: (T) -> Unit) {
+internal fun <T> ChoiceDialog(title: String, options: List<Pair<T, String>>, selected: T, onDismiss: () -> Unit, message: String? = null, onPick: (T) -> Unit) {
     // Long lists (catch-up time shift has 49 choices) scroll, and open at the current choice.
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = (options.indexOfFirst { it.first == selected } - 2).coerceAtLeast(0),
@@ -3553,7 +3555,7 @@ private suspend fun backupFileErrorText(e: Throwable, reading: Boolean): String 
     else -> getString(Res.string.livetv_file_error_read)
 }
 
-private fun SportsAutoplayMode.titleResource(): StringResource = when (this) {
+internal fun SportsAutoplayMode.titleResource(): StringResource = when (this) {
     SportsAutoplayMode.OFF -> Res.string.livetv_sports_autoplay_off
     SportsAutoplayMode.IMMEDIATE -> Res.string.livetv_sports_autoplay_immediate
     SportsAutoplayMode.CHECK -> Res.string.livetv_sports_autoplay_check
