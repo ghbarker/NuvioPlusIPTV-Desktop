@@ -126,14 +126,20 @@ internal suspend fun MusicEntry.prepareOnline(
         val url = address.toHttpUrlOrNull() ?: return false
         val held = if (WindowsPlaybackVpn.requiresRelay(ticket, url.toString())) WindowsPlaybackVpn.acquire(ticket) else null
         val client = held?.session?.protect(onlineMusicTransport) ?: onlineMusicTransport
+        // Ask the way the song will be fetched. With a known length that is in pieces, and the
+        // last piece is tried too: a link can give its start and refuse the rest.
+        val size = url.queryParameter("clen")?.toLongOrNull()?.takeIf { it > 0L }
+        val ranges = if (size == null) listOf("bytes=0-")
+            else listOf("bytes=0-${minOf(65_535L, size - 1)}", "bytes=${maxOf(0L, size - 65_536L)}-${size - 1}")
         val refusal = runCatching {
-            // Ask the way the player will: from the start, with no end.
-            client.newCall(Request.Builder().url(url).header("User-Agent", userAgent)
-                .header("Range", "bytes=0-").build()).execute().use {
+            ranges.firstNotNullOfOrNull { range ->
+                client.newCall(Request.Builder().url(url).header("User-Agent", userAgent)
+                    .header("Range", range).build()).execute().use {
                     playlist = it.request.url.encodedPath.endsWith(".m3u8", true) ||
                         it.header("Content-Type").orEmpty().contains("mpegurl", true)
                     if (it.isSuccessful) null else "HTTP ${it.code}"
                 }
+            }
         }.getOrElse { it::class.simpleName ?: "no answer" }
         if (refusal != null) {
             held?.close()
@@ -174,7 +180,10 @@ internal suspend fun MusicEntry.prepareOnline(
                     }
                     .build()
                 // Remember what YouTube answered, so a failure can say so.
-                transport.newBuilder().addInterceptor { chain ->
+                val size = chosen.queryParameter("clen")?.toLongOrNull()?.takeIf { it > 0L && !playlist }
+                transport.newBuilder().apply {
+                    if (size != null) addInterceptor(MusicChunks(transport, size, { code -> upstream = "$code on a later piece" }))
+                }.addInterceptor { chain ->
                     chain.proceed(chain.request()).also {
                         upstream = "${it.code} ${it.header("Content-Type").orEmpty().substringBefore(';').take(40)}"
                     }
