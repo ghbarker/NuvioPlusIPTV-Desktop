@@ -381,8 +381,13 @@ internal fun LiveOnChannelsRow(
             Text(stringResource(Res.string.livetv_sports_live_on_channels), style = MaterialTheme.typography.titleSmall, color = tokens.colors.textPrimary, fontWeight = FontWeight.Bold)
             Text(games.size.toString(), style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted)
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10)) {
-            items(games, key = { it.event.id }) { game -> LiveChannelCard(game, now, use24h, hideScores, actions, onHold, onExplicit) }
+        val arrows20165 = androidx.compose.foundation.lazy.rememberLazyListState()
+        com.nuvio.app.core.ui.ArrowScrollRow(arrows20165) {
+            LazyRow(
+                state = arrows20165,
+                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10)) {
+                items(games, key = { it.event.id }) { game -> LiveChannelCard(game, now, use24h, hideScores, actions, onHold, onExplicit) }
+            }
         }
     }
 }
@@ -504,12 +509,16 @@ internal fun LeagueGroupHeader(
 /** The league row under the sport and day rows (a sport with more than one league picked): All leagues, then each league. */
 @Composable
 internal fun LeaguePickRow(leagues: List<League>, picked: String?, onPick: (String?) -> Unit) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s12),
-        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
-    ) {
-        item(key = "all") { LeaguePill(null, stringResource(Res.string.livetv_sports_all_leagues), picked == null) { onPick(null) } }
-        items(leagues, key = { it.id }) { l -> LeaguePill(l, l.name, picked == l.id) { onPick(l.id) } }
+    val arrows27663 = androidx.compose.foundation.lazy.rememberLazyListState()
+    com.nuvio.app.core.ui.ArrowScrollRow(arrows27663) {
+        LazyRow(
+            state = arrows27663,
+            contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s12),
+            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
+        ) {
+            item(key = "all") { LeaguePill(null, stringResource(Res.string.livetv_sports_all_leagues), picked == null) { onPick(null) } }
+            items(leagues, key = { it.id }) { l -> LeaguePill(l, l.name, picked == l.id) { onPick(l.id) } }
+        }
     }
 }
 

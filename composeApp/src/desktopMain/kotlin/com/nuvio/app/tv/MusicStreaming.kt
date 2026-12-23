@@ -88,6 +88,9 @@ internal suspend fun MusicEntry.prepare(ticket: WindowsPlaybackVpn.Ticket, quali
     }
 }
 
+/** No online stream would play. [message] holds short reasons that are safe to show on screen. */
+internal class OnlineAudioUnavailable(reason: String) : IOException(reason)
+
 /**
  * Resolves an online YouTube Music [Song] stream (checking optional music add-ons first,
  * then extracting an audio stream at [quality]) and relays it through [DesktopMediaRelay]
@@ -103,21 +106,50 @@ internal suspend fun MusicEntry.prepareOnline(
     val alternateUrl = addonProfile?.takeIf { it.isNotBlank() }?.let { profile ->
         runCatching { WindowsMusicAddons.forProfile(profile).resolve(song.title, song.artist, ticket) }.getOrNull()
     }
-    val resolvedUrl = alternateUrl
-        ?: InAppYouTubeExtractor().extractAudioStream(song.videoId, quality.maxBitrateKbps)?.url
-        ?: throw IOException("Could not resolve online audio stream for ${song.videoId}")
-    val target = resolvedUrl.toHttpUrlOrNull()
-        ?: throw IOException("Invalid online audio stream URL")
-    val lease = if (WindowsPlaybackVpn.requiresRelay(ticket, target.toString())) WindowsPlaybackVpn.acquire(ticket) else null
+    val reasons = mutableListOf<String>()
+    val extractor = InAppYouTubeExtractor()
+    val candidates = alternateUrl?.let { listOf(it) }
+        ?: extractor.extractAudioStreams(song.videoId, quality.maxBitrateKbps) { reasons += it }.map { it.url }
+    // YouTube can hand out links it then refuses, so each one is tried before the player gets it.
+    // The last resort is the combined stream NuTube falls back to; the player takes its sound.
+    var lease: WindowsPlaybackVpn.Lease? = null
+    var target: okhttp3.HttpUrl? = null
+    var transport: OkHttpClient = onlineMusicTransport
+    suspend fun accept(address: String): Boolean {
+        val url = address.toHttpUrlOrNull() ?: return false
+        val held = if (WindowsPlaybackVpn.requiresRelay(ticket, url.toString())) WindowsPlaybackVpn.acquire(ticket) else null
+        val client = held?.session?.protect(onlineMusicTransport) ?: onlineMusicTransport
+        val refusal = runCatching {
+            client.newCall(Request.Builder().url(url).header("User-Agent", ONLINE_AUDIO_UA)
+                .header("Range", "bytes=0-1").build()).execute().use { if (it.isSuccessful) null else "HTTP ${it.code}" }
+        }.getOrElse { it::class.simpleName ?: "no answer" }
+        if (refusal != null) {
+            held?.close()
+            reasons += "stream: $refusal"
+            return false
+        }
+        lease = held
+        target = url
+        transport = client
+        return true
+    }
+    var found = false
+    for (address in candidates) {
+        if (accept(address)) { found = true; break }
+    }
+    if (!found && alternateUrl == null) {
+        extractor.extractSingleUrl("https://www.youtube.com/watch?v=${song.videoId}")?.let { found = accept(it) }
+    }
+    val chosen = target
+        ?: throw OnlineAudioUnavailable(reasons.distinct().take(4).joinToString("; ").ifBlank { "no stream found" })
     try {
-        val transport = lease?.session?.protect(onlineMusicTransport) ?: onlineMusicTransport
-        val origin = target.newBuilder().query(null).build()
+        val origin = chosen.newBuilder().query(null).build()
         val relay = DesktopMediaRelay.open(
             origin = origin.toString(),
             transport = Call.Factory { request ->
                 WindowsPlaybackVpn.requireCurrent(ticket)
                 val forwarded = Request.Builder()
-                    .url(target)
+                    .url(chosen)
                     .method(request.method, null)
                     .header("User-Agent", ONLINE_AUDIO_UA)
                     .header("Accept-Encoding", "identity")

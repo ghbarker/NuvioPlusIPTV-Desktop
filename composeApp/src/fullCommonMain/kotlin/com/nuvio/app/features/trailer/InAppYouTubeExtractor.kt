@@ -1,5 +1,6 @@
 package com.nuvio.app.features.trailer
 
+import kotlinx.coroutines.CancellationException
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -162,23 +163,36 @@ class InAppYouTubeExtractor {
     suspend fun extractAudioStream(
         videoId: String,
         maxBitrateKbps: Int = Int.MAX_VALUE,
-    ): AudioStreamResult? = withContext(Dispatchers.Default) {
-        if (videoId.isBlank()) return@withContext null
+    ): AudioStreamResult? = extractAudioStreams(videoId, maxBitrateKbps).firstOrNull()
+
+    /**
+     * Every direct audio stream found, best first, so a player can move on when one is refused.
+     * [onFailure] gets short reasons (no URLs or keys) that are safe to show on screen.
+     */
+    suspend fun extractAudioStreams(
+        videoId: String,
+        maxBitrateKbps: Int = Int.MAX_VALUE,
+        onFailure: (String) -> Unit = {},
+    ): List<AudioStreamResult> = withContext(Dispatchers.Default) {
+        if (videoId.isBlank()) return@withContext emptyList()
 
         runCatching {
             withTimeout(EXTRACTOR_TIMEOUT_MS) {
-                extractAudioStreamInternal(videoId, maxBitrateKbps)
+                extractAudioStreamsInternal(videoId, maxBitrateKbps, onFailure)
             }
         }.onFailure {
             log.w { "Audio extraction failed (${it::class.simpleName})" }
-        }.getOrNull()
+            // These messages are written in this class and name only the step and HTTP status.
+            onFailure((it as? IllegalStateException)?.message ?: it::class.simpleName ?: "request failed")
+        }.getOrDefault(emptyList())
     }
 
-    private suspend fun extractAudioStreamInternal(
+    private suspend fun extractAudioStreamsInternal(
         input: String,
         maxBitrateKbps: Int,
-    ): AudioStreamResult? {
-        val videoId = extractVideoId(input) ?: return null
+        onFailure: (String) -> Unit,
+    ): List<AudioStreamResult> {
+        val videoId = extractVideoId(input) ?: return emptyList()
         val watchUrl = "https://www.youtube.com/watch?v=$videoId&hl=en"
         val watchResponse = TrailerExtractionPlatform.performRequest(
             url = watchUrl,
@@ -203,7 +217,12 @@ class InAppYouTubeExtractor {
                     client = client,
                     visitorData = watchConfig.visitorData,
                 )
-                val streamingData = playerResponse.objectValue("streamingData") ?: return@runCatching
+                val streamingData = playerResponse.objectValue("streamingData") ?: run {
+                    val status = playerResponse.objectValue("playabilityStatus")?.stringValue("status")
+                    onFailure("${client.key}: ${status ?: "no streams"}")
+                    return@runCatching
+                }
+                val before = candidates.size
                 for (format in streamingData.listObjectValue("adaptiveFormats")) {
                     val url = format.stringValue("url") ?: continue
                     val mimeType = format.stringValue("mimeType").orEmpty()
@@ -228,16 +247,27 @@ class InAppYouTubeExtractor {
                         clientPriority = client.priority,
                     )
                 }
+                if (candidates.size == before) onFailure("${client.key}: no direct audio link")
+            }.onFailure {
+                if (it is CancellationException) throw it
+                val status = Regex("""\((\d{3})\)""").find(it.message.orEmpty())?.groupValues?.get(1)
+                onFailure("${client.key}: " + (status?.let { code -> "HTTP $code" } ?: it::class.simpleName))
             }
         }
 
-        val chosen = selectAudioFormat(candidates, maxBitrateKbps) ?: return null
-        return AudioStreamResult(
-            url = chosen.url,
-            mimeType = chosen.mimeType,
-            extension = chosen.extension,
-            bitrateKbps = chosen.bitrateKbps,
-        )
+        val chosen = selectAudioFormat(candidates, maxBitrateKbps) ?: return emptyList()
+        // The best pick first, then one from each other client.
+        val others = candidates.filter { it.clientPriority != chosen.clientPriority }
+            .groupBy { it.clientPriority }.toList().sortedBy { it.first }
+            .mapNotNull { selectAudioFormat(it.second, maxBitrateKbps) }
+        return (listOf(chosen) + others).map {
+            AudioStreamResult(
+                url = it.url,
+                mimeType = it.mimeType,
+                extension = it.extension,
+                bitrateKbps = it.bitrateKbps,
+            )
+        }
     }
 
     private suspend fun extract(

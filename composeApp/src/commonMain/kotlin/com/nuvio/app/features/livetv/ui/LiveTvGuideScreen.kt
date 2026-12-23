@@ -988,6 +988,14 @@ private fun GuideGrid(
                         onHighlight = { cursor = channel to it },
                         onProgram = {
                             if (tv != null) cursor = channel to it
+                            // Desktop: a click plays, a right click opens the show's menu.
+                            if (com.nuvio.app.isDesktop) {
+                                if (LiveTvCatchup.isReplayable(channel, it, now) && !it.isLive(now)) onPlayCatchup(channel, it)
+                                else onPlayChannel(channel, it.title.takeIf { _ -> it.eventScheduleEstimatedEnd == null && it.isLive(now) })
+                            } else detail = channel to it
+                        },
+                        onProgramMenu = {
+                            if (tv != null) cursor = channel to it
                             detail = channel to it
                         },
                     )
@@ -1084,6 +1092,7 @@ private fun GuideRow(
     onActions: () -> Unit,
     onHighlight: (EpgProgram?) -> Unit,
     onProgram: (EpgProgram) -> Unit,
+    onProgramMenu: (EpgProgram) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val density = LocalDensity.current
@@ -1129,6 +1138,7 @@ private fun GuideRow(
                                 .clip(shape)
                                 .background(tokens.colors.surface)
                                 .border(1.dp, tokens.colors.textPrimary.copy(alpha = 0.06f), shape)
+                                .onDesktopSecondaryClick { onProgramMenu(EpgProgram(startMs = gap.startMs, stopMs = gap.stopMs, title = channel.name)) }
                                 .clickable { onProgram(EpgProgram(startMs = gap.startMs, stopMs = gap.stopMs, title = channel.name)) },
                             contentAlignment = Alignment.CenterStart,
                         ) {
@@ -1162,7 +1172,7 @@ private fun GuideRow(
                                 else Modifier.background(if (live) tokens.colors.accent.copy(alpha = .22f).compositeOver(tokens.colors.surfaceCard) else tokens.colors.surface)
                                     .border(1.dp, if (live) tokens.colors.accent.copy(alpha = .4f) else tokens.colors.textPrimary.copy(alpha = .06f), shape))
                             .guideTarget(p.startMs) { onHighlight(p) }
-                            .onDesktopSecondaryClick { onProgram(p) }
+                            .onDesktopSecondaryClick { onProgramMenu(p) }
                             .clickable { onProgram(p) },
                     ) {
                         val content = if (LocalTvSurface.current == null) Modifier else Modifier.layout { measurable, constraints ->
@@ -1516,7 +1526,13 @@ internal fun ProgramDetailsDialog(
     // Record: a show still to come or on now; a past show too when the channel keeps it in catch-up.
     val recordable = !fromSchedule && !LiveTvRepository.isPlaceholderTitle(program.title) &&
         (program.stopMs > now || LiveTvCatchup.isReplayable(channel, program, now))
-    DialogSurface(onDismissRequest = onDismiss, title = com.nuvio.app.features.livetv.model.guideTitleWithSub(localizedGuideTitle(full.title), full.subTitle)) {
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = com.nuvio.app.features.livetv.model.guideTitleWithSub(localizedGuideTitle(full.title), full.subTitle),
+        // Room for every button on a desktop window; the content scrolls when the window is short.
+        maxWidth = if (com.nuvio.app.isDesktop) 760.dp else null,
+        scrollable = true,
+    ) {
         Text(
             text = channel.name + "  ·  " + formatClock(full.startMs) + " – " + formatClock(full.stopMs) + (full.episode?.let { "  ·  $it" } ?: ""),
             style = MaterialTheme.typography.bodyMedium,
@@ -1533,7 +1549,10 @@ internal fun ProgramDetailsDialog(
             )
         }
         if (recordable || upcoming || calendarBell != null || findable) {
-            Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+                verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+            ) {
                 // One clear match: its page. Otherwise a short list of likely titles to pick from.
                 if (findable) Chip(
                     label = stringResource(if (finding) Res.string.livetv_find_in_nuvio_finding else Res.string.livetv_find_in_nuvio),

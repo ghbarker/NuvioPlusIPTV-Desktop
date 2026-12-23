@@ -8,6 +8,9 @@
 
 package com.nuvio.app.tv
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -610,9 +613,17 @@ internal object WindowsTv : TvExtensions {
                         }
                     }
                 }
-                val mediaBounds = Modifier.fillMaxSize().padding(
-                    // The rail opens over the page so hovering never reflows artwork or video.
-                    start = if (shell == null) 0.dp else 64.dp)
+                // Video surfaces are native windows that draw over Compose, so an opening rail would
+                // be hidden behind NuTube and Music. They move aside for it instead.
+                val mediaStart by animateDpAsState(
+                    when {
+                        shell == null -> 0.dp
+                        shell.expanded -> 230.dp
+                        else -> 64.dp
+                    },
+                    tween(180, easing = FastOutSlowInEasing), label = "media beside sidebar",
+                )
+                val mediaBounds = Modifier.fillMaxSize().padding(start = mediaStart)
                 room?.takeUnless { it.music }?.let { section ->
                     key(section) {
                         EmbeddedMedia(section, inBackground, mediaBounds, settings.autoplay, settings.nuTubeBrowse) {

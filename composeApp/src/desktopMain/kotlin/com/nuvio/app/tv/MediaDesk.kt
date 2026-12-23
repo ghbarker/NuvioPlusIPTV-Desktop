@@ -528,7 +528,10 @@ internal object MediaDesk {
             synchronized(this) {
                 if (id == generation.get()) {
                     setSleep(0)
-                    if (result.isFailure) status.value = "Could not play this track. Check the file, server or connection."
+                    result.exceptionOrNull()?.let { failure ->
+                        status.value = if (failure is OnlineAudioUnavailable) "YouTube would not play this track (${failure.message})."
+                            else "Could not play this track. Check the file, server or connection."
+                    }
                     playbackQueue.value = null
                     audioSession = null
                     playbackRepeat.value = MusicRepeatMode.Off

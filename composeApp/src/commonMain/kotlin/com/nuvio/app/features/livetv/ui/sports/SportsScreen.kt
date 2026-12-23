@@ -271,14 +271,17 @@ private fun SportsHub(
             modifier = Modifier.fillMaxWidth().padding(horizontal = NuvioTokens.Space.s12),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(vertical = NuvioTokens.Space.s6),
-                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
-            ) {
-                Chip(stringResource(Res.string.livetv_sports_my_sports), selected = tab == SportsTab.MINE, onClick = { tabIndex = SportsTab.MINE.ordinal })
-                Chip(stringResource(Res.string.livetv_sports_all_events), selected = tab == SportsTab.ALL, onClick = { tabIndex = SportsTab.ALL.ordinal })
-                Chip(stringResource(Res.string.livetv_sports_following), selected = tab == SportsTab.FOLLOWING, onClick = { tabIndex = SportsTab.FOLLOWING.ordinal })
-                Chip(stringResource(Res.string.livetv_sports_networks), selected = tab == SportsTab.NETWORKS, onClick = { tabIndex = SportsTab.NETWORKS.ordinal })
+            val arrows14397 = rememberScrollState()
+            com.nuvio.app.core.ui.ArrowScrollRow(arrows14397, androidx.compose.ui.Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(arrows14397).padding(vertical = NuvioTokens.Space.s6),
+                    horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+                ) {
+                    Chip(stringResource(Res.string.livetv_sports_my_sports), selected = tab == SportsTab.MINE, onClick = { tabIndex = SportsTab.MINE.ordinal })
+                    Chip(stringResource(Res.string.livetv_sports_all_events), selected = tab == SportsTab.ALL, onClick = { tabIndex = SportsTab.ALL.ordinal })
+                    Chip(stringResource(Res.string.livetv_sports_following), selected = tab == SportsTab.FOLLOWING, onClick = { tabIndex = SportsTab.FOLLOWING.ordinal })
+                    Chip(stringResource(Res.string.livetv_sports_networks), selected = tab == SportsTab.NETWORKS, onClick = { tabIndex = SportsTab.NETWORKS.ordinal })
+                }
             }
             if (tvMode) {
                 if (LocalTvSurface.current?.sportsClock != false) Text(sportsClock(now), color = tokens.colors.textPrimary)
@@ -493,26 +496,29 @@ private fun MySportsTab(
                 MySportsRowHeader(row, tables, now, actions)
                 // Opens on the game on now or next (worked out from the games now, not when the row was built): played games are off to the left.
                 val state = rememberLazyListState(initialFirstVisibleItemIndex = row.startAt(now))
-                LazyRow(
-                    state = state,
-                    modifier = if (isWindows) Modifier.browseMouse(null, state) else Modifier,
-                    contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s16),
-                    horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10),
-                ) {
-                    items(row.events, key = { it.id }) { ev ->
-                        if (tvMode) TvSportsGame(ev, follows, now, use24h, settings.hideScores, channelCount(ev, matches),
-                            false, Modifier.width(248.dp).sportsCardDetails(wideWindows) {
-                                onExplicit?.invoke()
-                                if (wideWindows) SportsAutoplay.openDetails(ev, actions) else actions.onOpenGame(ev)
-                            }.tvTarget(ev.id, row.events.first().id == ev.id,
-                                row.events.last().id == ev.id) { selection = ev.id }.padding(4.dp),
-                            { onHighlights(ev) }, onHold = onHold?.let { { it(ev) } }) { onSelect(ev) }
-                        else RowCard(
-                            ev, follows, now, use24h, settings.hideScores,
-                            modifier = Modifier.onDesktopSecondaryClick { actions.onOpenGame(ev) },
-                            channels = channelCount(ev, matches),
-                            onHighlights = { onHighlights(ev) },
-                        ) { onSelect(ev) }
+                val arrows26101 = state
+                com.nuvio.app.core.ui.ArrowScrollRow(arrows26101) {
+                    LazyRow(
+                        state = arrows26101,
+                        modifier = if (isWindows) Modifier.browseMouse(null, state) else Modifier,
+                        contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s16),
+                        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10),
+                    ) {
+                        items(row.events, key = { it.id }) { ev ->
+                            if (tvMode) TvSportsGame(ev, follows, now, use24h, settings.hideScores, channelCount(ev, matches),
+                                false, Modifier.width(248.dp).sportsCardDetails(wideWindows) {
+                                    onExplicit?.invoke()
+                                    if (wideWindows) SportsAutoplay.openDetails(ev, actions) else actions.onOpenGame(ev)
+                                }.tvTarget(ev.id, row.events.first().id == ev.id,
+                                    row.events.last().id == ev.id) { selection = ev.id }.padding(4.dp),
+                                { onHighlights(ev) }, onHold = onHold?.let { { it(ev) } }) { onSelect(ev) }
+                            else RowCard(
+                                ev, follows, now, use24h, settings.hideScores,
+                                modifier = Modifier.onDesktopSecondaryClick { actions.onOpenGame(ev) },
+                                channels = channelCount(ev, matches),
+                                onHighlights = { onHighlights(ev) },
+                            ) { onSelect(ev) }
+                        }
                     }
                 }
             }
@@ -697,32 +703,39 @@ private fun AllEventsTab(
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (sports.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s4),
-                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
-            ) {
-                item { Chip(stringResource(Res.string.livetv_ui_all), selected = sportFilter == null, onClick = { sportFilter = null; leaguePick = null }) }
-                items(sports, key = { it.name }) { s ->
-                    Chip(s.icon + " " + stringResource(s.labelRes), selected = sportFilter == s.name, onClick = {
-                        if (sportFilter != s.name) leaguePick = null
-                        sportFilter = s.name
-                    })
+            val arrows37357 = androidx.compose.foundation.lazy.rememberLazyListState()
+            com.nuvio.app.core.ui.ArrowScrollRow(arrows37357) {
+                LazyRow(
+                    state = arrows37357,
+                    contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s4),
+                    horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
+                ) {
+                    item { Chip(stringResource(Res.string.livetv_ui_all), selected = sportFilter == null, onClick = { sportFilter = null; leaguePick = null }) }
+                    items(sports, key = { it.name }) { s ->
+                        Chip(s.icon + " " + stringResource(s.labelRes), selected = sportFilter == s.name, onClick = {
+                            if (sportFilter != s.name) leaguePick = null
+                            sportFilter = s.name
+                        })
+                    }
                 }
             }
         }
-        LazyRow(
-            state = rememberLazyListState(initialFirstVisibleItemIndex = SportsRepository.DAYS_BACK - 1),
-            contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s4),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
-        ) {
-            items((-SportsRepository.DAYS_BACK..SportsRepository.DAYS_AHEAD).toList(), key = { it }) { offset ->
-                val label = when (offset) {
-                    -1 -> stringResource(Res.string.livetv_sports_yesterday)
-                    0 -> stringResource(Res.string.livetv_sports_today)
-                    1 -> stringResource(Res.string.livetv_sports_tomorrow)
-                    else -> SportsDates.shortDayLabel(repo.dayStart(offset) + 12 * 3_600_000L)
+        val arrows38097 = rememberLazyListState(initialFirstVisibleItemIndex = SportsRepository.DAYS_BACK - 1)
+        com.nuvio.app.core.ui.ArrowScrollRow(arrows38097) {
+            LazyRow(
+                state = arrows38097,
+                contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s4),
+                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
+            ) {
+                items((-SportsRepository.DAYS_BACK..SportsRepository.DAYS_AHEAD).toList(), key = { it }) { offset ->
+                    val label = when (offset) {
+                        -1 -> stringResource(Res.string.livetv_sports_yesterday)
+                        0 -> stringResource(Res.string.livetv_sports_today)
+                        1 -> stringResource(Res.string.livetv_sports_tomorrow)
+                        else -> SportsDates.shortDayLabel(repo.dayStart(offset) + 12 * 3_600_000L)
+                    }
+                    Chip(label, selected = day == offset, onClick = { day = offset })
                 }
-                Chip(label, selected = day == offset, onClick = { day = offset })
             }
         }
         if (sportLeagues.size > 1) {
@@ -734,20 +747,23 @@ private fun AllEventsTab(
         val wideWindows = isWindows && LocalTvSurface.current != null
         val row: @Composable (List<SportsEvent>) -> Unit = { games ->
             val rowState = rememberLazyListState()
-            LazyRow(
-                state = rowState,
-                modifier = if (isWindows) Modifier.browseMouse(null, rowState) else Modifier,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(games, key = { it.id }) { ev ->
-                    TvSportsGame(ev, follows, now, use24h, settings.hideScores, channelCount(ev, matches),
-                        false, Modifier.width(248.dp).sportsCardDetails(wideWindows) {
-                            onExplicit?.invoke()
-                            if (wideWindows) SportsAutoplay.openDetails(ev, actions) else actions.onOpenGame(ev)
-                        }.tvTarget(ev.id, ev.id == games.first().id,
-                            ev.id == games.last().id).padding(4.dp),
-                        { onHighlights(ev) }, onHold = onHold?.let { { it(ev) } }) { onSelect(ev) }
+            val arrows39523 = rowState
+            com.nuvio.app.core.ui.ArrowScrollRow(arrows39523) {
+                LazyRow(
+                    state = arrows39523,
+                    modifier = if (isWindows) Modifier.browseMouse(null, rowState) else Modifier,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(games, key = { it.id }) { ev ->
+                        TvSportsGame(ev, follows, now, use24h, settings.hideScores, channelCount(ev, matches),
+                            false, Modifier.width(248.dp).sportsCardDetails(wideWindows) {
+                                onExplicit?.invoke()
+                                if (wideWindows) SportsAutoplay.openDetails(ev, actions) else actions.onOpenGame(ev)
+                            }.tvTarget(ev.id, ev.id == games.first().id,
+                                ev.id == games.last().id).padding(4.dp),
+                            { onHighlights(ev) }, onHold = onHold?.let { { it(ev) } }) { onSelect(ev) }
+                    }
                 }
             }
         }

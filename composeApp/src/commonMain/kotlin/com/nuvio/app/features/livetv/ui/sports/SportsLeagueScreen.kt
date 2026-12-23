@@ -155,29 +155,32 @@ private fun SportsLeaguePage(
                 modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s8),
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s6),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
-        ) {
-            if (showTable) Chip(stringResource(Res.string.livetv_sports_table), selected = tableSelected, onClick = { mode = "table" })
-            Chip(stringResource(Res.string.livetv_sports_games), selected = !tableSelected, onClick = { mode = "games" })
-            if (tableSelected && table?.hasDivisions == true) {
-                StandingsView.entries.forEach { v ->
-                    val label = when (v) {
-                        StandingsView.DIVISION -> stringResource(Res.string.livetv_sports_view_division)
-                        StandingsView.CONFERENCE -> stringResource(Res.string.livetv_sports_view_conference)
-                        StandingsView.LEAGUE -> stringResource(Res.string.livetv_sports_view_league)
+        val arrows8115 = rememberScrollState()
+        com.nuvio.app.core.ui.ArrowScrollRow(arrows8115) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(arrows8115).padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s6),
+                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+            ) {
+                if (showTable) Chip(stringResource(Res.string.livetv_sports_table), selected = tableSelected, onClick = { mode = "table" })
+                Chip(stringResource(Res.string.livetv_sports_games), selected = !tableSelected, onClick = { mode = "games" })
+                if (tableSelected && table?.hasDivisions == true) {
+                    StandingsView.entries.forEach { v ->
+                        val label = when (v) {
+                            StandingsView.DIVISION -> stringResource(Res.string.livetv_sports_view_division)
+                            StandingsView.CONFERENCE -> stringResource(Res.string.livetv_sports_view_conference)
+                            StandingsView.LEAGUE -> stringResource(Res.string.livetv_sports_view_league)
+                        }
+                        Chip(label, selected = view == v.name, onClick = { view = v.name })
                     }
-                    Chip(label, selected = view == v.name, onClick = { view = v.name })
+                    if (view != StandingsView.LEAGUE.name) table.conferences.forEach { c ->
+                        Chip(Standings.shortGroupName(c), selected = (conference ?: table.conferences.first()) == c, onClick = { conference = c })
+                    }
                 }
-                if (view != StandingsView.LEAGUE.name) table.conferences.forEach { c ->
-                    Chip(Standings.shortGroupName(c), selected = (conference ?: table.conferences.first()) == c, onClick = { conference = c })
-                }
-            }
-            if (tableSelected && table?.groupTabs == true) {
-                val shown = table.tabName(conference)
-                table.tabs.forEach { tab ->
-                    Chip(table.tabLabel(tab), selected = tab == shown, onClick = { conference = tab })
+                if (tableSelected && table?.groupTabs == true) {
+                    val shown = table.tabName(conference)
+                    table.tabs.forEach { tab ->
+                        Chip(table.tabLabel(tab), selected = tab == shown, onClick = { conference = tab })
+                    }
                 }
             }
         }
