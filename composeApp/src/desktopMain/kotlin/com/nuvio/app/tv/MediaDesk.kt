@@ -504,6 +504,10 @@ internal object MediaDesk {
                                         // mpv_event_end_file: the error code follows the reason.
                                         throw OnlineAudioUnavailable("player error ${event.getPointer(16)?.getInt(4)}; ${diagnosis()}")
                                     }
+                                    // An online song that ends before any sound is a failure, not a finished song.
+                                    if (reason == 0 && !reported && item.onlineSong != null && local == null) {
+                                        throw OnlineAudioUnavailable("nothing played; ${diagnosis()}")
+                                    }
                                     check(reason != LibMpv.END_FILE_REASON_ERROR)
                                     // libmpv emits end-file on cancellation too. Only natural EOF advances the queue.
                                     endedNaturally = reason == 0
