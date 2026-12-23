@@ -1010,7 +1010,7 @@ internal object SportsRepository {
                         if (before != null && scoreDelayMs.value <= 0) noticeScoring(l, before, parsed)
                     }.onFailure { e ->
                         failLock.lock()
-                        try { failed += l.name; reasons += describe(e) } finally { failLock.unlock() }
+                        try { failed += l.name; reasons += "${l.name}: ${describe(e)}" } finally { failLock.unlock() }
                         leagueData.update { m ->
                             val old = m[l.id]
                             m + (l.id to LeagueData(old?.events.orEmpty(), old?.fetchedAt ?: (LiveTvClock.nowMs() - 4 * MINUTE), e.message))
