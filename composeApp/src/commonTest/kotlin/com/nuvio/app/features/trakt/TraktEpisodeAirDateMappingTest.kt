@@ -1,5 +1,6 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -138,7 +139,11 @@ class TraktEpisodeAirDateMappingTest {
     @Test
     fun `air dates are read from instants and plain dates`() {
         assertEquals(1_365_948_900_000L, parseEpisodeReleaseEpochMs("2013-04-14T14:15:00.000Z"))
-        assertEquals(1_365_897_600_000L, parseEpisodeReleaseEpochMs("2013-04-14"))
+        // This app starts a plain date at local midnight.
+        assertEquals(
+            EpisodeReleaseDatePlatform.localDateTimeToEpochMs("2013-04-14T00:00:00.000"),
+            parseEpisodeReleaseEpochMs("2013-04-14"),
+        )
         assertNull(parseEpisodeReleaseEpochMs("soon"))
     }
 }

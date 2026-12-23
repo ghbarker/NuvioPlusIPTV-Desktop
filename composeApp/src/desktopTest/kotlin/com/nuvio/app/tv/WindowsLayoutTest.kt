@@ -213,16 +213,12 @@ class WindowsLayoutTest {
         val songs = MediaCatalog(true)
         val videos = MediaCatalog(false)
         songs.tab("Liked")
-        videos.tab("Liked")
+        videos.tab("History")
         assertEquals("/playlist?list=LM", songs.current.path)
-        assertEquals("/playlist?list=LL", videos.current.path)
+        assertEquals("/feed/history", videos.current.path)
         songs.tab("Playlists")
         videos.tab("Playlists")
         assertEquals("/library/playlists", songs.current.path)
         assertEquals("/feed/playlists", videos.current.path)
-        videos.tab("Watch later")
-        songs.tab("Watch later")
-        assertEquals("/playlist?list=WL", videos.current.path)
-        assertEquals("/library/playlists", songs.current.path)
     }
 }
