@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.features.livetv.ui.WindowsGuidePosition
 import kotlinx.coroutines.delay
 
 internal val LocalTvSurface = staticCompositionLocalOf<TvSurface?> { null }
@@ -49,6 +50,7 @@ internal class TvSurface {
     var windowsOptions by mutableStateOf<(@Composable (TvOption) -> Unit)?>(null)
     var shortcut: (KeyEvent) -> Boolean = { false }
     var guideShortcut: ((Key) -> Boolean)? = null
+    var guidePosition: WindowsGuidePosition? = null
     var profile: () -> Unit = {}
     var recordings: () -> Unit = {}
     var onDemand: () -> Unit = {}

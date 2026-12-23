@@ -155,6 +155,91 @@ class InAppYouTubeExtractor {
     suspend fun extractSingleUrl(youtubeUrl: String): String? =
         extract(youtubeUrl, singleUrl = true)?.videoUrl
 
+    /**
+     * Resolves the best audio-only stream under [maxBitrateKbps], falling back to
+     * the lowest available bitrate when all streams exceed the cap.
+     */
+    suspend fun extractAudioStream(
+        videoId: String,
+        maxBitrateKbps: Int = Int.MAX_VALUE,
+    ): AudioStreamResult? = withContext(Dispatchers.Default) {
+        if (videoId.isBlank()) return@withContext null
+
+        runCatching {
+            withTimeout(EXTRACTOR_TIMEOUT_MS) {
+                extractAudioStreamInternal(videoId, maxBitrateKbps)
+            }
+        }.onFailure {
+            log.w { "Audio extraction failed (${it::class.simpleName})" }
+        }.getOrNull()
+    }
+
+    private suspend fun extractAudioStreamInternal(
+        input: String,
+        maxBitrateKbps: Int,
+    ): AudioStreamResult? {
+        val videoId = extractVideoId(input) ?: return null
+        val watchUrl = "https://www.youtube.com/watch?v=$videoId&hl=en"
+        val watchResponse = TrailerExtractionPlatform.performRequest(
+            url = watchUrl,
+            method = "GET",
+            headers = TrailerExtractionPlatform.defaultHeaders,
+            body = null,
+            timeoutMillis = TRAILER_REQUEST_TIMEOUT_MS,
+        )
+        if (!watchResponse.ok) {
+            throw IllegalStateException("Failed to fetch watch page (${watchResponse.status})")
+        }
+        val watchConfig = getWatchConfig(watchResponse.body)
+        val apiKey = watchConfig.apiKey
+            ?: throw IllegalStateException("Unable to extract INNERTUBE_API_KEY")
+
+        val candidates = mutableListOf<AudioFormatCandidate>()
+        for (client in CLIENTS) {
+            runCatching {
+                val playerResponse = fetchPlayerResponse(
+                    apiKey = apiKey,
+                    videoId = videoId,
+                    client = client,
+                    visitorData = watchConfig.visitorData,
+                )
+                val streamingData = playerResponse.objectValue("streamingData") ?: return@runCatching
+                for (format in streamingData.listObjectValue("adaptiveFormats")) {
+                    val url = format.stringValue("url") ?: continue
+                    val mimeType = format.stringValue("mimeType").orEmpty()
+                    val hasAudio = mimeType.contains("audio/") || mimeType.startsWith("audio/")
+                    val hasVideo = mimeType.contains("video/")
+                    if (!hasAudio || hasVideo) continue
+
+                    val bitrateBps = format.numberValue("averageBitrate")
+                        ?: format.numberValue("bitrate")
+                        ?: 0.0
+                    val bitrateKbps = (bitrateBps / 1_000.0).toInt().coerceAtLeast(0)
+                    val isDefaultAudioTrack = format.objectValue("audioTrack")
+                        ?.booleanValue("audioIsDefault") ?: true
+
+                    candidates += AudioFormatCandidate(
+                        url = url,
+                        mimeType = mimeType,
+                        extension = audioExtensionForMime(mimeType),
+                        bitrateKbps = bitrateKbps,
+                        isDefaultAudioTrack = isDefaultAudioTrack,
+                        hasN = hasNParam(url),
+                        clientPriority = client.priority,
+                    )
+                }
+            }
+        }
+
+        val chosen = selectAudioFormat(candidates, maxBitrateKbps) ?: return null
+        return AudioStreamResult(
+            url = chosen.url,
+            mimeType = chosen.mimeType,
+            extension = chosen.extension,
+            bitrateKbps = chosen.bitrateKbps,
+        )
+    }
+
     private suspend fun extract(
         youtubeUrl: String,
         singleUrl: Boolean,
@@ -409,9 +494,7 @@ class InAppYouTubeExtractor {
             "contentCheckOk" to true,
             "racyCheckOk" to true,
             "context" to jsonObjectOf("client" to client.context),
-            "playbackContext" to jsonObjectOf(
-                "contentPlaybackContext" to jsonObjectOf("html5Preference" to "HTML5_PREF_WANTS"),
-            ),
+            "playbackContext" to jsonObjectOf("contentPlaybackContext" to contentPlaybackContext()),
         )
 
         val response = TrailerExtractionPlatform.performRequest(
@@ -666,6 +749,72 @@ class InAppYouTubeExtractor {
     }
 }
 
+data class AudioStreamResult(
+    val url: String,
+    val mimeType: String,
+    val extension: String,
+    val bitrateKbps: Int,
+)
+
+internal data class AudioFormatCandidate(
+    val url: String,
+    val mimeType: String,
+    val extension: String,
+    val bitrateKbps: Int,
+    val isDefaultAudioTrack: Boolean = true,
+    val hasN: Boolean = false,
+    val clientPriority: Int = 0,
+)
+
+internal fun selectAudioFormat(
+    formats: List<AudioFormatCandidate>,
+    maxBitrateKbps: Int,
+): AudioFormatCandidate? {
+    if (formats.isEmpty()) return null
+    val defaultPool = formats.filter { it.isDefaultAudioTrack }.ifEmpty { formats }
+    val knownBitrate = defaultPool.filter { it.bitrateKbps > 0 }.ifEmpty { defaultPool }
+    val cap = maxBitrateKbps.coerceAtLeast(1)
+    val withinCap = knownBitrate.filter { it.bitrateKbps in 1..cap }
+    return if (withinCap.isNotEmpty()) {
+        withinCap.sortedWith(
+            compareByDescending<AudioFormatCandidate> { it.bitrateKbps }
+                .thenBy { if (it.hasN) 1 else 0 }
+                .thenBy { audioCodecPreference(it.mimeType, it.extension) }
+                .thenBy { it.clientPriority },
+        ).firstOrNull()
+    } else {
+        knownBitrate.sortedWith(
+            compareBy<AudioFormatCandidate> { if (it.bitrateKbps > 0) it.bitrateKbps else Int.MAX_VALUE }
+                .thenBy { if (it.hasN) 1 else 0 }
+                .thenBy { audioCodecPreference(it.mimeType, it.extension) }
+                .thenBy { it.clientPriority },
+        ).firstOrNull()
+    }
+}
+
+private fun audioCodecPreference(mimeType: String, extension: String): Int {
+    val lowerMime = mimeType.lowercase()
+    val lowerExt = extension.lowercase()
+    return when {
+        "opus" in lowerMime || lowerExt == "opus" -> 0
+        "mp4a" in lowerMime || "aac" in lowerMime || lowerExt == "m4a" -> 1
+        "webm" in lowerMime || lowerExt == "webm" -> 2
+        "ogg" in lowerMime || lowerExt == "ogg" -> 3
+        else -> 4
+    }
+}
+
+private fun audioExtensionForMime(mimeType: String): String {
+    val lower = mimeType.lowercase()
+    return when {
+        "webm" in lower -> "webm"
+        "mp4" in lower || "m4a" in lower || "aac" in lower -> "m4a"
+        "ogg" in lower -> "ogg"
+        "mpeg" in lower || "mp3" in lower -> "mp3"
+        else -> "m4a"
+    }
+}
+
 private data class ParsedUrl(
     val host: String,
     val pathSegments: List<String>,
@@ -747,6 +896,11 @@ private fun JsonObject.booleanValue(key: String): Boolean? {
     val primitive = this[key] as? JsonPrimitive ?: return null
     return primitive.content.toBooleanStrictOrNull()
 }
+
+internal fun contentPlaybackContext(): JsonObject = jsonObjectOf(
+    "html5Preference" to "HTML5_PREF_WANTS",
+    "isInlinePlaybackNoAd" to true.takeIf { com.nuvio.app.isWindows },
+)
 
 private fun jsonObjectOf(vararg pairs: Pair<String, Any?>): JsonObject {
     val mapped = LinkedHashMap<String, JsonElement>()

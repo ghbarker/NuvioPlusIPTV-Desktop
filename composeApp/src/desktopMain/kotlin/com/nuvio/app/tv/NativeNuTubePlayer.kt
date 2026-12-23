@@ -31,6 +31,8 @@ import com.nuvio.app.features.player.next
 import com.nuvio.app.features.player.desktop.toggleDesktopAppFullscreen
 import com.nuvio.app.features.trailer.TrailerPlaybackResolver
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
+import com.nuvio.app.features.trailer.InAppYouTubeExtractor
+import com.nuvio.app.features.trailer.TrailerCaption
 import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -73,9 +75,16 @@ internal fun NativeNuTubePlayer(
     sponsorSettings: NuTubeSettings? = null,
     musicAddonProfile: String? = null,
     musicArtist: String = "",
+    chatLines: List<NuTubeChatLine> = emptyList(),
+    chatVisible: Boolean = false,
+    chatAppearance: NuTubeChatAppearance = NuTubeChatAppearance(),
+    chatSettingsOpen: Boolean = false,
+    onChatAppearanceChange: (NuTubeChatAppearance) -> Unit = {},
+    onCloseChatSettings: () -> Unit = {},
     resolve: suspend (String) -> TrailerPlaybackSource? = TrailerPlaybackResolver::resolveFromYouTubeUrl,
     downloadCaption: suspend (com.nuvio.app.features.trailer.TrailerCaption, WindowsPlaybackVpn.Ticket) -> File? =
         ::downloadNuTubeCaption,
+    resolveCombined: suspend (String) -> String? = InAppYouTubeExtractor()::extractSingleUrl,
 ) {
     val ticket by WindowsPlaybackVpn.changes.collectAsState()
     val progress by rememberUpdatedState(onProgress)
@@ -84,6 +93,22 @@ internal fun NativeNuTubePlayer(
     val controllerChanged by rememberUpdatedState(onController)
     key(videoId, ticket) {
         var controller by remember { mutableStateOf<PlayerEngineController?>(null) }
+        var releasing by remember { mutableStateOf(false) }
+        fun releasePlayerThen(afterRelease: () -> Unit) {
+            if (releasing) return
+            releasing = true
+            val finish = {
+                releasing = false
+                afterRelease()
+            }
+            val active = controller
+            if (active == null) {
+                finish()
+            } else {
+                active.pause()
+                active.releaseBeforeNavigation(onReleased = finish, onReleaseFailed = { finish() })
+            }
+        }
         var snapshot by remember { mutableStateOf(PlayerPlaybackSnapshot()) }
         var resize by remember { mutableStateOf(PlayerResizeMode.Fit) }
         var trackRevision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -91,12 +116,16 @@ internal fun NativeNuTubePlayer(
         var resumeAt by remember { mutableStateOf(initialPositionMs.coerceAtLeast(0L)) }
         var resumePlaying by remember { mutableStateOf(true) }
         var source by remember { mutableStateOf<TrailerPlaybackSource?>(null) }
+        var splitSourceCaptions by remember { mutableStateOf<List<TrailerCaption>?>(null) }
         var loading by remember { mutableStateOf(true) }
         var localFile by remember { mutableStateOf(false) }
         var addonFailed by remember { mutableStateOf(false) }
         var addonMedia by remember { mutableStateOf<com.nuvio.app.features.vpn.WindowsPreparedMedia?>(null) }
         DisposableEffect(Unit) { onDispose { addonMedia?.close() } }
-        LaunchedEffect(videoId, ticket, recoveryAttempt, preferredHeight) {
+        val effectiveFormat = sponsorSettings?.effectivePlaybackFormat()
+        val targetHeight = effectiveFormat?.first ?: preferredHeight
+        val targetCodec = effectiveFormat?.second ?: "auto"
+        LaunchedEffect(videoId, ticket, recoveryAttempt, targetHeight, targetCodec) {
             try {
                 if (recoveryAttempt > 0) delay(500L)
                 if (!WindowsPlaybackVpn.isCurrent(ticket) || !videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) {
@@ -104,7 +133,6 @@ internal fun NativeNuTubePlayer(
                     return@LaunchedEffect
                 }
                 val url = "https://www.youtube.com/watch?v=$videoId"
-                val codec = sponsorSettings?.preferredCodec ?: "auto"
                 if (musicAddonProfile != null && !addonFailed && addonMedia == null) {
                     val ticketAtStart = ticket
                     val alternate = WindowsMusicAddons.forProfile(musicAddonProfile).resolve(title, musicArtist, ticketAtStart)
@@ -126,10 +154,13 @@ internal fun NativeNuTubePlayer(
                     repository.findPlayableDownloadByVideoId("nutube:$videoId")?.let(repository::playableLocalFileUri)
                 }
                 localFile = offline != null
-                val resolved = if (offline != null) TrailerPlaybackSource(videoUrl = offline)
-                else if (preferredHeight > 0 || codec != "auto") {
-                    com.nuvio.app.features.trailer.InAppYouTubeExtractor().extractPlaybackSource(url, preferredHeight, codec)
-                } else resolve(url)
+                val combined = if (offline == null && splitSourceCaptions != null) resolveCombined(url) else null
+                val resolved = when {
+                    offline != null -> TrailerPlaybackSource(videoUrl = offline)
+                    combined != null -> TrailerPlaybackSource(videoUrl = combined, captions = splitSourceCaptions.orEmpty())
+                    targetHeight > 0 || targetCodec != "auto" -> InAppYouTubeExtractor().extractPlaybackSource(url, targetHeight, targetCodec)
+                    else -> resolve(url)
+                }
                 if (!WindowsPlaybackVpn.isCurrent(ticket) || resolved == null) {
                     unavailable()
                     return@LaunchedEffect
@@ -153,6 +184,10 @@ internal fun NativeNuTubePlayer(
         }
         LaunchedEffect(controller, sponsorSettings?.volumeOffsetDb) {
             controller?.setOutputGainDb(sponsorSettings?.volumeOffsetDb ?: 0)
+        }
+        val playbackSpeed = sponsorSettings?.playbackSpeed ?: 1.0f
+        LaunchedEffect(controller, playbackSpeed) {
+            controller?.setPlaybackSpeed(playbackSpeed)
         }
         androidx.compose.runtime.DisposableEffect(Unit) {
             onDispose { controllerChanged(null) }
@@ -280,7 +315,7 @@ internal fun NativeNuTubePlayer(
                 playerControlsState = controls,
                 onPlayerControlsAction = { action ->
                     when (action) {
-                        PlayerControlsAction.Back -> { onBack(); true }
+                        PlayerControlsAction.Back -> { releasePlayerThen(onBack); true }
                         PlayerControlsAction.ResizeMode -> { resize = resize.next(); true }
                         else -> false
                     }
@@ -288,6 +323,12 @@ internal fun NativeNuTubePlayer(
                 onPlayerControlsEvent = { type, value ->
                     when (type) {
                         "toggleFullscreen" -> { toggleDesktopAppFullscreen(); true }
+                        "setPlaybackSpeed" -> {
+                            val speed = value.toFloat().coerceIn(0.25f, 2.0f)
+                            controller?.setPlaybackSpeed(speed)
+                            sponsorSettings?.updatePlaybackSpeed(speed)
+                            true
+                        }
                         "selectAudioTrack" -> {
                             val tracks = controller?.getAudioTracks().orEmpty()
                             val index = tracks.firstOrNull { it.id == value.toInt().toString() }?.index
@@ -322,27 +363,36 @@ internal fun NativeNuTubePlayer(
                     } else if (!it.isEnded) reportedEnd = false
                 },
                 onError = { error ->
-                    if (error != null && source != null) {
+                    if (error != null && source != null && !releasing) {
                         if (addonMedia != null) {
-                            addonMedia?.close()
-                            addonMedia = null
-                            addonFailed = true
-                            resumeAt = snapshot.positionMs.coerceAtLeast(0L)
-                            source = null
-                            loading = true
-                            recoveryAttempt++
+                            releasePlayerThen {
+                                addonMedia?.close()
+                                addonMedia = null
+                                addonFailed = true
+                                resumeAt = snapshot.positionMs.coerceAtLeast(0L)
+                                source = null
+                                loading = true
+                                recoveryAttempt++
+                            }
                             return@PlatformPlayerSurface
                         }
                         val position = nativeMediaRecoveryPosition(
                             recoveryAttempt, WindowsPlaybackVpn.isCurrent(ticket), snapshot, resumeAt,
                         )
                         if (position != null) {
-                            resumeAt = position
-                            resumePlaying = snapshot.isPlaying || snapshot.isOpening
-                            source = null
-                            loading = true
-                            recoveryAttempt++
-                        } else unavailable()
+                            val priorCaptions = source?.takeIf { !it.audioUrl.isNullOrBlank() }?.captions
+                            val shouldPlay = snapshot.isPlaying || snapshot.isOpening
+                            releasePlayerThen {
+                                resumeAt = position
+                                resumePlaying = shouldPlay
+                                splitSourceCaptions = priorCaptions
+                                source = null
+                                loading = true
+                                recoveryAttempt++
+                            }
+                        } else {
+                            releasePlayerThen { unavailable() }
+                        }
                     }
                 },
             )
@@ -360,6 +410,12 @@ internal fun NativeNuTubePlayer(
                     }
                     if (notice.isNotEmpty()) androidx.compose.material3.Text(notice)
                 }
+            }
+            if (chatVisible) {
+                NuTubeChatOverlay(chatLines, chatAppearance)
+            }
+            if (chatSettingsOpen) {
+                NuTubeChatSettingsPanel(chatAppearance, onChatAppearanceChange, onCloseChatSettings)
             }
             }
         } else {

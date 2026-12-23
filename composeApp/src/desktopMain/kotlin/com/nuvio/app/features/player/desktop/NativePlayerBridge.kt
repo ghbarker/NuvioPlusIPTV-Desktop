@@ -168,7 +168,7 @@ internal object NativePlayerBridge {
     external fun warmupWebView2(controlsPageUrl: String): Boolean
     external fun shutdownWebView2Warmup()
     external fun closeMediaRoom(): Long
-    external fun runMediaWithHistory(epoch: Long, parent: Long, directory: String, music: Boolean, background: Boolean,
+    external fun runMediaWithHistory(epoch: Long, directory: String, music: Boolean,
         onHistory: java.util.function.IntConsumer): Boolean
     external fun mediaOpen(epoch: Long, path: String): Boolean
     external fun mediaCards(epoch: Long): String?

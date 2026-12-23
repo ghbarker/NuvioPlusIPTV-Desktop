@@ -9,10 +9,15 @@
 package com.nuvio.app.tv
 
 import com.nuvio.app.features.player.desktop.DesktopMediaRelay
+import com.nuvio.app.features.trailer.InAppYouTubeExtractor
 import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 import com.nuvio.app.features.vpn.WindowsPreparedMedia
+import com.nuvio.app.tv.music.MusicAudioQuality
+import com.nuvio.app.tv.music.Song
 import okhttp3.*
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 internal interface MusicSource {
@@ -29,17 +34,29 @@ internal enum class MusicStreamQuality(val label: String, val kbps: Int) {
 }
 
 internal class MusicEntry private constructor(
-    val file: File?, val source: MusicSource?, val remote: ServerTrack?
+    val file: File?,
+    val source: MusicSource?,
+    val remote: ServerTrack?,
+    val onlineSong: Song? = null,
 ) {
     val path get() = file?.path
-    val title get() = remote?.song?.title ?: file?.nameWithoutExtension.orEmpty()
+    val title get() = onlineSong?.title ?: remote?.song?.title ?: file?.nameWithoutExtension.orEmpty()
+    val artist get() = onlineSong?.artist ?: remote?.song?.artist.orEmpty()
+    val thumbnailUrl get() = onlineSong?.thumbnailUrl
 
-    constructor(file: File) : this(file, null, null)
-    constructor(source: MusicSource, remote: ServerTrack) : this(null, source, remote)
+    constructor(file: File) : this(file, null, null, null)
+    constructor(source: MusicSource, remote: ServerTrack) : this(null, source, remote, null)
+    constructor(song: Song, localOffline: File? = null) : this(localOffline, null, null, song)
 }
 
 private val musicTransport = OkHttpClient.Builder().readTimeout(35, TimeUnit.SECONDS)
     .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
+
+private val onlineMusicTransport = OkHttpClient.Builder().readTimeout(35, TimeUnit.SECONDS)
+    .followRedirects(true).followSslRedirects(true).retryOnConnectionFailure(true).build()
+
+private const val ONLINE_AUDIO_UA =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 // Player-facing URLs never contain a server name, password, song path or Subsonic token.
 // Each range read is signed again and belongs to the same playback protection policy.
@@ -64,6 +81,58 @@ internal suspend fun MusicEntry.prepare(ticket: WindowsPlaybackVpn.Ticket, quali
             WindowsPlaybackVpn.requireCurrent(ticket)
             check(url.newBuilder().query(null).build() == origin)
         }, "single-audio")
+        return WindowsPreparedMedia(relay.url, emptyMap(), relay, lease)
+    } catch (failure: Throwable) {
+        lease?.close()
+        throw failure
+    }
+}
+
+/**
+ * Resolves an online YouTube Music [Song] stream (checking optional music add-ons first,
+ * then extracting an audio stream at [quality]) and relays it through [DesktopMediaRelay]
+ * under the active [WindowsPlaybackVpn.Ticket].
+ */
+internal suspend fun MusicEntry.prepareOnline(
+    ticket: WindowsPlaybackVpn.Ticket,
+    quality: MusicAudioQuality = MusicAudioQuality.HIGH,
+    addonProfile: String? = null,
+): WindowsPreparedMedia {
+    val song = checkNotNull(onlineSong)
+    WindowsPlaybackVpn.requireCurrent(ticket)
+    val alternateUrl = addonProfile?.takeIf { it.isNotBlank() }?.let { profile ->
+        runCatching { WindowsMusicAddons.forProfile(profile).resolve(song.title, song.artist, ticket) }.getOrNull()
+    }
+    val resolvedUrl = alternateUrl
+        ?: InAppYouTubeExtractor().extractAudioStream(song.videoId, quality.maxBitrateKbps)?.url
+        ?: throw IOException("Could not resolve online audio stream for ${song.videoId}")
+    val target = resolvedUrl.toHttpUrlOrNull()
+        ?: throw IOException("Invalid online audio stream URL")
+    val lease = if (WindowsPlaybackVpn.requiresRelay(ticket, target.toString())) WindowsPlaybackVpn.acquire(ticket) else null
+    try {
+        val transport = lease?.session?.protect(onlineMusicTransport) ?: onlineMusicTransport
+        val origin = target.newBuilder().query(null).build()
+        val relay = DesktopMediaRelay.open(
+            origin = origin.toString(),
+            transport = Call.Factory { request ->
+                WindowsPlaybackVpn.requireCurrent(ticket)
+                val forwarded = Request.Builder()
+                    .url(target)
+                    .method(request.method, null)
+                    .header("User-Agent", ONLINE_AUDIO_UA)
+                    .header("Accept-Encoding", "identity")
+                    .apply {
+                        request.header("Range")?.let { header("Range", it) }
+                    }
+                    .build()
+                transport.newCall(forwarded)
+            },
+            checkRoute = { url ->
+                WindowsPlaybackVpn.requireCurrent(ticket)
+                check(url.isHttps || url.host in setOf("localhost", "127.0.0.1"))
+            },
+            streamType = "single-audio",
+        )
         return WindowsPreparedMedia(relay.url, emptyMap(), relay, lease)
     } catch (failure: Throwable) {
         lease?.close()

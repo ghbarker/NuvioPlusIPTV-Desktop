@@ -2,6 +2,7 @@ package com.nuvio.app.features.livetv.ui.sports
 
 import com.nuvio.app.core.ui.onDesktopSecondaryClick
 import com.nuvio.app.isWindows
+import com.nuvio.app.features.livetv.ui.browseMouse
 import com.nuvio.app.features.livetv.ui.liveTvSideInsets
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.ScreenActivityEffect
@@ -487,6 +488,7 @@ private fun MySportsTab(
                 val state = rememberLazyListState(initialFirstVisibleItemIndex = row.startAt(now))
                 LazyRow(
                     state = state,
+                    modifier = if (isWindows) Modifier.browseMouse(null, state) else Modifier,
                     contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s16),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10),
                 ) {
@@ -724,7 +726,10 @@ private fun AllEventsTab(
         val tvRows = LocalTvSurface.current?.sportsRows == true
         val wideWindows = isWindows && LocalTvSurface.current != null
         val row: @Composable (List<SportsEvent>) -> Unit = { games ->
+            val rowState = rememberLazyListState()
             LazyRow(
+                state = rowState,
+                modifier = if (isWindows) Modifier.browseMouse(null, rowState) else Modifier,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {

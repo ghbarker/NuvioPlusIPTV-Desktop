@@ -14,7 +14,7 @@ import java.io.File
 import kotlin.test.*
 
 class WindowsMediaTest {
-    @Test fun movingBetweenEmbeddedSectionsInvalidatesTheOldHost() {
+    @Test fun movingBetweenMediaSectionsRejectsAnObsoleteBrowserAttach() {
         val profile = mediaProfile("test", 1)
         try {
             MediaDesk.browse(profile, music = true, background = true)
@@ -25,10 +25,12 @@ class WindowsMediaTest {
             MediaDesk.browse(profile, music = false, background = true)
             val second = assertNotNull(MediaDesk.room.value)
             assertFalse(second.background)
-            MediaDesk.attach(first, 0)
+            MediaDesk.attach(first)
+            assertEquals(0L, first.attached.value)
             assertSame(second, MediaDesk.room.value)
             MediaDesk.stop()
-            MediaDesk.attach(second, 0)
+            MediaDesk.attach(second)
+            assertEquals(0L, second.attached.value)
             assertNull(MediaDesk.room.value)
             assertEquals("", MediaDesk.status.value)
         } finally {
@@ -54,16 +56,21 @@ class WindowsMediaTest {
     }
 
     @Test fun flatPreservesAudioAndOtherPresetsCombineWithSilenceSkipping() {
+        assertNull(MusicTone.Off.filters(false))
         assertNull(MusicTone.Flat.filters(false))
         for (preset in MusicTone.entries) {
             val filter = assertNotNull(preset.filters(true))
             assertTrue("silenceremove" in filter)
-            if (preset != MusicTone.Flat) {
+            if (preset != MusicTone.Off && preset != MusicTone.Flat) {
                 assertTrue("volume=-4dB" in filter)
                 assertFalse("silenceremove" in assertNotNull(preset.filters(false)))
             }
         }
-        assertEquals(4, MusicTone.entries.map { it.filters(false) }.distinct().size)
+        assertEquals(6, MusicTone.entries.size)
+        assertEquals(5, MusicTone.entries.map { it.filters(false) }.distinct().size)
+        assertTrue(MusicTone.Off in MusicTone.entries)
+        assertTrue(MusicTone.Rock in MusicTone.entries)
+        assertEquals(listOf(0, 15, 30, 45, 60, 90), musicSleepTimerChoices)
     }
 
     @Test fun sleepTimerDoesNotArmForAnIdleQueue() {

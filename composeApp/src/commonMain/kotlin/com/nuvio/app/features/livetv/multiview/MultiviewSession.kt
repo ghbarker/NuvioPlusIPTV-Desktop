@@ -37,6 +37,8 @@ data class MultiviewSelection(
     /** Stable composition/native owners: compacting slots must not restart surviving streams. */
     val paneIds: List<Int> = List(4) { it },
     val nextPaneId: Int = 4,
+    /** Windows can keep the selected decoder and present it without the grid controls. */
+    val fullscreenPlayback: Boolean = false,
 ) {
     /** Audio follows the native owner when its visible slot moves after another pane is removed. */
     val focusedOwnerId: Int?
@@ -45,6 +47,7 @@ data class MultiviewSelection(
     fun withLayout(next: MultiviewLayout) = copy(
         layout = next,
         focusedPane = focusedPane?.takeIf { it < next.paneCount },
+        fullscreenPlayback = false,
     )
 
     fun assign(pane: Int, channel: LiveChannel?): MultiviewSelection {
@@ -89,6 +92,7 @@ data class MultiviewSelection(
             channels = List(channels.size) { if (it == 0) channels[pane] else null },
             paneIds = listOf(owner) + paneIds.filterNot { it == owner },
             focusedPane = 0,
+            fullscreenPlayback = true,
         )
     }
 
@@ -107,9 +111,13 @@ class MultiviewSession(val profileId: Int? = null) {
 
     internal fun returnToPlayingPane(): Boolean {
         val current = mutableSelection.value
-        if (current.layout == MultiviewLayout.SINGLE) return false
+        if (current.fullscreenPlayback) return false
         val single = current.singlePlaying() ?: return false
         return mutableSelection.compareAndSet(current, single)
+    }
+
+    internal fun leaveFullscreen() = mutableSelection.update { selection ->
+        if (selection.fullscreenPlayback) selection.copy(fullscreenPlayback = false) else selection
     }
 
     fun setLayout(layout: MultiviewLayout) = mutableSelection.update { it.withLayout(layout) }

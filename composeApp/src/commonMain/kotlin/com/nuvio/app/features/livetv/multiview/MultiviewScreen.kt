@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Tune
@@ -239,6 +240,7 @@ fun MultiviewScreen(
         }
     }
     val permittedSelection = remember(selection, allowed) { selection.retainAllowed(allowed) }
+    val fullscreenPlayback = permittedSelection.fullscreenPlayback
     val zoom = remember(session) { MultiviewZoomState() }
     val zoomedPane = zoom.pane(permittedSelection)
     LaunchedEffect(session, allowed) { session.retainAllowed(allowed) }
@@ -257,6 +259,7 @@ fun MultiviewScreen(
         mutableIntStateOf((0 until selection.layout.paneCount).firstOrNull { selection.channels[it] == null }
             ?: selection.focusedPane ?: 0)
     }
+    // The event follows the same owner as its stream when slots move or collapse.
     val sportsEvents = remember(session) { mutableStateMapOf<Int, String>() }
     var pickerGroup by remember(session) { mutableStateOf<String?>(null) }
     val sportsShown = SportsRepository.settings.collectAsStateWithLifecycle().value.showInSidebar
@@ -315,7 +318,7 @@ fun MultiviewScreen(
         val watch = sports ?: return false
         val current = watch.resolve(eventId, channelKey) ?: return false
         if (!profileIsCurrent()) return false
-        sportsEvents[pane] = eventId
+        sportsEvents[session.selection.value.paneIds[pane]] = eventId
         session.assign(pane, current.channel)
         session.focus(pane)
         audio.focus(session.selection.value.paneIds[pane])
@@ -324,7 +327,7 @@ fun MultiviewScreen(
     /** The game playing in this pane and its streams after the current one (the next to try). */
     fun nextStreams(pane: Int): Pair<String, List<ChannelMatch>>? {
         val channelKey = permittedSelection.channels.getOrNull(pane)?.key ?: return null
-        val eventId = sportsEvents[pane]
+        val eventId = sportsEvents[permittedSelection.paneIds[pane]]
             ?: sportsGames.firstOrNull { game -> game.channels.any { it.channel.key == channelKey } }?.event?.id
             ?: return null
         val game = sportsGames.firstOrNull { it.event.id == eventId } ?: return null
@@ -347,7 +350,7 @@ fun MultiviewScreen(
                     .firstOrNull { it.key !in tried && playerPermission?.invoke(it) != false }
                 if (next != null) {
                     com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("Multiview: ${failed.name} won't play: switched P${pane + 1} to ${next.name}, same game")
-                    sportsEvents[pane] = eventId
+                    sportsEvents[session.selection.value.paneIds[pane]] = eventId
                     session.assign(pane, next)
                     return true
                 }
@@ -361,7 +364,12 @@ fun MultiviewScreen(
     }
     PlatformBackHandler(enabled = sportsControlsOpen) { sportsControlsOpen = false }
     fun exitGrid() {
-        if (retainedSlot != null || !com.nuvio.app.isWindows || !session.returnToPlayingPane()) onBack()
+        if (retainedSlot != null || !com.nuvio.app.isWindows) {
+            onBack()
+        } else if (!profileIsCurrent() || !session.returnToPlayingPane()) {
+            session.leaveFullscreen()
+            onBack()
+        }
     }
     if (com.nuvio.app.isWindows) {
         com.nuvio.app.core.ui.PlatformBackHandler(
@@ -389,7 +397,7 @@ fun MultiviewScreen(
     var overlayTick by remember(session) { mutableIntStateOf(0) }
     var overlaysShown by remember(session) { mutableStateOf(true) }
     val overlaysStay = editingPane != null || (showingSports && sportsControlsOpen)
-    LaunchedEffect(overlayTick, overlaysStay) {
+    LaunchedEffect(overlayTick, overlaysStay, fullscreenPlayback) {
         overlaysShown = true
         if (!overlaysStay) {
             delay(MULTIVIEW_OVERLAY_MS)
@@ -400,7 +408,7 @@ fun MultiviewScreen(
     // No header bar: two small round buttons float in the top corners, so nothing on screen moves
     // when the controls fade in or out. While the games strip is open, the panes shrink to sit
     // above it (instead of the names being pushed around).
-    val sportsStripOpen = showingSports && sportsControlsOpen && sports != null
+    val sportsStripOpen = !fullscreenPlayback && showingSports && sportsControlsOpen && sports != null
     var sportsStripHeight by remember { mutableStateOf(0.dp) }
     // The "how to use" tip shows once per device, as a short pop-up instead of a permanent line.
     LaunchedEffect(Unit) {
@@ -435,7 +443,7 @@ fun MultiviewScreen(
                 expandedLandscape = expandedLandscape,
                 modifier = Modifier.fillMaxSize()
                     .padding(bottom = if (sportsStripOpen) sportsStripHeight else 0.dp)
-                    .padding(NuvioTokens.Space.s4),
+                    .padding(if (fullscreenPlayback) 0.dp else NuvioTokens.Space.s4),
             ) { pane, paneModifier ->
                 val channel = permittedSelection.channels[pane]
                 MultiviewPane(
@@ -447,6 +455,7 @@ fun MultiviewScreen(
                     channel = channel,
                     nowTitle = channel?.key?.let { nowShowing[it] },
                     focused = permittedSelection.focusedPane == pane,
+                    fullscreenPlayback = fullscreenPlayback,
                     overlaysShown = overlaysShown,
                     playbackActive = playbackActive && probeRetired,
                     audio = audio,
@@ -470,15 +479,15 @@ fun MultiviewScreen(
                     onExpand = if (channel != null && permittedSelection.layout.paneCount > 1) ({ zoom.toggle(permittedSelection, pane) }) else null,
                     expanded = zoomedPane == pane,
                     onBackup = { failed, tried -> switchToBackup(pane, failed, tried) },
-                    modifier = paneModifier.padding(NuvioTokens.Space.s4),
+                    modifier = paneModifier.padding(if (fullscreenPlayback) 0.dp else NuvioTokens.Space.s4),
                 )
             }
-            if (showingSports && sportsControlsOpen && sports != null) {
+            if (sportsStripOpen) {
             val target = sportsTargetPane.coerceIn(0, permittedSelection.layout.paneCount - 1)
             MobileSportsGameStrip(
                 games = sportsGames,
                 rows = sportsRows,
-                selectedEventId = sportsEvents[target] ?: sportsGames.firstOrNull { game ->
+                selectedEventId = sportsEvents[permittedSelection.paneIds[target]] ?: sportsGames.firstOrNull { game ->
                     game.channels.any { it.channel.key == permittedSelection.channels[target]?.key }
                 }?.event?.id,
                 paneChannelKeys = permittedSelection.channels.take(permittedSelection.layout.paneCount).map { it?.key },
@@ -503,10 +512,7 @@ fun MultiviewScreen(
                 onRemove = {
                     val count = session.selection.value.layout.paneCount
                     if (count > 1) {
-                        val remaining = sportsEvents.entries.filter { it.key in 0 until count && it.key != target }
-                            .associate { (pane, eventId) -> (if (pane > target) pane - 1 else pane) to eventId }
-                        sportsEvents.clear()
-                        sportsEvents.putAll(remaining)
+                        sportsEvents.remove(session.selection.value.paneIds[target])
                         session.removePane(target)
                         sportsTargetPane = target.coerceAtMost(count - 2)
                     }
@@ -546,8 +552,17 @@ fun MultiviewScreen(
                 MultiviewCornerButton(onClick = { if (zoomedPane != null) zoom.collapse() else exitGrid() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.livetv_ui_back), tint = tokens.colors.textPrimary)
                 }
-                MultiviewCornerButton(onClick = { openPicker(permittedSelection.focusedPane ?: sportsTargetPane.takeIf { showingSports } ?: 0) }) {
-                    Icon(Icons.Filled.Tune, contentDescription = stringResource(Res.string.livetv_ui_mv_edit), tint = tokens.colors.textPrimary)
+                MultiviewCornerButton(onClick = {
+                    if (fullscreenPlayback) {
+                        session.setLayout(MultiviewLayout.DUAL)
+                        openPicker(1)
+                    } else openPicker(permittedSelection.focusedPane ?: sportsTargetPane.takeIf { showingSports } ?: 0)
+                }) {
+                    Icon(
+                        if (fullscreenPlayback) Icons.Filled.GridView else Icons.Filled.Tune,
+                        contentDescription = stringResource(if (fullscreenPlayback) Res.string.livetv_ui_multiview else Res.string.livetv_ui_mv_edit),
+                        tint = tokens.colors.textPrimary,
+                    )
                 }
             }
         }
@@ -572,12 +587,12 @@ fun MultiviewScreen(
                     // Recheck the current list so a parental/profile update cannot commit a stale row.
                     val current = LiveTvViewState.list.value.visible.firstOrNull { it.key == channel.key }
                     if (profileIsCurrent() && current != null) {
-                        sportsEvents.remove(pane)
+                        sportsEvents.remove(session.selection.value.paneIds[pane])
                         session.assign(pane, current)
                     }
                     editingPane = null
                 },
-                onClear = { sportsEvents.remove(it); session.assign(it, null) },
+                onClear = { sportsEvents.remove(session.selection.value.paneIds[it]); session.assign(it, null) },
                 onDismiss = { editingPane = null },
                 expandedLandscapeWindow = expandedLayoutWindow,
             )
@@ -597,6 +612,7 @@ private fun MultiviewPane(
     channel: LiveChannel?,
     nowTitle: String?,
     focused: Boolean,
+    fullscreenPlayback: Boolean,
     overlaysShown: Boolean,
     playbackActive: Boolean,
     audio: MultiviewAudioCoordinator,
@@ -621,10 +637,10 @@ private fun MultiviewPane(
         tween(MULTIVIEW_FADE_MS), label = "multiviewPaneOverlay",
     )
     val edge = if (focused) tokens.colors.accent else tokens.colors.borderDefault
-    Box(
-        modifier.clip(tokens.shapes.compactCard).background(tokens.colors.surfaceCard)
-            .border(if (focused) 2.dp else 1.dp, edge.copy(alpha = edge.alpha * overlay), tokens.shapes.compactCard),
-    ) {
+    val paneSurface = if (fullscreenPlayback) modifier.background(tokens.colors.background)
+        else modifier.clip(tokens.shapes.compactCard).background(tokens.colors.surfaceCard)
+            .border(if (focused) 2.dp else 1.dp, edge.copy(alpha = edge.alpha * overlay), tokens.shapes.compactCard)
+    Box(paneSurface) {
         if (retainedSlot != null && channel != null && playbackActive) {
             // Reserve space for the existing native player and leave the audio/edit bar accessible.
             Box(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 54.dp)) { retainedSlot() }
@@ -702,7 +718,7 @@ private fun MultiviewPane(
         Box(
             Modifier.fillMaxSize().combinedClickable(
                 onClick = { if (channel == null) onEdit() else onFocus() },
-                onLongClick = onEdit,
+                onLongClick = onEdit.takeUnless { fullscreenPlayback },
             ).semantics {
                 contentDescription = paneLabel + ", " +
                     (channel?.name ?: addChannelLabel) +
@@ -719,7 +735,7 @@ private fun MultiviewPane(
             }
         }
         // Names hidden: only a faint speaker on the pane that has the sound.
-        if (focused && overlay < 1f) Icon(
+        if (!fullscreenPlayback && focused && overlay < 1f) Icon(
             Icons.Filled.VolumeUp,
             contentDescription = null,
             tint = tokens.colors.textPrimary,
@@ -739,7 +755,7 @@ private fun MultiviewPane(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
         ) {
-            if (focused) Icon(
+            if (!fullscreenPlayback && focused) Icon(
                 Icons.Filled.VolumeUp,
                 contentDescription = stringResource(Res.string.livetv_ui_mv_audio_selected),
                 tint = tokens.colors.textPrimary,
@@ -762,7 +778,7 @@ private fun MultiviewPane(
                 )
             }
             onExpand?.let { MultiviewExpandButton(expanded, it) }
-            IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
+            if (!fullscreenPlayback) IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
                 Icon(
                     Icons.Filled.MoreVert,
                     contentDescription = stringResource(Res.string.livetv_ui_mv_change_pane, pane + 1),

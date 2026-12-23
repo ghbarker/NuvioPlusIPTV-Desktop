@@ -52,14 +52,12 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
     JNIEnv* env = nullptr;
     jobject history = nullptr;
     jmethodID publishHistory = nullptr;
-    HWND hwnd = nullptr, parent = nullptr;
-    bool foreground = true, shown = false;
-    int width = -1, height = -1;
+    HWND hwnd = nullptr;
     ComPtr<ICoreWebView2Environment> runtime;
     std::wstring frameUrl, selectedPlayerId, selectedCaptionPath;
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> view;
-    bool music = false, background = false, failed = false, initialized = false;
+    bool music = false, failed = false, initialized = false;
     jlong epoch = 0;
 
     enum Command : UINT { Back = 100, Forward, Home, Subscriptions, Channels, Shorts, Gaming,
@@ -93,11 +91,13 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
             for (const row of document.querySelectorAll(rows)) {
                 if (cards.length >= 240) break;
                 if (row.getClientRects().length === 0 || row.closest('[hidden],[aria-hidden="true"]')) continue;
-                let link = row.querySelector('a[href*="/watch?"],a[href*="/shorts/"],a[href*="/playlist?"]') ||
-                    row.querySelector('a[href*="/channel/"],a[href*="/@"],a[href*="/browse/"]');
-                if (!link) continue;
-                const dest = new URL(link.href,location.href);
-                if (dest.origin !== location.origin) continue;
+                // Provider card links can be relative with or without a leading slash.
+                const links = Array.from(row.querySelectorAll('a[href]'), link => ({link, dest: new URL(link.href,location.href)}))
+                    .filter(item => item.dest.origin === location.origin);
+                const target = links.find(({dest}) => dest.pathname === '/watch' || dest.pathname === '/playlist' ||
+                    dest.pathname.startsWith('/shorts/')) || links.find(({dest}) => /^\/(?:channel\/|browse\/|@)/.test(dest.pathname));
+                if (!target) continue;
+                const {link, dest} = target;
                 let path = dest.pathname;
                 if (path === '/watch' || path === '/playlist') {
                     const k = path === '/watch' ? 'v' : 'list';
@@ -110,10 +110,18 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                 const author = clean(row.querySelector('#channel-name,.secondary-flex-columns,.subtitle,#byline-container,.yt-content-metadata-view-model__metadata-row')?.textContent);
                 const duration = clean(row.querySelector('ytd-thumbnail-overlay-time-status-renderer,.fixed-column,.yt-badge-shape__text')?.textContent);
                 const img = row.querySelector('img');
-                const art = (img?.currentSrc || img?.src || '').split('?')[0].slice(0,480);
-                const shelfNode = !music && location.pathname === '/' &&
-                    row.closest('ytd-rich-section-renderer,ytd-rich-shelf-renderer,ytd-shelf-renderer');
-                const shelf = shelfNode ? clean(shelfNode.querySelector('#title,.shelf-title,[id="title"]')?.textContent) : '';
+                // The hidden viewport leaves images lazy. Cards already carry their display thumbnails.
+                const thumbs = music ? (row.data?.thumbnailRenderer?.musicThumbnailRenderer?.thumbnail?.thumbnails ??
+                    row.data?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails ??
+                    row.querySelector('ytmusic-thumbnail-renderer')?.data?.thumbnail?.thumbnails ?? []) : [];
+                const approvedArt = url => typeof url === 'string' &&
+                    /^https:\/\/(?:i(?:[1-4])?\.ytimg\.com|yt3\.(?:ggpht|googleusercontent)\.com|lh3\.googleusercontent\.com)\//.test(url);
+                const fallback = Array.isArray(thumbs) ? thumbs.find(t => approvedArt(t?.url))?.url : '';
+                const art = ([img?.currentSrc, img?.src, fallback].find(approvedArt) || '').split('?')[0].slice(0,480);
+                const shelfNode = location.pathname === '/' &&
+                    row.closest('ytmusic-carousel-shelf-renderer,ytd-rich-section-renderer,ytd-rich-shelf-renderer,ytd-shelf-renderer');
+                const shelf = shelfNode ? clean(shelfNode.querySelector(
+                    'ytmusic-carousel-shelf-basic-header-renderer .title,#title,.shelf-title,[id="title"]')?.textContent) : '';
                 seen.add(path);
                 const live = !music && !!row.querySelector('ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"],.badge-style-type-live-now,.yt-badge-shape--live');
                 const upcoming = !music && !live && !!row.querySelector('ytd-thumbnail-overlay-time-status-renderer[overlay-style="UPCOMING"],.badge-style-type-upcoming');
@@ -129,7 +137,9 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                 }
                 cards.push({path,title,author,duration,art,live,upcoming,channel,shelf});
             }
-            return {cards};
+            const publicHome = !music && location.pathname === '/' && document.readyState !== 'loading' &&
+                window.ytcfg?.get?.('LOGGED_IN') === false;
+            return {cards,publicHome};
         })())CAT", Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
             [weak=weak_from_this(),request](HRESULT code, LPCWSTR json) -> HRESULT {
                 auto r = weak.lock();
@@ -223,47 +233,22 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                     else if (location.hostname === 'www.youtube.com') document.querySelector('.ytp-prev-button:not([aria-disabled=true])')?.click();)JS", nullptr);
             break;
         }
-        if (shown && controller) controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
     }
 
     void fail() { failed = true; PostMessageW(hwnd, WM_CLOSE, 0, 0); }
-    void resize() {
-        RECT rect{};
-        if (!GetClientRect(parent, &rect)) return;
-        // The Compose host becomes one pixel while Music is playing in the background.
-        const bool visible = rect.right > 2 && rect.bottom > 2 && IsWindowVisible(parent);
-        if (width != rect.right || height != rect.bottom) {
-            width = rect.right;
-            height = rect.bottom;
-            SetWindowPos(hwnd, nullptr, 0, 0, width, height, SWP_NOACTIVATE | SWP_NOZORDER);
-            if (controller) {
-                // A collapsed browser still lays out a desktop document for native browsing.
-                RECT viewport = width <= 2 ? RECT{0, 0, 1280, 720} : rect;
-                controller->put_Bounds(viewport);
-            }
-        }
-        const bool wasVisible = shown;
-        if (controller && visible != shown) {
-            shown = visible;
-            controller->put_IsVisible(visible);
-            ShowWindow(hwnd, visible ? SW_SHOWNA : SW_HIDE);
-        }
-        const bool active = visible && GetForegroundWindow() == GetAncestor(parent, GA_ROOT);
-        if (visible != wasVisible && view && !frameUrl.empty())
-            view->ExecuteScript(visible ? L"window.setActive?.(true)" : L"window.setActive?.(false)", nullptr);
-        if (!active && foreground && !background && view && frameUrl.empty())
-            view->ExecuteScript(L"document.querySelectorAll('video,audio').forEach(m=>m.pause())", nullptr);
-        foreground = active;
-    }
-
     static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         auto room = reinterpret_cast<MediaRoom*>(GetWindowLongPtrW(h, GWLP_USERDATA));
         if (room) {
             switch (msg) {
             case WM_TIMER:
-                if (room->epoch != mediaEpoch.load() || !IsWindow(room->parent)) DestroyWindow(h);
+                if (room->epoch != mediaEpoch.load()) PostMessageW(h, WM_CLOSE, 0, 0);
                 else if (w == 2 && !room->initialized) room->fail();
-                else room->resize();
+                return 0;
+            case WM_CLOSE:
+                if (room->controller) room->controller->Close();
+                room->view.Reset();
+                room->controller.Reset();
+                DestroyWindow(h);
                 return 0;
             case mediaBrowse:
                 if (static_cast<jlong>(l) == room->epoch) room->browse();
@@ -353,9 +338,9 @@ struct MediaRoom : std::enable_shared_from_this<MediaRoom> {
                     return args->put_Cancel(TRUE);
                 }).Get(), &token);
         }
-        width = height = -1;
-        controller->put_IsVisible(FALSE);
-        resize();
+        // Browse with a desktop viewport while keeping the controller invisible.
+        RECT viewport{0, 0, 1280, 720};
+        if (FAILED(controller->put_IsVisible(FALSE)) || FAILED(controller->put_Bounds(viewport))) return fail();
         ComPtr<ICoreWebView2_8> audio;
         if (SUCCEEDED(view.As(&audio))) {
             audio->add_IsDocumentPlayingAudioChanged(
@@ -403,10 +388,10 @@ bool runRoom(const std::shared_ptr<MediaRoom>& room, const std::wstring& folder)
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hbrBackground = reinterpret_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
-    DWORD pid = 0;
-    if (!GetWindowThreadProcessId(room->parent, &pid) || pid != GetCurrentProcessId()) return false;
-    auto h = CreateWindowExW(0, wc.lpszClassName, L"", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
-        0, 0, 1, 1, room->parent, nullptr, wc.hInstance, nullptr);
+    // Never parent the catalog window to the main AWT window. The media thread
+    // owns this hidden window from creation through controller shutdown.
+    auto h = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, L"", WS_POPUP | WS_CLIPCHILDREN,
+        0, 0, 1280, 720, nullptr, nullptr, wc.hInstance, nullptr);
     if (!h) return false;
     mediaWindow.store(h);
     room->hwnd = h;
@@ -499,7 +484,7 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_mediaCommand(
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_runMediaWithHistory(
-    JNIEnv* env, jobject, jlong epoch, jlong parent, jstring directory, jboolean music, jboolean background, jobject history
+    JNIEnv* env, jobject, jlong epoch, jstring directory, jboolean music, jobject history
 ) {
     if (epoch != mediaEpoch.load()) return JNI_TRUE;
     if (!history) return JNI_FALSE;
@@ -513,9 +498,7 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_runMediaWithHistor
         room->history = history;
         room->publishHistory = accept;
         room->music = music;
-        room->background = music && background;
         room->epoch = epoch;
-        room->parent = reinterpret_cast<HWND>(parent);
         ok = runRoom(room, toWide(jstringToUtf8(env, directory)));
     } catch (...) { ok = false; }
     OleUninitialize();

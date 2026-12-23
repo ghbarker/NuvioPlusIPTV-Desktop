@@ -103,4 +103,9 @@ internal data class MusicPlaybackQueue(
 }
 
 private fun MusicEntry.sameTrack(other: MusicEntry): Boolean =
-    if (file != null) file == other.file else source === other.source && remote?.remoteId == other.remote?.remoteId
+    when {
+        onlineSong != null || other.onlineSong != null ->
+            onlineSong?.videoId != null && onlineSong.videoId == other.onlineSong?.videoId
+        file != null -> file == other.file
+        else -> source === other.source && remote?.remoteId == other.remote?.remoteId
+    }

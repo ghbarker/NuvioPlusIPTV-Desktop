@@ -93,6 +93,7 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -262,17 +263,26 @@ private fun GuideGrid(
     // Saved, so backing out of a channel returns to the same group and spot in the guide.
     val profile by LiveTvPreferences.activeProfile.collectAsStateWithLifecycle()
     val profileGeneration by LiveTvPreferences.activeProfileGenerationFlow.collectAsStateWithLifecycle()
+    val tv = LocalTvSurface.current
+    val windowed = tv != null
+    val desktopGuide = windowed && com.nuvio.app.isWindows
+    val openingGroup = settings.effectiveOpenGroup
     val allowAll = settings.showAllChannelsGroup || sections.isEmpty()
-    var groupChoice by rememberSaveable(profile, settings.effectiveOpenGroup) {
+    var groupChoice by rememberSaveable(profile, openingGroup) {
         mutableStateOf(settings.startingGroup(LiveTvPreferences.currentUserState().lastGroupId))
     }
     val selectedGroupId = if (sections.isEmpty()) ChannelGroup.ALL else
         groupChoice.takeUnless { it == ChannelGroup.ALL && !allowAll }
     fun selectGroup(id: String) {
         groupChoice = id
-        if (settings.effectiveOpenGroup == "LAST") LiveTvPreferences.setLastGroup(id)
+        if (openingGroup == "LAST") LiveTvPreferences.setLastGroup(id)
     }
     val selected = sections.firstOrNull { it.group.id == selectedGroupId } ?: sections.firstOrNull()
+    val currentGroup = if (selectedGroupId == ChannelGroup.ALL) ChannelGroup.ALL else selected?.group?.id
+    val openingPosition = remember(tv, desktopGuide, profileGeneration, playlistId, openingGroup) {
+        tv?.guidePosition.takeIf { desktopGuide }
+    }
+    val restoredPosition = openingPosition?.takeIf { it.matches(profileGeneration, playlistId, openingGroup, currentGroup) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     // Back from search: closes it, back to the group you were in (not out of Live TV).
@@ -305,8 +315,6 @@ private fun GuideGrid(
     }
 
     // Keep each page bounded, even with a week of future programmes available.
-    val tv = LocalTvSurface.current
-    val windowed = tv != null
     var tab by rememberSaveable(profile, settings.openLiveTvTab) {
         mutableStateOf(TvGuideTab.opening(settings.openLiveTvTab, LiveTvPreferences.lastLiveTvTab(profile)))
     }
@@ -326,6 +334,7 @@ private fun GuideGrid(
     val hScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    var restoredViewport by rememberSaveable(profileGeneration) { mutableStateOf(false) }
 
     // Coverage only needs a classification per channel. Read a bounded batch at a time
     // instead of retaining a day of programmes for every channel in a large playlist.
@@ -377,6 +386,7 @@ private fun GuideGrid(
     // Keep the previous frame during a same-profile Guide refresh. A profile change
     // must also invalidate in-flight reads, even when channel keys are identical.
     var cachedPrograms by remember(profileGeneration, windowed, listingPage) { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
+    var cachedWindow by remember(profileGeneration, windowed, listingPage) { mutableStateOf<WindowsGuideReadWindow?>(null) }
     var guideReadComplete by remember(profileGeneration, channels, generation, gridStart, windowed) { mutableStateOf(false) }
     var archivePrograms by remember(profileGeneration, playlists, channels, generation, gridStart, windowed) {
         mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap())
@@ -384,27 +394,6 @@ private fun GuideGrid(
     val programs = remember(cachedPrograms, archivePrograms) {
         if (archivePrograms.isEmpty()) cachedPrograms else cachedPrograms.toMutableMap().apply {
             archivePrograms.forEach { (key, rows) -> this[key] = mergeGuideArchiveRows(this[key].orEmpty(), rows) }
-        }
-    }
-    LaunchedEffect(profileGeneration, channels, generation, gridStart, gridEnd, windowed) {
-        // Keep adjacent rows and reuse the overlap across page boundaries.
-        var cache = emptyMap<String, List<EpgProgram>>()
-        snapshotFlow {
-            val first = listState.firstVisibleItemIndex
-            val info = listState.layoutInfo.visibleItemsInfo
-            if (windowed) guidePage(first, info.size, channels.size)
-            else guideRowWindow(first, info.lastOrNull()?.index ?: first + 9, channels.size)
-        }.distinctUntilChanged().collectLatest { range ->
-            val pageChannels = range.map { channels[it] }
-            val keys = pageChannels.map { it.key }
-            val missing = keys.filterNot(cache::containsKey)
-            val loaded = if (missing.isEmpty()) emptyMap() else LiveTvRepository.programsIn(missing, gridStart, gridEnd)
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            cache = keys.associateWith { cache[it] ?: loaded[it].orEmpty() }
-            cachedPrograms = cache
-            nearby = pageChannels
-            archivePrograms = archivePrograms.filterKeys { it in cache }
-            guideReadComplete = true
         }
     }
     // Derived entries stay outside the provider cache and the guide coverage filters.
@@ -502,6 +491,72 @@ private fun GuideGrid(
         }
     }
     fun pxPerMs(): Float = with(density) { hourWidth.toPx() } / HOUR_MS
+    val timelineWidth = (gridWidth - stationWidth - 9.dp).coerceAtLeast(0.dp)
+    val timelineDuration = (with(density) { timelineWidth.toPx() } / pxPerMs()).toLong()
+    val restoredPage = restoredPosition?.page(today, pastHours * HOUR_MS, futureDays)
+    val restoring = desktopGuide && !restoredViewport && restoredPosition != null
+    val readResumeTime = restoredPosition?.time?.takeIf { restoring && restoredPage == page }
+    var jumpedToNow by rememberSaveable { mutableStateOf(false) }
+    var lastPage by rememberSaveable { mutableStateOf(0) }
+
+    LaunchedEffect(desktopGuide, restoring, restoredPosition, restoredPage, channels.isNotEmpty(), channelsOnly, searching, page) {
+        val saved = restoredPosition ?: return@LaunchedEffect
+        if (!restoring || channels.isEmpty() || searching) return@LaunchedEffect
+        if (!channelsOnly && restoredPage != null && page != restoredPage) {
+            offsetDays = restoredPage
+            return@LaunchedEffect
+        }
+        val first = saved.firstRow(channels.map { it.key })
+        val inset = saved.firstOffset.takeIf { channels[first].key == saved.firstChannel } ?: 0
+        listState.scrollToItem(first, inset)
+        if (!channelsOnly && saved.time != null && restoredPage == page) {
+            // ScrollState initially has no measured width. Wait once before
+            // restoring so the first layout cannot clamp the saved coordinate.
+            snapshotFlow { hScroll.maxValue }.first { it != Int.MAX_VALUE }
+            hScroll.scrollTo(((saved.time - gridStart) * pxPerMs()).roundToInt().coerceAtLeast(0))
+            jumpedToNow = true
+            lastPage = page
+        }
+        restoredViewport = true
+    }
+
+    LaunchedEffect(profileGeneration, channels, generation, gridStart, gridEnd, windowed, desktopGuide,
+        channelsOnly, timelineDuration, density, hourWidth, page, readResumeTime) {
+        var cache = emptyMap<String, List<EpgProgram>>()
+        var previousWindow: WindowsGuideReadWindow? = null
+        snapshotFlow {
+            val first = listState.firstVisibleItemIndex
+            val info = listState.layoutInfo.visibleItemsInfo
+            val rows = if (windowed) guidePage(first, info.size, channels.size)
+                else guideRowWindow(first, info.lastOrNull()?.index ?: first + 9, channels.size)
+            val window = if (desktopGuide) {
+                val viewportStart = when {
+                    channelsOnly -> now
+                    readResumeTime != null -> readResumeTime
+                    lastPage != page && page > 0 -> gridStart
+                    !jumpedToNow && page == 0 -> now
+                    else -> gridStart + (hScroll.value / pxPerMs()).toLong()
+                }
+                windowsGuideReadWindow(gridStart, gridEnd, viewportStart, timelineDuration)
+            } else WindowsGuideReadWindow(gridStart, gridEnd)
+            rows to window
+        }.distinctUntilChanged().collectLatest { (range, window) ->
+            val pageChannels = range.map { channels[it] }
+            val keys = pageChannels.map { it.key }
+            if (previousWindow != window) cache = emptyMap()
+            val missing = keys.filterNot(cache::containsKey)
+            val loaded = if (missing.isEmpty()) emptyMap() else LiveTvRepository.programsIn(missing, window.start, window.end)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            previousWindow = window
+            cache = keys.associateWith { cache[it] ?: loaded[it].orEmpty() }
+            cachedPrograms = cache
+            cachedWindow = window
+            nearby = pageChannels
+            archivePrograms = archivePrograms.filterKeys { it in cache }
+            guideReadComplete = true
+        }
+    }
+
     fun livePosition(): Int {
         val width = listState.layoutInfo.viewportSize.width - with(density) { stationWidth.toPx() }
         val key = channels.getOrNull(listState.firstVisibleItemIndex)?.key
@@ -520,15 +575,53 @@ private fun GuideGrid(
         }
     }
     // Jump to now only on first open; coming back from a channel keeps the guide where it was.
-    var jumpedToNow by rememberSaveable { mutableStateOf(false) }
-    var lastPage by rememberSaveable { mutableStateOf(0) }
-    LaunchedEffect(page, channelsOnly, guideReadComplete, channels.isNotEmpty()) {
-        if (channelsOnly) return@LaunchedEffect
+    LaunchedEffect(page, channelsOnly, guideReadComplete, channels.isNotEmpty(), restoring) {
+        if (channelsOnly || restoring) return@LaunchedEffect
         if (!jumpedToNow || lastPage != page) {
             if (page == 0 && windowed && (!guideReadComplete || channels.isEmpty())) return@LaunchedEffect
             hScroll.scrollTo(if (page == 0) livePosition() else 0)
             jumpedToNow = true
             lastPage = page
+        }
+    }
+
+    var cursor by remember(profileGeneration, playlistId, currentGroup, listingPage, windowed) {
+        mutableStateOf<Pair<LiveChannel, EpgProgram?>?>(null)
+    }
+    var selectionRestored by rememberSaveable(profileGeneration) { mutableStateOf(false) }
+    LaunchedEffect(restoredViewport, restoredPosition, guideReadComplete, cachedWindow, channels, programs) {
+        val saved = restoredPosition ?: return@LaunchedEffect
+        if (!restoredViewport || selectionRestored || !guideReadComplete || searching) return@LaunchedEffect
+        if (!channelsOnly && saved.time != null && restoredPage == page &&
+            cachedWindow?.let { saved.time in it.start until it.end } != true) return@LaunchedEffect
+        if (cursor == null) {
+            channels.firstOrNull { it.key == saved.channel }?.let { channel ->
+                cursor = channel to programs[channel.key]?.firstOrNull { it.startMs == saved.programStart }
+            }
+        }
+        selectionRestored = true
+    }
+    LaunchedEffect(tv, desktopGuide, profileGeneration, playlistId, openingGroup, currentGroup, searching, channels,
+        channelsOnly, listingPage, gridStart, hourWidth, density, restoring) {
+        if (tv == null || !desktopGuide || restoring || searching || channels.isEmpty()) return@LaunchedEffect
+        snapshotFlow {
+            if (!channelsOnly && (!jumpedToNow || lastPage != page)) return@snapshotFlow null
+            val info = listState.layoutInfo.visibleItemsInfo
+            val row = listState.firstVisibleItemIndex
+            val first = channels.getOrNull(row)?.takeIf { channel -> info.any { it.index == row && it.key == channel.key } }
+                ?: return@snapshotFlow null
+            val focused = cursor?.takeIf { (channel) -> info.any { it.key == channel.key } }
+            WindowsGuidePosition(
+                profileGeneration, playlistId, openingGroup, currentGroup,
+                first.key, listState.firstVisibleItemScrollOffset, focused?.first?.key, focused?.second?.startMs,
+                if (channelsOnly) null else gridStart + (hScroll.value / pxPerMs()).toLong(),
+            )
+        }.collect { position ->
+            if (position == null || profileGeneration != LiveTvPreferences.activeProfileGenerationFlow.value) return@collect
+            val prior = tv.guidePosition
+            tv.guidePosition = if (channelsOnly && prior?.matches(profileGeneration, playlistId, openingGroup, currentGroup) == true) {
+                position.copy(time = prior.time)
+            } else position
         }
     }
 
@@ -616,7 +709,6 @@ private fun GuideGrid(
                 onDispose { if (tv.guideShortcut === handler) tv.guideShortcut = null }
             }
         }
-        var cursor by remember(profileGeneration, channels, generation, gridStart, windowed) { mutableStateOf<Pair<LiveChannel, EpgProgram?>?>(null) }
         val controls: @Composable RowScope.() -> Unit = {
                 GuideRoundButton(
                     icon = if (searching) Icons.Filled.Close else Icons.Filled.Search,
@@ -729,7 +821,6 @@ private fun GuideGrid(
             )
         } else Row(Modifier.fillMaxWidth().weight(1f)) {
         if (groupsVisible) {
-            val current = if (selectedGroupId == ChannelGroup.ALL) ChannelGroup.ALL else selected?.group?.id
             val edge by remember(hScroll, gridStart, hourWidth, density) {
                 androidx.compose.runtime.derivedStateOf { gridStart + (hScroll.value / pxPerMs()).toLong() / SLOT_MS * SLOT_MS }
             }
@@ -742,11 +833,11 @@ private fun GuideGrid(
                 }
             }
             WindowsGuideGroups(
-                sections, current, allowAll, settings.showGroupCounts, settings.groupIcons,
+                sections, currentGroup, allowAll, settings.showGroupCounts, settings.groupIcons,
                 hScroll.takeUnless { channelsOnly }, with(density) { (hourWidth / 2).roundToPx() },
                 if (channelsOnly) stringResource(Res.string.livetv_manage_groups) else day, rowHeight, rulerHeight,
             ) { id ->
-                if (current != id) {
+                if (currentGroup != id) {
                     listState.requestScrollToItem(0)
                     cursor = null
                     selectGroup(id)
@@ -886,6 +977,7 @@ private fun GuideGrid(
                         isFavorite = favorite,
                         programs = display,
                         loaded = channel.key in cachedPrograms,
+                        readWindow = cachedWindow,
                         gridStart = gridStart,
                         gridEnd = gridEnd,
                         now = now,
@@ -982,6 +1074,7 @@ private fun GuideRow(
     isFavorite: Boolean,
     programs: List<EpgProgram>,
     loaded: Boolean,
+    readWindow: WindowsGuideReadWindow?,
     gridStart: Long,
     gridEnd: Long,
     now: Long,
@@ -1020,8 +1113,9 @@ private fun GuideRow(
                 }
                 // Already aired on a catch-up channel with nothing listed: an hour at a time, each
                 // replayable by the clock (named after the channel). Portals replay listed shows only.
-                if (loaded && channel.catchup != null && channel.stalker == null) {
-                    pastGaps(programs, gridStart, minOf(now, gridEnd)).forEach { gap ->
+                if (loaded && readWindow != null && channel.catchup != null && channel.stalker == null) {
+                    // A time outside the current SQLite read is not a known gap.
+                    pastGaps(programs, maxOf(gridStart, readWindow.start), minOf(now, gridEnd, readWindow.end)).forEach { gap ->
                         if (!CatchupUrlBuilder.isAvailable(channel.catchup, gap.startMs, now)) return@forEach
                         val x = with(density) { ((gap.startMs - gridStart) * pxPerMs()).toDp() }
                         val w = with(density) { ((gap.stopMs - gap.startMs) * pxPerMs()).toDp() } - NuvioTokens.Space.s4

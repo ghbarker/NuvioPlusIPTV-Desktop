@@ -7,64 +7,106 @@
 package com.nuvio.app.tv
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun YouTubeAccountOptions(profile: String) {
-    val accounts = remember(profile) { YouTubeAccounts.forProfile(profile) }
-    val revision = accounts.revision
-    val scope = rememberCoroutineScope()
-    var editing by remember(profile) { mutableStateOf(false) }
-    var key by remember(profile, revision) { mutableStateOf(accounts.key) }
-    var client by remember(profile, revision) { mutableStateOf(accounts.clientId) }
-    var secret by remember(profile, revision) { mutableStateOf(accounts.secret) }
-    var busy by remember(profile) { mutableStateOf(false) }
-    var message by remember(profile) { mutableStateOf<String?>(null) }
+    val auth = remember(profile) { TvYouTubeAuth.forProfile(profile) }
+    val revision = auth.revision
+    val accounts = remember(auth, revision) { auth.accounts }
+    val selected = remember(auth, revision) { auth.selectedAccount }
+    var showSignIn by remember(profile) { mutableStateOf(false) }
+
     Text("YouTube account", style = MaterialTheme.typography.titleMedium)
-    Text("Connect a Google Desktop OAuth client to use account features. Credentials stay on this Windows device.")
-    OutlinedButton({ editing = !editing }) { Text(if (editing) "Close setup" else "YouTube API setup") }
-    if (editing) {
-        OutlinedTextField(key, { key = it.take(256) }, Modifier.fillMaxWidth(), label = { Text("YouTube Data API key") },
-            visualTransformation = PasswordVisualTransformation(), singleLine = true)
-        OutlinedTextField(client, { client = it.take(300) }, Modifier.fillMaxWidth(), label = { Text("Desktop OAuth client ID") }, singleLine = true)
-        OutlinedTextField(secret, { secret = it.take(300) }, Modifier.fillMaxWidth(), label = { Text("Desktop OAuth client secret") },
-            visualTransformation = PasswordVisualTransformation(), singleLine = true)
-        Text("Changing the OAuth client removes saved account authorizations from this device.")
-        OutlinedButton({ accounts.configure(key, client, secret); editing = false; message = "Setup saved." }) { Text("Save setup") }
-    }
-    accounts.accounts.forEach { account ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ accounts.select(account.id) }, enabled = account.id != accounts.selected && !busy) {
-                Text(account.name + if (account.id == accounts.selected) " · Selected" else "")
+    Text(
+        if (accounts.isEmpty()) {
+            "Sign in with YouTube using a quick TV activation code or QR code to access your subscriptions, history, playlists, and personalized Home feed."
+        } else {
+            "Connected YouTube accounts on this Windows device. Tokens are encrypted locally and never synced."
+        },
+        style = MaterialTheme.typography.bodySmall,
+    )
+
+    accounts.forEach { account ->
+        val isSelected = account.id == selected?.id
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (account.avatarUrl.isNotBlank()) {
+                AsyncImage(
+                    model = account.avatarUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(32.dp).clip(CircleShape),
+                )
+            } else {
+                Icon(Icons.Outlined.AccountCircle, null, modifier = Modifier.size(32.dp))
             }
-            TextButton({ accounts.remove(account.id) }, enabled = !busy) { Text("Remove from device") }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    account.name + if (isSelected) " · Active" else "",
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (account.detail.isNotBlank()) {
+                    Text(
+                        account.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (!isSelected) {
+                OutlinedButton({ auth.selectAccount(account.id) }) { Text("Switch") }
+            }
+            TextButton({ auth.signOut(account.id) }) { Text("Remove") }
         }
     }
-    OutlinedButton({
-        busy = true
-        message = "Complete sign-in in your browser."
-        scope.launch {
-            try {
-                message = if (accounts.signIn()) "Account connected." else "Sign-in did not complete."
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { message = "Sign-in could not be completed." }
-            finally { busy = false }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button({ showSignIn = true }) {
+            Text(if (accounts.isEmpty()) "Sign in with YouTube" else "Add account")
         }
-    }, enabled = accounts.configured && !busy) { Text("Add YouTube account") }
-    message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        if (accounts.isNotEmpty()) {
+            OutlinedButton({ auth.signOut() }) { Text("Sign out") }
+        }
+    }
+
+    if (showSignIn) {
+        TvSignInDialog(
+            auth = auth,
+            onSignedIn = { showSignIn = false },
+            onDismiss = { showSignIn = false },
+        )
+    }
 }
 
 @Composable
 internal fun YouTubeVideoActions(profile: String, tile: MediaTile, refresh: () -> Unit, dismiss: () -> Unit) {
     val accounts = remember(profile) { YouTubeAccounts.forProfile(profile) }
+    val tvAuth = remember(profile) { TvYouTubeAuth.forProfile(profile) }
     val scope = rememberCoroutineScope()
-    val catalog = remember(accounts) { YouTubeCatalog(accounts.key, accounts::access) }
+    val catalog = remember(accounts, tvAuth) {
+        YouTubeCatalog(accounts.key, access = { tvAuth.accessToken() ?: accounts.access() })
+    }
     var playlists by remember(tile, accounts) { mutableStateOf<List<MediaTile>?>(null) }
     var message by remember(tile) { mutableStateOf<String?>(null) }
     var busy by remember(tile) { mutableStateOf(false) }
@@ -129,6 +171,7 @@ internal fun YouTubeVideoActions(profile: String, tile: MediaTile, refresh: () -
 @Composable
 internal fun YouTubePlaylistActions(profile: String, tile: MediaTile, refresh: () -> Unit, dismiss: () -> Unit) {
     val accounts = remember(profile) { YouTubeAccounts.forProfile(profile) }
+    val tvAuth = remember(profile) { TvYouTubeAuth.forProfile(profile) }
     val scope = rememberCoroutineScope()
     var confirm by remember(tile) { mutableStateOf(false) }
     var busy by remember(tile) { mutableStateOf(false) }
@@ -144,7 +187,8 @@ internal fun YouTubePlaylistActions(profile: String, tile: MediaTile, refresh: (
                     busy = true
                     scope.launch {
                         try {
-                            if (YouTubeCatalog(accounts.key, accounts::access).deletePlaylist(id)) { dismiss(); refresh() }
+                            val catalog = YouTubeCatalog(accounts.key, access = { tvAuth.accessToken() ?: accounts.access() })
+                            if (catalog.deletePlaylist(id)) { dismiss(); refresh() }
                             else { error = true; confirm = false }
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { error = true; confirm = false }

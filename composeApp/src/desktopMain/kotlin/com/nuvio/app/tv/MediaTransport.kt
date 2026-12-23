@@ -97,9 +97,6 @@ internal fun NowPlayingHeader(room: MediaDesk.Room, tile: MediaTile) {
                 Icon(Icons.Outlined.Replay, "Start from beginning", tint = Color.White)
             }
         }
-        OutlinedButton(room.catalog::useProvider, Modifier.tvTarget("mediaOriginal")) {
-            Text(if (room.music) "Open YouTube Music" else "Watch on YouTube", color = Color.White)
-        }
         IconButton({ toggleDesktopAppFullscreen() }, Modifier.tvTarget("mediaFullscreen")) {
             Icon(Icons.Outlined.Fullscreen, "Toggle window fullscreen", tint = Color.White)
         }

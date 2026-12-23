@@ -11,6 +11,7 @@ package com.nuvio.app.tv
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.features.player.desktop.NativePlayerBridge
 import com.nuvio.app.features.trailer.desktop.LibMpv
+import com.nuvio.app.tv.music.MusicAudioQuality
 import java.io.File
 import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 import com.nuvio.app.features.vpn.WindowsPreparedMedia
@@ -30,8 +31,10 @@ internal fun supportedAudio(file: File) = file.isAbsolute && !file.path.startsWi
     file.extension.lowercase() in setOf("mp3", "flac", "ogg", "m4a", "wav", "aac", "opus", "wma", "aiff")
 
 internal enum class MusicTone(val label: String, private val band: String?) {
+    Off("Off", null),
     Flat("Flat", null), Bass("Bass boost", "bass=g=4:f=110"),
-    Vocal("Vocals", "equalizer=f=1800:t=q:w=1:g=4"), Bright("Treble boost", "treble=g=4:f=4500");
+    Vocal("Vocals", "equalizer=f=1800:t=q:w=1:g=4"), Bright("Treble boost", "treble=g=4:f=4500"),
+    Rock("Rock", "bass=g=4:f=110,equalizer=f=1000:t=q:w=1:g=-2,treble=g=4:f=4500");
 
     fun filters(skipSilence: Boolean): String? {
         val chain = listOfNotNull(
@@ -49,6 +52,8 @@ private data class MusicPlaybackSettings(
     val tone: MusicTone,
     val quality: MusicStreamQuality = MusicStreamQuality.Original,
     val fadeSeconds: Int = 0,
+    val audioQuality: MusicAudioQuality = MusicAudioQuality.HIGH,
+    val onlineAddonProfile: String? = null,
 ) {
     val speedOption get() = (speed.takeIf(Float::isFinite)?.coerceIn(0.5f, 2f) ?: 1f).toString()
     val filters get() = tone.filters(skipSilence).orEmpty()
@@ -91,9 +96,13 @@ internal object MediaDesk {
         profile: String, autoplay: Boolean, speed: Float, skipSilence: Boolean, tone: MusicTone,
         quality: MusicStreamQuality = MusicStreamQuality.Original,
         fadeSeconds: Int = 0,
+        audioQuality: MusicAudioQuality = MusicAudioQuality.HIGH,
+        onlineAddonProfile: String? = null,
     ) {
         val session = audioSession?.takeIf { it.profile == profile } ?: return
-        session.settings = MusicPlaybackSettings(autoplay, speed, skipSilence, tone, quality, fadeSeconds)
+        session.settings = MusicPlaybackSettings(
+            autoplay, speed, skipSilence, tone, quality, fadeSeconds, audioQuality, onlineAddonProfile,
+        )
     }
 
     @Synchronized fun cycleRepeat(profile: String) {
@@ -153,6 +162,8 @@ internal object MediaDesk {
         val file get() = item.file
     }
     val progress = MutableStateFlow<TrackProgress?>(null)
+    private val exactPositionMs = MutableStateFlow(0L)
+    val currentPositionMs: Long get() = exactPositionMs.value.takeIf { it > 0L } ?: ((progress.value?.position ?: 0) * 1000L)
     private var pendingSeek: Float? = null
 
     @Synchronized fun seek(file: File, fraction: Float) {
@@ -218,6 +229,7 @@ internal object MediaDesk {
         playbackRepeat.value = MusicRepeatMode.Off
         current.value = null
         progress.value = null
+        exactPositionMs.value = 0L
         pendingSeek = null
         paused.value = false
         status.value = ""
@@ -229,17 +241,11 @@ internal object MediaDesk {
         room.value = Room(profile, music, music && background, lastFm.takeIf { music })
     }
 
-    @Synchronized fun attach(section: Room, parent: Long) {
-        if (room.value !== section) return
-        if (parent == 0L) {
-            stop()
-            status.value = "Could not attach this section to Nuvio."
-            return
-        }
+    @Synchronized fun attach(section: Room) {
+        if (room.value !== section || section.epoch != 0L) return
         val directory = DesktopStorage.rootDir.resolve("media").resolve(section.profile)
             .resolve(if (section.music) "music" else "videos")
         val id = generation.incrementAndGet()
-        if (section.epoch != 0L) NativePlayerBridge.closeMediaRoom()
         rooms.execute {
             val success = runCatching {
                 NativePlayerBridge.ensureLoaded()
@@ -250,7 +256,7 @@ internal object MediaDesk {
                 }
                 section.canGoBack.value = false
                 section.attached.value = epoch
-                NativePlayerBridge.runMediaWithHistory(epoch, parent, directory.toString(), section.music, section.background) {
+                NativePlayerBridge.runMediaWithHistory(epoch, directory.toString(), section.music) {
                     if (section.epoch == epoch && room.value === section) section.canGoBack.value = it != 0
                 }
             }.getOrDefault(false)
@@ -312,16 +318,21 @@ internal object MediaDesk {
         skipSilence: Boolean = false, silentTest: Boolean = false, tone: MusicTone = MusicTone.Flat,
         profile: String? = null, savedLocal: Boolean = false,
         completed: (() -> Unit)? = null, lastFm: MusicLastFm? = null,
-        quality: MusicStreamQuality = MusicStreamQuality.Original, fadeSeconds: Int = 0, started: (MusicEntry) -> Unit = {}
+        quality: MusicStreamQuality = MusicStreamQuality.Original, fadeSeconds: Int = 0,
+        audioQuality: MusicAudioQuality = MusicAudioQuality.HIGH,
+        onlineAddonProfile: String? = null,
+        started: (MusicEntry) -> Unit = {}
     ) {
         val first = entries.getOrNull(start) ?: return
         if (first.file in deletingCopies) return
         val repeat = playbackRepeat.value.takeIf { profile != null && audioSession?.profile == profile }
             ?: MusicRepeatMode.Off
-        val ticket = if (entries.any { it.source != null }) WindowsPlaybackVpn.current() else null
+        val ticket = if (entries.any { it.source != null || (it.file == null && it.onlineSong != null) }) {
+            WindowsPlaybackVpn.current()
+        } else null
         stop()
         val session = AudioSession(profile, silentTest, ticket, completed, started, lastFm.takeUnless { silentTest },
-            MusicPlaybackSettings(autoplay, speed, skipSilence, tone, quality, fadeSeconds))
+            MusicPlaybackSettings(autoplay, speed, skipSilence, tone, quality, fadeSeconds, audioQuality, onlineAddonProfile))
         audioSession = session
         playbackRepeat.value = repeat
         playbackQueue.value = MusicPlaybackQueue(profile, savedLocal, entries)
@@ -336,6 +347,7 @@ internal object MediaDesk {
         paused.value = false
         status.value = ""
         progress.value = null
+        exactPositionMs.value = 0L
         pendingSeek = null
         current.value = first
         tracks.execute {
@@ -358,8 +370,18 @@ internal object MediaDesk {
                                 pendingOpen = opening
                             }
                             try {
-                                val quality = synchronized(this) { session.settings.quality }
-                                runBlocking(opening) { stream = item.prepare(checkNotNull(session.ticket), quality) }
+                                val settings = synchronized(this) { session.settings }
+                                runBlocking(opening) {
+                                    stream = if (item.onlineSong != null) {
+                                        item.prepareOnline(
+                                            checkNotNull(session.ticket),
+                                            settings.audioQuality,
+                                            settings.onlineAddonProfile,
+                                        )
+                                    } else {
+                                        item.prepare(checkNotNull(session.ticket), settings.quality)
+                                    }
+                                }
                             } finally {
                                 opening.complete()
                                 synchronized(this) { if (pendingOpen === opening) pendingOpen = null }
@@ -448,9 +470,9 @@ internal object MediaDesk {
                                     session.started(item)
                                     if (submitPlay != null) {
                                         val structured = item.remote?.song?.takeIf { item.source is MusicServer }
-                                        val title = structured?.title ?: property("metadata/by-key/title")
-                                        val artist = structured?.artist ?: property("metadata/by-key/artist")
-                                        val album = structured?.album ?: property("metadata/by-key/album").orEmpty()
+                                        val title = structured?.title ?: item.onlineSong?.title ?: property("metadata/by-key/title")
+                                        val artist = structured?.artist ?: item.onlineSong?.artist ?: property("metadata/by-key/artist")
+                                        val album = structured?.album ?: item.onlineSong?.albumName.orEmpty().ifBlank { property("metadata/by-key/album").orEmpty() }
                                         if (!title.isNullOrBlank() && !artist.isNullOrBlank()) {
                                             scrobbleTrack = LastFmTrack(title, artist, album)
                                             listen = LastFmListen(System.currentTimeMillis() / 1000)
@@ -465,6 +487,7 @@ internal object MediaDesk {
                                     }
                                     synchronized(this) {
                                         if (generation.get() == id) {
+                                            exactPositionMs.value = positionMs
                                             progress.value = TrackProgress(item, (positionMs / 1000).toInt(), (durationMs / 1000).toInt())
                                         }
                                     }
@@ -495,6 +518,7 @@ internal object MediaDesk {
                         } else null
                         next?.let {
                             progress.value = null
+                            exactPositionMs.value = 0L
                             pendingSeek = null
                             current.value = it
                         }
@@ -516,6 +540,7 @@ internal object MediaDesk {
                         }
                     } else current.value = null
                     progress.value = null
+                    exactPositionMs.value = 0L
                     pendingSeek = null
                 }
             }

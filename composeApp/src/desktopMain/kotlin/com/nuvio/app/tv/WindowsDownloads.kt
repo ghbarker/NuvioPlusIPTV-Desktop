@@ -23,6 +23,7 @@ import kotlinx.coroutines.*
 import java.io.File
 
 import com.nuvio.app.features.downloads.*
+import com.nuvio.app.tv.music.MusicAudioQuality
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 
@@ -42,7 +43,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
                     }
                 }
             }
-            library?.let { MusicDestination(it) }
+            library?.let { MusicDestination(it, settings) }
         }
     }
 
@@ -71,7 +72,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
         WindowsTv.stopPreview()
         MediaDesk.playEntries(entries, index, settings.autoplay, settings.speed, settings.skipSilence,
             tone = settings.tone, profile = settings.id, savedLocal = savedLocal, lastFm = lib.lastFm, quality = settings.streamQuality,
-            fadeSeconds = settings.fadeSeconds,
+            fadeSeconds = settings.fadeSeconds, audioQuality = settings.musicAudioQuality, onlineAddonProfile = settings.id,
             started = { it.file?.let(lib::played) })
     }
 
@@ -205,7 +206,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
     }
 }
 
-@Composable internal fun MusicDestination(lib: MusicLibrary) {
+@Composable internal fun MusicDestination(lib: MusicLibrary, settings: DeskSettings? = null) {
     val shelf by lib.shelf.collectAsState()
     val scope = rememberCoroutineScope()
     HorizontalDivider()
@@ -222,8 +223,22 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
         }
         if (shelf.folder != null) TvChoice("Use default", false) { lib.destination(null) }
     }
+    if (settings != null) {
+        Text("Online music download quality", style = MaterialTheme.typography.titleMedium)
+        Text("Audio bitrate used when saving tracks from YouTube Music for offline playback.")
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MusicAudioQuality.entries.forEach { quality ->
+                TvChoice(quality.label, settings.musicDownloadQuality == quality) {
+                    settings.changeMusicDownloadQuality(quality)
+                }
+            }
+        }
+        Toggle("Wi-Fi / unmetered downloads only", settings.musicWifiOnlyDownloads) {
+            settings.changeMusicWifiOnlyDownloads(it)
+        }
+    }
     MusicCopyOptions(lib)
-    Text("Download quality", style = MaterialTheme.typography.titleMedium)
+    Text("Navidrome download quality", style = MaterialTheme.typography.titleMedium)
     Text("New Navidrome downloads use the selected quality if the server supports conversion. Local copies keep the original format.")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MusicQuality.entries.forEach { entry ->

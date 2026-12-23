@@ -94,7 +94,9 @@ internal fun MusicHomeShelves(
     onLibrary: () -> Unit,
 ) {
     val recent = remember(shelf) { shelf.tracks.values.filter { it.lastPlayed > 0 }.sortedByDescending { it.lastPlayed }.take(20) }
+    val onRepeat = remember(shelf) { shelf.tracks.values.filter { it.plays >= 2 }.sortedByDescending { it.plays }.take(20) }
     val liked = remember(shelf) { shelf.tracks.values.filter { it.liked }.sortedByDescending { it.added }.take(20) }
+    val recentlyAdded = remember(shelf) { shelf.tracks.values.sortedByDescending { it.added }.take(20) }
     val albums = remember(shelf) {
         shelf.grouped(shelf.tracks.values.filter { it.album.isNotBlank() })
             .sortedByDescending { group -> group.maxOf { it.added } }.take(20)
@@ -130,13 +132,14 @@ internal fun MusicHomeShelves(
             item { Text(title, style = MaterialTheme.typography.titleLarge) }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+                    itemsIndexed(songs, key = { _, song -> "$title:${song.id}" }) { index, song ->
                         MusicShelfTile(song.title, song.artist, song.path?.let(::File)) { onPlay(songs, index) }
                     }
                 }
             }
         }
         tracks("Continue listening", recent)
+        tracks("On repeat", onRepeat)
         if (albums.isNotEmpty()) {
             item { Text("Albums", style = MaterialTheme.typography.titleLarge) }
             item {
@@ -151,6 +154,7 @@ internal fun MusicHomeShelves(
             }
         }
         tracks("Liked songs", liked)
+        if (recent.isEmpty() && liked.isEmpty()) tracks("Recently added", recentlyAdded)
         item { TvChoice("Open library", false, Icons.Outlined.LibraryMusic, click = onLibrary) }
     }
 }

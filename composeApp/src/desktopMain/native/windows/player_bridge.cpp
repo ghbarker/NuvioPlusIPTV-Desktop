@@ -945,24 +945,29 @@ public:
         }
     }
 
-    // Waits a bounded time for a thread to finish, then gives up and detaches it. Shutdown must
-    // always complete: a thread that never returns must not strand the player's windows alive.
-    static void joinOrDetach(std::thread &thread) {
-        if (!thread.joinable()) return;
+    // Waits a bounded time for a thread to finish, then hands ownership to a detached waiter so
+    // WindowsMpvWebPlayer never destroys a joinable std::thread (which would call std::terminate)
+    // and the waiter never dereferences a destroyed member thread.
+    static bool joinWithTimeout(std::thread &thread, UINT timeoutMs) {
+        if (!thread.joinable()) return true;
+        auto owned = std::make_shared<std::thread>(std::move(thread));
         auto finished = std::make_shared<std::atomic_bool>(false);
-        std::thread waiter([&thread, finished]() {
-            thread.join();
+        std::thread waiter([owned, finished]() {
+            if (owned->joinable()) {
+                owned->join();
+            }
             finished->store(true);
         });
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kShutdownJoinTimeoutMs);
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
         while (!finished->load() && std::chrono::steady_clock::now() < deadline) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
         if (finished->load()) {
             waiter.join();
-        } else {
-            waiter.detach();
+            return true;
         }
+        waiter.detach();
+        return false;
     }
 
     void shutdown() {
@@ -982,11 +987,8 @@ public:
             );
         }
 
-        sendUiTask([self = shared_from_this()]() {
-            self->cleanupUiResources();
-            PostQuitMessage(0);
-        });
-
+        // Stop libmpv BEFORE destroying containerHwnd (its wid) and stopping uiThread's message
+        // pump so D3D11/gpu-next teardown never touches a destroyed HWND.
         stopping.store(true);
         {
             std::lock_guard<std::mutex> lock(mpvMutex);
@@ -994,8 +996,7 @@ public:
                 mpvApi().wakeup(mpv);
             }
         }
-        // Bounded: if a thread will not finish we detach rather than block dispose forever.
-        joinOrDetach(eventThread);
+        joinWithTimeout(eventThread, kShutdownJoinTimeoutMs);
         {
             std::lock_guard<std::mutex> lock(mpvMutex);
             if (mpv) {
@@ -1003,17 +1004,23 @@ public:
                 mpv = nullptr;
             }
         }
+
+        sendUiTask([self = shared_from_this()]() {
+            self->cleanupUiResources();
+            PostQuitMessage(0);
+        });
         if (GetCurrentThreadId() != uiThreadId) {
-            joinOrDetach(uiThread);
+            joinWithTimeout(uiThread, kShutdownJoinTimeoutMs);
         }
 
+        std::lock_guard<std::mutex> sinkLock(eventSinkMutex);
         if (eventSink) {
             bool didAttach = false;
-            JNIEnv *env = jniEnvDidAttach(&didAttach);
+            JNIEnv *env = jniEnvDidAttachLocked(&didAttach);
             if (env) {
                 env->DeleteGlobalRef(eventSink);
             }
-            if (didAttach) {
+            if (didAttach && javaVm) {
                 javaVm->DetachCurrentThread();
             }
             eventSink = nullptr;
@@ -1528,6 +1535,7 @@ private:
     std::string appliedSubtitleAssStyleOverride;
     bool appliedSubtitleStripSdh = false;
 
+    std::mutex eventSinkMutex;
     JavaVM *javaVm = nullptr;
     jobject eventSink = nullptr;
     jmethodID eventMethod = nullptr;
@@ -2246,7 +2254,7 @@ private:
         }
     }
 
-    JNIEnv *jniEnvDidAttach(bool *didAttach) {
+    JNIEnv *jniEnvDidAttachLocked(bool *didAttach) {
         if (didAttach) *didAttach = false;
         if (!javaVm) return nullptr;
         JNIEnv *env = nullptr;
@@ -2261,9 +2269,10 @@ private:
     }
 
     void sendPlayerEvent(const std::string &type, double value) {
-        if (!eventSink || !eventMethod) return;
+        std::lock_guard<std::mutex> sinkLock(eventSinkMutex);
+        if (!eventSink || !eventMethod || shuttingDown.load()) return;
         bool didAttach = false;
-        JNIEnv *env = jniEnvDidAttach(&didAttach);
+        JNIEnv *env = jniEnvDidAttachLocked(&didAttach);
         if (!env) return;
 
         jstring eventType = newJavaStringUtf8(env, type);
@@ -2274,15 +2283,16 @@ private:
         if (eventType) {
             env->DeleteLocalRef(eventType);
         }
-        if (didAttach) {
+        if (didAttach && javaVm) {
             javaVm->DetachCurrentThread();
         }
     }
 
     void sendPlayerLog(const char *prefix, int level, const char *text) {
-        if (!eventSink || !logMethod || !text) return;
+        std::lock_guard<std::mutex> sinkLock(eventSinkMutex);
+        if (!eventSink || !logMethod || !text || shuttingDown.load()) return;
         bool didAttach = false;
-        JNIEnv *env = jniEnvDidAttach(&didAttach);
+        JNIEnv *env = jniEnvDidAttachLocked(&didAttach);
         if (!env) return;
 
         jstring prefixText = newJavaStringUtf8(env, prefix ? prefix : "");
@@ -2293,7 +2303,7 @@ private:
         }
         if (prefixText) env->DeleteLocalRef(prefixText);
         if (messageText) env->DeleteLocalRef(messageText);
-        if (didAttach) {
+        if (didAttach && javaVm) {
             javaVm->DetachCurrentThread();
         }
     }

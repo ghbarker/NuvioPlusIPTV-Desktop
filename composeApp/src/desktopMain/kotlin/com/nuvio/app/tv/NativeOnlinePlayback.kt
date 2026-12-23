@@ -42,6 +42,28 @@ internal fun NativeOnlinePlayback(
     var attempt by remember(ticket, id) { mutableIntStateOf(0) }
     val resume = remember(ticket, id) { if (room.music || tile.live || tile.upcoming) 0 else history?.resume(tile) ?: 0 }
 
+    var videoMeta by remember(ticket, id) { mutableStateOf<VideoHomeFeed.VideoMeta?>(null) }
+    var chatVisible by remember(ticket, id) { mutableStateOf(false) }
+    var chatSettingsOpen by remember(ticket, id) { mutableStateOf(false) }
+    var chatLines by remember(ticket, id) { mutableStateOf<List<NuTubeChatLine>>(emptyList()) }
+    val isLiveStream = tile.live || videoMeta?.isLive == true
+    val liveChatKey = videoMeta?.liveChatKey
+
+    LaunchedEffect(ticket, id, room.music) {
+        if (room.music) return@LaunchedEffect
+        val region = videoSettings?.region?.ifBlank { null } ?: java.util.Locale.getDefault().country.ifBlank { "US" }
+        val tvAuth = TvYouTubeAuth.forProfile(room.profile)
+        val access = tvAuth.accessToken()
+        videoMeta = VideoHomeFeed().loadVideoMetadata(id, region, access, tvAuth.selectedPageId)
+    }
+
+    LaunchedEffect(chatVisible, liveChatKey) {
+        if (!chatVisible || liveChatKey.isNullOrBlank()) return@LaunchedEffect
+        NuTubeLiveChatClient().pollChat(liveChatKey) { lines ->
+            chatLines = lines
+        }
+    }
+
     LaunchedEffect(ticket, id, epoch, attempt) {
         var playback = NuTubePlayback(tile, ticket)
         var ended = false
@@ -105,16 +127,32 @@ internal fun NativeOnlinePlayback(
                     Text("Unable to play in the native player. Check your connection or VPN.", color = Color.White)
                     Row {
                         TextButton({ failed = false; muted = false; snapshot = null; controller = null; attempt++ }) { Text("Retry") }
-                        TextButton(model::useProvider) { Text("Open original page") }
                     }
                 }
             } else key(ticket, attempt) {
-                NativeNuTubePlayer(id, Modifier.fillMaxSize(), resume * 1000L,
-                    onProgress = { snapshot = it }, onEnded = {}, onUnavailable = { failed = true },
-                    onBack = room::goBack, title = tile.title, onController = { controller = it },
-                    captionsEnabled = videoSettings?.captionsOn, captionLanguage = videoSettings?.captionLanguage.orEmpty(),
-                    preferredHeight = videoSettings?.preferredHeight ?: 0, sponsorSettings = videoSettings,
-                    musicAddonProfile = room.profile.takeIf { room.music }, musicArtist = tile.author)
+                NativeNuTubePlayer(
+                    videoId = id,
+                    modifier = Modifier.fillMaxSize(),
+                    initialPositionMs = resume * 1000L,
+                    onProgress = { snapshot = it },
+                    onEnded = {},
+                    onUnavailable = { failed = true },
+                    onBack = room::goBack,
+                    title = tile.title,
+                    onController = { controller = it },
+                    captionsEnabled = videoSettings?.captionsOn,
+                    captionLanguage = videoSettings?.captionLanguage.orEmpty(),
+                    preferredHeight = videoSettings?.preferredHeight ?: 0,
+                    sponsorSettings = videoSettings,
+                    musicAddonProfile = room.profile.takeIf { room.music },
+                    musicArtist = tile.author,
+                    chatLines = chatLines,
+                    chatVisible = chatVisible && !room.music,
+                    chatAppearance = videoSettings?.chatAppearance ?: NuTubeChatAppearance(),
+                    chatSettingsOpen = chatSettingsOpen && !room.music,
+                    onChatAppearanceChange = { videoSettings?.updateChatAppearance(it) },
+                    onCloseChatSettings = { chatSettingsOpen = false },
+                )
             }
         }
         if (!failed) {
@@ -147,10 +185,49 @@ internal fun NativeOnlinePlayback(
                         }
                     }
                 }
+                if (!room.music && videoSettings != null) {
+                    val currentSpeed = videoSettings.playbackSpeed
+                    val speedLabel = if (currentSpeed == currentSpeed.toInt().toFloat()) "${currentSpeed.toInt()}x" else "${currentSpeed}x"
+                    Box {
+                        TextButton({ menu = "speed" }, enabled = player != null) { Text(speedLabel) }
+                        DropdownMenu(menu == "speed", { menu = "" }) {
+                            NuTubeSettings.speedChoices.forEach { choice ->
+                                val label = if (choice == choice.toInt().toFloat()) "${choice.toInt()}x" else "${choice}x"
+                                DropdownMenuItem(
+                                    text = { Text(label + if (kotlin.math.abs(currentSpeed - choice) < 0.01f) " ✓" else "") },
+                                    onClick = {
+                                        videoSettings.updatePlaybackSpeed(choice)
+                                        player?.setPlaybackSpeed(choice)
+                                        menu = ""
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                if (!room.music && (isLiveStream || !liveChatKey.isNullOrBlank())) {
+                    IconButton(
+                        onClick = {
+                            chatVisible = !chatVisible
+                            if (!chatVisible) chatSettingsOpen = false
+                        },
+                        enabled = !liveChatKey.isNullOrBlank(),
+                    ) {
+                        Icon(
+                            if (chatVisible) Icons.Outlined.Chat else Icons.Outlined.SpeakerNotesOff,
+                            if (chatVisible) "Hide live chat" else "Show live chat",
+                        )
+                    }
+                    if (chatVisible) {
+                        IconButton(onClick = { chatSettingsOpen = !chatSettingsOpen }) {
+                            Icon(Icons.Outlined.Tune, "Live chat appearance")
+                        }
+                    }
+                }
                 IconButton({ toggleDesktopAppFullscreen() }) { Icon(Icons.Outlined.Fullscreen, "Fullscreen") }
                 if (room.music) TextButton(model::cycleMusicRepeat) { Text("Repeat: ${model.musicRepeat.label}") }
             }
-            if (room.music) MusicOnlineQueue(model) { model.useProvider() }
+            if (room.music) MusicOnlineQueue(model) { room.goBack() }
         }
     }
 }

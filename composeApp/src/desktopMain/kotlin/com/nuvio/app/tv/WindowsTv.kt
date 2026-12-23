@@ -51,6 +51,10 @@ import com.nuvio.app.features.livetv.parental.ParentalControls
 import com.nuvio.app.features.livetv.ui.*
 import com.nuvio.app.features.livetv.ui.sports.SportsChannelPreview
 import com.nuvio.app.features.livetv.ui.sports.stopSportsChannelPreview
+import com.nuvio.app.tv.music.MusicAudioQuality
+import com.nuvio.app.tv.music.UnifiedMusicController
+import com.nuvio.app.tv.music.UnifiedMusicScreen
+import com.nuvio.app.tv.music.UnifiedMusicTab
 import androidx.compose.foundation.selection.toggleable
 import java.io.File
 import kotlinx.coroutines.*
@@ -76,6 +80,37 @@ internal class DeskSettings(val id: String, val profile: Int) {
         private set
     val nuTubeBrowse get() = NuTubeBrowseOptions(nuTubeColumns, nuTubeClock, nuTubeHideShorts)
     var background by mutableStateOf(read("background", true))
+    var musicBackgroundPlay by mutableStateOf(read("music_background_play", true))
+        private set
+    fun changeMusicBackgroundPlay(value: Boolean) {
+        store.putBoolean("music_background_play_$profile", value)
+        refresh()
+    }
+    var musicAudioQuality by mutableStateOf(readMusicAudioQuality())
+        private set
+    private fun readMusicAudioQuality() = MusicAudioQuality.entries.firstOrNull {
+        it.name == store.getString("music_audio_quality_$profile")
+    } ?: MusicAudioQuality.HIGH
+    fun changeMusicAudioQuality(value: MusicAudioQuality) {
+        store.putString("music_audio_quality_$profile", value.name)
+        refresh()
+    }
+    var musicDownloadQuality by mutableStateOf(readMusicDownloadQuality())
+        private set
+    private fun readMusicDownloadQuality() = MusicAudioQuality.entries.firstOrNull {
+        it.name == store.getString("music_download_quality_$profile")
+    } ?: MusicAudioQuality.HIGH
+    fun changeMusicDownloadQuality(value: MusicAudioQuality) {
+        store.putString("music_download_quality_$profile", value.name)
+        refresh()
+    }
+    var musicWifiOnlyDownloads by mutableStateOf(read("music_wifi_only_downloads", false))
+        private set
+    fun changeMusicWifiOnlyDownloads(value: Boolean) {
+        store.putBoolean("music_wifi_only_downloads_$profile", value)
+        refresh()
+    }
+    var openMusicIntegrations by mutableStateOf(false)
     var firstClick by mutableStateOf(read("first_click", true))
     var sportsSplit by mutableStateOf(read("sports_split", true))
     var sportsRows by mutableStateOf(read("sports_rows", true))
@@ -123,7 +158,7 @@ internal class DeskSettings(val id: String, val profile: Int) {
         refresh()
     }
     private fun readSpeed() = store.getFloat("speed_$profile")?.takeIf { it in 0.5f..2f } ?: 1f
-    private fun readNuTubeColumns() = store.getInt("nutube_columns_$profile")?.takeIf { it in nuTubeColumnChoices } ?: 0
+    private fun readNuTubeColumns() = store.getInt("nutube_columns_$profile")?.takeIf { it in nuTubeColumnChoices } ?: 5
 
     fun changeNuTubeColumns(value: Int) {
         if (value !in nuTubeColumnChoices) return
@@ -157,6 +192,10 @@ internal class DeskSettings(val id: String, val profile: Int) {
         nuTubeClock = read("nutube_clock", true)
         nuTubeHideShorts = read("nutube_hide_shorts")
         background = read("background", true)
+        musicBackgroundPlay = read("music_background_play", true)
+        musicAudioQuality = readMusicAudioQuality()
+        musicDownloadQuality = readMusicDownloadQuality()
+        musicWifiOnlyDownloads = read("music_wifi_only_downloads", false)
         firstClick = read("first_click", true)
         sportsSplit = read("sports_split", true)
         sportsRows = read("sports_rows", true)
@@ -172,7 +211,10 @@ internal class DeskSettings(val id: String, val profile: Int) {
         speed = readSpeed()
         tone = readTone()
         if (!videos) videoToResume = null
-        MediaDesk.updatePlaybackSettings(id, autoplay, speed, skipSilence, tone, streamQuality, fadeSeconds)
+        MediaDesk.updatePlaybackSettings(
+            id, autoplay, speed, skipSilence, tone, streamQuality, fadeSeconds,
+            audioQuality = musicAudioQuality, onlineAddonProfile = id,
+        )
     }
     var queue by mutableStateOf(local.getString("queue").orEmpty().lines().filter(String::isNotBlank)
         .map(::File).filter(::supportedAudio).distinct().take(2000))
@@ -332,9 +374,23 @@ internal object WindowsTv : TvExtensions {
             val scope = rememberCoroutineScope()
             var panel by remember { mutableStateOf<Panel?>(null) }
             var nowPlayingBack by remember { mutableStateOf<Panel?>(null) }
+            var openMusicSettingsSheet by remember { mutableStateOf(false) }
+            val musicController = if (settings.music && host.library != null) {
+                remember(settings.id, host) { UnifiedMusicController(settings.id, settings, host) }
+            } else null
+            DisposableEffect(musicController) {
+                onDispose { musicController?.close() }
+            }
+            val windowOpen = com.nuvio.app.features.menubar.DesktopMenuBarMode.windowOpen.value
+            LaunchedEffect(windowOpen, settings.musicBackgroundPlay) {
+                if (!windowOpen && !settings.musicBackgroundPlay && MediaDesk.current.value != null) {
+                    MediaDesk.paused.value = true
+                }
+            }
             LaunchedEffect(settings.music, settings.videos) {
                 if (!settings.music) {
                     if (panel == Panel.Music || panel == Panel.NowPlaying) panel = null
+                    openMusicSettingsSheet = false
                     if (MediaDesk.current.value != null) MediaDesk.stop()
                 }
             }
@@ -360,6 +416,28 @@ internal object WindowsTv : TvExtensions {
                 expanded = false
                 panel = null
                 MediaDesk.browse(settings.id, music, settings.background, host.library?.lastFm)
+            }
+            fun openMusic() {
+                stopPreview()
+                inBackground = false
+                expanded = false
+                panel = Panel.Music
+                if (MediaDesk.current.value == null) {
+                    MediaDesk.browse(settings.id, music = true, background = settings.background, host.library?.lastFm)
+                }
+            }
+            LaunchedEffect(settings.openMusicIntegrations, settings.music) {
+                if (settings.openMusicIntegrations && settings.music) {
+                    settings.openMusicIntegrations = false
+                    stopPreview()
+                    inBackground = false
+                    expanded = false
+                    openMusicSettingsSheet = true
+                    panel = Panel.Music
+                    if (MediaDesk.current.value == null) {
+                        MediaDesk.browse(settings.id, music = true, background = settings.background, host.library?.lastFm)
+                    }
+                }
             }
             val requestedVideo = settings.videoToResume
             LaunchedEffect(settings, requestedVideo, settings.videos) {
@@ -389,6 +467,7 @@ internal object WindowsTv : TvExtensions {
                 else if (visibleRoom != null) MediaDesk.stop()
                 if (panel == Panel.Music || panel == Panel.NowPlaying) {
                     if (!settings.background && current != null) MediaDesk.paused.value = true
+                    openMusicSettingsSheet = false
                     panel = null
                 }
             }
@@ -474,7 +553,7 @@ internal object WindowsTv : TvExtensions {
                         if (tab == AppScreenTab.Home && settings.firstClick && !expanded) {
                             HomeChannels(profile, lineup, channel, ::tune)
                         }
-                        if (settings.music) Action("Music") { browse(true) }
+                        if (settings.music) Action("Music") { openMusic() }
                         if (settings.videos) Action("NuTube") { browse(false) }
                         if (current != null) {
                             Text(current?.title.orEmpty(), Modifier.widthIn(max = 220.dp),
@@ -525,34 +604,48 @@ internal object WindowsTv : TvExtensions {
                 val mediaBounds = Modifier.fillMaxSize().padding(
                     // The rail opens over the page so hovering never reflows artwork or video.
                     start = if (shell == null) 0.dp else 64.dp)
-                room?.let { section ->
+                room?.takeUnless { it.music }?.let { section ->
                     key(section) {
                         EmbeddedMedia(section, inBackground, mediaBounds, settings.autoplay, settings.nuTubeBrowse) {
                             leaveMedia()
-                            panel = Panel.Music
+                            openMusic()
                         }
                     }
                 }
-                if (panel == Panel.Music && host.library != null) {
-                    CompositionLocalProvider(LocalContentColor provides Color.White) {
-                        Column(mediaBounds.background(ink).clickable(remember { MutableInteractionSource() }, null) {}
-                            .padding(horizontal = 24.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = ::leaveMedia) {
-                                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White)
-                                }
-                                Text("My music", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-                                Action("YouTube Music") { browse(true) }
-                                Spacer(Modifier.weight(1f))
-                                Action("Add local files") { host.chooseMusic() }
-                            }
-                            host.Library(onNowPlaying = ::openNowPlaying)
+                if (panel == Panel.Music && host.library != null && musicController != null) {
+                    LaunchedEffect(room) {
+                        room?.takeIf { it.music }?.let { active ->
+                            if (active.attached.value == 0L) active.attached.value = 1L
                         }
                     }
+                    UnifiedMusicScreen(
+                        controller = musicController,
+                        onOpenNowPlaying = ::openNowPlaying,
+                        openSettingsInitially = openMusicSettingsSheet,
+                        onSettingsInitiallyConsumed = { openMusicSettingsSheet = false },
+                        modifier = mediaBounds,
+                    )
                 }
                 if (panel == Panel.NowPlaying && hasNowPlaying) {
-                    MusicNowPlaying(host, ::closeNowPlaying, mediaBounds.background(ink), openLibrary = { panel = Panel.Music })
+                    MusicNowPlaying(
+                        host = host,
+                        close = ::closeNowPlaying,
+                        modifier = mediaBounds.background(ink),
+                        openLibrary = { panel = Panel.Music },
+                        controller = musicController,
+                        onOpenArtist = { song ->
+                            panel = Panel.Music
+                            musicController?.openArtistBySong(song)
+                        },
+                        onOpenAlbum = { song ->
+                            panel = Panel.Music
+                            musicController?.openAlbumBySong(song)
+                        },
+                        onOpenSettings = {
+                            panel = Panel.Music
+                            openMusicSettingsSheet = true
+                        },
+                    )
                 }
                 if (error.isNotBlank() && shell != null) {
                     Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp), color = tile, shape = RoundedCornerShape(12.dp)) {
@@ -566,19 +659,17 @@ internal object WindowsTv : TvExtensions {
                 if (shell != null) {
                     TvRail(shell, tab, guide, navigate, { if (!guide) openGuide() },
                         { expanded = !expanded },
-                        if (settings.music) ({
-                            when {
-                                hasNowPlaying -> openNowPlaying()
-                                current != null -> panel = Panel.Music
-                                else -> browse(true)
-                            }
-                        }) else null,
+                        if (settings.music) ({ openMusic() }) else null,
                         if (settings.videos) ({ browse(false) }) else null,
                         if (current != null) ({ MediaDesk.paused.value = !paused }) else null, paused,
                         if (current != null || online) ({ MediaDesk.stop() }) else null,
                         mediaMusic = mediaMusic, leaveMedia = ::leaveMedia,
-                        searchMedia = visibleRoom?.catalog?.takeIf { panel == null && it.playing == null && !it.web }
-                            ?.let { catalog -> { catalog.search = true } })
+                        searchMedia = when {
+                            panel == Panel.Music && musicController != null -> ({ musicController.selectTab(UnifiedMusicTab.Search) })
+                            panel == null && visibleRoom?.catalog?.let { it.playing == null && !it.web } == true ->
+                                visibleRoom.catalog.let { catalog -> { catalog.search = true } }
+                            else -> null
+                        })
                 }
             }
             when (panel) {
@@ -892,8 +983,44 @@ internal object WindowsTv : TvExtensions {
     }
 }
 
+internal val musicSleepTimerChoices = listOf(0, 15, 30, 45, 60, 90)
+
+@Composable internal fun MusicSleepTimerOptions() {
+    val current by MediaDesk.current.collectAsState()
+    val sleep by MediaDesk.sleepMinutes.collectAsState()
+    Text(
+        if (sleep > 0) "Sleep timer · $sleep min left" else "Sleep timer",
+        style = MaterialTheme.typography.titleMedium,
+    )
+    if (current == null) {
+        Text(
+            "Start playing music to arm the sleep timer.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    } else {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            musicSleepTimerChoices.forEach { minutes ->
+                val label = if (minutes == 0) "Off" else "${minutes}m"
+                val selected = (minutes == 0 && sleep == 0) || (minutes > 0 && sleep == minutes)
+                TvChoice(label, selected) { MediaDesk.setSleep(minutes) }
+            }
+        }
+    }
+}
+
 @Composable internal fun MusicPreferences(s: DeskSettings) {
-    WindowsMusicAddonOptions(s.id)
+    HorizontalDivider()
+    Text("Playback", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text("Audio quality", style = MaterialTheme.typography.titleMedium)
+    Text("Preferred stream bitrate for online YouTube Music playback.", style = MaterialTheme.typography.bodySmall)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MusicAudioQuality.entries.forEach { quality ->
+            TvChoice(quality.label, s.musicAudioQuality == quality) { s.changeMusicAudioQuality(quality) }
+        }
+    }
     Text("Track transitions", style = MaterialTheme.typography.titleMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(0, 2, 4).forEach { seconds ->
@@ -902,8 +1029,8 @@ internal object WindowsTv : TvExtensions {
             }
         }
     }
-    Text("Streaming quality", style = MaterialTheme.typography.titleMedium)
-    Text("Applies to the next track on servers that support conversion. Other sources keep their original quality.",
+    Text("Server streaming quality", style = MaterialTheme.typography.titleMedium)
+    Text("Applies to the next track on Navidrome/Subsonic servers that support conversion. Other sources keep their original quality.",
         style = MaterialTheme.typography.bodySmall)
     MusicStreamQuality.entries.chunked(2).forEach { choices ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -913,10 +1040,14 @@ internal object WindowsTv : TvExtensions {
         }
     }
     Toggle("Play the next local track", s.autoplay) { s.change("autoplay", it) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Equalizer", Modifier.weight(1f))
-        Action(s.tone.label + "  ›") {
-            s.changeTone(MusicTone.entries[(s.tone.ordinal + 1) % MusicTone.entries.size])
+    HorizontalDivider()
+    Text("Sound & timer", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text("Equalizer", style = MaterialTheme.typography.titleMedium)
+    MusicTone.entries.chunked(3).forEach { tones ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            tones.forEach { tone ->
+                TvChoice(tone.label, s.tone == tone) { s.changeTone(tone) }
+            }
         }
     }
     Toggle("Skip silence", s.skipSilence) { s.change("skip_silence", it) }
@@ -925,6 +1056,9 @@ internal object WindowsTv : TvExtensions {
         Action("Slower") { s.changeSpeed((s.speed - 0.25f).coerceAtLeast(0.5f)) }
         Action("Faster") { s.changeSpeed((s.speed + 0.25f).coerceAtMost(2f)) }
     }
+    MusicSleepTimerOptions()
+    HorizontalDivider()
+    WindowsMusicAddonOptions(s.id)
 }
 
 @Composable internal fun MusicTransport(
@@ -963,16 +1097,7 @@ internal object WindowsTv : TvExtensions {
 }
 
 @Composable internal fun MusicOptions(s: DeskSettings) {
-    val current by MediaDesk.current.collectAsState()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        if (current != null) {
-            val sleep by MediaDesk.sleepMinutes.collectAsState()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Sleep timer", Modifier.weight(1f))
-                for (minutes in listOf(15, 30, 60)) Action("${minutes}m") { MediaDesk.setSleep(minutes) }
-                if (sleep > 0) Action("Cancel (${sleep}m)") { MediaDesk.setSleep(0) }
-            }
-        }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         MusicPreferences(s)
     }
 }

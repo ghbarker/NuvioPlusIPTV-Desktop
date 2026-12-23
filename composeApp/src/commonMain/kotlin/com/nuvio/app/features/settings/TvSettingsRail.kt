@@ -124,9 +124,9 @@ internal fun tvSearchEntries(): List<SettingsSearchEntry> = TvOption.entries.map
     if (option == TvOption.Downloads && !com.nuvio.app.core.build.AppFeaturePolicy.downloadsEnabled) return@mapNotNull null
     val description = when (option) {
         TvOption.Menu -> "Open on, startup page, sidebar order, fit side menu, divider line, show or hide pages, preview and layout"
-        TvOption.Downloads -> "Movie and music folders, copy to Drive, audio download quality"
-        TvOption.Music -> "Music library, liked songs, playlists, play while browsing, autoplay, live equalizer, playback speed and skip silence"
-        TvOption.NuTube -> "Show NuTube, YouTube, Continue Watching on Home, resume, autoplay, choose and reorder tabs, remember last tab"
+        TvOption.Downloads -> "Movie and music folders, online music download quality, Wi-Fi unmetered downloads only, Navidrome download quality, export music"
+        TvOption.Music -> "YouTube Music, Quick Picks, Daily Mixes, Discover, Explore, Library, background play, play while browsing, audio quality, streaming quality, gapless crossfade, autoplay, equalizer off flat bass vocals treble rock, playback speed, skip silence, sleep timer, Wi-Fi downloads, add-ons, integrations, Navidrome, WebDAV, radio, Last.fm"
+        TvOption.NuTube -> "Show NuTube, YouTube, TV sign-in activation code, columns 3 4 5, clock, hide Shorts, Continue Watching on Home, resume, autoplay, video quality, codec, device compatibility mode, playback speed, volume offset, live chat overlay appearance, pinned playlists, subtitles, DeArrow, SponsorBlock, content filters, content region, choose and reorder tabs, remember last tab"
         TvOption.Controls -> "Shortcuts, keys, navigation, mouse wheel and guide scrolling"
         TvOption.Vpn -> "VPN profiles, WireGuard, OpenVPN, protection and routing"
     }

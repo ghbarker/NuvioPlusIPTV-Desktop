@@ -20,11 +20,18 @@ internal data class MediaTile(
     val live: Boolean = false, val upcoming: Boolean = false, val channel: String = "",
     val playlistItemId: String = "",
     val shelf: String = "",
+    val shelfKey: String = "",
+    val meta: String = "",
+    val percentWatched: Int = 0,
 ) {
     val videoId: String? get() = path.removePrefix("/watch?v=").removePrefix("/shorts/")
         .takeIf { it.matches(videoIdPattern) && (path == "/watch?v=$it" || path == "/shorts/$it") }
     val playable get() = videoId != null
-    val catalogKey get() = playlistItemId.takeIf { it.isNotBlank() }?.let { "playlist-item:$it" } ?: path
+    val catalogKey get() = when {
+        shelfKey.isNotBlank() -> "$shelfKey:$path"
+        playlistItemId.isNotBlank() -> "playlist-item:$playlistItemId"
+        else -> path
+    }
     val isShort get() = path.startsWith("/shorts/")
     val isChannel get() = path.matches(channelPathPattern)
 }
@@ -33,16 +40,43 @@ private val videoIdPattern = Regex("[a-zA-Z0-9_-]{11}")
 private val channelPathPattern = Regex("""/(?:channel/[a-zA-Z0-9_-]{1,160}|@[\p{L}\p{N}_.-]{1,160})""")
 
 @Serializable
-internal data class MediaPage(val cards: List<MediaTile> = emptyList(), val web: Boolean = false)
+internal data class MediaPage(
+    val cards: List<MediaTile> = emptyList(),
+    val web: Boolean = false,
+    val publicHome: Boolean = false,
+)
 
 internal object MediaLinks {
-    val videos = linkedMapOf("Home" to "/", "Subscriptions" to "/feed/subscriptions", "Channels" to "/feed/channels",
-        "Shorts" to "/shorts/", "Gaming" to "/gaming", "History" to "/feed/history", "Library" to "/feed/you",
-        "Playlists" to "/feed/playlists", "Watch later" to "/playlist?list=WL", "Liked" to "/playlist?list=LL")
+    val videos = linkedMapOf(
+        "Home" to "/",
+        "Subscriptions" to "/feed/subscriptions",
+        "History" to "/feed/history",
+        "Playlists" to "/feed/playlists",
+        "Live" to "/live",
+        "Music" to "/music",
+        "Gaming" to "/gaming",
+        "News" to "/news",
+        "Sports" to "/sports",
+        "Shorts" to "/shorts/",
+    )
     val music = linkedMapOf("Home" to "/", "Discover" to "/explore", "Library" to "/library",
         "Liked" to "/playlist?list=LM", "Playlists" to "/library/playlists", "History" to "/history")
+
+    fun tvBrowseIdFor(path: String): String? = when (path) {
+        "/" -> "default"
+        "/feed/subscriptions" -> "FEsubscriptions"
+        "/feed/history" -> "FEhistory"
+        "/feed/playlists" -> "FEplaylist_aggregation"
+        "/live" -> "FEtopics_live"
+        "/music" -> "FEtopics_music"
+        "/gaming" -> "FEtopics_gaming"
+        "/news" -> "FEtopics_news"
+        "/sports" -> "FEtopics_sports"
+        "/shorts/" -> "FEshorts"
+        else -> null
+    }
     private val path = Regex("""/(?:watch\?v=[a-zA-Z0-9_-]{11}|shorts/[a-zA-Z0-9_-]{11}|playlist\?list=[a-zA-Z0-9_-]{2,160}|(?:channel/|browse/|@)[a-zA-Z0-9_.-]{1,160})""")
-    private val image = Regex("""https://(?:i(?:[1-4])?\.ytimg\.com|yt3\.(?:ggpht|googleusercontent)\.com|lh3\.googleusercontent\.com)/[a-zA-Z0-9_./=+%-]{1,450}""")
+    private val image = Regex("""https://(?:i(?:[1-9])?\.ytimg\.com|yt[34]\.(?:ggpht|googleusercontent)\.com|lh3\.googleusercontent\.com)/[a-zA-Z0-9_./=+%-]{1,450}(?:\?[a-zA-Z0-9_.=&%+/~:-]{1,300})?""")
     private val unsafe = Regex("""[\p{Cc}\u202a-\u202e\u2066-\u2069]""")
 
     fun search(music: Boolean, text: String): String? {
@@ -55,7 +89,7 @@ internal object MediaLinks {
         val page = runCatching { Json.decodeFromString<MediaPage>(text) }.getOrNull() ?: return null
         if (page.web) return MediaPage(web = true)
         val cards = page.cards.asSequence().mapNotNull(::safeTile).distinctBy { it.path }.take(240).toList()
-        return MediaPage(cards)
+        return page.copy(cards = cards)
     }
 
     fun safeTile(tile: MediaTile): MediaTile? {
@@ -65,9 +99,15 @@ internal object MediaLinks {
             duration = tile.duration.replace(unsafe, "").take(16), art = tile.art.takeIf(image::matches).orEmpty(),
             channel = tile.channel.takeIf(channelPathPattern::matches).orEmpty(),
             shelf = tile.shelf.replace(unsafe, "").trim().take(100),
+            meta = tile.meta.replace(unsafe, "").trim().take(120),
+            percentWatched = tile.percentWatched.coerceIn(0, 100),
             playlistItemId = tile.playlistItemId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,128}")) }.orEmpty())
     }
 }
+
+/** Keep unlabelled cards visible even when the provider also supplies named rows. */
+internal fun mediaHomeShelves(cards: List<MediaTile>, defaultTitle: String): Map<String, List<MediaTile>> =
+    cards.groupBy { it.shelf.ifBlank { defaultTitle } }
 
 internal enum class NuTubeSearchFilter(val label: String) {
     All("All"), Videos("Videos"), Channels("Channels"), Live("Live"), Shorts("Shorts");
@@ -93,6 +133,14 @@ internal class MediaCatalog(private val music: Boolean) {
         var index = 0
         var offset = 0
         var keepViewport = false
+        var videoHomeScope: Any? = null
+        var videoHomeNext: VideoHomeFeed.Cursor? = null
+        var videoHomeSignIn by mutableStateOf(false)
+        var videoHomeFinished = false
+        var videoHomeRowCount = 0
+        val videoHomeRowNext = mutableStateMapOf<String, VideoHomeFeed.Cursor>()
+        val videoHomeRowShorts = mutableSetOf<String>()
+        val videoHomeRowLoading = mutableSetOf<String>()
     }
 
     private var videoSettings: NuTubeSettings? = null
@@ -102,6 +150,8 @@ internal class MediaCatalog(private val music: Boolean) {
     val tabs get() = if (music) MediaLinks.music else videoTabs
     val visibleCards get() = if (music) current.cards else current.cards.filter(visibleVideo(current))
     val searchFilters get() = if (shortsHidden) searchFiltersWithoutShorts else NuTubeSearchFilter.entries
+    val isVideoHome get() = !music && current.path == "/" && !web
+    val isTvVideoBrowse get() = !music && !web
 
     private fun visibleVideo(page: Page): (MediaTile) -> Boolean {
         val settings = videoSettings
@@ -179,6 +229,92 @@ internal class MediaCatalog(private val music: Boolean) {
         end = apiNext == null || current.cards.size >= 240
     }
 
+    fun beginVideoHome(ticket: Int, scope: Any): Boolean {
+        if (ticket != request || !isTvVideoBrowse) return false
+        val page = current
+        if (page.videoHomeScope != scope) {
+            page.videoHomeScope = scope
+            page.cards = emptyList()
+            page.selected = null
+            page.index = 0
+            page.offset = 0
+            page.videoHomeNext = null
+            page.videoHomeSignIn = false
+            page.videoHomeFinished = false
+            page.videoHomeRowCount = 0
+            page.videoHomeRowNext.clear()
+            page.videoHomeRowShorts.clear()
+            page.videoHomeRowLoading.clear()
+        }
+        loading = !page.videoHomeFinished && page.cards.isEmpty()
+        end = true // TV Innertube browse follows continuation batches itself.
+        apiProblem = false
+        return !page.videoHomeFinished
+    }
+
+    fun receiveVideoHome(ticket: Int, batch: VideoHomeFeed.Batch?, finished: Boolean): Boolean {
+        if (ticket != request || !isTvVideoBrowse) return false
+        val page = current
+        if (batch == null) {
+            apiProblem = true
+            failedApiAppend = false
+        } else {
+            val incoming = batch.rows.flatMap { row ->
+                val key = "tv-home-${page.videoHomeRowCount++}"
+                if (row.next != null) page.videoHomeRowNext[key] = row.next
+                if (row.shorts) page.videoHomeRowShorts.add(key)
+                row.cards.map { it.copy(shelf = row.title, shelfKey = key) }
+            }
+            if (incoming.isNotEmpty()) {
+                val combined = page.cards + incoming
+                page.cards = if (isVideoHome) combined.sortedBy { VideoHomeFeed.rank(it.shelf) } else combined
+            }
+            page.videoHomeNext = batch.next
+            page.videoHomeSignIn = batch.signIn
+            page.videoHomeFinished = finished
+        }
+        loading = false
+        return true
+    }
+
+    fun beginVideoHomeRow(ticket: Int, shelfKey: String): Pair<VideoHomeFeed.Cursor, Boolean>? {
+        if (ticket != request || !isTvVideoBrowse) return null
+        val page = current
+        val cursor = page.videoHomeRowNext[shelfKey] ?: return null
+        if (!page.videoHomeRowLoading.add(shelfKey)) return null
+        return cursor to (shelfKey in page.videoHomeRowShorts)
+    }
+
+    fun receiveVideoHomeRow(ticket: Int, shelfKey: String, batch: VideoHomeFeed.RowBatch?): Boolean {
+        val page = current
+        page.videoHomeRowLoading.remove(shelfKey)
+        if (ticket != request || !isTvVideoBrowse) return false
+        if (batch == null) {
+            page.videoHomeRowNext.remove(shelfKey)
+            return false
+        }
+        val existingRow = page.cards.filter { it.shelfKey == shelfKey }
+        if (existingRow.isEmpty()) {
+            page.videoHomeRowNext.remove(shelfKey)
+            return false
+        }
+        val existingPaths = existingRow.mapTo(HashSet()) { it.path }
+        val rowTitle = existingRow.first().shelf
+        val added = batch.cards.filter { it.path !in existingPaths }
+            .map { it.copy(shelf = rowTitle, shelfKey = shelfKey) }
+        if (added.isNotEmpty()) {
+            val lastIndex = page.cards.indexOfLast { it.shelfKey == shelfKey }
+            page.cards = buildList(page.cards.size + added.size) {
+                addAll(page.cards.subList(0, lastIndex + 1))
+                addAll(added)
+                if (lastIndex + 1 < page.cards.size) addAll(page.cards.subList(lastIndex + 1, page.cards.size))
+            }
+        }
+        val next = batch.next?.takeIf { added.isNotEmpty() }
+        if (next != null) page.videoHomeRowNext[shelfKey] = next else page.videoHomeRowNext.remove(shelfKey)
+        return true
+    }
+
     fun playbackPath(resume: Int): String {
         val id = playing?.videoId ?: return targetPath
         val start = if (music) musicSwitchPosition else if (current.fromStart) 0 else resume.coerceAtLeast(0)
@@ -200,7 +336,7 @@ internal class MediaCatalog(private val music: Boolean) {
             return if (index < 0) null else queue.getOrNull(index + step)
         }
         val visible = visibleVideo(source)
-        var i = source.cards.indexOfFirst { it.path == item.path }
+        var i = source.cards.indexOfFirst { it.catalogKey == item.catalogKey }
         if (i >= 0) while (true) {
             i += step
             val next = source.cards.getOrNull(i) ?: break
@@ -296,15 +432,8 @@ internal class MediaCatalog(private val music: Boolean) {
         open(Page(item.title, item.path, item, fromStart = true), true)
     }
 
-    fun useProvider() {
-        if (playing == null) return
-        originalPlayer = true
-        request++
-    }
-
     val hasHistory get() = trail.isNotEmpty()
     val canReturn get() = search || web || hasHistory
-    val canReturnToCards get() = web && current.tile == null && visibleCards.isNotEmpty()
 
     fun setHideShorts(value: Boolean, preferred: String? = null) {
         if (music) return
@@ -344,7 +473,12 @@ internal class MediaCatalog(private val music: Boolean) {
         val path = tabs[label] ?: return
         trail.clear()
         if (remember) videoSettings?.remember(label)
-        open(Page(label, path), label == "Shorts")
+        open(Page(label, path), false)
+    }
+
+    fun openPath(label: String, path: String) {
+        if (path.isBlank()) return
+        push(Page(label.ifBlank { path }, path), false)
     }
 
     fun submit() {
@@ -397,20 +531,22 @@ internal class MediaCatalog(private val music: Boolean) {
         }
         web = site
         append = false
-        loading = !site
-        end = false
+        loading = !site && (page.videoHomeScope == null || !page.videoHomeFinished && page.cards.isEmpty())
+        end = page.videoHomeScope != null
         apiNext = null
         apiProblem = false
         recommendations = emptyList()
         request++
     }
 
-    fun original() { search = false; web = true; loading = false }
-    fun returnToCards() {
-        if (!canReturnToCards) return
-        current.keepViewport = true
+    private fun browseUnavailable() {
+        search = false
         web = false
+        loading = false
+        apiProblem = true
+        end = true
     }
+
     fun reload() = open(Page(current.label, current.path).also { it.searchFilter = current.searchFilter }, false)
     fun back(): Boolean {
         when {
@@ -443,11 +579,12 @@ internal class MediaCatalog(private val music: Boolean) {
     }
 
     fun receive(id: Int, page: MediaPage, append: Boolean): Boolean {
-        if (id != request || web) return false
-        if (page.web) { original(); return true }
+        if (id != request || web || current.videoHomeScope != null) return false
+        if (page.web) { browseUnavailable(); return true }
         if (page.cards.isEmpty()) return false
         val cards = if (append) (current.cards + page.cards).distinctBy { it.path }.take(240) else page.cards
         if (append && cards.size == current.cards.size) return false
+        apiProblem = false
         // A restored page can already include several batches. Keep its position
         // until a fresh response covers the selected item or the user reloads.
         if (!append && current.selected != null && cards.none { it.catalogKey == current.selected } && current.cards.isNotEmpty()) {
@@ -462,8 +599,8 @@ internal class MediaCatalog(private val music: Boolean) {
     }
 
     fun expired(id: Int, append: Boolean) {
-        if (request != id || web) return
+        if (request != id || web || current.videoHomeScope != null) return
         loading = false
-        if (append) end = true else original()
+        if (append) end = true else browseUnavailable()
     }
 }

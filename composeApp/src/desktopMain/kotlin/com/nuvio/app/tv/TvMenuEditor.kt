@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.Role
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.sports.SportsRepository
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.windows_media_auto_columns
 import nuvio.composeapp.generated.resources.windows_media_card_columns
 import nuvio.composeapp.generated.resources.windows_media_nutube_clock
 import nuvio.composeapp.generated.resources.windows_media_nutube_hide_shorts
@@ -159,18 +158,33 @@ private fun setWindowsMedia(settings: DeskSettings, music: Boolean, enabled: Boo
                 settings.change("background", it)
                 if (!it && MediaDesk.current.value != null) MediaDesk.stop()
             }
+            Toggle("Background play", settings.musicBackgroundPlay) {
+                settings.changeMusicBackgroundPlay(it)
+            }
+            Text("Keep music playing when the window is minimized or hidden.", style = MaterialTheme.typography.bodySmall)
             MusicPreferences(settings)
+            HorizontalDivider()
+            Text("Downloads & background", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Toggle("Wi-Fi / unmetered downloads only", settings.musicWifiOnlyDownloads) {
+                settings.changeMusicWifiOnlyDownloads(it)
+            }
             Toggle("Keep music transfers running in the system tray", settings.keepMusicTransfers) {
                 settings.keepMusicTransfersInTray(it)
+            }
+            HorizontalDivider()
+            Text("Integrations", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            TvChoice("Open Music Integrations", false, Icons.Outlined.LibraryMusic) {
+                settings.openMusicIntegrations = true
             }
             host?.Integrations()
         }
         if (!music && settings.videos) {
+            HorizontalDivider()
+            Text("Header & layout", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Text(stringResource(Res.string.windows_media_card_columns), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 nuTubeColumnChoices.forEach { columns ->
-                    val label = if (columns == 0) stringResource(Res.string.windows_media_auto_columns) else columns.toString()
-                    TvChoice(label, settings.nuTubeColumns == columns) { settings.changeNuTubeColumns(columns) }
+                    TvChoice(columns.toString(), settings.nuTubeColumns == columns) { settings.changeNuTubeColumns(columns) }
                 }
             }
             Toggle(stringResource(Res.string.windows_media_nutube_clock), settings.nuTubeClock) { settings.change("nutube_clock", it) }

@@ -9,6 +9,8 @@ package com.nuvio.app.tv
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.*
@@ -21,10 +23,22 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.tvTarget
 import com.nuvio.app.TvChoice
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.util.Locale
 
 private const val FILTER_TEXT_LIMIT = 6000
 private val captionTag = Regex("[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*")
+private val settingsJson = Json { ignoreUnknownKeys = true }
+
+@Serializable
+internal data class PinnedPlaylist(
+    val id: String,
+    val title: String,
+    val art: String = "",
+)
 
 internal class NuTubeSettings(private val store: DesktopStorage.Store) {
     private fun read(key: String, default: Boolean) = store.rawGet(key)?.toBooleanStrictOrNull() ?: default
@@ -78,16 +92,79 @@ internal class NuTubeSettings(private val store: DesktopStorage.Store) {
         put("volume_offset_db", next.toString())
         volumeOffsetDb = next
     }
+    var playbackSpeed by mutableFloatStateOf(
+        store.rawGet("playback_speed")?.toFloatOrNull()?.takeIf { it.isFinite() && it in 0.25f..2.0f } ?: 1.0f,
+    )
+        private set
+    fun updatePlaybackSpeed(value: Float) {
+        if (!value.isFinite()) return
+        val next = value.coerceIn(0.25f, 2.0f)
+        put("playback_speed", next.toString())
+        playbackSpeed = next
+    }
+    var compatibilityMode by mutableStateOf(
+        store.rawGet("compatibility_mode")?.takeIf { it in compatibilityChoices } ?: "auto",
+    )
+        private set
+    fun updateCompatibilityMode(mode: String) {
+        if (mode !in compatibilityChoices) return
+        put("compatibility_mode", mode)
+        compatibilityMode = mode
+    }
+    fun effectivePlaybackFormat(): Pair<Int, String> = if (compatibilityMode == "on") {
+        val cappedHeight = if (preferredHeight in 1..1080) preferredHeight else 1080
+        cappedHeight to "avc"
+    } else {
+        preferredHeight to preferredCodec
+    }
+    var pinnedPlaylists by mutableStateOf(loadPinnedPlaylists())
+        private set
+    private fun loadPinnedPlaylists(): List<PinnedPlaylist> = runCatching {
+        val raw = store.rawGet("pinned_playlists") ?: return emptyList()
+        settingsJson.decodeFromString<List<PinnedPlaylist>>(raw)
+            .filter { it.id.isNotBlank() && it.title.isNotBlank() }
+            .distinctBy { it.id }
+            .take(50)
+    }.getOrDefault(emptyList())
+    private fun savePinnedPlaylists(list: List<PinnedPlaylist>) {
+        val cleaned = list.filter { it.id.isNotBlank() && it.title.isNotBlank() }.distinctBy { it.id }.take(50)
+        put("pinned_playlists", settingsJson.encodeToString(cleaned))
+        pinnedPlaylists = cleaned
+    }
+    fun isPinnedPlaylist(id: String): Boolean = pinnedPlaylists.any { it.id == id }
+    fun togglePinnedPlaylist(playlist: PinnedPlaylist) {
+        if (playlist.id.isBlank()) return
+        if (isPinnedPlaylist(playlist.id)) removePinnedPlaylist(playlist.id)
+        else savePinnedPlaylists(pinnedPlaylists + playlist)
+    }
+    fun removePinnedPlaylist(id: String) {
+        savePinnedPlaylists(pinnedPlaylists.filterNot { it.id == id })
+    }
+    var chatAppearance by mutableStateOf(loadChatAppearance())
+        private set
+    private fun loadChatAppearance(): NuTubeChatAppearance = runCatching {
+        val raw = store.rawGet("chat_appearance") ?: return NuTubeChatAppearance()
+        settingsJson.decodeFromString<NuTubeChatAppearance>(raw)
+    }.getOrDefault(NuTubeChatAppearance())
+    fun updateChatAppearance(next: NuTubeChatAppearance) {
+        val safe = next.copy(
+            position = next.position.takeIf { it in nuTubeChatPositions } ?: "center_end",
+            size = next.size.takeIf { it in nuTubeChatSizes } ?: "medium",
+            backgroundOpacity = next.backgroundOpacity.coerceIn(0, 100),
+        )
+        put("chat_appearance", settingsJson.encodeToString(safe))
+        chatAppearance = safe
+    }
     var videoPreviews by mutableStateOf(read("video_previews", false))
         private set
     fun updateVideoPreviews(value: Boolean) { put("video_previews", value.toString()); videoPreviews = value }
-    var deArrowTitles by mutableStateOf(read("dearrow_titles", false))
+    var deArrowTitles by mutableStateOf(read("dearrow_titles", true))
         private set
-    var deArrowThumbnails by mutableStateOf(read("dearrow_thumbnails", false))
+    var deArrowThumbnails by mutableStateOf(read("dearrow_thumbnails", true))
         private set
     fun updateDeArrowTitles(value: Boolean) { put("dearrow_titles", value.toString()); deArrowTitles = value }
     fun updateDeArrowThumbnails(value: Boolean) { put("dearrow_thumbnails", value.toString()); deArrowThumbnails = value }
-    var sponsorEnabled by mutableStateOf(read("sponsor_enabled", false))
+    var sponsorEnabled by mutableStateOf(read("sponsor_enabled", true))
         private set
     var sponsorAsk by mutableStateOf(read("sponsor_ask", false))
         private set
@@ -238,6 +315,8 @@ internal class NuTubeSettings(private val store: DesktopStorage.Store) {
     companion object {
         val codecChoices = listOf("auto", "avc", "vp9", "av1")
         val qualityChoices = listOf(0, 360, 480, 720, 1080, 1440, 2160)
+        val speedChoices = listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
+        val compatibilityChoices = listOf("auto", "on", "off")
         private val profiles = mutableMapOf<String, NuTubeSettings>()
 
         @Synchronized fun forProfile(profile: String): NuTubeSettings = profiles.getOrPut(profile) {
@@ -246,13 +325,30 @@ internal class NuTubeSettings(private val store: DesktopStorage.Store) {
     }
 }
 
+internal fun nuTubeRegionLabel(code: String): String {
+    val normalized = code.trim().uppercase(Locale.ROOT)
+    if (normalized.isEmpty()) return "Automatic"
+    val display = Locale.Builder().setRegion(normalized).build().getDisplayCountry(Locale.getDefault())
+    return if (display.isNotBlank() && !display.equals(normalized, ignoreCase = true)) "$display ($normalized)" else normalized
+}
+
+private val nuTubeCountryOptions: List<Pair<String, String>> by lazy {
+    listOf("" to "Automatic") + Locale.getISOCountries()
+        .map { code -> code to nuTubeRegionLabel(code) }
+        .sortedBy { it.second.lowercase(Locale.ROOT) }
+}
+
 @Composable
 internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
     val settings = remember(profile) { NuTubeSettings.forProfile(profile) }
     var editing by remember(profile) { mutableStateOf(false) }
+    HorizontalDivider()
+    Text("Playback", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     Toggle("Continue Watching on Home", settings.continueWatchingOnHome, settings::setContinueWatchingOnHome)
     Toggle("Autoplay next video", settings.autoplay, settings::setAutoplay)
     Toggle("Remember last tab", settings.rememberLastTab, settings::setRememberLastTab)
+    Toggle("Silent video previews on focus", settings.videoPreviews, settings::updateVideoPreviews)
+    if (settings.videoPreviews) Text("Previews require bundled FFmpeg tools and load after focus settles.", style = MaterialTheme.typography.bodySmall)
     Text("Preferred video quality", style = MaterialTheme.typography.titleMedium)
     Text("Used when the source offers a matching format. Available quality can vary by video.",
         style = MaterialTheme.typography.bodySmall)
@@ -274,16 +370,88 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
             }
         }
     }
-    Text("Player volume offset Â· ${settings.volumeOffsetDb} dB", style = MaterialTheme.typography.titleMedium)
+    Text("Player volume offset · ${settings.volumeOffsetDb} dB", style = MaterialTheme.typography.titleMedium)
     androidx.compose.material3.Slider(
         value = settings.volumeOffsetDb.toFloat(),
         onValueChange = { settings.updateVolumeOffset(kotlin.math.round(it).toInt()) },
         valueRange = -12f..6f, steps = 17,
     )
-    NuTubeFilterOptions(settings)
+    Text("Default playback speed", style = MaterialTheme.typography.titleMedium)
+    NuTubeSettings.speedChoices.chunked(4).forEach { speeds ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            speeds.forEach { speed ->
+                val label = if (speed == speed.toInt().toFloat()) "${speed.toInt()}x" else "${speed}x"
+                TvChoice(label, kotlin.math.abs(settings.playbackSpeed - speed) < 0.01f) {
+                    settings.updatePlaybackSpeed(speed)
+                }
+            }
+        }
+    }
+    Text("Device compatibility mode", style = MaterialTheme.typography.titleMedium)
+    Text(
+        when (settings.compatibilityMode) {
+            "on" -> "Always prefer H.264 and cap starting quality at 1080p for smoother playback."
+            "off" -> "Full codec and resolution selection without compatibility caps."
+            else -> "Follow your preferred quality and codec settings."
+        },
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        NuTubeSettings.compatibilityChoices.forEach { mode ->
+            val label = when (mode) {
+                "on" -> "On"
+                "off" -> "Off"
+                else -> "Auto"
+            }
+            TvChoice(label, settings.compatibilityMode == mode) {
+                settings.updateCompatibilityMode(mode)
+            }
+        }
+    }
+    HorizontalDivider()
+    Text("Live chat overlay", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    val chat = settings.chatAppearance
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TvChoice("Position: ${chatPositionLabel(chat.position)}", false) {
+            settings.updateChatAppearance(chat.copy(position = nextChatPosition(chat.position)))
+        }
+        TvChoice("Size: ${chatSizeLabel(chat.size)}", false) {
+            settings.updateChatAppearance(chat.copy(size = nextChatSize(chat.size)))
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TvChoice("Text: ${chatColorLabel(chat.textColor)}", false) {
+            settings.updateChatAppearance(chat.copy(textColor = nextChatColor(chat.textColor)))
+        }
+        TvChoice("Names: ${chatColorLabel(chat.nameColor)}", false) {
+            settings.updateChatAppearance(chat.copy(nameColor = nextChatColor(chat.nameColor)))
+        }
+        TvChoice("Bg: ${chat.backgroundOpacity}%", false) {
+            settings.updateChatAppearance(chat.copy(backgroundOpacity = nextChatOpacity(chat.backgroundOpacity)))
+        }
+    }
+    HorizontalDivider()
+    Text("Pinned playlists", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    if (settings.pinnedPlaylists.isEmpty()) {
+        Text("Pin any playlist from its card menu to keep it at the top of your Playlists tab.",
+            style = MaterialTheme.typography.bodySmall)
+    } else {
+        settings.pinnedPlaylists.forEach { pinned ->
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(pinned.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton({ settings.removePinnedPlaylist(pinned.id) }) { Text("Remove") }
+            }
+        }
+    }
+    HorizontalDivider()
+    Text("Subtitles", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     NuTubeCaptionOptions(settings)
-    Toggle("Silent video previews on focus", settings.videoPreviews, settings::updateVideoPreviews)
-    if (settings.videoPreviews) Text("Previews require bundled FFmpeg tools and load after focus settles.", style = MaterialTheme.typography.bodySmall)
+    HorizontalDivider()
+    Text("Community enhancements", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     Toggle("DeArrow community titles", settings.deArrowTitles, settings::updateDeArrowTitles)
     Toggle("DeArrow community thumbnails", settings.deArrowThumbnails, settings::updateDeArrowThumbnails)
     if (settings.deArrowTitles || settings.deArrowThumbnails) {
@@ -300,14 +468,45 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
             Toggle(label, id in settings.sponsorCategories) { settings.setSponsorCategory(id, it) }
         }
     }
+    HorizontalDivider()
+    Text("Feeds & filters", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    NuTubeFilterOptions(settings)
     var region by remember(settings.region) { mutableStateOf(settings.region) }
     var invalidRegion by remember(settings) { mutableStateOf(false) }
+    var pickingRegion by remember(settings) { mutableStateOf(false) }
+    Text("Content region", style = MaterialTheme.typography.titleMedium)
+    Box {
+        TvChoice(nuTubeRegionLabel(settings.region), false, Icons.Outlined.ArrowDropDown) { pickingRegion = true }
+        DropdownMenu(
+            expanded = pickingRegion,
+            onDismissRequest = { pickingRegion = false },
+            modifier = Modifier.heightIn(max = 360.dp),
+        ) {
+            nuTubeCountryOptions.forEach { (code, label) ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    trailingIcon = {
+                        if (code == settings.region) Icon(Icons.Outlined.Check, "Selected")
+                    },
+                    onClick = {
+                        pickingRegion = false
+                        settings.setRegion(code)
+                        region = settings.region
+                        invalidRegion = false
+                    },
+                )
+            }
+        }
+    }
     OutlinedTextField(region, { region = it.take(2); invalidRegion = false }, Modifier.fillMaxWidth(),
-        label = { Text("Content region") }, placeholder = { Text("Automatic") }, singleLine = true,
+        label = { Text("Or enter two-letter country code") }, placeholder = { Text("Automatic") }, singleLine = true,
         supportingText = { Text(if (invalidRegion) "Use a two-letter country code" else "For example US or GB") },
         isError = invalidRegion)
     OutlinedButton({ invalidRegion = !settings.setRegion(region) }, enabled = region != settings.region) { Text("Save region") }
+    HorizontalDivider()
     YouTubeAccountOptions(profile)
+    HorizontalDivider()
+    Text("Tabs", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     OutlinedButton({ editing = !editing }, Modifier.tvTarget("nutube-tab-editor")) {
         Text(if (editing) "Done customizing tabs" else "Customize tabs")
     }

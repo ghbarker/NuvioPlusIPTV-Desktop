@@ -238,4 +238,59 @@ class NuTubeParityTest {
         catalog.finishVideo(catalog.request, autoplay = false)
         assertEquals("Home", catalog.current.label)
     }
+
+    @Test fun contentRegionValidatesIsoCodesAndFormatsDisplayLabels() = withStores { store ->
+        val settings = NuTubeSettings(store("region"))
+        assertEquals("Automatic", nuTubeRegionLabel(settings.region))
+        assertFalse(settings.setRegion("ZZ"))
+        assertTrue(settings.setRegion(" us "))
+        assertEquals("US", settings.region)
+        assertTrue(nuTubeRegionLabel(settings.region).endsWith("(US)"))
+        assertTrue(settings.setRegion(""))
+        assertEquals("", settings.region)
+    }
+
+    @Test fun tvParityDefaultsSpeedCompatibilityPinnedPlaylistsAndChatPersist() = withStores { store ->
+        val settings = NuTubeSettings(store("parity"))
+        assertTrue(settings.deArrowTitles)
+        assertTrue(settings.deArrowThumbnails)
+        assertTrue(settings.sponsorEnabled)
+        assertEquals(1.0f, settings.playbackSpeed)
+        assertEquals("auto", settings.compatibilityMode)
+        assertEquals(0 to "auto", settings.effectivePlaybackFormat())
+
+        settings.updatePlaybackSpeed(1.5f)
+        settings.updatePreferredHeight(2160)
+        settings.updatePreferredCodec("av1")
+        assertEquals(2160 to "av1", settings.effectivePlaybackFormat())
+
+        settings.updateCompatibilityMode("on")
+        assertEquals(1080 to "avc", settings.effectivePlaybackFormat())
+        settings.updatePreferredHeight(720)
+        assertEquals(720 to "avc", settings.effectivePlaybackFormat())
+
+        val pl = PinnedPlaylist("PLtest123", "Favorites", "https://i.ytimg.com/vi/00000000001/hqdefault.jpg")
+        assertFalse(settings.isPinnedPlaylist(pl.id))
+        settings.togglePinnedPlaylist(pl)
+        assertTrue(settings.isPinnedPlaylist(pl.id))
+        assertEquals(listOf(pl), settings.pinnedPlaylists)
+
+        val customChat = NuTubeChatAppearance(
+            position = "bottom_start",
+            size = "large",
+            textColor = 0xFFFFE066.toInt(),
+            nameColor = 0xFF7FE3FF.toInt(),
+            backgroundOpacity = 75,
+        )
+        settings.updateChatAppearance(customChat)
+
+        val reopened = NuTubeSettings(store("parity"))
+        assertEquals(1.5f, reopened.playbackSpeed)
+        assertEquals("on", reopened.compatibilityMode)
+        assertEquals(listOf(pl), reopened.pinnedPlaylists)
+        assertEquals(customChat, reopened.chatAppearance)
+
+        reopened.removePinnedPlaylist(pl.id)
+        assertTrue(NuTubeSettings(store("parity")).pinnedPlaylists.isEmpty())
+    }
 }
