@@ -185,6 +185,16 @@ import nuvio.composeapp.generated.resources.livetv_recording_commercial_auto_des
 import nuvio.composeapp.generated.resources.livetv_recording_commercial_detect_title
 import nuvio.composeapp.generated.resources.livetv_recording_commercial_detect_description
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_guide_favorite_badge
+import nuvio.composeapp.generated.resources.livetv_guide_favorite_badge_description
+import nuvio.composeapp.generated.resources.livetv_guide_catchup_badge
+import nuvio.composeapp.generated.resources.livetv_guide_catchup_badge_description
+import nuvio.composeapp.generated.resources.livetv_keep_on_home
+import nuvio.composeapp.generated.resources.livetv_keep_on_home_description
+import nuvio.composeapp.generated.resources.livetv_simple
+import nuvio.composeapp.generated.resources.livetv_simple_description
+import nuvio.composeapp.generated.resources.livetv_overlay_details
+import nuvio.composeapp.generated.resources.livetv_overlay_details_description
 import nuvio.composeapp.generated.resources.mobile_auto_clean
 import nuvio.composeapp.generated.resources.mobile_auto_clean_desc
 import nuvio.composeapp.generated.resources.mobile_clean_terms
@@ -1190,6 +1200,48 @@ internal fun LiveTvSettingsBody(
                         checked = settings.showGuideChannelBadges,
                         isTablet = isTablet,
                         onCheckedChange = { on -> update { it.copy(showGuideChannelBadges = on) } },
+                    )
+                    if (settings.showGuideChannelBadges) {
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsSwitchRow(
+                            title = stringResource(Res.string.livetv_guide_favorite_badge),
+                            description = stringResource(Res.string.livetv_guide_favorite_badge_description),
+                            checked = settings.showGuideFavoriteBadge,
+                            isTablet = isTablet,
+                            onCheckedChange = { on -> update { it.copy(showGuideFavoriteBadge = on) } },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsSwitchRow(
+                            title = stringResource(Res.string.livetv_guide_catchup_badge),
+                            description = stringResource(Res.string.livetv_guide_catchup_badge_description),
+                            checked = settings.showGuideCatchupBadge,
+                            isTablet = isTablet,
+                            onCheckedChange = { on -> update { it.copy(showGuideCatchupBadge = on) } },
+                        )
+                    }
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.livetv_keep_on_home),
+                        description = stringResource(Res.string.livetv_keep_on_home_description),
+                        checked = settings.keepLiveOnHome,
+                        isTablet = isTablet,
+                        onCheckedChange = { on -> update { it.copy(keepLiveOnHome = on) } },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.livetv_simple),
+                        description = stringResource(Res.string.livetv_simple_description),
+                        checked = settings.simpleLiveTv,
+                        isTablet = isTablet,
+                        onCheckedChange = { on -> update { it.copy(simpleLiveTv = on) } },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.livetv_overlay_details),
+                        description = stringResource(Res.string.livetv_overlay_details_description),
+                        checked = settings.overlayShowDetails,
+                        isTablet = isTablet,
+                        onCheckedChange = { on -> update { it.copy(overlayShowDetails = on) } },
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)

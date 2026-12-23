@@ -520,6 +520,15 @@ internal object WindowsTv : TvExtensions {
             }
             val guideSettings by LiveTvPreferences.settings.collectAsState()
             val inWideGuide = guide && shell != null
+            // Only a preview carried out of the Guide: one started from Home's own channels stays.
+            var cameFromGuide by remember { mutableStateOf(false) }
+            LaunchedEffect(guide, tab, guideSettings.keepLiveOnHome) {
+                if (guide) cameFromGuide = true
+                else if (tab != null) {
+                    if (cameFromGuide && tab == AppScreenTab.Home && !guideSettings.keepLiveOnHome) stopPreview()
+                    if (tab != AppScreenTab.Home) cameFromGuide = false
+                }
+            }
             LaunchedEffect(inWideGuide, guideSettings.showPreview) {
                 if (inWideGuide && !guideSettings.showPreview) stopPreview()
             }

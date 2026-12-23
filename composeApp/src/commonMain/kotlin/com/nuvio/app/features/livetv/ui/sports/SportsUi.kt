@@ -530,7 +530,7 @@ private fun TeamLine(side: Side, sport: Sport, showOffense: Boolean, followed: B
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         modifier = Modifier.fillMaxWidth().heightIn(min = logo + 4.dp),
     ) {
-        TeamLogo(side.team, logo)
+        if (!LocalPlainGameRows.current) TeamLogo(side.team, logo)
         Text(
             text = side.rankedName,
             style = MaterialTheme.typography.bodyMedium,
@@ -605,7 +605,8 @@ internal fun GameCard(
     val showScore = ev.hasScore && !hideScores
     val recording = ev.state != GameState.POST && ev.hasTime && SportsRecordings.forEvent(ev) != null
     val reminded = follows.reminders.any { it.eventId == ev.id }
-    val wash = gameWash(sides)
+    val plain = LocalPlainGameRows.current
+    val wash = if (plain) null else gameWash(sides)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -619,7 +620,7 @@ internal fun GameCard(
         StatusLine(ev, now, use24h, hideScores, showScore) {
             if (recording) Icon(Icons.Filled.FiberManualRecord, contentDescription = stringResource(Res.string.livetv_sports_recording_set), tint = SportsLiveRed, modifier = Modifier.size(NuvioTokens.Icon.xs))
             if (showLeague) {
-                LeagueMark(league, 16.dp)
+                if (!plain) LeagueMark(league, 16.dp)
                 Text(league?.short ?: "", style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted, maxLines = 1)
             }
         }
@@ -686,7 +687,8 @@ internal fun RowCard(
     val sides = ev.ordered(sport)
     val showScore = ev.hasScore && !hideScores
     val reminded = follows.reminders.any { it.eventId == ev.id }
-    val wash = gameWash(sides, strength = 1.2f)
+    val plain = LocalPlainGameRows.current
+    val wash = if (plain) null else gameWash(sides, strength = 1.2f)
     Column(
         modifier = modifier
             .width(236.dp)
@@ -699,7 +701,7 @@ internal fun RowCard(
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
-            LeagueMark(league, 16.dp)
+            if (!plain) LeagueMark(league, 16.dp)
             Text(league?.short ?: "", style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (ev.state == GameState.LIVE) SportsBadge(stringResource(Res.string.iptv_sports_live), SportsLiveRed)
             Text(

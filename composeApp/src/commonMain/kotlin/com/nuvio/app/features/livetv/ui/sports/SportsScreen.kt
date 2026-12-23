@@ -188,6 +188,13 @@ fun SportsScreen(
     onBack: () -> Unit,
     actions: SportsActions,
     modifier: Modifier = Modifier,
+) = SportsRowStyle { SportsHub(onBack, actions, modifier) }
+
+@Composable
+private fun SportsHub(
+    onBack: () -> Unit,
+    actions: SportsActions,
+    modifier: Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
     val repo = SportsRepository

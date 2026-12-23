@@ -42,6 +42,11 @@ internal fun TvSportsGame(
     val line = listOfNotNull(dayWord(ev.startMs, now), network,
         channels?.takeIf { it > 0 }?.let { if (it == 1) "1 channel" else "$it channels" }).joinToString("  ·  ")
     val score = if (ev.hasScore && !hideScores) sides.joinToString(" – ") { it.score.orEmpty() } else "VS"
+    if (!hero && LocalPlainGameRows.current) {
+        PlainTvGame(sides, title, time, line, ev.state == GameState.LIVE, showScore = ev.hasScore && !hideScores,
+            modifier.sportsGameClickable(ev.id, onHold, onClick = open))
+        return
+    }
     Column(modifier.sportsGameClickable(ev.id, onHold, onClick = open)) {
         Row(Modifier.fillMaxWidth().then(if (hero) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9))
             .clip(RoundedCornerShape(14.dp)).background(featuredBrush(sides, league)).padding(10.dp),
@@ -86,6 +91,26 @@ internal fun TvSportsGame(
             Text(line, Modifier.align(Alignment.CenterHorizontally), color = Color.LightGray,
                 fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+/** Plain Game Rows: names and scores on a flat card, the quickest to draw. */
+@Composable
+private fun PlainTvGame(
+    sides: List<Side>, title: String, time: String, line: String, live: Boolean, showScore: Boolean, modifier: Modifier,
+) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xff1b1d22)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        GamePill(time, live)
+        if (sides.size == 2) sides.forEach { side ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(side.rankedName, Modifier.weight(1f), color = Color.White, fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (showScore) Text(side.score.orEmpty(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        } else Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(line, color = Color.LightGray, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

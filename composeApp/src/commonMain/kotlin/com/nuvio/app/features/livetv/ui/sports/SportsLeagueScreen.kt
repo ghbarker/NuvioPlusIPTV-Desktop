@@ -81,6 +81,14 @@ fun SportsLeagueScreen(
     onBack: () -> Unit,
     actions: SportsActions,
     modifier: Modifier = Modifier,
+) = SportsRowStyle { SportsLeaguePage(leagueId, onBack, actions, modifier) }
+
+@Composable
+private fun SportsLeaguePage(
+    leagueId: String,
+    onBack: () -> Unit,
+    actions: SportsActions,
+    modifier: Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
     val repo = SportsRepository

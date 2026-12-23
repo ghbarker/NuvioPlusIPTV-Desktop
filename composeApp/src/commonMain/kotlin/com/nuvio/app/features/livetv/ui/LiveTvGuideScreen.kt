@@ -1259,8 +1259,8 @@ private fun GuideChannelTile(
                     maxLines = if (settings.twoLineChannelNames) 2 else 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (settings.showGuideChannelBadges) {
-                    if (isFavorite) FavoriteBadge(Modifier)
-                    if (channel.catchup != null) Icon(Icons.Filled.History, contentDescription = stringResource(Res.string.livetv_section_catchup),
+                    if (isFavorite && settings.showGuideFavoriteBadge) FavoriteBadge(Modifier)
+                    if (channel.catchup != null && settings.showGuideCatchupBadge) Icon(Icons.Filled.History, contentDescription = stringResource(Res.string.livetv_section_catchup),
                         tint = tokens.colors.textMuted, modifier = Modifier.size(15.dp))
                     if (quality != null) GuideQualityBadge(quality)
                 }

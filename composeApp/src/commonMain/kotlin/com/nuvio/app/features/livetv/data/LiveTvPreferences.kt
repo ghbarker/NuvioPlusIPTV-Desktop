@@ -102,6 +102,11 @@ internal object LiveTvKeys {
     const val openGroup = "open_group"
     const val openLiveTvTab = "open_live_tv_tab"
     const val showGuideChannelBadges = "modern_guide_badges"
+    const val showGuideFavoriteBadge = "modern_guide_favorite_badge"
+    const val showGuideCatchupBadge = "modern_guide_catchup_badge"
+    const val keepLiveOnHome = "keep_live_on_home"
+    const val overlayShowDetails = "overlay_show_details"
+    const val simpleLiveTv = "simple_live_tv"
     const val lastLiveTvTab = "desktop_last_live_tv_tab"
     const val rememberGroup = "remember_group"
     const val fullscreenOnSelect = "fullscreen_on_select"
@@ -1364,6 +1369,11 @@ internal open class LiveTvPreferencesStore {
             openGroup = p.str(LiveTvKeys.openGroup).orEmpty(),
             openLiveTvTab = p.str(LiveTvKeys.openLiveTvTab) ?: d.openLiveTvTab,
             showGuideChannelBadges = p.bool(LiveTvKeys.showGuideChannelBadges) ?: d.showGuideChannelBadges,
+            showGuideFavoriteBadge = p.bool(LiveTvKeys.showGuideFavoriteBadge) ?: d.showGuideFavoriteBadge,
+            showGuideCatchupBadge = p.bool(LiveTvKeys.showGuideCatchupBadge) ?: d.showGuideCatchupBadge,
+            keepLiveOnHome = p.bool(LiveTvKeys.keepLiveOnHome) ?: d.keepLiveOnHome,
+            overlayShowDetails = p.bool(LiveTvKeys.overlayShowDetails) ?: d.overlayShowDetails,
+            simpleLiveTv = p.bool(LiveTvKeys.simpleLiveTv) ?: d.simpleLiveTv,
             rememberLastGroup = p.bool(LiveTvKeys.rememberGroup) ?: d.rememberLastGroup,
             openFullscreenOnSelect = p.bool(LiveTvKeys.fullscreenOnSelect) ?: d.openFullscreenOnSelect,
             infoBannerSeconds = p.int(LiveTvKeys.bannerSeconds) ?: d.infoBannerSeconds,
@@ -1832,6 +1842,12 @@ internal open class LiveTvPreferencesStore {
         if (s.openGroup.isNotEmpty()) p[LiveTvKeys.openGroup] = s.openGroup
         p[LiveTvKeys.openLiveTvTab] = s.openLiveTvTab
         p[LiveTvKeys.showGuideChannelBadges] = s.showGuideChannelBadges
+        p[LiveTvKeys.showGuideFavoriteBadge] = s.showGuideFavoriteBadge
+        p[LiveTvKeys.showGuideCatchupBadge] = s.showGuideCatchupBadge
+        // The TV app starts with this off and Windows with it on, so an unset choice stays unset.
+        if (LiveTvKeys.keepLiveOnHome in p || !s.keepLiveOnHome) p[LiveTvKeys.keepLiveOnHome] = s.keepLiveOnHome
+        p[LiveTvKeys.overlayShowDetails] = s.overlayShowDetails
+        p[LiveTvKeys.simpleLiveTv] = s.simpleLiveTv
         p[LiveTvKeys.fullscreenOnSelect] = s.openFullscreenOnSelect
         p[LiveTvKeys.bannerSeconds] = s.infoBannerSeconds
         p[LiveTvKeys.playlistRefresh] = s.playlistRefreshHours

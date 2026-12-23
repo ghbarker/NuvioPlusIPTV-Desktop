@@ -27,6 +27,11 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import com.nuvio.app.features.livetv.model.ChannelGroup
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -115,6 +120,7 @@ import com.nuvio.app.features.livetv.sports.SportsWatchRules
 import com.nuvio.app.features.livetv.ui.sports.MobileSportsMatchCenter
 import kotlinx.coroutines.delay
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_simple_open_guide
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.livetv_player_channels
 import nuvio.composeapp.generated.resources.livetv_player_guide
@@ -331,7 +337,20 @@ internal fun LiveTvPlayerOverlay(
     LaunchedEffect(enabled) { if (!enabled) panelOpen = false }
     PlatformBackHandler(enabled = panelOpen) { panelOpen = false }
 
+    // Simple Live TV: Recent Channels on Enter, with the Guide one more press away.
+    var recentFirst by remember { mutableStateOf(false) }
+    val recents = sections.firstOrNull { it.group.id == ChannelGroup.RECENT }
+    fun openRecents() {
+        val group = recents ?: return
+        groupId = group.group.id
+        showGuide = false
+        recentFirst = true
+        panel = OverlayPanel.CHANNELS
+        panelOpen = true
+        onPanelOpened()
+    }
     fun openChannels(guide: Boolean? = null) {
+        recentFirst = false
         if (liveSettings.panelRowLists.isNotEmpty() && liveSettings.panelRow != "OFF") {
             val available = sections.mapTo(HashSet()) { it.group.id }
             groupId = openingShortcut(liveSettings, available)
@@ -352,6 +371,7 @@ internal fun LiveTvPlayerOverlay(
                 if (sections.isNotEmpty()) {
                     put("liveChannels") { openChannels(false) }
                     put("liveGuide") { openChannels(true) }
+                    if (liveSettings.simpleLiveTv && recents != null) put("liveRecent") { openRecents() }
                 }
                 if (!backups.isEmpty) put("liveStreams") {
                     panel = OverlayPanel.BACKUPS
@@ -483,6 +503,7 @@ internal fun LiveTvPlayerOverlay(
             else -> (maxHeight / 2 + maxWidth * (9f / 32f)).coerceAtMost(maxHeight * 0.55f)
         }
         val panelWidth: Dp = when {
+            windows != null && panel == OverlayPanel.CHANNELS && !guide && liveSettings.overlayShowDetails -> maxWidth * 0.62f
             windows != null -> maxWidth * 0.4f
             sideways -> minOf(maxWidth * 0.5f, 420.dp)
             else -> maxWidth
@@ -553,6 +574,23 @@ internal fun LiveTvPlayerOverlay(
                     if (!liveSettings.overlayKeepOpen) panelOpen = false
                     onSwitch(channel, title)
                 }
+                // First in the panel, so it holds the focus and Enter goes on to the Guide.
+                if (recentFirst && !guide) {
+                    Text(
+                        stringResource(Res.string.livetv_simple_open_guide),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = tokens.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = NuvioTokens.Space.s10, vertical = NuvioTokens.Space.s6)
+                            .clip(RoundedCornerShape(NuvioTokens.Radius.md)).background(tokens.colors.surface)
+                            .clickable {
+                                recentFirst = false
+                                groupId = sections.firstOrNull { s -> s.group.id != ChannelGroup.RECENT && s.channels.any { it.key == currentKey } }?.group?.id
+                                showGuide = true
+                            }
+                            .padding(NuvioTokens.Space.s12),
+                    )
+                }
                 // Groups, then the Channels / Guide switch.
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     LazyRow(
@@ -593,16 +631,24 @@ internal fun LiveTvPlayerOverlay(
                 } else {
                     val start = channels.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
                     val listState = rememberLazyListState(initialFirstVisibleItemIndex = start)
+                    val details = windows != null && liveSettings.overlayShowDetails
+                    var highlighted by remember(section?.group?.id, currentKey) { mutableStateOf(currentKey) }
+                    Row(Modifier.fillMaxSize()) {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                         contentPadding = PaddingValues(start = NuvioTokens.Space.s10, end = NuvioTokens.Space.s10, bottom = NuvioTokens.Space.s12),
                         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
                     ) {
                         items(channels, key = { it.key }) { c ->
                             val nn = visibleListing(c.key, now, generation)?.now
-                            PanelChannelRow(c, nn, now, playing = c.key == currentKey) { tune(c, nn?.title) }
+                            PanelChannelRow(c, nn, now, playing = c.key == currentKey,
+                                onHighlight = if (details) ({ highlighted = c.key }) else null) { tune(c, nn?.title) }
                         }
+                    }
+                    if (details) (channels.firstOrNull { it.key == highlighted } ?: channels.firstOrNull())?.let {
+                        PanelChannelDetails(it, now, generation, Modifier.weight(1f).fillMaxHeight())
+                    }
                     }
                 }
                 }
@@ -716,8 +762,21 @@ private fun SegmentButton(label: String, selected: Boolean, modifier: Modifier, 
 }
 
 @Composable
-private fun PanelChannelRow(channel: LiveChannel, now: EpgProgram?, nowMs: Long, playing: Boolean, onClick: () -> Unit) {
+private fun PanelChannelRow(
+    channel: LiveChannel, now: EpgProgram?, nowMs: Long, playing: Boolean,
+    onHighlight: (() -> Unit)? = null, onClick: () -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    val focused by source.collectIsFocusedAsState()
+    LaunchedEffect(hovered, focused) {
+        if (onHighlight != null && (hovered || focused)) {
+            // Holding an arrow key passes over channels without reading each one's schedule.
+            delay(120)
+            onHighlight()
+        }
+    }
     val settings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(NuvioTokens.Radius.lg)
     Row(
@@ -726,7 +785,8 @@ private fun PanelChannelRow(channel: LiveChannel, now: EpgProgram?, nowMs: Long,
             .clip(shape)
             .background(if (playing) tokens.colors.accent.copy(alpha = 0.22f) else tokens.colors.surface)
             .border(if (playing) 1.5.dp else 0.dp, if (playing) tokens.colors.accent else Color.Transparent, shape)
-            .clickable(onClick = onClick)
+            .hoverable(source)
+            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
             .padding(horizontal = NuvioTokens.Space.s8, vertical = NuvioTokens.Space.s8),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10),
@@ -741,6 +801,45 @@ private fun PanelChannelRow(channel: LiveChannel, now: EpgProgram?, nowMs: Long,
             if (now != null) {
                 Text(localizedGuideTitle(now.title), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 NuvioProgressBar(progress = now.progress(nowMs), height = NuvioTokens.Space.s3, fillColor = tokens.colors.accent)
+            }
+        }
+    }
+}
+
+/** The highlighted channel beside the list: what's on now in full, then the next few hours. */
+@Composable
+private fun PanelChannelDetails(channel: LiveChannel, now: Long, generation: Int, modifier: Modifier) {
+    val tokens = MaterialTheme.nuvio
+    val slot = now / SLOT_MS
+    val programs by produceState(emptyList<EpgProgram>(), channel.key, slot, generation) {
+        value = emptyList()
+        value = LiveTvRepository.programsIn(listOf(channel.key), now, now + 8 * HOUR_MS)[channel.key]
+            .orEmpty().filter { it.stopMs > now }.sortedBy { it.startMs }
+    }
+    val current = programs.firstOrNull { it.startMs <= now && it.stopMs > now }
+    val later = programs.filter { it.startMs > now }
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(start = NuvioTokens.Space.s6, end = NuvioTokens.Space.s16, bottom = NuvioTokens.Space.s12),
+        verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
+                Text(channel.name, style = MaterialTheme.typography.labelLarge, color = tokens.colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (current != null) {
+                    Text(localizedGuideTitle(current.title), style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                    Text(formatClock(current.startMs) + " – " + formatClock(current.stopMs), style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted)
+                    NuvioProgressBar(progress = current.progress(now), height = NuvioTokens.Space.s3, fillColor = tokens.colors.accent)
+                    current.description?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary, maxLines = 8, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        items(later, key = { it.startMs }) { p ->
+            Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10)) {
+                Text(formatClock(p.startMs), style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted, maxLines = 1)
+                Text(localizedGuideTitle(p.title), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

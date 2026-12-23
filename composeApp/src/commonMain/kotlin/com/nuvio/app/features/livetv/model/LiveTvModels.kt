@@ -741,7 +741,16 @@ data class LiveTvSettings(
     /** Show passive playlist, EPG and On Demand update progress while content is available. */
     val showImportProgress: Boolean = true,
     val openLiveTvTab: String = "guide",
+    /** All the marks beside a channel in the Windows Guide. The two below pick between them. */
     val showGuideChannelBadges: Boolean = true,
+    val showGuideFavoriteBadge: Boolean = true,
+    val showGuideCatchupBadge: Boolean = true,
+    /** The Guide's preview keeps playing on Home. On unless turned off: Windows has always kept it. */
+    val keepLiveOnHome: Boolean = true,
+    /** The player's channel list shows the highlighted channel's schedule and details beside it. */
+    val overlayShowDetails: Boolean = true,
+    /** Enter opens Recent Channels while watching Live TV, and Enter again opens the Guide. */
+    val simpleLiveTv: Boolean = false,
 )
 
 data class LiveUserState(

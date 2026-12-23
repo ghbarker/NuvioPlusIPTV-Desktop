@@ -141,6 +141,42 @@ class WindowsLayoutTest {
         assertEquals("search,home,future", reopened.currentSettings().sideMenuOrder)
     }
 
+    @Test fun tvGuideAndPlayerChoicesAreReadAndSaved() {
+        fun restore(data: Map<String, PrefValue>) = LiveTvPreferencesStore().apply {
+            installPersistence(load = { data }, save = {})
+        }
+
+        val fresh = restore(emptyMap())
+        assertTrue(fresh.currentSettings().keepLiveOnHome)
+        fresh.updateSettings { it.copy(simpleLiveTv = true) }
+        // The TV app starts with this off, so Windows must not write its own default into a backup.
+        assertFalse("keep_live_on_home" in fresh.rawData.value)
+        assertTrue(restore(fresh.rawData.value).currentSettings().simpleLiveTv)
+
+        val tv = restore(mapOf(
+            "modern_guide_favorite_badge" to PrefValue.Bool(false),
+            "modern_guide_catchup_badge" to PrefValue.Bool(true),
+            "keep_live_on_home" to PrefValue.Bool(false),
+            "overlay_show_details" to PrefValue.Bool(false),
+        ))
+        val settings = tv.currentSettings()
+        assertFalse(settings.showGuideFavoriteBadge)
+        assertTrue(settings.showGuideCatchupBadge)
+        assertTrue(settings.showGuideChannelBadges)
+        assertFalse(settings.keepLiveOnHome)
+        assertFalse(settings.overlayShowDetails)
+        tv.updateSettings { it.copy(keepLiveOnHome = true) }
+        assertTrue(restore(tv.rawData.value).currentSettings().keepLiveOnHome)
+    }
+
+    @Test fun sportsRowChoicesSurviveSaving() {
+        val saved = com.nuvio.app.features.livetv.sports.SportsSettings(plainGameRows = true, jumpBetweenCards = true)
+        val read = com.nuvio.app.features.livetv.sports.SportsSettings.fromJson(saved.toJson())
+        assertTrue(read.plainGameRows)
+        assertTrue(read.jumpBetweenCards)
+        assertFalse(com.nuvio.app.features.livetv.sports.SportsSettings.fromJson("{}").plainGameRows)
+    }
+
     @Test fun guideTabsReadTheTvChoiceAndRememberTheLastTabOnThisProfile() {
         fun restore(data: Map<String, PrefValue>) = LiveTvPreferencesStore().apply {
             installPersistence(load = { data }, save = {})

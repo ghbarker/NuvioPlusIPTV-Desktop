@@ -138,6 +138,12 @@ internal fun WindowsSportsSettings(isTablet: Boolean) {
             toggle(Res.string.sharing_f_live_sports_videowindow, Res.string.windows_sports_video_description, settings.videoWindow) {
                 on -> update { it.copy(videoWindow = on) }
             }
+            toggle(Res.string.livetv_sports_plain_rows, Res.string.livetv_sports_plain_rows_description, settings.plainGameRows) {
+                on -> update { it.copy(plainGameRows = on) }
+            }
+            toggle(Res.string.livetv_sports_jump_cards, Res.string.livetv_sports_jump_cards_description, settings.jumpBetweenCards) {
+                on -> update { it.copy(jumpBetweenCards = on) }
+            }
             toggle(Res.string.livetv_sports_only_my_channels, Res.string.livetv_sports_only_my_channels_description, settings.onlyOnMyChannels) {
                 on -> update { it.copy(onlyOnMyChannels = on) }
             }

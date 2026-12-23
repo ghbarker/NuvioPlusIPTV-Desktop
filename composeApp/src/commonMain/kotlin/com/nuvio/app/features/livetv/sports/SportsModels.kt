@@ -400,6 +400,10 @@ data class SportsSettings(
     val includeHiddenGroups: Boolean = false,
     /** The video window on the Sports page (games play there; off: the full-width layout). */
     val videoWindow: Boolean = true,
+    /** Game rows as flat cards with names and scores: no logos, colours or artwork. */
+    val plainGameRows: Boolean = false,
+    /** Moving between games goes in one step instead of sliding. */
+    val jumpBetweenCards: Boolean = false,
     /** Leagues taken off the Sports page. */
     val hiddenLeagues: Set<String> = emptySet(),
     /** Your own order of the leagues inside each sport (Edit League List): league ids, first first. */
@@ -458,6 +462,8 @@ data class SportsSettings(
         .put("onlyMyChannels", onlyOnMyChannels)
         .put("includeHiddenGroups", includeHiddenGroups)
         .put("videoWindow", videoWindow)
+        .put("plainGameRows", plainGameRows)
+        .put("jumpBetweenCards", jumpBetweenCards)
         .put("hiddenLeagues", JSONArray(hiddenLeagues.toList()))
         .put("leagueOrder", JSONArray(leagueOrder))
         .put("networkChannels", JSONObject(networkChannels as Map<*, *>))
@@ -502,6 +508,8 @@ data class SportsSettings(
                     onlyOnMyChannels = o.optBoolean("onlyMyChannels", d.onlyOnMyChannels),
                     includeHiddenGroups = o.optBoolean("includeHiddenGroups", d.includeHiddenGroups),
                     videoWindow = o.optBoolean("videoWindow", d.videoWindow),
+                    plainGameRows = o.optBoolean("plainGameRows", d.plainGameRows),
+                    jumpBetweenCards = o.optBoolean("jumpBetweenCards", d.jumpBetweenCards),
                     hiddenLeagues = o.optJSONArray("hiddenLeagues").strings().toSet(),
                     leagueOrder = o.optJSONArray("leagueOrder").strings(),
                     networkChannels = o.optJSONObject("networkChannels").stringMap(),

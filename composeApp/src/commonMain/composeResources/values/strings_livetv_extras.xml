@@ -673,6 +673,21 @@
     <string name="livetv_guide_last_tab">Last used tab</string>
     <string name="livetv_guide_channel_badges">Guide channel badges</string>
     <string name="livetv_guide_channel_badges_description">Favorites, catch-up and quality</string>
+    <string name="livetv_guide_favorite_badge">Favorite star</string>
+    <string name="livetv_guide_favorite_badge_description">Marks your favorite channels in the Guide.</string>
+    <string name="livetv_guide_catchup_badge">Catch-up icon</string>
+    <string name="livetv_guide_catchup_badge_description">Marks channels with past shows you can replay.</string>
+    <string name="livetv_keep_on_home">Keep Live TV playing on Home</string>
+    <string name="livetv_keep_on_home_description">The Guide preview keeps playing while you browse movies and shows.</string>
+    <string name="livetv_simple">Simple Live TV</string>
+    <string name="livetv_simple_description">While watching Live TV, Enter opens Recent Channels. Press Enter again for the TV Guide.</string>
+    <string name="livetv_simple_open_guide">TV Guide</string>
+    <string name="livetv_overlay_details">Details beside the channel list</string>
+    <string name="livetv_overlay_details_description">In the player, shows what the highlighted channel has on now and next.</string>
+    <string name="livetv_sports_plain_rows">Plain game rows</string>
+    <string name="livetv_sports_plain_rows_description">Flat cards with team names and scores, without logos or artwork.</string>
+    <string name="livetv_sports_jump_cards">Jump between cards</string>
+    <string name="livetv_sports_jump_cards_description">The highlight moves in one step instead of the cards sliding.</string>
 <string name="livetv_sports_include_hidden_groups">Include hidden groups</string>
 <string name="livetv_sports_include_hidden_groups_description">Let Sports match channels in groups hidden from Live TV.</string>
 </resources>

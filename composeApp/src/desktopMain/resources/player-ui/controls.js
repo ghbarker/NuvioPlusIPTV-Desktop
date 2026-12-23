@@ -4572,6 +4572,15 @@ document.addEventListener("keydown", event => {
       return;
     }
   }
+  // Simple Live TV. A focused button keeps its own Enter.
+  if (event.code === "Enter" && !event.repeat && !state.isInPip && state.liveButtons?.includes("liveRecent")) {
+    const activeEl = document.activeElement;
+    if (!activeEl || activeEl.tagName === "BODY" || activeEl === root) {
+      event.preventDefault();
+      send("liveRecent");
+      return;
+    }
+  }
   if (event.shiftKey && event.code === "KeyN") {
     event.preventDefault();
     send("playNextEpisode", 0);
