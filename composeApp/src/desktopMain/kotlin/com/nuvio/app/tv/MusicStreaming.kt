@@ -120,6 +120,8 @@ internal suspend fun MusicEntry.prepareOnline(
     var agent = ONLINE_AUDIO_UA
     var source = ""
     var upstream = "not asked"
+    // YouTube's combined stream can be a playlist (HLS) instead of one file.
+    var playlist = false
     suspend fun accept(address: String, userAgent: String, name: String): Boolean {
         val url = address.toHttpUrlOrNull() ?: return false
         val held = if (WindowsPlaybackVpn.requiresRelay(ticket, url.toString())) WindowsPlaybackVpn.acquire(ticket) else null
@@ -127,7 +129,11 @@ internal suspend fun MusicEntry.prepareOnline(
         val refusal = runCatching {
             // Ask the way the player will: from the start, with no end.
             client.newCall(Request.Builder().url(url).header("User-Agent", userAgent)
-                .header("Range", "bytes=0-").build()).execute().use { if (it.isSuccessful) null else "HTTP ${it.code}" }
+                .header("Range", "bytes=0-").build()).execute().use {
+                    playlist = it.request.url.encodedPath.endsWith(".m3u8", true) ||
+                        it.header("Content-Type").orEmpty().contains("mpegurl", true)
+                    if (it.isSuccessful) null else "HTTP ${it.code}"
+                }
         }.getOrElse { it::class.simpleName ?: "no answer" }
         if (refusal != null) {
             held?.close()
@@ -151,13 +157,15 @@ internal suspend fun MusicEntry.prepareOnline(
     val chosen = target
         ?: throw OnlineAudioUnavailable(reasons.distinct().take(4).joinToString("; ").ifBlank { "no stream found" })
     try {
-        val origin = chosen.newBuilder().query(null).build()
+        // A playlist names its own parts, so each request goes where the relay asks. A single
+        // file always goes to the one signed link.
+        val origin = if (playlist) chosen else chosen.newBuilder().query(null).build()
         val relay = DesktopMediaRelay.open(
             origin = origin.toString(),
             transport = Call.Factory { request ->
                 WindowsPlaybackVpn.requireCurrent(ticket)
                 val forwarded = Request.Builder()
-                    .url(chosen)
+                    .url(if (playlist) request.url else chosen)
                     .method(request.method, null)
                     .header("User-Agent", agent)
                     .header("Accept-Encoding", "identity")
@@ -176,9 +184,12 @@ internal suspend fun MusicEntry.prepareOnline(
                 WindowsPlaybackVpn.requireCurrent(ticket)
                 check(url.isHttps || url.host in setOf("localhost", "127.0.0.1"))
             },
-            streamType = "single-audio",
+            streamType = if (playlist) "hls" else "single-audio",
         )
-        onDiagnosis { "$source: YouTube $upstream; ${relay.summary()}" }
+        val refused = reasons.distinct().take(3).joinToString(", ")
+        onDiagnosis {
+            "$source: YouTube $upstream; ${relay.summary()}" + if (refused.isEmpty()) "" else "; earlier: $refused"
+        }
         return WindowsPreparedMedia(relay.url, emptyMap(), relay, lease)
     } catch (failure: Throwable) {
         lease?.close()

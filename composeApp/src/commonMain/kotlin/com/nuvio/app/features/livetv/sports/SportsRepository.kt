@@ -1028,8 +1028,14 @@ internal object SportsRepository {
                 firstScoresReported = true
                 LiveTvLoadReport.add("Sports scores: ${due.size} leagues checked in ${LiveTvLoadReport.seconds(took)} s (${counts[0]} unchanged, ${counts[1] + counts[2]} read, ${counts[1]} of them ready-made, ${failed.size} failed)")
             }
-            _problem.value = if (failed.size >= due.size && due.isNotEmpty()) getString(Res.string.iptv_sports_scores_unreachable, why) else null
-            _updatedAt.value = LiveTvClock.nowMs()
+            // As on the TV: say the scores can't be reached only when no league answered and it has been a while.
+            // One league with nothing to give (ESPN refuses some out of season) is not the service being down.
+            if (counts.sum() > 0 || failed.isEmpty()) {
+                _problem.value = null
+                _updatedAt.value = LiveTvClock.nowMs()
+            } else if (LiveTvClock.nowMs() - _updatedAt.value >= 6 * MINUTE) {
+                _problem.value = getString(Res.string.iptv_sports_scores_unreachable, why)
+            }
             saveCompactSeen()
             rebuildLiveScores()
         } finally {
