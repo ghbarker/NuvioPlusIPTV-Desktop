@@ -65,7 +65,7 @@ class VisualPolishCaptureTest {
                             description = "A team of explorers travels beyond this galaxy to discover whether mankind has a future among the stars.",
                             releaseInfo = "2014", runtime = "2h 49m", genres = listOf("Adventure", "Science Fiction")),
                             showOverallRatings = true, isMdbListActive = false, playButtonLabel = "Play",
-                            isPrimaryPlayEnabled = true, isSaved = false, isWatched = false, onHeightChanged = {},
+                            isPrimaryPlayEnabled = true, isSaved = false, isWatched = false, ratingOrder = emptyList(), onHeightChanged = {},
                             heroTrailerSourceUrl = null, heroTrailerReady = false, heroTrailerMuted = true,
                             onHeroTrailerMuteToggle = {}, onPlayClick = {}, onPlayLongClick = null,
                             onShuffleClick = {}, shuffleEnabled = false, onWatchedClick = {}, onSaveClick = {},

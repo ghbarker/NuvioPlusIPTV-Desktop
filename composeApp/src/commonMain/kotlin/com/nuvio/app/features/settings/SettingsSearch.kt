@@ -430,6 +430,17 @@ internal fun settingsSearchEntries(
         pageLabel = appearancePage,
         section = stringResource(Res.string.settings_appearance_section_display),
     )
+    if (DesktopTraySettings.isSupported) {
+        addRow(
+            page = SettingsPage.Advanced,
+            key = "desktop-close-to-tray",
+            title = stringResource(Res.string.settings_advanced_close_to_tray),
+            description = stringResource(Res.string.settings_advanced_close_to_tray_description),
+            pageLabel = advancedPage,
+            section = stringResource(Res.string.settings_advanced_section_window_behavior),
+            category = advancedCategory,
+        )
+    }
     if (com.nuvio.app.isDesktop) {
         addRow(
             page = SettingsPage.Advanced,
@@ -629,6 +640,11 @@ internal fun settingsSearchEntries(
                 stringResource(Res.string.settings_playback_touch_gestures),
                 stringResource(Res.string.settings_playback_touch_gestures_description),
             ),
+            if (!com.nuvio.app.isDesktop) PlaybackSearchRow(
+                "remember-brightness",
+                stringResource(Res.string.settings_playback_remember_brightness),
+                stringResource(Res.string.settings_playback_remember_brightness_description),
+            ) else null,
             PlaybackSearchRow("hold-speed", stringResource(Res.string.settings_playback_hold_speed)),
             PlaybackSearchRow("exo-chapters", stringResource(Res.string.settings_playback_exo_chapters), stringResource(Res.string.settings_playback_exo_chapters_description)),
             PlaybackSearchRow("chapter-title", stringResource(Res.string.settings_playback_chapter_title), stringResource(Res.string.settings_playback_chapter_title_description)),

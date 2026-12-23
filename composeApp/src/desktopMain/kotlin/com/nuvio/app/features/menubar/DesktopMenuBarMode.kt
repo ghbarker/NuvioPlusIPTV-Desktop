@@ -18,6 +18,7 @@ import com.nuvio.app.features.livetv.record.RecordingPlatform
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture
 import com.nuvio.app.features.settings.DesktopStartupSettings
+import com.nuvio.app.features.settings.DesktopTraySettings
 import com.nuvio.app.tv.WindowsMusicTransferTray
 import java.awt.Desktop
 import java.awt.EventQueue
@@ -54,6 +55,8 @@ internal object DesktopMenuBarMode {
     /** Started at login: stay resident in the menu bar. */
     var resident = false
         private set
+    /** Resident, or the person chose "close to tray": closing hides and nothing quits it by itself. */
+    private val staysInTray get() = resident || DesktopTraySettings.closeToTray.value
 
     private var quit: (() -> Unit)? = null
     private val autoQuit = DesktopMenuBarPolicy.AutoQuit()
@@ -94,7 +97,7 @@ internal object DesktopMenuBarMode {
         val work = workRequiringApp(DesktopPendingWork.read())
         val supported = traySupported()
         if (!supported) log.i { "no system tray: closing quits" }
-        if (DesktopMenuBarPolicy.closeAction(work, supported, resident) == DesktopMenuBarPolicy.CloseAction.QUIT) return false
+        if (DesktopMenuBarPolicy.closeAction(work, supported, staysInTray) == DesktopMenuBarPolicy.CloseAction.QUIT) return false
         // Up before the notice below, so it uses this icon rather than adding a second one. If the
         // icon can't be added there'd be no way back to the window: quit as before.
         DesktopAlerts.shutdown()
@@ -127,6 +130,7 @@ internal object DesktopMenuBarMode {
                 "to finish your recordings and music transfers"
             work.keepMusicTransfers -> "to finish your music transfers"
             work.recordings.isNotEmpty() || work.activeFiles || work.starting > 0 -> "to finish your recordings"
+            !work.hasWork -> "because Close to Tray is on"
             else -> "for your recordings and reminders"
         }
         RecordingPlatform.notify("menubar-explained", TrayMenuModel.APP_NAME, "${TrayMenuModel.APP_NAME} is still running in $where $why.")
@@ -278,7 +282,7 @@ internal object DesktopMenuBarMode {
                     DesktopMenuBarTray.update(TrayMenuModel.build(work, System.currentTimeMillis(), DesktopPendingWork::time))
                     while (true) {
                         val current = if (open) work else DesktopPendingWork.read()
-                        if (autoQuit.update(hidden = !open, resident = resident, work = workRequiringApp(current), nowMs = System.currentTimeMillis())) {
+                        if (autoQuit.update(hidden = !open, resident = staysInTray, work = workRequiringApp(current), nowMs = System.currentTimeMillis())) {
                             log.i { "nothing left to do in the menu bar: quitting" }
                             quit?.invoke()
                             return@collectLatest

@@ -4,6 +4,13 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.tracking.TrackingProfileStore
+import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.TrackingProviderRegistry
+import kotlin.concurrent.Volatile
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +21,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -40,6 +49,7 @@ private const val SNAPSHOT_CACHE_TTL_MS = 60_000L
 private const val LIST_TABS_CACHE_TTL_MS = 60_000L
 private const val FORCE_REFRESH_DEDUP_MS = 10_000L
 private const val MAX_VISIBLE_ERROR_MESSAGE_LENGTH = 240
+private const val STORAGE_VERSION = 1
 
 data class TraktLibraryUiState(
     val listTabs: List<TraktListTab> = emptyList(),
@@ -66,9 +76,33 @@ object TraktLibraryRepository {
     private val refreshJobMutex = Mutex()
     private val refreshMutex = Mutex()
     private var refreshJob: Job? = null
-    private val generation = MutableStateFlow(0L)
     private var lastRefreshAtMs: Long = 0L
     private var lastListTabsRefreshAtMs: Long = 0L
+    private val storageLock = SynchronizedObject()
+    @Volatile
+    private var profileGeneration = 0L
+    @Volatile
+    private var storedContent: Pair<List<TraktListTab>, Map<String, List<LibraryItem>>>? = null
+    internal var storage: TraktLibraryPayloadStore = PlatformTraktLibraryPayloadStore
+
+    init {
+        TrackingProviderRegistry.registerProfileStore(TraktLibraryProfileStore)
+        scope.launch {
+            var lastMarker: Pair<Int, String>? = null
+            TraktSyncRepository.state
+                .map { state -> state.snapshot.activities?.let { "${it.watchlistUpdatedAt}|${it.listsUpdatedAt}" } }
+                .distinctUntilChanged()
+                .collect { marker ->
+                    if (marker == null) return@collect
+                    val profileId = ProfileRepository.activeProfileId
+                    val previous = lastMarker
+                    lastMarker = profileId to marker
+                    if (previous != null && previous.first == profileId && previous.second != marker) {
+                        refresh(force = true)
+                    }
+                }
+        }
+    }
 
     fun ensureLoaded() {
         if (hasLoaded) return
@@ -89,24 +123,42 @@ object TraktLibraryRepository {
     }
 
     fun onProfileChanged() {
-        generation.value += 1
-        refreshJob?.cancel()
-        hasLoaded = false
-        lastRefreshAtMs = 0L
-        lastListTabsRefreshAtMs = 0L
-        _uiState.value = TraktLibraryUiState()
+        resetMemory()
         ensureLoaded()
     }
 
     fun clearLocalState() {
-        generation.value += 1
+        resetMemory()
+        synchronized(storageLock) { storage.save("") }
+    }
+
+    fun clearCurrentProfile() {
         refreshJob?.cancel()
+        synchronized(storageLock) {
+            profileGeneration += 1L
+            storedContent = null
+            storage.save("")
+        }
+        hasLoaded = true
+        lastRefreshAtMs = 0L
+        lastListTabsRefreshAtMs = 0L
+        _uiState.value = TraktLibraryUiState()
+    }
+
+    private fun resetMemory() {
+        refreshJob?.cancel()
+        synchronized(storageLock) {
+            profileGeneration += 1L
+            storedContent = null
+        }
         hasLoaded = false
         lastRefreshAtMs = 0L
         lastListTabsRefreshAtMs = 0L
         _uiState.value = TraktLibraryUiState()
-        TraktLibraryStorage.savePayload("")
     }
+
+    private fun isCurrent(profileId: Int, generation: Long): Boolean =
+        profileId == ProfileRepository.activeProfileId && generation == profileGeneration
 
     fun currentListTabs(): List<TraktListTab> = _uiState.value.listTabs
 
@@ -156,8 +208,10 @@ object TraktLibraryRepository {
     }
 
     private suspend fun refreshOnce(force: Boolean) {
+        val profileId = ProfileRepository.activeProfileId
+        val generation = profileGeneration
         refreshMutex.withLock {
-            val requestGeneration = generation.value
+            if (!isCurrent(profileId, generation)) return
             val now = TraktPlatformClock.nowEpochMs()
             val current = _uiState.value
             val cacheWindowMs = if (force) FORCE_REFRESH_DEDUP_MS else SNAPSHOT_CACHE_TTL_MS
@@ -181,7 +235,7 @@ object TraktLibraryRepository {
 
             val result = runCatching {
                 fetchSnapshot(headers) { partialState ->
-                    if (generation.value != requestGeneration) return@fetchSnapshot
+                    if (!isCurrent(profileId, generation)) return@fetchSnapshot
                     _uiState.value = partialState.copy(
                         isLoading = true,
                         hasLoaded = true,
@@ -189,10 +243,11 @@ object TraktLibraryRepository {
                     )
                 }
             }
-            if (generation.value != requestGeneration) return
+            if (!isCurrent(profileId, generation)) return
             result.exceptionOrNull()?.let { error ->
                 if (error is CancellationException) throw error
                 log.w(error) { "Failed to refresh Trakt library" }
+                if (!isCurrent(profileId, generation)) return
                 // A failed page must not replace a previously complete cached library
                 // with the incomplete progress snapshot.
                 val retained = if (current.entriesByList.values.any { it.isNotEmpty() }) current else _uiState.value
@@ -205,12 +260,13 @@ object TraktLibraryRepository {
             }
 
             val snapshot = result.getOrThrow()
+            if (!isCurrent(profileId, generation)) return
             _uiState.value = snapshot.copy(
                 isLoading = false,
                 hasLoaded = true,
                 errorMessage = null,
             )
-            persistSnapshot(_uiState.value)
+            persistSnapshot(profileId, generation, _uiState.value)
             lastRefreshAtMs = now
         }
     }
@@ -235,6 +291,8 @@ object TraktLibraryRepository {
         val current = getMembershipSnapshot(item).listMembership
         val desired = changes.desiredMembership
         val keys = (current.keys + desired.keys).distinct()
+        val profileId = ProfileRepository.activeProfileId
+        val generation = profileGeneration
         val previousState = _uiState.value
 
         _uiState.value = applyOptimisticMembershipChanges(
@@ -266,9 +324,10 @@ object TraktLibraryRepository {
                 }
             }
         } catch (error: Throwable) {
-            _uiState.value = previousState
+            if (isCurrent(profileId, generation)) _uiState.value = previousState
             throw error
         }
+        if (previousState.hasLoaded) persistSnapshot(profileId, generation, _uiState.value)
     }
 
     private fun applyOptimisticMembershipChanges(
@@ -408,28 +467,41 @@ object TraktLibraryRepository {
     }
 
     private fun loadSnapshotFromDisk() {
-        val payload = TraktLibraryStorage.loadPayload().orEmpty().trim()
+        val payload = storage.load().orEmpty().trim()
         if (payload.isBlank()) return
 
         val cached = runCatching {
             json.decodeFromString<StoredTraktLibraryPayload>(payload)
         }.onFailure {
             log.w { "Failed to parse cached Trakt library payload: ${it.message}" }
-        }.getOrNull() ?: return
+        }.getOrNull()?.takeIf { it.version == STORAGE_VERSION } ?: return
 
+        val watchlistTitle = runCatching { localizedString(Res.string.trakt_watchlist) }.getOrNull()
         val state = rebuildUiState(
-            listTabs = cached.listTabs,
+            listTabs = cached.listTabs.map { tab ->
+                if (tab.key == WATCHLIST_KEY && watchlistTitle != null) tab.copy(title = watchlistTitle) else tab
+            },
             entriesByList = cached.entriesByList,
         )
+        storedContent = cached.listTabs to cached.entriesByList
         _uiState.value = state.copy(isLoading = false, errorMessage = null, hasLoaded = true)
     }
 
-    private fun persistSnapshot(state: TraktLibraryUiState) {
-        val payload = StoredTraktLibraryPayload(
-            listTabs = state.listTabs,
-            entriesByList = state.entriesByList,
+    private fun persistSnapshot(profileId: Int, generation: Long, state: TraktLibraryUiState) {
+        val content = state.listTabs to state.entriesByList
+        if (!isCurrent(profileId, generation) || storedContent == content) return
+        val payload = json.encodeToString(
+            StoredTraktLibraryPayload(
+                version = STORAGE_VERSION,
+                listTabs = state.listTabs,
+                entriesByList = state.entriesByList,
+            ),
         )
-        TraktLibraryStorage.savePayload(json.encodeToString(payload))
+        synchronized(storageLock) {
+            if (!isCurrent(profileId, generation)) return
+            storage.save(payload)
+            storedContent = content
+        }
     }
 
     private suspend fun traktLibraryLoadErrorMessage(error: Throwable): String {
@@ -878,8 +950,34 @@ object TraktLibraryRepository {
         )
 }
 
+internal interface TraktLibraryPayloadStore {
+    fun load(): String?
+    fun save(payload: String)
+}
+
+private object PlatformTraktLibraryPayloadStore : TraktLibraryPayloadStore {
+    override fun load(): String? = TraktLibraryStorage.loadPayload()
+
+    override fun save(payload: String) {
+        TraktLibraryStorage.savePayload(payload)
+    }
+}
+
+private object TraktLibraryProfileStore : TrackingProfileStore {
+    override val providerId: TrackingProviderId = TrackingProviderId.TRAKT
+
+    override fun onProfileChanged() = Unit
+
+    override fun clearLocalState() = Unit
+
+    override fun removeStoredProfile(profileId: Int) {
+        TraktLibraryStorage.removeProfile(profileId)
+    }
+}
+
 @Serializable
 private data class StoredTraktLibraryPayload(
+    val version: Int = 0,
     val listTabs: List<TraktListTab> = emptyList(),
     val entriesByList: Map<String, List<LibraryItem>> = emptyMap(),
 )

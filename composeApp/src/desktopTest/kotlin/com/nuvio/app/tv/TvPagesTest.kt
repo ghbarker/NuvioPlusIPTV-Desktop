@@ -72,7 +72,7 @@ class TvPagesTest {
                         DesktopDetailHero(
                             meta = meta, showOverallRatings = true, isMdbListActive = false,
                             playButtonLabel = "Resume S1 E3", isPrimaryPlayEnabled = true,
-                            isSaved = false, isWatched = false, onHeightChanged = { height = it },
+                            isSaved = false, isWatched = false, ratingOrder = emptyList(), onHeightChanged = { height = it },
                             heroTrailerSourceUrl = null, heroTrailerReady = false, heroTrailerMuted = true,
                             onHeroTrailerMuteToggle = {}, onPlayClick = { plays++ }, onPlayLongClick = null,
                             onShuffleClick = {}, shuffleEnabled = false, onWatchedClick = {},

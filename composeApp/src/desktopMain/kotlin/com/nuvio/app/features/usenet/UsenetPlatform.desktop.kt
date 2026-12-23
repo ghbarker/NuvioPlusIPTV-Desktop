@@ -1,5 +1,6 @@
 package com.nuvio.app.features.usenet
 
+import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
@@ -43,7 +44,8 @@ internal actual object UsenetPlatform {
     private val service by lazy {
         BuiltInUsenetService(client, unplayable = unplayable, labels = ::localizedLabels, stats = sourceStats,
             catalog = AppUsenetCatalogSource,
-            sizeBadges = { withContext(Dispatchers.Main) { StreamBadgeSettingsRepository.showFileSizeBadgesSnapshot() } })
+            sizeBadges = { withContext(Dispatchers.Main) { StreamBadgeSettingsRepository.showFileSizeBadgesSnapshot() } },
+            streamTemplates = { withContext(Dispatchers.Main) { DebridSettingsRepository.snapshot() } })
     }
     private val host = lazy { DesktopUsenetEngineHost() }
     private val protectedPlayback get() = WindowsPlaybackVpn.current().enabled

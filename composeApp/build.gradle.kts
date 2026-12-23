@@ -968,6 +968,47 @@ if (windowsDesktopEnabled) {
     }
     val windowsVcvarsPath = providers.gradleProperty("nuvio.windows.vcvars.path").orNull
         ?.takeIf { it.isNotBlank() }
+    fun windowsCompilerCommand(compileCommand: String, script: File): List<String> {
+        val powershellCompileCommand = compileCommand.replace("\"", "__DQ__")
+        val powershellCommand = """
+            ${'$'}ErrorActionPreference = 'Stop'
+            ${'$'}dq = [char]34
+            ${'$'}vcvars = ${psSingleQuote(windowsVcvarsPath.orEmpty())}
+            if ([string]::IsNullOrWhiteSpace(${'$'}vcvars)) {
+              ${'$'}vswhere = ${psSingleQuote(windowsVsWhere.absolutePath)}
+              if (Test-Path -LiteralPath ${'$'}vswhere) {
+                ${'$'}vcvars = & ${'$'}vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find ${psSingleQuote(windowsVcvarsRelativePath)} | Select-Object -First 1
+              }
+            }
+            if ([string]::IsNullOrWhiteSpace(${'$'}vcvars) -or -not (Test-Path -LiteralPath ${'$'}vcvars)) {
+              Write-Error 'Visual Studio C++ toolchain was not found. Install MSVC or pass -Pnuvio.windows.vcvars.path=C:\path\to\vcvars64.bat.'
+              exit 1
+            }
+            ${'$'}vcvars = ([string]${'$'}vcvars).Trim()
+            ${'$'}bat = ${psSingleQuote(script.absolutePath)}
+            ${'$'}compile = ${psSingleQuote(powershellCompileCommand)}.Replace('__DQ__', ${'$'}dq)
+            ${'$'}lines = @(
+              '@echo off',
+              ('set {0}VCVARS={1}{0}' -f ${'$'}dq, ${'$'}vcvars),
+              ('call {0}%VCVARS%{0} >nul' -f ${'$'}dq),
+              'if errorlevel 1 exit /b %errorlevel%',
+              ${'$'}compile,
+              'exit /b %ERRORLEVEL%'
+            )
+            Set-Content -LiteralPath ${'$'}bat -Value ${'$'}lines -Encoding ASCII
+            & cmd.exe /d /c ${'$'}bat
+            ${'$'}code = ${'$'}LASTEXITCODE
+            if (${'$'}code -ne 0) { exit ${'$'}code }
+        """.trimIndent()
+        return listOf(
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            powershellCommand,
+        )
+    }
     val windowsPlayerBridgeJavaHome = providers.systemProperty("java.home").get()
     val missingWindowsPlayerBridgeInputs = listOfNotNull(
         "WebView2.h".takeUnless { windowsWebView2IncludeDir.resolve("WebView2.h").exists() },
@@ -1022,45 +1063,7 @@ if (windowsDesktopEnabled) {
             "Shell32.lib",
             "D3d11.lib",
         ).joinToString(" ")
-        val powershellCompileCommand = compileCommand.replace("\"", "__DQ__")
-        val powershellCommand = """
-            ${'$'}ErrorActionPreference = 'Stop'
-            ${'$'}dq = [char]34
-            ${'$'}vcvars = ${psSingleQuote(windowsVcvarsPath.orEmpty())}
-            if ([string]::IsNullOrWhiteSpace(${'$'}vcvars)) {
-              ${'$'}vswhere = ${psSingleQuote(windowsVsWhere.absolutePath)}
-              if (Test-Path -LiteralPath ${'$'}vswhere) {
-                ${'$'}vcvars = & ${'$'}vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find ${psSingleQuote(windowsVcvarsRelativePath)} | Select-Object -First 1
-              }
-            }
-            if ([string]::IsNullOrWhiteSpace(${'$'}vcvars) -or -not (Test-Path -LiteralPath ${'$'}vcvars)) {
-              Write-Error 'Visual Studio C++ toolchain was not found. Install MSVC or pass -Pnuvio.windows.vcvars.path=C:\path\to\vcvars64.bat.'
-              exit 1
-            }
-            ${'$'}vcvars = ([string]${'$'}vcvars).Trim()
-            ${'$'}bat = ${psSingleQuote(windowsPlayerBridgeScript.get().asFile.absolutePath)}
-            ${'$'}compile = ${psSingleQuote(powershellCompileCommand)}.Replace('__DQ__', ${'$'}dq)
-            ${'$'}lines = @(
-              '@echo off',
-              ('set {0}VCVARS={1}{0}' -f ${'$'}dq, ${'$'}vcvars),
-              ('call {0}%VCVARS%{0} >nul' -f ${'$'}dq),
-              'if errorlevel 1 exit /b %errorlevel%',
-              ${'$'}compile,
-              'exit /b %ERRORLEVEL%'
-            )
-            Set-Content -LiteralPath ${'$'}bat -Value ${'$'}lines -Encoding ASCII
-            & cmd.exe /d /c ${'$'}bat
-            ${'$'}code = ${'$'}LASTEXITCODE
-            if (${'$'}code -ne 0) { exit ${'$'}code }
-        """.trimIndent()
-        listOf(
-            "powershell",
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            powershellCommand,
-        )
+        windowsCompilerCommand(compileCommand, windowsPlayerBridgeScript.get().asFile)
     }
     val buildWindowsPlayerBridge = tasks.register<Exec>("buildWindowsPlayerBridge") {
         notCompatibleWithConfigurationCache("Builds a host-local player bridge against WebView2 and libmpv for Windows.")
@@ -1238,6 +1241,55 @@ if (windowsDesktopEnabled) {
                     menu = true
                     upgradeUuid = "db40b4f2-62b7-46c2-ba73-a6d0f4efbe06"
                 }
+            }
+        }
+    }
+
+    // Upgrades must never recursively delete the install folder (upstream 76029ebca5). The
+    // identifiers in these files are this app's own, not Nuvio's.
+    val windowsInstallerDir = layout.projectDirectory.dir("src/desktopMain/native/windows/installer")
+    val windowsUpgradeDll = layout.buildDirectory.file("native/windows/installer/upgrade.dll")
+    val buildWindowsUpgradeAction = tasks.register<Exec>("buildWindowsUpgradeAction") {
+        val source = windowsInstallerDir.file("upgrade.cpp").asFile
+        val dll = windowsUpgradeDll.get().asFile
+        inputs.file(source)
+        outputs.file(dll)
+        workingDir(dll.parentFile)
+        doFirst { dll.parentFile.mkdirs() }
+        commandLine(
+            windowsCompilerCommand(
+                "cl /nologo /LD /MT /O2 /EHsc /W4 /WX /std:c++17 /DUNICODE /D_UNICODE " +
+                    "${cmdQuote(source.absolutePath)} /Feupgrade.dll /link /INCREMENTAL:NO Msi.lib Advapi32.lib",
+                dll.parentFile.resolve("build.bat"),
+            )
+        )
+    }
+    tasks.matching { it.name == "packageMsi" || it.name == "packageReleaseMsi" }.configureEach {
+        notCompatibleWithConfigurationCache("Windows MSI safety checks use script file operations.")
+        dependsOn(buildWindowsUpgradeAction)
+        inputs.file(windowsInstallerDir.file("prepare-msi.ps1"))
+        inputs.file(windowsUpgradeDll)
+        doLast {
+            val distribution = if (name == "packageReleaseMsi") "main-release" else "main"
+            val msi = layout.buildDirectory.file(
+                "compose/binaries/$distribution/msi/Nuvio Plus IPTV-$windowsVersion.msi"
+            ).get().asFile
+            check(msi.isFile) { "Missing Windows MSI: $msi" }
+            var prepared = false
+            try {
+                val process = ProcessBuilder(
+                    "powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                    "-File", windowsInstallerDir.file("prepare-msi.ps1").asFile.absolutePath,
+                    "-Msi", msi.absolutePath,
+                    "-UpgradeDll", windowsUpgradeDll.get().asFile.absolutePath,
+                ).redirectErrorStream(true).start()
+                process.inputStream.bufferedReader().useLines { lines -> lines.forEach { logger.lifecycle(it) } }
+                val exitCode = process.waitFor()
+                check(exitCode == 0) { "Windows installer safety checks failed with exit code $exitCode" }
+                prepared = true
+            } finally {
+                // An installer without the guard must not be left where it could be published.
+                if (!prepared) Files.deleteIfExists(msi.toPath())
             }
         }
     }

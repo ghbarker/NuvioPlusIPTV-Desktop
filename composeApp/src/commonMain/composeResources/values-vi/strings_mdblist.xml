@@ -51,4 +51,6 @@
     <string name="library_list_friends">Bạn bè</string>
     <string name="library_list_private_description">Chỉ bạn mới có thể xem danh sách này.</string>
     <string name="library_list_public_description">Bất kỳ ai cũng có thể xem danh sách này.</string>
+    <string name="settings_mdb_rating_order_description">3 điểm đánh giá đầu tiên được bật và có sẵn sẽ hiển thị ở khu vực nổi bật trang chủ. Kéo thả để thay đổi thứ tự.</string>
+    <string name="settings_mdb_rating_reorder">Sắp xếp lại nhà cung cấp điểm đánh giá</string>
 </resources>
