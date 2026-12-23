@@ -100,6 +100,7 @@ internal suspend fun MusicEntry.prepareOnline(
     ticket: WindowsPlaybackVpn.Ticket,
     quality: MusicAudioQuality = MusicAudioQuality.HIGH,
     addonProfile: String? = null,
+    onDiagnosis: (() -> String) -> Unit = {},
 ): WindowsPreparedMedia {
     val song = checkNotNull(onlineSong)
     WindowsPlaybackVpn.requireCurrent(ticket)
@@ -108,37 +109,44 @@ internal suspend fun MusicEntry.prepareOnline(
     }
     val reasons = mutableListOf<String>()
     val extractor = InAppYouTubeExtractor()
-    val candidates = alternateUrl?.let { listOf(it) }
-        ?: extractor.extractAudioStreams(song.videoId, quality.maxBitrateKbps) { reasons += it }.map { it.url }
+    val candidates = alternateUrl?.let { listOf(Triple(it, ONLINE_AUDIO_UA, "add-on")) }
+        ?: extractor.extractAudioStreams(song.videoId, quality.maxBitrateKbps) { reasons += it }
+            .map { Triple(it.url, it.userAgent.ifBlank { ONLINE_AUDIO_UA }, it.client) }
     // YouTube can hand out links it then refuses, so each one is tried before the player gets it.
     // The last resort is the combined stream NuTube falls back to; the player takes its sound.
     var lease: WindowsPlaybackVpn.Lease? = null
     var target: okhttp3.HttpUrl? = null
     var transport: OkHttpClient = onlineMusicTransport
-    suspend fun accept(address: String): Boolean {
+    var agent = ONLINE_AUDIO_UA
+    var source = ""
+    var upstream = "not asked"
+    suspend fun accept(address: String, userAgent: String, name: String): Boolean {
         val url = address.toHttpUrlOrNull() ?: return false
         val held = if (WindowsPlaybackVpn.requiresRelay(ticket, url.toString())) WindowsPlaybackVpn.acquire(ticket) else null
         val client = held?.session?.protect(onlineMusicTransport) ?: onlineMusicTransport
         val refusal = runCatching {
-            client.newCall(Request.Builder().url(url).header("User-Agent", ONLINE_AUDIO_UA)
-                .header("Range", "bytes=0-1").build()).execute().use { if (it.isSuccessful) null else "HTTP ${it.code}" }
+            // Ask the way the player will: from the start, with no end.
+            client.newCall(Request.Builder().url(url).header("User-Agent", userAgent)
+                .header("Range", "bytes=0-").build()).execute().use { if (it.isSuccessful) null else "HTTP ${it.code}" }
         }.getOrElse { it::class.simpleName ?: "no answer" }
         if (refusal != null) {
             held?.close()
-            reasons += "stream: $refusal"
+            reasons += "$name stream: $refusal"
             return false
         }
         lease = held
         target = url
         transport = client
+        agent = userAgent
+        source = name
         return true
     }
     var found = false
-    for (address in candidates) {
-        if (accept(address)) { found = true; break }
+    for ((address, userAgent, name) in candidates) {
+        if (accept(address, userAgent, name)) { found = true; break }
     }
     if (!found && alternateUrl == null) {
-        extractor.extractSingleUrl("https://www.youtube.com/watch?v=${song.videoId}")?.let { found = accept(it) }
+        extractor.extractSingleUrl("https://www.youtube.com/watch?v=${song.videoId}")?.let { found = accept(it, ONLINE_AUDIO_UA, "combined") }
     }
     val chosen = target
         ?: throw OnlineAudioUnavailable(reasons.distinct().take(4).joinToString("; ").ifBlank { "no stream found" })
@@ -151,13 +159,18 @@ internal suspend fun MusicEntry.prepareOnline(
                 val forwarded = Request.Builder()
                     .url(chosen)
                     .method(request.method, null)
-                    .header("User-Agent", ONLINE_AUDIO_UA)
+                    .header("User-Agent", agent)
                     .header("Accept-Encoding", "identity")
                     .apply {
                         request.header("Range")?.let { header("Range", it) }
                     }
                     .build()
-                transport.newCall(forwarded)
+                // Remember what YouTube answered, so a failure can say so.
+                transport.newBuilder().addInterceptor { chain ->
+                    chain.proceed(chain.request()).also {
+                        upstream = "${it.code} ${it.header("Content-Type").orEmpty().substringBefore(';').take(40)}"
+                    }
+                }.build().newCall(forwarded)
             },
             checkRoute = { url ->
                 WindowsPlaybackVpn.requireCurrent(ticket)
@@ -165,6 +178,7 @@ internal suspend fun MusicEntry.prepareOnline(
             },
             streamType = "single-audio",
         )
+        onDiagnosis { "$source: YouTube $upstream; ${relay.summary()}" }
         return WindowsPreparedMedia(relay.url, emptyMap(), relay, lease)
     } catch (failure: Throwable) {
         lease?.close()

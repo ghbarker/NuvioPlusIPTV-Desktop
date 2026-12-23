@@ -50,6 +50,13 @@ internal class DesktopMediaRelay private constructor(
     private val root = register(origin, kind(origin, streamType), origin.isHttps)
     val url: String = address(root)
 
+    @Volatile private var requests = 0
+    @Volatile private var answer = ""
+
+    /** What the player asked for and got, for an error message. Holds no URL, header value or body. */
+    fun summary(): String = if (requests == 0) "the player never reached the relay"
+        else "relay asked $requests times, last $answer"
+
     init {
         try {
             server.executor = executor
@@ -88,6 +95,8 @@ internal class DesktopMediaRelay private constructor(
     }
 
     private fun handle(exchange: HttpExchange) {
+        var thrown = ""
+        requests++
         try {
             if (!running.get()) return reject(exchange, 404)
             val resource = lookup(exchange) ?: return reject(exchange, 404)
@@ -97,10 +106,13 @@ internal class DesktopMediaRelay private constructor(
             if (ranges.isNotEmpty() && (range == null || !validRange(range))) return reject(exchange, 416)
             if (!slots.tryAcquire()) return reject(exchange, 503)
             try { relay(exchange, resource, range) } finally { slots.release() }
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            thrown = " " + failure::class.simpleName.orEmpty()
             // No provider URL, response header, credentials or body are returned on an error.
             if (exchange.responseCode == -1) runCatching { reject(exchange, 502) }
         } finally {
+            val asked = exchange.requestHeaders.getFirst("Range")?.take(40) ?: "no range"
+            answer = "${exchange.responseCode} for $asked$thrown"
             exchange.close()
         }
     }

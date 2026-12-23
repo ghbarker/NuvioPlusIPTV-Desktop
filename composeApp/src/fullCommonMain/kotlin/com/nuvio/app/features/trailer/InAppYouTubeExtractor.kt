@@ -245,6 +245,8 @@ class InAppYouTubeExtractor {
                         isDefaultAudioTrack = isDefaultAudioTrack,
                         hasN = hasNParam(url),
                         clientPriority = client.priority,
+                        userAgent = client.userAgent,
+                        client = client.key,
                     )
                 }
                 if (candidates.size == before) onFailure("${client.key}: no direct audio link")
@@ -266,6 +268,8 @@ class InAppYouTubeExtractor {
                 mimeType = it.mimeType,
                 extension = it.extension,
                 bitrateKbps = it.bitrateKbps,
+                userAgent = it.userAgent,
+                client = it.client,
             )
         }
     }
@@ -784,6 +788,9 @@ data class AudioStreamResult(
     val mimeType: String,
     val extension: String,
     val bitrateKbps: Int,
+    // YouTube expects the link to be fetched by the same kind of client that asked for it.
+    val userAgent: String = "",
+    val client: String = "",
 )
 
 internal data class AudioFormatCandidate(
@@ -794,6 +801,9 @@ internal data class AudioFormatCandidate(
     val isDefaultAudioTrack: Boolean = true,
     val hasN: Boolean = false,
     val clientPriority: Int = 0,
+    // YouTube expects the link to be fetched by the same kind of client that asked for it.
+    val userAgent: String = "",
+    val client: String = "",
 )
 
 internal fun selectAudioFormat(

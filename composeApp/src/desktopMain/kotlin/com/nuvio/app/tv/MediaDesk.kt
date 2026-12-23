@@ -361,6 +361,7 @@ internal object MediaDesk {
                     if (local != null) check(supportedAudio(local) && local.isFile)
                     val player = checkNotNull(api.mpv_create())
                     var stream: WindowsPreparedMedia? = null
+                    var diagnosis: () -> String = { "" }
                     var endedNaturally = false
                     try {
                         if (local == null) {
@@ -377,6 +378,7 @@ internal object MediaDesk {
                                             checkNotNull(session.ticket),
                                             settings.audioQuality,
                                             settings.onlineAddonProfile,
+                                            onDiagnosis = { diagnosis = it },
                                         )
                                     } else {
                                         item.prepare(checkNotNull(session.ticket), settings.quality)
@@ -500,7 +502,7 @@ internal object MediaDesk {
                                     val reason = event.getPointer(16)?.getInt(0)
                                     if (reason == LibMpv.END_FILE_REASON_ERROR && item.onlineSong != null && local == null) {
                                         // mpv_event_end_file: the error code follows the reason.
-                                        throw OnlineAudioUnavailable("player error ${event.getPointer(16)?.getInt(4)}")
+                                        throw OnlineAudioUnavailable("player error ${event.getPointer(16)?.getInt(4)}; ${diagnosis()}")
                                     }
                                     check(reason != LibMpv.END_FILE_REASON_ERROR)
                                     // libmpv emits end-file on cancellation too. Only natural EOF advances the queue.
