@@ -498,6 +498,10 @@ internal object MediaDesk {
                                 LibMpv.EVENT_SHUTDOWN -> error("Player shutdown")
                                 LibMpv.EVENT_END_FILE -> {
                                     val reason = event.getPointer(16)?.getInt(0)
+                                    if (reason == LibMpv.END_FILE_REASON_ERROR && item.onlineSong != null && local == null) {
+                                        // mpv_event_end_file: the error code follows the reason.
+                                        throw OnlineAudioUnavailable("player error ${event.getPointer(16)?.getInt(4)}")
+                                    }
                                     check(reason != LibMpv.END_FILE_REASON_ERROR)
                                     // libmpv emits end-file on cancellation too. Only natural EOF advances the queue.
                                     endedNaturally = reason == 0

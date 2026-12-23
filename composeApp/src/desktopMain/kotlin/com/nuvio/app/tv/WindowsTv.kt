@@ -345,6 +345,14 @@ internal object WindowsTv : TvExtensions {
         ownerProfile == LiveTvPreferences.activeProfile.value && !ParentalControls.isLocked(channel) &&
             LiveTvViewState.list.value.visible.any { it.key == channel.key && it.url == channel.url }
 
+    override fun holdPreview(channel: LiveChannel): Boolean {
+        if (wideGuide) {
+            val guide = LiveTvPreferences.settings.value
+            if (!guide.showPreview || guide.openFullscreenOnSelect) return false
+        }
+        return preview(channel) || pinned?.key == channel.key && permitted(channel)
+    }
+
     override fun preview(channel: LiveChannel): Boolean {
         if (wideGuide) {
             val guide = LiveTvPreferences.settings.value
@@ -613,12 +621,14 @@ internal object WindowsTv : TvExtensions {
                         }
                     }
                 }
-                // Video surfaces are native windows that draw over Compose, so an opening rail would
-                // be hidden behind NuTube and Music. They move aside for it instead.
+                // The rail opens over NuTube and Music. A playing video or web page is a native window
+                // that draws over Compose, so only those move aside to keep the rail usable.
+                val nativeSurface = panel == null && !inBackground &&
+                    room?.takeUnless { it.music }?.catalog?.let { it.playing != null || it.web } == true
                 val mediaStart by animateDpAsState(
                     when {
                         shell == null -> 0.dp
-                        shell.expanded -> 230.dp
+                        shell.expanded && nativeSurface -> 230.dp
                         else -> 64.dp
                     },
                     tween(180, easing = FastOutSlowInEasing), label = "media beside sidebar",

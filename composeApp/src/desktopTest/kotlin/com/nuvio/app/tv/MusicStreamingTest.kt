@@ -108,6 +108,27 @@ class MusicStreamingTest {
         } finally { http.stop(0) }
     }
 
+    @Test fun webmAudioFromYouTubeReachesThePlayer() {
+        val http = HttpServer.create(InetSocketAddress(local, 0), 0)
+        http.createContext("/") { x ->
+            x.use {
+                val body = byteArrayOf(0x1a, 0x45, 0xdf.toByte(), 0xa3.toByte()) + ByteArray(64)
+                it.responseHeaders.set("Content-Type", "audio/webm")
+                it.sendResponseHeaders(200, body.size.toLong())
+                it.responseBody.write(body)
+            }
+        }
+        http.start()
+        try {
+            DesktopMediaRelay.open("http://127.0.0.1:" + http.address.port + "/song",
+                client, {}, "single-audio").use {
+                client.newCall(Request.Builder().url(it.url).build()).execute().use { reply ->
+                    assertEquals(200, reply.code)
+                }
+            }
+        } finally { http.stop(0) }
+    }
+
     @Test fun guestsCannotTakeOverPlaybackOrReadLocalPaths() {
         val songs = (1..3).associate { num ->
             "$num" to LibraryTrack("$num", "Song $num", "Guest artist", source = "private-path/$num.wav")

@@ -297,7 +297,10 @@ internal class DesktopMediaRelay private constructor(
         private fun looksLikeAudio(bytes: ByteArray): Boolean {
             if (bytes.size < 12) return false
             val magic = bytes.decodeToString(0, 4)
-            return magic in setOf("OggS", "fLaC") || magic.startsWith("ID3") ||
+            // WebM/Matroska: YouTube's best audio is Opus in this container.
+            val webm = bytes[0] == 0x1a.toByte() && bytes[1] == 0x45.toByte() &&
+                bytes[2] == 0xdf.toByte() && bytes[3] == 0xa3.toByte()
+            return webm || magic in setOf("OggS", "fLaC") || magic.startsWith("ID3") ||
                 magic == "RIFF" && bytes.decodeToString(8, 12) == "WAVE" ||
                 magic == "FORM" && bytes.decodeToString(8, 12) in setOf("AIFF", "AIFC") ||
                 bytes.decodeToString(4, 8) in setOf("ftyp", "moov") ||

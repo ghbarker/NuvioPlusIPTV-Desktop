@@ -901,6 +901,13 @@ private fun GuideGrid(
                 }
             }
         }
+        // The cell whose channel was last sent to the preview: clicking it again plays.
+        var previewed by remember { mutableStateOf<String?>(null) }
+        fun previewThenPlay(channel: LiveChannel, cell: String, play: () -> Unit) {
+            val id = channel.key + "|" + cell
+            val again = previewed == id && (tv == null || tv.previewChannel == channel.key)
+            if (again || com.nuvio.app.tvExtensions?.holdPreview(channel) != true) play() else previewed = id
+        }
         Box(Modifier.fillMaxWidth().weight(1f)) {
         LazyColumn(
             state = listState,
@@ -983,13 +990,16 @@ private fun GuideGrid(
                         now = now,
                         hScroll = hScroll,
                         pxPerMs = ::pxPerMs,
-                        onPlay = { onPlayChannel(channel, running?.title) },
+                        onPlay = {
+                            if (com.nuvio.app.isDesktop) previewThenPlay(channel, "station") { onPlayChannel(channel, running?.title) }
+                            else onPlayChannel(channel, running?.title)
+                        },
                         onActions = { stationActions = channel },
                         onHighlight = { cursor = channel to it },
                         onProgram = {
                             if (tv != null) cursor = channel to it
-                            // Desktop: a click plays, a right click opens the show's menu.
-                            if (com.nuvio.app.isDesktop) {
+                            // Desktop: a click previews, a second click plays, a right click opens the menu.
+                            if (com.nuvio.app.isDesktop) previewThenPlay(channel, it.startMs.toString()) {
                                 if (LiveTvCatchup.isReplayable(channel, it, now) && !it.isLive(now)) onPlayCatchup(channel, it)
                                 else onPlayChannel(channel, it.title.takeIf { _ -> it.eventScheduleEstimatedEnd == null && it.isLive(now) })
                             } else detail = channel to it

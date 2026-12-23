@@ -44,6 +44,8 @@ internal interface TvExtensions {
     )
     fun session(): PlaybackObserver?
     fun preview(channel: LiveChannel): Boolean
+    /** True when [channel] is in the preview now, opening it first if need be. False: no preview here. */
+    fun holdPreview(channel: LiveChannel): Boolean = preview(channel)
     fun stopPreview()
 }
 
