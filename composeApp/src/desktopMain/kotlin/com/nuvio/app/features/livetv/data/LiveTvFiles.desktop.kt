@@ -7,9 +7,9 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.core.storage.moveReplacing
 import com.sun.jna.platform.win32.Crypt32Util
 import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.util.Base64
 import com.nuvio.app.features.livetv.model.PlaylistSource
 import kotlinx.coroutines.Dispatchers
@@ -90,7 +90,8 @@ internal actual object LiveTvFiles {
     }
 
     private fun replaceFile(source: File, target: File) {
-        Files.move(source.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        // A large playlist or guide can take several seconds to read.
+        moveReplacing(source.toPath(), target.toPath(), waitMs = 15_000L)
     }
 
 

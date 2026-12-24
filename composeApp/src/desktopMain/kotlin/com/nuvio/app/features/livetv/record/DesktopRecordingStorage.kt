@@ -3,12 +3,11 @@
 package com.nuvio.app.features.livetv.record
 
 import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.core.storage.moveReplacing
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.attribute.BasicFileAttributes
 import java.util.UUID
 
@@ -110,7 +109,7 @@ internal fun atomicRecordingText(target: File, text: String, beforePublish: () -
     try {
         FileOutputStream(temp.toFile()).use { out -> out.write(text.toByteArray(Charsets.UTF_8)); out.fd.sync() }
         beforePublish()
-        Files.move(temp, target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+        moveReplacing(temp, target.toPath())
     } finally { Files.deleteIfExists(temp) }
 }
 
