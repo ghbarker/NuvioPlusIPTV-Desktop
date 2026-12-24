@@ -8,6 +8,10 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 package com.nuvio.app.features.livetv.ui
 
+import com.nuvio.app.TvExtensions
+import com.nuvio.app.features.player.desktop.WithOverVideo
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.awt.ComposeWindow
@@ -179,6 +183,84 @@ class GuideScreenDesktopTest {
      * The player's Channels panel over a native window standing in for the video, on a real Windows
      * desktop: the picture stays whole behind it, and the mouse and keyboard work it.
      */
+    @Test fun aGroupPickedWithTheMouseTakesTheArrowKeys() = withGuide { groupByMouse() }
+
+    private suspend fun groupByMouse() {
+        val channels = run {
+            repeat(300) {
+                if (LiveTvViewState.list.value.visible.isNotEmpty()) return@run LiveTvViewState.list.value.visible
+                delay(100)
+            }
+            error("no channels")
+        }
+        // Not the channel playing, and the only one in "Recently watched".
+        val watched = channels[5]
+        LiveTvPreferences.recordWatched(watched.key, sourceId = watched.sourceId)
+        // As when the panel is opened from the preview filling the window.
+        val before = tvExtensions
+        tvExtensions = object : TvExtensions by WindowsTv {
+            override val previewFillsWindow = true
+        }
+        try {
+        for (command in listOf("liveChannels", "liveGuide")) {
+            val controls = WindowsLiveControls()
+            val switched = mutableListOf<String>()
+            val scene = ImageComposeScene(1200, 800, Density(1f)) {
+                NuvioTheme(darkTheme = true) {
+                    LiveTvPlayerOverlay(currentKey = channels.first().key, controlsVisible = false, enabled = true,
+                        onPanelOpened = {}, onSwitch = { channel, _ -> switched += channel.name },
+                        matchCenterEnabled = true, windows = controls)
+                }
+            }
+            fun SemanticsNode.walk(): Sequence<SemanticsNode> = sequenceOf(this) + children.asSequence().flatMap { it.walk() }
+            fun texts() = scene.semanticsOwners.asSequence().flatMap { it.unmergedRootSemanticsNode.walk() }
+                .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text to node.boundsInRoot } }
+                .filter { it.second.width > 0 }.toList()
+            suspend fun settle(frames: Int = 40) = repeat(frames) { scene.render(System.nanoTime()).close(); delay(16) }
+            suspend fun until(what: String, ready: () -> Boolean) {
+                repeat(60) { if (ready()) return; settle(5) }
+                error("never: $what, on screen: ${texts().map { it.first }.take(40)}")
+            }
+            try {
+                fun key(k: Key) {
+                    scene.sendKeyEvent(KeyEvent(k, KeyEventType.KeyDown))
+                    scene.sendKeyEvent(KeyEvent(k, KeyEventType.KeyUp))
+                }
+                until("$command is offered") { command in controls.buttons }
+                assertTrue(controls.press(command))
+                until("the panel") { texts().any { it.first.startsWith("Recent") } }
+                settle()
+                key(Key.DirectionDown)
+                settle()
+                key(Key.Enter)
+                until("$command: down and Enter switch channel") { switched.isNotEmpty() }
+                assertEquals(listOf(channels[1].name), switched, "$command, one press down")
+                switched.clear()
+                if (controls.open) controls.dismiss()
+                until("the panel closes") { !controls.open }
+                settle()
+                assertTrue(controls.press(command))
+                until("the Recently watched group") { texts().any { it.first.startsWith("Recent") } }
+                settle()
+                val pill = texts().first { it.first.startsWith("Recent") }.second.center
+                scene.sendPointerEvent(PointerEventType.Move, pill, type = PointerType.Mouse)
+                scene.sendPointerEvent(PointerEventType.Press, pill, type = PointerType.Mouse, button = PointerButton.Primary,
+                    buttons = PointerButtons(isPrimaryPressed = true))
+                scene.sendPointerEvent(PointerEventType.Release, pill, type = PointerType.Mouse, button = PointerButton.Primary)
+                settle()
+                scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyDown))
+                scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyUp))
+                until("$command: Enter switches to the channel in the group picked") { switched.isNotEmpty() }
+                assertEquals(listOf(watched.name), switched, command)
+            } finally {
+                scene.close()
+            }
+        }
+        } finally {
+            tvExtensions = before
+        }
+    }
+
     @Test fun channelsLieOverTheVideoOnWindows() {
         assumeTrue("needs a Windows desktop", System.getProperty("os.name").startsWith("Windows") &&
             !java.awt.GraphicsEnvironment.isHeadless())
@@ -196,6 +278,7 @@ class GuideScreenDesktopTest {
             }
             error("no channels")
         }
+        val video = Picture()
         window.setContent {
             val overVideo: @Composable (@Composable () -> Unit) -> Unit = { content -> OverVideoWindow(window, content) }
             CompositionLocalProvider(LocalOverVideo provides overVideo) {
@@ -203,7 +286,7 @@ class GuideScreenDesktopTest {
                     // The app's own key handling, which takes the arrows before any window sees them.
                     PlatformKeyboardNavigationHost()
                     Box(Modifier.fillMaxSize()) {
-                        SwingPanel(factory = { java.awt.Canvas().apply { background = java.awt.Color(0, 255, 0) } },
+                        SwingPanel(factory = { video },
                             modifier = Modifier.fillMaxSize())
                         LiveTvPlayerOverlay(currentKey = channels.first().key, controlsVisible = false, enabled = true,
                             onPanelOpened = {}, onSwitch = { channel, _ -> switched += channel.name },
@@ -247,6 +330,22 @@ class GuideScreenDesktopTest {
             picture("over-video-small", shot())
             window.setSize(1000, 660)
             until("and a larger one") { panel()?.bounds == area() }
+            // As F11 does: the window underneath takes the keyboard while it changes size.
+            window.toFront(); window.requestFocus()
+            window.setSize(980, 640)
+            window.setSize(1000, 660)
+            until("the panel has the keyboard again") { panel()?.isFocused == true && panel()?.bounds == area() }
+            delay(1_000)
+            // Focused isn't enough: an arrow has to move from the row, and Enter pick the next one.
+            robot.keyPress(java.awt.event.KeyEvent.VK_DOWN); robot.keyRelease(java.awt.event.KeyEvent.VK_DOWN)
+            delay(500)
+            robot.keyPress(java.awt.event.KeyEvent.VK_ENTER); robot.keyRelease(java.awt.event.KeyEvent.VK_ENTER)
+            until("arrow and Enter after the size change") { switched.isNotEmpty() }
+            assertEquals(listOf(channels[1].name), switched, "after the size change")
+            switched.clear()
+            if (controls.open) controls.dismiss()
+            until("closed") { !controls.open && panel() == null }
+            open("liveChannels")
             delay(500)
 
             // A click on the picture closes the panel.
@@ -272,8 +371,55 @@ class GuideScreenDesktopTest {
             press(java.awt.event.KeyEvent.VK_ENTER)
             until("Enter on a channel switches to it") { switched.isNotEmpty() }
             assertEquals(listOf(channels[1].name), switched, "one press down from the channel being watched")
+
+            // The same in the Guide: one press down is the next channel.
+            switched.clear()
+            if (controls.open) controls.dismiss()
+            until("closed") { !controls.open && panel() == null }
+            open("liveGuide")
+            press(java.awt.event.KeyEvent.VK_DOWN)
+            delay(500)
+            picture("over-video-guide-keys", shot())
+            press(java.awt.event.KeyEvent.VK_ENTER)
+            until("Enter on a Guide row switches to it") { switched.isNotEmpty() }
+            assertEquals(listOf(channels[1].name), switched, "one press down in the Guide")
+
+            // Pictures over something like a broadcast, bright areas and all.
+            video.broadcast = true
+            video.repaint()
+            for ((command, name) in listOf("liveChannels" to "broadcast-channels", "liveGuide" to "broadcast-guide")) {
+                if (controls.open) controls.dismiss()
+                until("closed") { !controls.open && panel() == null }
+                assertTrue(controls.press(command), command)
+                until("$name opens") { controls.open && panel()?.bounds == area() }
+                delay(1_500)
+                // The pointer over a row further down, to show what hovering looks like.
+                robot.mouseMove(area().x + area().width - if (command == "liveChannels") 500 else 250, area().y + 310)
+                delay(500)
+                picture(name, shot())
+            }
         } finally {
             window.dispose()
+        }
+    }
+
+    /** Stands in for the video: plain green to test against, or a busy bright frame for pictures. */
+    private class Picture : java.awt.Canvas() {
+        var broadcast = false
+        override fun paint(g: java.awt.Graphics) {
+            val g2 = g as java.awt.Graphics2D
+            if (!broadcast) { g2.color = java.awt.Color(0, 255, 0); g2.fillRect(0, 0, width, height); return }
+            g2.paint = java.awt.GradientPaint(0f, 0f, java.awt.Color(120, 190, 250), 0f, height * 0.6f, java.awt.Color(245, 250, 255))
+            g2.fillRect(0, 0, width, height)
+            g2.color = java.awt.Color(70, 120, 60); g2.fillRect(0, height * 6 / 10, width, height * 4 / 10)
+            g2.color = java.awt.Color(255, 214, 90); g2.fillOval(width * 7 / 10, height / 12, height / 4, height / 4)
+            g2.color = java.awt.Color.WHITE
+            for (i in 0..5) g2.fillOval(width * i / 6, height / 5 + (i % 2) * 40, width / 5, height / 7)
+            g2.color = java.awt.Color(20, 40, 110); g2.fillRect(30, height - 130, width * 2 / 3, 64)
+            g2.color = java.awt.Color(200, 30, 30); g2.fillRect(30, height - 66, width / 3, 30)
+            g2.color = java.awt.Color.WHITE
+            g2.font = java.awt.Font("SansSerif", java.awt.Font.BOLD, 30); g2.drawString("MORNING FORECAST", 48, height - 88)
+            g2.font = java.awt.Font("SansSerif", java.awt.Font.BOLD, 16); g2.drawString("SUNNY, HIGH OF 41", 48, height - 45)
         }
     }
 
@@ -434,6 +580,120 @@ class GuideScreenDesktopTest {
         } finally {
             scene.close()
             owner.lifecycle.currentState = Lifecycle.State.DESTROYED
+        }
+    }
+
+    /** On a real Windows desktop the Guide's preview is the full player: one connection, small and large. */
+    @Test fun thePreviewIsTheFullPlayerOnWindows() {
+        assumeTrue("needs a Windows desktop", System.getProperty("os.name").startsWith("Windows") &&
+            !java.awt.GraphicsEnvironment.isHeadless())
+        withGuide { oneRealPlayer() }
+    }
+
+    private suspend fun oneRealPlayer() {
+        val before = tvExtensions
+        tvExtensions = WindowsTv
+        val surface = TvSurface()
+        val profile = LiveTvPreferences.activeProfile.value
+        val downloads = WindowsDownloads(DeskSettings("guide-real-player-test", profile), null)
+        val newPlayers = mutableListOf<String>()
+        var leftGuide = 0
+        val window = ComposeWindow().apply { setSize(1010, 670); setLocation(0, 0) }
+        window.setContent {
+            WithOverVideo(window) {
+                CompositionLocalProvider(LocalTvSurface provides surface, LocalTvDownloads provides downloads) {
+                    NuvioTheme(darkTheme = true) {
+                        // Both, as in the app: this one has Escape.
+                        com.nuvio.app.core.ui.DesktopKeyboardShortcutHost()
+                        PlatformKeyboardNavigationHost()
+                        Box(Modifier.fillMaxSize().tvNavigation(true)) {
+                            LiveTvGuideScreen(onBack = { leftGuide++ }, onPlayChannel = { channel, _ -> WindowsTv.preview(channel) },
+                                modifier = Modifier.padding(start = 64.dp))
+                        }
+                        WindowsTv.Toolbar("", profile, true, null, {}, {}, { newPlayers += it.key })
+                    }
+                }
+            }
+        }
+        window.isVisible = true
+        window.toFront()
+        val robot = java.awt.Robot()
+        fun area() = java.awt.Rectangle(window.contentPane.locationOnScreen, window.contentPane.size)
+        fun shot() = robot.createScreenCapture(area())
+        fun green(x: Int, y: Int): Boolean {
+            val c = java.awt.Color(shot().getRGB(x, y))
+            return c.green > 90 && c.red < 90 && c.blue < 90
+        }
+        suspend fun until(what: String, ready: () -> Boolean) {
+            repeat(300) { if (ready()) return; delay(100) }
+            picture("real-failed", shot())
+            error("never: $what (requests=${streamRequests.get()}, full=${WindowsTv.previewFillsWindow}, slot=${surface.slot})")
+        }
+        fun click(x: Int, y: Int) {
+            robot.mouseMove(area().x + x, area().y + y)
+            robot.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
+            robot.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
+        }
+        try {
+            var channel: com.nuvio.app.features.livetv.model.LiveChannel? = null
+            until("the channels load") {
+                channel = LiveTvViewState.list.value.visible.firstOrNull { it.name == "Station 12" }
+                channel != null
+            }
+            delay(3_000)
+            picture("real-guide", shot())
+            assertTrue(WindowsTv.preview(channel!!), "preview")
+            fun slot() = surface.slot!!
+            until("the preview shows the picture") {
+                surface.slot?.let { it.width > 1 && green(it.center.x.toInt(), it.center.y.toInt()) } == true
+            }
+            delay(3_000)
+            picture("real-preview", shot())
+            assertEquals(1, streamRequests.get(), "one connection for the preview")
+
+            // A popup of the Guide's must not be hidden behind the picture.
+            click(408, 28)
+            until("Guide filters open over the preview") {
+                window.ownedWindows.any { it is ComposeDialog && it.isShowing } &&
+                    !green(750, 100)
+            }
+            delay(1_000)
+            picture("real-popup", shot())
+            robot.keyPress(java.awt.event.KeyEvent.VK_ESCAPE); robot.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE)
+            until("Esc closes the popup") { window.ownedWindows.none { it is ComposeDialog && it.isShowing } }
+            until("the preview is back") { green(slot().center.x.toInt(), slot().center.y.toInt()) }
+            assertEquals(0, leftGuide, "Escape closed the popup, not the Guide")
+
+            // This is what the player's page calls on a click. The page itself doesn't load on a
+            // build machine, so the click is checked on a PC.
+            com.nuvio.app.features.player.LivePane.expand()
+            // How long the growing picture leaves the rest of the window without video.
+            val grown = System.currentTimeMillis()
+            var bare = 0L
+            while (System.currentTimeMillis() - grown < 3_000) {
+                if (WindowsTv.previewFillsWindow && !green(area().width - 150, area().height - 100)) bare = System.currentTimeMillis() - grown
+                delay(10)
+            }
+            println("GROWTH without video until ${bare} ms")
+            until("a click fills the window") { WindowsTv.previewFillsWindow && green(150, area().height / 2) && green(area().width - 150, area().height / 2) }
+            robot.mouseMove(area().x + 600, area().y + 400)
+            delay(1_500)
+            picture("real-full", shot())
+            assertEquals(1, streamRequests.get(), "full screen keeps the same stream")
+
+            robot.keyPress(java.awt.event.KeyEvent.VK_ESCAPE); robot.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE)
+            until("Esc goes back to the preview") { !WindowsTv.previewFillsWindow && !green(150, area().height - 100) }
+            until("and it is still playing") { green(slot().center.x.toInt(), slot().center.y.toInt()) }
+            assertEquals(1, streamRequests.get(), "and back again")
+            assertEquals(emptyList(), newPlayers, "no second player")
+
+            WindowsTv.stopPreview()
+            until("stopping removes the picture") { !green(slot().center.x.toInt(), slot().center.y.toInt()) }
+        } finally {
+            WindowsTv.stopPreview()
+            delay(2_000)
+            window.dispose()
+            tvExtensions = before
         }
     }
 

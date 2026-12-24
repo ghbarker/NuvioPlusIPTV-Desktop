@@ -165,6 +165,14 @@ internal class NativePlayerController(
     private var onEvent: (String, Double) -> Boolean = { _, _ -> false }
     private var onScrubChange: (Long) -> Boolean = { false }
     private var onScrubFinished: (Long) -> Boolean = { false }
+    init {
+        // IPTV Guide preview: resize the video with its box, or it stays small in a black window until the next timer.
+        host.addComponentListener(object : java.awt.event.ComponentAdapter() {
+            override fun componentResized(event: java.awt.event.ComponentEvent) {
+                if (com.nuvio.app.features.player.LivePane.launchId != null) layoutNativeSubviews()
+            }
+        })
+    }
     private fun eventSinkFor(source: PendingSource): NativePlayerEventSink {
         val errorLog = MpvErrorLog()
         return object : NativePlayerEventSink {
@@ -656,6 +664,7 @@ internal class NativePlayerController(
                 return@invokeLater
             }
             if (!isHostDisplayable()) return@invokeLater
+            if (com.nuvio.app.features.player.LivePane.compact) return@invokeLater // IPTV Guide preview
             if (controlsState.livePanelOpen) {
                 val window = SwingUtilities.getWindowAncestor(host) ?: return@invokeLater
                 if (window.isActive) com.nuvio.app.core.ui.composeKeyTarget(window)?.requestFocusInWindow()
