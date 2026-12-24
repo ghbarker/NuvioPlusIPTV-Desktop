@@ -828,7 +828,7 @@ internal object LiveTvRecordingScheduler {
      * same episode is listed at another time: it has moved, so the old time goes and the pass sets
      * the new one. An old time with no listing at all is left alone (the guide may be incomplete).
      */
-    private suspend fun dropMovedAirings(rule: SeriesRule, listings: List<EpgProgram>, airings: List<EpgProgram>, now: Long) =
+    internal suspend fun dropMovedAirings(rule: SeriesRule, listings: List<EpgProgram>, airings: List<EpgProgram>, now: Long) =
         mutex.withLock {
             val moved = _schedules.value.filter { s ->
                 val ep = RecordingRules.episodeKey(s.episode)
