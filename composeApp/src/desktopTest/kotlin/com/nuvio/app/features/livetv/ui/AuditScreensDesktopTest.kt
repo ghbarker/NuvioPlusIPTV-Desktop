@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.ui.geometry.Offset
+import com.nuvio.app.features.livetv.model.ChannelGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +41,17 @@ class AuditScreensDesktopTest {
     private fun recording(id: String, episode: String? = null) = LiveTvRecording(
         id = id, channelKey = "k", channelName = "Fixture", channelLogo = null, title = "Show", episode = episode,
         programStartMs = 0, programStopMs = 1, startedAtMs = 0, stopAtMs = 1, dir = "none/$id", status = RecordingStatus.DONE)
+
+    @Test fun theGroupMenusLastRowCanBeReachedInAShortWindow() {
+        val group = ChannelGroup(ChannelGroup.CUSTOM_PREFIX + "audit", "Mine", 0)
+        offScreen({
+            GroupActionsSheet(group, manage = GroupManageActions({}, {}, {}, {}, {}, {}), onDismiss = {})
+        }, height = 300) {
+            until("the menu") { shows("Mine") }
+            wheelDown(Offset(600f, 250f))
+            until("the last row") { shows("Manage groups and channels") }
+        }
+    }
 
     @Test fun deletingOneRecordingAsksFirst() {
         var dismissed = false
