@@ -1079,9 +1079,15 @@ internal object LiveTvRepository {
             LiveTvFiles.download(pl.resolvedUrl(), LiveTvDirs.PLAYLISTS, file, pl.userAgent, checkPlaylist = true) { bytes ->
                 setStatus(loading = true, message = downloading.replace(PROGRESS_MARK, sizeLabel(bytes)))
             }
-        } catch (_: NotAPlaylistException) {
-            // The API's own problem says more than "a web page came back".
-            error(e?.message ?: "Download failed")
+        } catch (failed: Exception) {
+            if (failed is kotlinx.coroutines.CancellationException) throw failed
+            // With no saved list to protect, channels without their categories beat none.
+            if (e is XtreamCategoriesError && !LiveTvFiles.exists(LiveTvDirs.PLAYLISTS, file)) {
+                LiveTvFiles.writeText(LiveTvDirs.PLAYLISTS, file, xtream.livePlaylistM3u(pl, categoriesOptional = true).m3u)
+            } else if (failed is NotAPlaylistException) {
+                // The API's own problem says more than "a web page came back".
+                error(e?.message ?: "Download failed")
+            } else throw failed
         }
     }
 
