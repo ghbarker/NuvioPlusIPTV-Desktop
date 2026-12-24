@@ -149,6 +149,7 @@ internal fun LiveTvCloudSyncSection(isTablet: Boolean, inSharing: Boolean = fals
     val tokens = MaterialTheme.nuvio
     val state by remember { LiveTvCloudSync.start(); LiveTvCloudSync.state }.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf<CloudConfirm?>(null) }
+    val pinGate = rememberPinGate()
     val partsRevision by SyncParts.revision.collectAsStateWithLifecycle()
     val rules by com.nuvio.app.features.sharing.SharingPolicy.state.collectAsStateWithLifecycle()
     val partOn = remember(partsRevision, rules.revision) { SyncPart.entries.associateWith { SyncParts.isOn(it) } }
@@ -243,7 +244,7 @@ internal fun LiveTvCloudSyncSection(isTablet: Boolean, inSharing: Boolean = fals
                     description = stringResource(Res.string.livetv_ui_sync_earlier_desc),
                     isTablet = isTablet,
                     enabled = !state.busy,
-                    onClick = { confirm = CloudConfirm.Earlier },
+                    onClick = { pinGate.run { confirm = CloudConfirm.Earlier } },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(

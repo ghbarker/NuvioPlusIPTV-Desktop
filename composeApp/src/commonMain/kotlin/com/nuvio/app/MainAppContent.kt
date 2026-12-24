@@ -1241,6 +1241,7 @@ internal fun MainAppContent(
             activateTab = ::activateTab,
         )
 
+        val reminderPin = com.nuvio.app.features.livetv.ui.rememberLockedChannelGate()
         // Live TV hook: a reminder or game notification was tapped.
         LaunchedEffect(navController) {
             if (!ownsAppRuntime) return@LaunchedEffect
@@ -1251,7 +1252,8 @@ internal fun MainAppContent(
                         val channel = withTimeoutOrNull(15_000L) {
                             LiveTvRepository.displayChannels.first { list -> list.any { it.key == link.key } }
                         }?.firstOrNull { it.key == link.key }
-                        if (channel != null) openLiveChannel(channel, null) else NuvioToastController.show(liveTvChannelGone)
+                        if (channel == null) NuvioToastController.show(liveTvChannelGone)
+                        else reminderPin.open(channel) { openLiveChannel(channel, null) }
                         LiveTvDeepLinks.consume(link)
                     }
                     is LiveTvLink.SportsGame -> {

@@ -1,4 +1,6 @@
 package com.nuvio.app.features.livetv.data
+
+import com.nuvio.app.features.livetv.parental.ParentalControls
 import com.nuvio.app.features.livetv.model.effectiveOpenGroup
 import kotlinx.serialization.json.*
 
@@ -31,6 +33,7 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -2239,6 +2242,7 @@ internal open class LiveTvPreferencesStore {
     fun setGroupLocked(groupId: String, locked: Boolean) = edit { p ->
         val cur = p.strSet(LiveTvKeys.lockedGroups) ?: emptySet()
         p[LiveTvKeys.lockedGroups] = if (locked) cur + groupId else cur - groupId
+        if (locked) ParentalControls.relock(groupId)
     }
 
     internal fun ensureCalendarReminder(
@@ -2824,6 +2828,13 @@ internal open class LiveTvPreferencesStore {
 /** The app's Live TV preferences. */
 internal object LiveTvPreferences : LiveTvPreferencesStore() {
     override val usesPlatformVpnBackup: Boolean get() = true
+
+    // What was opened with the PIN locks again on another profile or after a new PIN.
+    init {
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            ParentalControls.relockOnChange(combine(settings, activeProfile) { s, profile -> profile to s.parentalPin })
+        }
+    }
 }
 
 internal const val DEFAULT_REMINDER_LEAD = 1

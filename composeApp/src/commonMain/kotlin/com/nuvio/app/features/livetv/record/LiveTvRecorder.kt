@@ -354,6 +354,8 @@ internal object LiveTvRecorder {
                 (if (fallbacks.isNotEmpty()) " (${fallbacks.size} other link(s) to try)" else "")
         )
         RecordingPlatform.keepAlive(true)
+            groupId = channel.groupId.ifEmpty { null },
+            group = channel.group.ifEmpty { null },
         if (finite) synchronized(lock) { catchupSources[id] = channel.sourceId }
         val job = scope.launch(start = CoroutineStart.LAZY) {
             var prepared = rec
@@ -1177,6 +1179,28 @@ internal object LiveTvRecorder {
                 RecordingNotices.show(text("Storage is low: deleted the oldest recording, \"${r.title}\"") { getString(Res.string.livetv_rec_storage_low_deleted_oldest, r.title) })
             }
         }
+    /** Saves each finished recording's channel group while the channel is there to ask. */
+    fun rememberGroups(channels: List<com.nuvio.app.features.livetv.model.LiveChannel>) {
+        val missing = _recordings.value.filter { it.groupId == null && !it.isRecording && !it.dir.startsWith("doc-") &&
+            !NetworkLibrary.isNetwork(it) }
+        if (missing.isEmpty() || channels.isEmpty()) return
+        val byKey = channelsOf(missing, channels)
+        scope.launch {
+            NetworkUploads.withStorageLock {
+                if (RecordingMoves.busy) return@withStorageLock
+                for (rec in missing) {
+                    val channel = byKey[rec.channelKey] ?: continue
+                    synchronized(lock) {
+                        val current = _recordings.value.firstOrNull { it.id == rec.id && it.dir == rec.dir }
+                        if (current == null || current.isRecording || !RecordingPlatform.ownsRecordingDirectory(current.dir, current.id)) return@synchronized
+                        val known = current.copy(groupId = channel.groupId, group = channel.group)
+                        if (save(known)) update(known)
+                    }
+                }
+            }
+        }
+    }
+
         return free() >= MIN_FREE
     }
 
