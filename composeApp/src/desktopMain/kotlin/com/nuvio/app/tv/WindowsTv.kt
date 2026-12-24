@@ -8,6 +8,8 @@
 
 package com.nuvio.app.tv
 
+import com.nuvio.app.features.player.LocalOverVideo
+import com.nuvio.app.features.player.LivePane
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
@@ -340,7 +342,7 @@ internal object WindowsTv : TvExtensions {
     private var wideGuide = false
 
     override fun session(): PlaybackObserver? {
-        stopPreview()
+        if (LivePane.startingSession) LivePane.startingSession = false else stopPreview()
         MediaDesk.stop()
         return PlaybackHooks.load().takeIf { it.options.enabled }?.let(::WindowsPlaybackObserver)
     }
@@ -529,6 +531,12 @@ internal object WindowsTv : TvExtensions {
                 else leaveMedia()
             }
             val full = previewFillsWindow && channel != null
+            // Windows uses the full player itself as the preview (one stream for both).
+            val nativePane = LocalOverVideo.current != null
+            LaunchedEffect(nativePane, channel?.key) {
+                if (nativePane) previewPlayable = channel != null
+                if (nativePane && channel != null && !permitted(channel)) stopPreview()
+            }
             var previewMuted by remember(full) { mutableStateOf(false) }
             LaunchedEffect(tab, guide) { previewFillsWindow = false }
             // Added only while full screen, so Back and Escape reach it before the page's own.
@@ -645,7 +653,17 @@ internal object WindowsTv : TvExtensions {
                                     full || slot != null -> Modifier.fillMaxSize()
                                     else -> Modifier.padding(10.dp).verticalScroll(rememberScrollState())
                                 }) {
-                                    SportsChannelPreview(null, channel, true, ::permitted,
+                                    if (nativePane) LivePlayerPane(channel, full,
+                                        onExpand = { expandPreview(channel) },
+                                        onCollapse = { previewFillsWindow = false },
+                                        onPlaying = { key ->
+                                            lineup.sections.asSequence().flatMap { it.channels.asSequence() }
+                                                .firstOrNull { it.key == key }?.takeIf(::permitted)?.let { pinned = it }
+                                        },
+                                        onStop = ::stopPreview,
+                                        modifier = if (full || slot != null) Modifier.fillMaxSize()
+                                            else Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                                    else SportsChannelPreview(null, channel, true, ::permitted,
                                         onFullscreen = { if (permitted(channel)) play(channel) },
                                         onClose = ::stopPreview, embedded = full || slot != null,
                                         muted = previewMuted, fullScreen = full,
