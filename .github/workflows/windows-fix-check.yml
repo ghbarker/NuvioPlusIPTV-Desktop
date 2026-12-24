@@ -54,4 +54,5 @@ jobs:
             }
           }
           echo "::notice::$total tests, $($failed.Count) failed"
+          foreach ($f in $files) { [xml]$x = Get-Content $f; foreach ($case in $x.testsuite.testcase) { echo "::notice::$($case.name) $(if ($case.SelectSingleNode('skipped')) { 'SKIPPED' } else { "ran in $($case.time) s" })" } }
           $failed | Select-Object -First 9 | ForEach-Object { echo "::error::$_" }
