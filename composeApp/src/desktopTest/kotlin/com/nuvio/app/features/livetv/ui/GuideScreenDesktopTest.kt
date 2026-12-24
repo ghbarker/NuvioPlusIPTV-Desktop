@@ -304,6 +304,9 @@ class GuideScreenDesktopTest {
             error("no channels")
         }
         val video = Picture()
+        // Once on, a pick starts a real native player, which takes the keyboard as the app's does.
+        val playing = androidx.compose.runtime.mutableStateOf<com.nuvio.app.features.livetv.model.LiveChannel?>(null)
+        var realPlayer = false
         window.setContent {
             val overVideo: @Composable (@Composable () -> Unit) -> Unit = { content -> OverVideoWindow(window, content) }
             CompositionLocalProvider(LocalOverVideo provides overVideo) {
@@ -313,8 +316,17 @@ class GuideScreenDesktopTest {
                     Box(Modifier.fillMaxSize()) {
                         SwingPanel(factory = { video },
                             modifier = Modifier.fillMaxSize())
+                        playing.value?.let { picked ->
+                            com.nuvio.app.features.player.PlatformPlayerSurface(sourceUrl = picked.url,
+                                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart).size(160.dp, 90.dp),
+                                playWhenReady = true, resizeMode = com.nuvio.app.features.player.PlayerResizeMode.Fit,
+                                onControllerReady = {}, onSnapshot = {}, onError = {})
+                        }
                         LiveTvPlayerOverlay(currentKey = channels.first().key, controlsVisible = false, enabled = true,
-                            onPanelOpened = {}, onSwitch = { channel, _ -> switched += channel.name },
+                            onPanelOpened = {}, onSwitch = { channel, _ ->
+                                switched += channel.name
+                                if (realPlayer) playing.value = channel
+                            },
                             matchCenterEnabled = true, windows = controls)
                     }
                 }
@@ -372,6 +384,31 @@ class GuideScreenDesktopTest {
             until("closed") { !controls.open && panel() == null }
             open("liveChannels")
             delay(500)
+
+            // Picking a channel starts its player, which takes the keyboard for the window underneath.
+            for (command in listOf("liveChannels", "liveGuide")) {
+                if (controls.open) controls.dismiss()
+                until("closed") { !controls.open && panel() == null }
+                open(command)
+                switched.clear()
+                realPlayer = true
+                fun tap(key: Int) { robot.keyPress(key); robot.keyRelease(key) }
+                tap(java.awt.event.KeyEvent.VK_DOWN); delay(500)
+                tap(java.awt.event.KeyEvent.VK_ENTER)
+                until("$command: a channel is picked") { switched.isNotEmpty() }
+                delay(6_000)
+                println("PICK $command: panel focused=${panel()?.isFocused}, window focused=${window.isFocused}")
+                realPlayer = false
+                tap(java.awt.event.KeyEvent.VK_DOWN); delay(500)
+                tap(java.awt.event.KeyEvent.VK_ENTER)
+                until("$command: arrows and Enter still work after the pick") { switched.size == 2 }
+                assertEquals(listOf(channels[1].name, channels[2].name), switched, command)
+                playing.value = null
+                delay(1_000)
+            }
+            switched.clear()
+            if (controls.open) controls.dismiss()
+            until("closed") { !controls.open && panel() == null }
 
             // A click on the picture closes the panel.
             fun click(x: Int, y: Int) {
