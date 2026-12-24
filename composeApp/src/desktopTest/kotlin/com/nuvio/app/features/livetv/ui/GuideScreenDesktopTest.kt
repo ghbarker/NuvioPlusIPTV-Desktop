@@ -341,6 +341,18 @@ class GuideScreenDesktopTest {
             assertTrue(WindowsTv.previewFillsWindow, "a click on the preview enlarges it")
             scene.sendPointerEvent(PointerEventType.Move, Offset(700f, 400f), type = PointerType.Mouse)
             settle()
+            // Channel up and down step through the group, staying full screen.
+            fun button(text: String) = assertNotNull(boxes(text).firstOrNull(), "$text isn't on screen").center
+            click(button("Channel up"))
+            until("the next channel is on") { surface.previewChannel != channel && green(200, 425) }
+            assertTrue(WindowsTv.previewFillsWindow)
+            scene.sendPointerEvent(PointerEventType.Move, Offset(710f, 400f), type = PointerType.Mouse)
+            settle()
+            click(button("Channel down"))
+            until("back on the first channel") { surface.previewChannel == channel && green(200, 425) }
+            scene.sendPointerEvent(PointerEventType.Move, Offset(700f, 400f), type = PointerType.Mouse)
+            settle()
+            val opened = streamRequests.get()
             val close = nodes().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Back to preview") == true }
             click(close.boundsInRoot.center)
             until("the X returns to the preview") { !WindowsTv.previewFillsWindow }
@@ -348,7 +360,7 @@ class GuideScreenDesktopTest {
             until("the preview still shows the picture") {
                 surface.slot?.center?.let { green(it.x.toInt(), it.y.toInt()) } == true
             }
-            assertEquals(1, streamRequests.get(), "the channel was opened once")
+            assertEquals(opened, streamRequests.get(), "going back to the preview opens nothing")
             assertEquals(emptyList(), newPlayers)
         } finally {
             WindowsTv.stopPreview()
