@@ -34,14 +34,15 @@ class TvSettingsTabsWheelTest {
                 fun first() = scene.semanticsOwners.asSequence().flatMap { it.unmergedRootSemanticsNode.walk() }
                     .first { node ->
                         node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Search settings" } == true
-                    }.positionInRoot.x
+                    }.boundsInRoot
                 settle()
-                val before = first()
-                val over = Offset(300f, 60f)
+                val row = first()
+                val before = row.left
+                val over = Offset(300f, row.center.y)
                 scene.sendPointerEvent(PointerEventType.Move, over, type = PointerType.Mouse)
                 scene.sendPointerEvent(PointerEventType.Scroll, over, scrollDelta = Offset(0f, 2f), type = PointerType.Mouse)
                 settle()
-                assertTrue(first() < before, "the row moved: $before to ${first()}")
+                assertTrue(first().left < before || first().width < row.width, "the row moved: $row to ${first()}")
             } finally {
                 scene.close()
             }

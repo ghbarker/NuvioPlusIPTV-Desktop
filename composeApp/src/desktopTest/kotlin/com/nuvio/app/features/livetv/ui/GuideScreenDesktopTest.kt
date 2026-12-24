@@ -56,6 +56,7 @@ import com.nuvio.app.tvExtensions
 import com.nuvio.app.tvNavigation
 import com.nuvio.app.core.ui.DesktopEscapeShortcut
 import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.core.ui.composeKeyTarget
 import com.nuvio.app.features.livetv.data.EpgStore
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.data.LiveTvRepository
@@ -399,8 +400,21 @@ class GuideScreenDesktopTest {
                 delay(6_000)
                 println("PICK $command: panel focused=${panel()?.isFocused}, window focused=${window.isFocused}")
                 realPlayer = false
+                val keys = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                fun name(c: Any?) = c?.let { it.javaClass.name.substringAfterLast('.') + "@" + System.identityHashCode(it) }
+                fun state(at: String) = println("KEYS $at: focused=${name(keys.focusedWindow)} owner=${name(keys.focusOwner)} " +
+                    "panel=${name(panel())} target=${name(panel()?.let { composeKeyTarget(it) })} switched=$switched")
+                val log = java.awt.KeyEventDispatcher { e ->
+                    println("KEYS event ${java.awt.event.KeyEvent.getKeyText(e.keyCode)} id=${e.id} to ${name(e.component)}")
+                    false
+                }
+                keys.addKeyEventDispatcher(log)
+                state("after pick")
                 tap(java.awt.event.KeyEvent.VK_DOWN); delay(500)
                 tap(java.awt.event.KeyEvent.VK_ENTER)
+                delay(1_500)
+                state("after Down, Enter")
+                keys.removeKeyEventDispatcher(log)
                 until("$command: arrows and Enter still work after the pick") { switched.size == 2 }
                 assertEquals(listOf(channels[1].name, channels[2].name), switched, command)
                 playing.value = null
