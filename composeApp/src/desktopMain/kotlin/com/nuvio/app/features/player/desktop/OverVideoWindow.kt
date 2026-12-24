@@ -58,7 +58,7 @@ internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
             val pane = (owner as RootPaneContainer).contentPane
             // Full screen (F11) and a newly picked channel's player hand the keyboard to the window
             // underneath, which this one covers: take it back once that settles.
-            val refocus = javax.swing.Timer(300) {
+            val takeBack = java.awt.event.ActionListener {
                 // With a popup open above the panel, the keyboard is the popup's.
                 val top = owner.ownedWindows.lastOrNull { it is ComposeDialog && it.isShowing }
                 if (dialog.isShowing && top === dialog && (owner.isFocused || dialog.isFocused)) {
@@ -66,7 +66,10 @@ internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
                     // The surface that draws the panel, not the window round it: that takes no keys.
                     composeKeyTarget(dialog)?.requestFocusInWindow()
                 }
-            }.apply { isRepeats = false }
+            }
+            val refocus = javax.swing.Timer(300, takeBack).apply { isRepeats = false }
+            // Sooner for a player that takes it: keys pressed until then are lost.
+            val regain = javax.swing.Timer(100, takeBack).apply { isRepeats = false }
             val follow = object : ComponentAdapter() {
                 override fun componentMoved(event: ComponentEvent) = dialog.coverOwner(owner)
                 override fun componentResized(event: ComponentEvent) {
@@ -75,7 +78,7 @@ internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
                 }
             }
             val keepKeys = object : WindowAdapter() {
-                override fun windowGainedFocus(event: WindowEvent) = refocus.restart()
+                override fun windowGainedFocus(event: WindowEvent) = regain.restart()
             }
             owner.addWindowFocusListener(keepKeys)
             owner.addComponentListener(follow)
@@ -83,6 +86,7 @@ internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
             dialog.coverOwner(owner)
             onDispose {
                 refocus.stop()
+                regain.stop()
                 owner.removeWindowFocusListener(keepKeys)
                 owner.removeComponentListener(follow)
                 pane.removeComponentListener(follow)
