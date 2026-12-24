@@ -9,7 +9,17 @@ permissions:
 
 jobs:
   desktop:
-    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            package: packageMsi
+          - runner: ubuntu-24.04
+            package: packageDeb
+          - runner: macos-15
+            package: packageDmg
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -49,28 +59,26 @@ jobs:
       - name: Prepare Mac player inputs
         if: runner.os == 'macOS'
         run: brew install mpv pkgconf
-      - name: Guide tests on a real desktop
+      - name: Test and package for this host
         shell: bash
+        env:
+          PACKAGE_TASK: ${{ matrix.package }}
+          NUVIO_SUPABASE_URL: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_URL || '' }}
+          NUVIO_SUPABASE_ANON_KEY: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_ANON_KEY || '' }}
         run: |
-          cat > "$RUNNER_TEMP/headful.gradle" <<'INIT'
-          allprojects {
-            tasks.withType(Test).configureEach {
-              doFirst {
-                systemProperty 'java.awt.headless', 'false'
-                jvmArgs '--add-opens=java.desktop/java.awt=ALL-UNNAMED', '--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED', '--enable-native-access=ALL-UNNAMED'
-              }
-              testLogging { events 'passed', 'skipped', 'failed'; showStandardStreams = true; exceptionFormat 'full' }
-            }
-          }
-          INIT
-          ./gradlew :composeApp:desktopTest --tests "*GuideScreenDesktopTest" --tests "*TvSettingsTabsWheelTest" -I "$RUNNER_TEMP/headful.gradle" -Pnuvio.desktop=true \
-            --no-configuration-cache --no-daemon --max-workers=2 \
+          ./gradlew :composeApp:desktopTest ":composeApp:$PACKAGE_TASK" -Pnuvio.desktop=true \
+            --continue --no-configuration-cache --no-daemon --max-workers=2 \
             "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
+      - name: Check packaged Windows sign-in configuration
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          java -cp "composeApp/build/compose/binaries/main/app/Nuvio Plus IPTV/app/*" scripts/CheckWindowsSignIn.java
       - name: Keep test results for review
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: desktop-results-windows-2025
+          name: desktop-results-${{ matrix.runner }}
           path: composeApp/build/reports/tests/desktopTest/
           if-no-files-found: ignore
           retention-days: 7
