@@ -18,7 +18,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.nuvio.app.core.ui.onDesktopHorizontalWheel
+import com.nuvio.app.features.livetv.ui.browseMouse
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -65,7 +65,7 @@ internal fun TvSettingsTabs(
             }
         }
         arrow(false)
-        Row(Modifier.weight(1f).onDesktopHorizontalWheel { scroll.dispatchRawDelta(it) }
+        Row(Modifier.weight(1f).browseMouse(null, scroll)
             .horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             @Composable fun entry(target: SettingsPage, group: TvGuideSection = TvGuideSection.All,
                                   label: String = stringResource(target.titleRes), glyph: ImageVector = target.icon,
