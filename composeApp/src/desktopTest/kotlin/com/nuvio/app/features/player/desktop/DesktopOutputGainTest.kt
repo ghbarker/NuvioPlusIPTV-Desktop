@@ -14,7 +14,10 @@ class DesktopOutputGainTest {
         assertEquals(0f, desktopOutputVolume(0f, 6))
     }
     @Test fun gainIsBoundedAndReversible() {
-        assertTrue(desktopOutputVolume(1f, -6) in 0.49f..0.51f)
+        // What mpv plays is the volume cubed: -6 dB is half the amplitude, +6 dB twice.
+        fun heard(volume: Float) = volume * volume * volume
+        assertTrue(heard(desktopOutputVolume(1f, -6)) in 0.49f..0.51f)
+        assertTrue(heard(desktopOutputVolume(1f, 6)) in 1.98f..2.01f)
         assertEquals(2f, desktopOutputVolume(2f, 6))
         assertEquals(desktopOutputVolume(1f, -12), desktopOutputVolume(1f, -50))
     }
