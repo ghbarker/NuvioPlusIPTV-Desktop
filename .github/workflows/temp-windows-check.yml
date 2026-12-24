@@ -92,5 +92,7 @@ jobs:
         shell: bash
         run: |
           f=composeApp/src/desktopMain/kotlin/com/nuvio/app/features/downloads/DownloadsPlatformDownloader.desktop.kt
-          sed -i 's/if (source == null) {/if (true) {/' "$f"
-          ./gradlew :composeApp:desktopTest --tests '*DesktopTorrentDownloadTest' -Pnuvio.desktop=true --no-configuration-cache --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx8g" -Pkotlin.compiler.execution.strategy=in-process && { echo "Passed without the fix"; exit 1; } || echo "Failed without the fix, as expected"
+          sed -i 's/if (source == null) {/if (source == null || System.nanoTime() != 0L) {/' "$f"
+          ./gradlew :composeApp:desktopTest --tests '*DesktopTorrentDownloadTest' -Pnuvio.desktop=true --no-configuration-cache --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx8g" -Pkotlin.compiler.execution.strategy=in-process > red.log 2>&1 && { echo "Passed without the fix"; exit 1; }
+          grep -E "DesktopTorrentDownloadTest.*FAILED" -A3 red.log || { tail -40 red.log; echo "Did not fail in the test itself"; exit 1; }
+          echo "Failed without the fix, as expected"

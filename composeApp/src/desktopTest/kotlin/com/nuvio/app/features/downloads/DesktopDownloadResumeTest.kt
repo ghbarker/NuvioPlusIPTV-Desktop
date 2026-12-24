@@ -12,6 +12,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -118,7 +119,15 @@ class DesktopDownloadResumeTest {
             )
             assertTrue(headersReceived.await(5, TimeUnit.SECONDS))
             handle.cancel()
-            assertTrue(paused.await(5, TimeUnit.SECONDS))
+            // Unlike upstream, a cancelled transfer reports nothing: its late "paused" would be taken
+            // for the replacement's. What shows the response was let go is that the partial file can be
+            // removed while the server is still holding the connection open.
+            DownloadsPlatformDownloader.removePartialFile(fileName)
+            val partial = DesktopStorage.rootDir.resolve("downloads").resolve("$fileName.part").toFile()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (partial.exists() && System.nanoTime() < deadline) Thread.sleep(50)
+            assertFalse(partial.exists())
+            assertEquals(1, paused.count)
         } finally {
             release.countDown()
             server.stop(0)
