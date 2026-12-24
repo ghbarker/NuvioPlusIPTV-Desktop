@@ -8,6 +8,7 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 package com.nuvio.app.features.livetv.ui
 
+import com.nuvio.app.features.player.desktop.WithOverVideo
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.awt.ComposeWindow
@@ -402,6 +403,94 @@ class GuideScreenDesktopTest {
         } finally {
             scene.close()
             owner.lifecycle.currentState = Lifecycle.State.DESTROYED
+        }
+    }
+
+    /** On a real Windows desktop the Guide's preview is the full player: one connection, small and large. */
+    @Test fun thePreviewIsTheFullPlayerOnWindows() {
+        assumeTrue("needs a Windows desktop", System.getProperty("os.name").startsWith("Windows") &&
+            !java.awt.GraphicsEnvironment.isHeadless())
+        withGuide { oneRealPlayer() }
+    }
+
+    private suspend fun oneRealPlayer() {
+        val before = tvExtensions
+        tvExtensions = WindowsTv
+        val surface = TvSurface()
+        val profile = LiveTvPreferences.activeProfile.value
+        val downloads = WindowsDownloads(DeskSettings("guide-real-player-test", profile), null)
+        val newPlayers = mutableListOf<String>()
+        val window = ComposeWindow().apply { setSize(1280, 760); setLocation(0, 0) }
+        window.setContent {
+            WithOverVideo(window) {
+                CompositionLocalProvider(LocalTvSurface provides surface, LocalTvDownloads provides downloads) {
+                    NuvioTheme(darkTheme = true) {
+                        DesktopKeyboardShortcutHost()
+                        Box(Modifier.fillMaxSize().tvNavigation(true)) {
+                            LiveTvGuideScreen(onBack = {}, onPlayChannel = { channel, _ -> WindowsTv.preview(channel) },
+                                modifier = Modifier.padding(start = 64.dp))
+                        }
+                        WindowsTv.Toolbar("", profile, true, null, {}, {}, { newPlayers += it.key })
+                    }
+                }
+            }
+        }
+        window.isVisible = true
+        window.toFront()
+        val robot = java.awt.Robot()
+        fun area() = java.awt.Rectangle(window.contentPane.locationOnScreen, window.contentPane.size)
+        fun shot() = robot.createScreenCapture(area())
+        fun green(x: Int, y: Int): Boolean {
+            val c = java.awt.Color(shot().getRGB(x, y))
+            return c.green > 90 && c.red < 90 && c.blue < 90
+        }
+        suspend fun until(what: String, ready: () -> Boolean) {
+            repeat(300) { if (ready()) return; delay(100) }
+            picture("real-failed", shot())
+            error("never: $what (requests=${streamRequests.get()}, full=${WindowsTv.previewFillsWindow}, slot=${surface.slot})")
+        }
+        fun click(x: Int, y: Int) {
+            robot.mouseMove(area().x + x, area().y + y)
+            robot.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
+            robot.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
+        }
+        try {
+            var channel: com.nuvio.app.features.livetv.model.LiveChannel? = null
+            until("the channels load") {
+                channel = LiveTvViewState.list.value.visible.firstOrNull { it.name == "Station 12" }
+                channel != null
+            }
+            delay(3_000)
+            picture("real-guide", shot())
+            assertTrue(WindowsTv.preview(channel!!), "preview")
+            fun slot() = surface.slot!!
+            until("the preview shows the picture") {
+                surface.slot?.let { it.width > 1 && green(it.center.x.toInt(), it.center.y.toInt()) } == true
+            }
+            delay(3_000)
+            picture("real-preview", shot())
+            assertEquals(1, streamRequests.get(), "one connection for the preview")
+
+            click(slot().center.x.toInt(), slot().center.y.toInt())
+            until("a click fills the window") { WindowsTv.previewFillsWindow && green(150, area().height / 2) && green(area().width - 150, area().height / 2) }
+            robot.mouseMove(area().x + 600, area().y + 400)
+            delay(1_500)
+            picture("real-full", shot())
+            assertEquals(1, streamRequests.get(), "full screen keeps the same stream")
+
+            robot.keyPress(java.awt.event.KeyEvent.VK_ESCAPE); robot.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE)
+            until("Esc goes back to the preview") { !WindowsTv.previewFillsWindow && !green(150, area().height - 100) }
+            until("and it is still playing") { green(slot().center.x.toInt(), slot().center.y.toInt()) }
+            assertEquals(1, streamRequests.get(), "and back again")
+            assertEquals(emptyList(), newPlayers, "no second player")
+
+            WindowsTv.stopPreview()
+            until("stopping removes the picture") { !green(slot().center.x.toInt(), slot().center.y.toInt()) }
+        } finally {
+            WindowsTv.stopPreview()
+            delay(2_000)
+            window.dispose()
+            tvExtensions = before
         }
     }
 
