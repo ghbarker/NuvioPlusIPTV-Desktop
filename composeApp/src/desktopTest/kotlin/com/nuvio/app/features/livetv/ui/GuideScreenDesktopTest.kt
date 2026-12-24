@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.awt.SwingPanel
-import com.nuvio.app.core.ui.DesktopKeyboardShortcutHost
+import com.nuvio.app.core.ui.PlatformKeyboardNavigationHost
 import com.nuvio.app.features.player.LocalOverVideo
 import com.nuvio.app.features.player.WindowsLiveControls
 import com.nuvio.app.features.player.desktop.OverVideoWindow
@@ -133,7 +133,8 @@ class GuideScreenDesktopTest {
             val overVideo: @Composable (@Composable () -> Unit) -> Unit = { content -> OverVideoWindow(window, content) }
             CompositionLocalProvider(LocalOverVideo provides overVideo) {
                 NuvioTheme(darkTheme = true) {
-                    DesktopKeyboardShortcutHost()
+                    // The app's own key handling, which takes the arrows before any window sees them.
+                    PlatformKeyboardNavigationHost()
                     Box(Modifier.fillMaxSize()) {
                         SwingPanel(factory = { java.awt.Canvas().apply { background = java.awt.Color(0, 255, 0) } },
                             modifier = Modifier.fillMaxSize())

@@ -5,7 +5,9 @@ import androidx.compose.runtime.DisposableEffect
 import com.nuvio.app.features.player.LocalOverVideo
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.awt.ComposeDialog
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.window.DialogWindow
+import com.nuvio.app.core.ui.ComposePopupFocus
 import com.nuvio.app.core.ui.DesktopEscapeShortcut
 import java.awt.Dialog
 import java.awt.Rectangle
@@ -64,6 +66,12 @@ internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
                 owner.removeComponentListener(follow)
                 pane.removeComponentListener(follow)
             }
+        }
+        // The app moves focus itself on arrow keys: without this, in the window underneath.
+        val focus = LocalFocusManager.current
+        DisposableEffect(focus) {
+            ComposePopupFocus.push(focus)
+            onDispose { ComposePopupFocus.pop(focus) }
         }
         content()
     }
