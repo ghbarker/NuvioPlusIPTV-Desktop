@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui.sports
 
+import com.nuvio.app.core.ui.onDesktopSecondaryClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -197,6 +198,7 @@ private fun LeagueChoiceRow(league: League, settings: SportsSettings, followed: 
             .fillMaxWidth()
             .clip(tokens.shapes.card)
             .background(tokens.colors.surface)
+            .onDesktopSecondaryClick { moveMenu = true }
             .combinedClickable(onLongClick = { moveMenu = true }) { if (!following) SportsRepository.toggleLeagueShown(league) }
             .padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s8),
         verticalAlignment = Alignment.CenterVertically,

@@ -290,7 +290,7 @@ private fun ManageChannels(
     }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s4),
+            modifier = Modifier.fillMaxWidth().wheelRow().padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s4),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
         ) {
             groups.forEach { g -> Chip(g.title, selected = selected?.group?.id == g.id, onClick = { onGroup(g.id) }) }

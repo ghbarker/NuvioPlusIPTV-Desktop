@@ -54,8 +54,8 @@ import org.jetbrains.compose.resources.stringResource
 internal fun Modifier.guideMouse(vertical: ScrollableState?, time: ScrollState? = null): Modifier =
     browseMouse(vertical, time)
 
-internal fun Modifier.browseMouse(vertical: ScrollableState?, time: ScrollableState?): Modifier =
-    pointerInput(vertical, time) {
+internal fun Modifier.browseMouse(vertical: ScrollableState?, time: ScrollableState?, pageWheel: Boolean = false): Modifier =
+    pointerInput(vertical, time, pageWheel) {
         val wheelStep = 48.dp.toPx()
         val slop = 4.dp.toPx()
         awaitPointerEventScope {
@@ -70,11 +70,13 @@ internal fun Modifier.browseMouse(vertical: ScrollableState?, time: ScrollableSt
                         if (change.isConsumed || event.keyboardModifiers.isCtrlPressed) continue
                         val delta = change.scrollDelta
                         val sideways = abs(delta.x) > abs(delta.y)
+                        // [pageWheel]: a row in a page. The plain wheel is the page's.
+                        if (pageWheel && !sideways && !event.keyboardModifiers.isShiftPressed) continue
                         val target = if (time != null && (vertical == null || sideways ||
                             event.keyboardModifiers.isShiftPressed)) time else vertical
                         val distance = if (sideways && target === time) delta.x else delta.y
-                        if (target != null && distance != 0f) {
-                            target.dispatchRawDelta(distance * wheelStep)
+                        // A row with nowhere to go leaves the wheel to the page around it.
+                        if (target != null && distance != 0f && target.dispatchRawDelta(distance * wheelStep) != 0f) {
                             change.consume()
                         }
                     }

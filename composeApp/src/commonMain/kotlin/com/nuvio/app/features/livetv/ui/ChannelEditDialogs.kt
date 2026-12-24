@@ -44,7 +44,8 @@ internal fun ChannelNumberDialog(initialNumber: Int, onSave: (Int?) -> Unit, onD
     val number = text.trim().toIntOrNull()
     val valid = text.isBlank() || (number != null && number > 0)
     DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.livetv_action_renumber)) {
-        NuvioInputField(value = text, onValueChange = { text = it }, placeholder = stringResource(Res.string.livetv_channel_number_hint))
+        NuvioInputField(value = text, onValueChange = { text = it }, placeholder = stringResource(Res.string.livetv_channel_number_hint),
+            modifier = Modifier.dialogField { if (valid) { onSave(number); onDismiss() } })
         DialogButtons {
             DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)
             DialogButton(
