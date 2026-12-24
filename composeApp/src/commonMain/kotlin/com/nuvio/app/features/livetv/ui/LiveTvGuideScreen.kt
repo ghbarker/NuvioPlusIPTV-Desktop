@@ -275,6 +275,12 @@ private fun GuideGrid(
         if (playlistId == null) allSections else allSections.filter { it.group.sourceId == null || it.group.sourceId == playlistId }
     }
     // Saved, so backing out of a channel returns to the same group and spot in the guide.
+    // The column also lists locked groups (no channels until the PIN is entered).
+    val columnSections = remember(state.sections, playlistId) {
+        state.sections.filter { (it.channels.isNotEmpty() || it.group.locked) &&
+            (playlistId == null || it.group.sourceId == null || it.group.sourceId == playlistId) }
+    }
+    var unlockGroup by remember { mutableStateOf<ChannelGroup?>(null) }
     val profile by LiveTvPreferences.activeProfile.collectAsStateWithLifecycle()
     val profileGeneration by LiveTvPreferences.activeProfileGenerationFlow.collectAsStateWithLifecycle()
     val tv = LocalTvSurface.current
@@ -297,6 +303,9 @@ private fun GuideGrid(
         tv?.guidePosition.takeIf { desktopGuide }
     }
     val restoredPosition = openingPosition?.takeIf { it.matches(profileGeneration, playlistId, openingGroup, currentGroup) }
+    unlockGroup?.let { g ->
+        UnlockGroupDialog(g.id, g.title, onDismiss = { unlockGroup = null }, onUnlocked = { selectGroup(g.id) })
+    }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     // Back from search: closes it, back to the group you were in (not out of Live TV).
@@ -847,11 +856,13 @@ private fun GuideGrid(
                 }
             }
             WindowsGuideGroups(
-                sections, currentGroup, allowAll, settings.showGroupCounts, settings.groupIcons,
+                columnSections, currentGroup, allowAll, settings.showGroupCounts, settings.groupIcons,
                 hScroll.takeUnless { channelsOnly }, with(density) { (hourWidth / 2).roundToPx() },
                 if (channelsOnly) stringResource(Res.string.livetv_manage_groups) else day, rowHeight, rulerHeight,
             ) { id ->
-                if (currentGroup != id) {
+                val locked = columnSections.firstOrNull { it.group.id == id && it.group.locked }
+                if (locked != null) unlockGroup = locked.group
+                else if (currentGroup != id) {
                     listState.requestScrollToItem(0)
                     cursor = null
                     selectGroup(id)
