@@ -8,6 +8,7 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 package com.nuvio.app.features.livetv.ui
 
+import com.nuvio.app.TvExtensions
 import com.nuvio.app.features.player.OverPlayer
 import com.nuvio.app.features.player.desktop.WithOverVideo
 import androidx.compose.foundation.layout.size
@@ -129,6 +130,12 @@ class GuideScreenDesktopTest {
         // Not the channel playing, and the only one in "Recently watched".
         val watched = channels[5]
         LiveTvPreferences.recordWatched(watched.key, sourceId = watched.sourceId)
+        // As when the panel is opened from the preview filling the window.
+        val before = tvExtensions
+        tvExtensions = object : TvExtensions by WindowsTv {
+            override val previewFillsWindow = true
+        }
+        try {
         for (command in listOf("liveChannels", "liveGuide")) {
             val controls = WindowsLiveControls()
             val switched = mutableListOf<String>()
@@ -149,7 +156,22 @@ class GuideScreenDesktopTest {
                 error("never: $what, on screen: ${texts().map { it.first }.take(40)}")
             }
             try {
+                fun key(k: Key) {
+                    scene.sendKeyEvent(KeyEvent(k, KeyEventType.KeyDown))
+                    scene.sendKeyEvent(KeyEvent(k, KeyEventType.KeyUp))
+                }
                 until("$command is offered") { command in controls.buttons }
+                assertTrue(controls.press(command))
+                until("the panel") { texts().any { it.first.startsWith("Recent") } }
+                settle()
+                key(Key.DirectionDown)
+                settle()
+                key(Key.Enter)
+                until("$command: down and Enter switch channel") { switched.isNotEmpty() }
+                assertEquals(listOf(channels[1].name), switched, "$command, one press down")
+                switched.clear()
+                until("the panel closes") { !controls.open }
+                settle()
                 assertTrue(controls.press(command))
                 until("the Recently watched group") { texts().any { it.first.startsWith("Recent") } }
                 settle()
@@ -166,6 +188,9 @@ class GuideScreenDesktopTest {
             } finally {
                 scene.close()
             }
+        }
+        } finally {
+            tvExtensions = before
         }
     }
 
