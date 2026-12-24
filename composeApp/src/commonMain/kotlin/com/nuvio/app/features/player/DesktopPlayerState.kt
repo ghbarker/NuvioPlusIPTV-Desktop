@@ -621,6 +621,12 @@ internal fun PlayerScreenRuntime.handlePlayerControlsAction(action: PlayerContro
 }
 
 internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: Double): Boolean {
+    // Small in the Guide, the first click on the picture (which the page reads as pause) means full screen.
+    if (LivePane.isPane(args.launchId) && !LivePane.full && type.startsWith("setPlaybackState")) {
+        applyNativePlaybackState(play = true)
+        LivePane.expand()
+        return true
+    }
     if (isLiveTv && !playerControlsLocked && liveGrid == null && windowsLiveControls?.press(type) == true) return true
     if (type.shouldLogPlayerControlsEvent()) {
         playerControlsLog.d { "event type=$type value=$value ${playerControlLogContext()}" }

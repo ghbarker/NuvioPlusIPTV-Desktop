@@ -426,7 +426,7 @@ class GuideScreenDesktopTest {
             WithOverVideo(window) {
                 CompositionLocalProvider(LocalTvSurface provides surface, LocalTvDownloads provides downloads) {
                     NuvioTheme(darkTheme = true) {
-                        DesktopKeyboardShortcutHost()
+                        PlatformKeyboardNavigationHost()
                         Box(Modifier.fillMaxSize().tvNavigation(true)) {
                             LiveTvGuideScreen(onBack = {}, onPlayChannel = { channel, _ -> WindowsTv.preview(channel) },
                                 modifier = Modifier.padding(start = 64.dp))
