@@ -83,12 +83,12 @@ class AuditScreensDesktopTest {
 
     private fun match(key: String, name: String, how: MatchReason = MatchReason.ChannelName) = ChannelMatch(
         LiveChannel(key, "p", "Provider", name, null, null, null, "g", "Group", 1, "http://stream.example.invalid/$key"),
-        score = 1, how = how, program = null, quality = null)
+        score = 1, how = how, program = null, quality = null, catchup = false)
 
     @Test fun hiddenScoresCoverTheStatusAndTheReplayName() {
         offScreen({
             Text("status=" + game.displayStatus(hideScores = true))
-            Text("name=" + replayName(match("v", "Bears 3-0 win", MatchReason.Video(VideoKind.REPLAY, "YouTube")), hideScores = true))
+            Text("name=" + replayName(match("v", "Bears 3-0 win", MatchReason.Video(VideoKind.REPLAY, "YouTube", null)), hideScores = true))
         }) {
             until("both") { dump().contains("status=") && dump().contains("name=") }
             assertTrue("status=null" in dump(), dump())

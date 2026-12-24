@@ -1013,7 +1013,7 @@ private fun Modifier.combinedClickableCompat(onClick: () -> Unit): Modifier = co
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RecordingSheet(
+internal fun RecordingSheet(
     rec: LiveTvRecording,
     entry: RecordingEntry,
     downloads: OfflineRecordingState,
