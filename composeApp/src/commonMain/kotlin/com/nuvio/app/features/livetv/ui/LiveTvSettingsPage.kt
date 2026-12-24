@@ -3058,10 +3058,10 @@ private fun StalkerForm(existing: PlaylistSource?, onDismiss: () -> Unit) {
     val validPortal = runCatching { Url(portal.trim()).let { it.protocol.name in setOf("http", "https") && it.host.isNotBlank() && it.user.isNullOrEmpty() && it.password.isNullOrEmpty() } }.getOrDefault(false)
     val validMac = Regex("(?:[0-9A-F]{2}:){5}[0-9A-F]{2}").matches(normalizedMac)
     DialogSurface(onDismissRequest = onDismiss, title = stringResource(if (existing == null) Res.string.livetv_add_stalker else Res.string.action_edit),
-        properties = DialogProperties(dismissOnClickOutside = false), scrollable = true) {
+        properties = DialogProperties(dismissOnClickOutside = false)) {
         Column(modifier = Modifier.weight(1f, fill = false).heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap)) {
-            NuvioInputField(modifier = Modifier.dialogField(), name, { name = it }, stringResource(Res.string.livetv_field_name))
+            NuvioInputField(name, { name = it }, stringResource(Res.string.livetv_field_name), modifier = Modifier.dialogField())
             NuvioInputField(portal, { portal = it }, stringResource(Res.string.livetv_stalker_portal))
             NuvioInputField(mac, { mac = it }, stringResource(Res.string.livetv_stalker_mac))
             Text(stringResource(Res.string.livetv_stalker_device_binding), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
