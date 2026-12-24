@@ -497,6 +497,8 @@ class GuideScreenDesktopTest {
             WithOverVideo(window) {
                 CompositionLocalProvider(LocalTvSurface provides surface, LocalTvDownloads provides downloads) {
                     NuvioTheme(darkTheme = true) {
+                        // Both, as in the app: this one has Escape.
+                        com.nuvio.app.core.ui.DesktopKeyboardShortcutHost()
                         PlatformKeyboardNavigationHost()
                         Box(Modifier.fillMaxSize().tvNavigation(true)) {
                             LiveTvGuideScreen(onBack = { leftGuide++ }, onPlayChannel = { channel, _ -> WindowsTv.preview(channel) },
