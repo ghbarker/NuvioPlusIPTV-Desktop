@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventType
 import com.nuvio.app.features.player.LocalOverVideo
@@ -547,7 +548,7 @@ internal fun LiveTvPlayerOverlay(
                     .width(panelWidth)
                     .height(maxHeight - panelTop)
                     .clip(shape)
-                    .background(tokens.colors.background.copy(alpha = if (overVideo != null) 0.78f else 0.95f))
+                    .background(tokens.colors.background.copy(alpha = if (overVideo != null) 0.86f else 0.95f))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .then(navigation)
                     .safeDrawingPadding()
@@ -766,6 +767,8 @@ private fun ChannelBanner(channel: LiveChannel, nowTitle: String?) {
 private fun PanelPill(label: String, selected: Boolean, onClick: () -> Unit) {
     val tokens = MaterialTheme.nuvio
     val shape = RoundedCornerShape(NuvioTokens.Radius.full)
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
     Text(
         text = label,
         style = MaterialTheme.typography.labelLarge,
@@ -774,9 +777,9 @@ private fun PanelPill(label: String, selected: Boolean, onClick: () -> Unit) {
         maxLines = 1,
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) tokens.colors.accent else Color.Transparent)
-            .border(1.dp, if (selected) tokens.colors.accent else tokens.colors.textPrimary.copy(alpha = 0.16f), shape)
-            .clickable(onClick = onClick)
+            .background(if (selected) tokens.colors.accent else if (hovered) tokens.colors.textPrimary.copy(alpha = 0.14f) else Color.Transparent)
+            .border(1.dp, if (selected) tokens.colors.accent else tokens.colors.textPrimary.copy(alpha = if (hovered) 0.55f else 0.16f), shape)
+            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
             .padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s6),
     )
 }
@@ -784,11 +787,13 @@ private fun PanelPill(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun SegmentButton(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val tokens = MaterialTheme.nuvio
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(NuvioTokens.Radius.sm))
-            .background(if (selected) tokens.colors.surfaceCard else Color.Transparent)
-            .clickable(onClick = onClick)
+            .background(if (selected) tokens.colors.surfaceCard else if (hovered) tokens.colors.textPrimary.copy(alpha = 0.1f) else Color.Transparent)
+            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
             .padding(vertical = NuvioTokens.Space.s6),
         contentAlignment = Alignment.Center,
     ) {
@@ -820,7 +825,8 @@ private fun PanelChannelRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (playing) tokens.colors.accent.copy(alpha = 0.22f)
+            .background(if (playing) tokens.colors.accent.copy(alpha = if (hovered) 0.36f else 0.26f)
+                else if (hovered) tokens.colors.surfaceCard
                 else tokens.colors.surface.copy(alpha = if (LocalOverVideo.current != null) 0.65f else 1f))
             .border(if (steering) 3.dp else if (playing) 1.5.dp else 0.dp,
                 if (steering) tokens.colors.focusRing else if (playing) tokens.colors.accent else Color.Transparent, shape)
@@ -876,9 +882,12 @@ private fun PanelChannelDetails(channel: LiveChannel, now: Long, generation: Int
             }
         }
         items(later, key = { it.startMs }) { p ->
+            // One column for the times, so the show names line up under each other.
             Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10)) {
-                Text(formatClock(p.startMs), style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted, maxLines = 1)
-                Text(localizedGuideTitle(p.title), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(formatClock(p.startMs), style = MaterialTheme.typography.labelMedium, color = tokens.colors.textSecondary, maxLines = 1,
+                    textAlign = TextAlign.End, modifier = Modifier.width(72.dp).alignByBaseline())
+                Text(localizedGuideTitle(p.title), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textPrimary, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).alignByBaseline())
             }
         }
     }
