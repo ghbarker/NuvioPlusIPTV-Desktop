@@ -33,7 +33,6 @@ internal class OffScreen(private val scene: ImageComposeScene) {
     private fun texts(node: SemanticsNode) = node.config.getOrNull(SemanticsProperties.Text)?.map { it.text }.orEmpty()
     private fun boxes(text: String) = nodes().filter { text in texts(it) }.map { it.boundsInRoot }.filter { it.width > 0 && it.height > 0 }.toList()
     fun shows(text: String) = boxes(text).isNotEmpty()
-    fun spinning() = nodes().any { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null }
     fun dump() = nodes().flatMap { texts(it) }.joinToString(" | ")
 
     suspend fun settle(frames: Int = 40) = repeat(frames) { scene.render(System.nanoTime()).close(); delay(16) }
