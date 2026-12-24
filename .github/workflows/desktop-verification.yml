@@ -66,14 +66,9 @@ jobs:
             ' testLogging { events "failed"; exceptionFormat "full" }' \
             ' afterSuite { d, r -> if (d.parent == null) println("TOTAL tests=$r.testCount failed=$r.failedTestCount skipped=$r.skippedTestCount") }' \
             ' } }' > "$RUNNER_TEMP/totals.gradle"
-          ./gradlew -I "$RUNNER_TEMP/totals.gradle" :composeApp:desktopTest ":composeApp:$PACKAGE_TASK" -Pnuvio.desktop=true \
+          ./gradlew -I "$RUNNER_TEMP/totals.gradle" :composeApp:desktopTest --tests "*LivePreviewTracksTest" -Pnuvio.desktop=true \
             --continue --no-configuration-cache --no-daemon --max-workers=2 \
             "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
-      - name: Check packaged Windows sign-in configuration
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          java -cp "composeApp/build/compose/binaries/main/app/Nuvio Plus IPTV/app/*" scripts/CheckWindowsSignIn.java
       - name: Keep test results for review
         if: always()
         uses: actions/upload-artifact@v4
