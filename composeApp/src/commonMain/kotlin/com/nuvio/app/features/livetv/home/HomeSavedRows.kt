@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.home
 
+import com.nuvio.app.features.livetv.ui.recordingLock
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -121,13 +122,15 @@ internal object HomeSavedRowsData {
     // Nothing about recordings is read (or started) until a Recordings row is on Home.
     val recordings: StateFlow<Recorded> = wantsRecordings.flatMapLatest { wanted ->
         if (!wanted) flowOf(Recorded()) else combine(
-            LiveTvRecorder.recordings, NetworkLibrary.state, OfflineRecordings.state,
-        ) { device, network, offline -> recorded(device, network, offline) }
+            LiveTvRecorder.recordings, NetworkLibrary.state, OfflineRecordings.state, recordingLock(),
+        ) { device, network, offline, lock -> recorded(device, network, offline, lock) }
     }.stateIn(scope, SharingStarted.Eagerly, Recorded())
 
-    private fun recorded(device: List<LiveTvRecording>, network: NetworkLibrary.State, offline: OfflineRecordingState): Recorded {
+    private fun recorded(device: List<LiveTvRecording>, network: NetworkLibrary.State, offline: OfflineRecordingState,
+        lock: (List<LiveTvRecording>) -> List<LiveTvRecording>): Recorded {
         val all = recordingEntries(device, network, offline.ready)
-        val done = all.filter { it.recording.status == RecordingStatus.DONE }
+        val open = lock(all.map { it.recording }).toSet()
+        val done = all.filter { it.recording.status == RecordingStatus.DONE && it.recording in open }
         return Recorded(
             entries = groupRecorded(done.map { it.recording }),
             byRecording = done.associateBy { it.recording },

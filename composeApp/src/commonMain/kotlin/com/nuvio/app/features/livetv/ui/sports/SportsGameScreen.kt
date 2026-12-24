@@ -516,7 +516,8 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
     // Watch it again (as on the TV): the full game from your channels' catch-up, and your own recording of it.
     val finished = ev.state == GameState.POST
     val catchups = remember(ownChannels, finished) { if (finished) ownChannels.filter { it.catchup }.distinctBy { it.channel.key }.take(3) else emptyList() }
-    val recordedList by com.nuvio.app.features.livetv.record.LiveTvRecorder.recordings.collectAsStateWithLifecycle()
+    val everyRecording by com.nuvio.app.features.livetv.record.LiveTvRecorder.recordings.collectAsStateWithLifecycle()
+    val recordedList = com.nuvio.app.features.livetv.ui.rememberOpenRecordings(everyRecording)
     val ownRecording = remember(recordedList, ev.id, finished) { if (finished) SportsRecordings.recordingFor(ev, recordedList) else null }
     val reminded = follows.reminders.any { it.eventId == ev.id }
     val recording = remember(schedules, ev.id) { SportsRecordings.forEvent(ev, schedules) }

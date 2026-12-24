@@ -105,6 +105,9 @@ data class LiveTvRecording(
     val commercialScanFailed: Boolean = false,
     /** Phone-produced markers are ignored after a media replacement until explicitly rescanned. */
     val commercialScanMedia: String? = null,
+    /** The channel's group when last seen, so the parental lock still applies once the channel is gone. */
+    val groupId: String? = null,
+    val group: String? = null,
 ) {
     val isRecording: Boolean get() = status == RecordingStatus.RECORDING
 
@@ -127,6 +130,8 @@ data class LiveTvRecording(
         put("commercialBreakCount", commercialBreakCount)
         put("commercialScanFailed", commercialScanFailed)
         commercialScanMedia?.let { put("phoneCommercialMediaName", it) }
+        groupId?.let { put("groupId", it) }
+        group?.let { put("group", it) }
     }
 
     companion object {
@@ -164,6 +169,8 @@ data class LiveTvRecording(
                 commercialBreakCount = commercials.breakCount,
                 commercialScanFailed = commercials.scanFailed,
                 commercialScanMedia = commercialMedia,
+                groupId = o.optString("groupId").ifBlank { null },
+                group = o.optString("group").ifBlank { null },
             )
         }.getOrNull()
     }
@@ -179,15 +186,18 @@ data class ChannelSnapshot(
     val headers: Map<String, String>,
     val catchup: CatchupInfo?,
     val stalker: StalkerStreamRef? = null,
+    val groupId: String = "",
+    val group: String = "",
 ) {
     fun toChannel(): LiveChannel = LiveChannel(
         key = key, sourceId = sourceId, sourceName = "", name = name, tvgId = null, tvgName = null,
-        logo = logo, groupId = "", group = "", number = 0, url = url, headers = headers, catchup = catchup, stalker = stalker
+        logo = logo, groupId = groupId, group = group, number = 0, url = url, headers = headers, catchup = catchup, stalker = stalker
     )
 
     fun toJson(): JsonObject = buildJsonObject {
         put("key", key); put("sourceId", sourceId); put("name", name); put("logo", logo ?: "")
         put("url", url)
+        put("groupId", groupId); put("group", group)
         stalker?.let { put("stalker", it.toJson()) }
         put("headers", buildJsonObject { headers.forEach { (k, v) -> put(k, v) } })
         catchup?.let { c ->
@@ -201,7 +211,7 @@ data class ChannelSnapshot(
         // A recording is of the stream, whichever spot it was set from: kept on the original.
         fun of(c: LiveChannel) = ChannelSnapshot(ChannelPlacement.baseKeyOf(c.key), c.sourceId, c.name, c.logo,
             c.stalker?.let { com.nuvio.app.features.livetv.stalker.StalkerGateway.locator(c.sourceId, it) } ?: c.url,
-            if (c.stalker == null) c.headers else emptyMap(), c.catchup, c.stalker)
+            if (c.stalker == null) c.headers else emptyMap(), c.catchup, c.stalker, c.groupId, c.group)
 
         fun fromJson(o: JsonObject): ChannelSnapshot {
             val headers = HashMap<String, String>()
@@ -214,7 +224,8 @@ data class ChannelSnapshot(
             }
             return ChannelSnapshot(
                 o.optString("key"), o.optString("sourceId"), o.optString("name"), o.optString("logo").ifBlank { null },
-                o.optString("url"), headers, c, o.optJSONObject("stalker")?.let(StalkerStreamRef::fromJson)
+                o.optString("url"), headers, c, o.optJSONObject("stalker")?.let(StalkerStreamRef::fromJson),
+                o.optString("groupId"), o.optString("group")
             )
         }
     }

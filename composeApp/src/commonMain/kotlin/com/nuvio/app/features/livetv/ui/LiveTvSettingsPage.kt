@@ -855,6 +855,8 @@ internal fun LiveTvSettingsBody(
     val profiles = profileState.profiles
     val reminderLead by LiveTvPreferences.reminderLeadMinutes.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<LiveDialog?>(null) }
+    // A restore can replace the PIN and the locks, and the adult lock is part of the protection.
+    val pinGate = rememberPinGate()
     /** Runs [go] now, or after the PIN when playlist logins are locked. */
     fun withLogins(go: () -> Unit) {
         if (ParentalControls.loginsLocked(settings)) dialog = LiveDialog.LoginPin(go) else go()
@@ -1743,7 +1745,10 @@ internal fun LiveTvSettingsBody(
                     checked = settings.lockAdultContent,
                     enabled = pinSet,
                     isTablet = isTablet,
-                    onCheckedChange = { on -> update { it.copy(lockAdultContent = on) }; ParentalControls.relock() },
+                    onCheckedChange = { on ->
+                        val apply = { update { it.copy(lockAdultContent = on) }; ParentalControls.relock() }
+                        if (on) apply() else pinGate.run(apply)
+                    },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 // Turning it on is free; turning it off needs the PIN (unless already entered).
@@ -2028,7 +2033,7 @@ internal fun LiveTvSettingsBody(
                     isTablet = isTablet,
                     enabled = !fileBusy && !drive.busy,
                     trailingContent = { if (fileBusy) NuvioLoadingIndicator(size = NuvioTokens.Space.s20) },
-                    onClick = { pickImportFile() },
+                    onClick = { pinGate.run { pickImportFile() } },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
@@ -2049,7 +2054,7 @@ internal fun LiveTvSettingsBody(
                         icon = Icons.Filled.Backup,
                         isTablet = isTablet,
                         enabled = !fileBusy,
-                        onClick = { dialog = LiveDialog.AutoBackups },
+                        onClick = { pinGate.run { dialog = LiveDialog.AutoBackups } },
                     )
                 }
                 fileMessage?.let {
@@ -2119,7 +2124,7 @@ internal fun LiveTvSettingsBody(
                             description = stringResource(Res.string.livetv_restore_description),
                             isTablet = isTablet,
                             enabled = !drive.busy,
-                            onClick = { dialog = LiveDialog.ConfirmRestore },
+                            onClick = { pinGate.run { dialog = LiveDialog.ConfirmRestore } },
                         )
                         SettingsGroupDivider(isTablet = isTablet)
                         SettingsNavigationRow(

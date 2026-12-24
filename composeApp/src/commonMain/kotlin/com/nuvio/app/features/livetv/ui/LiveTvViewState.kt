@@ -145,12 +145,15 @@ internal object LiveTvViewState {
         // Parental controls: channels in locked groups stay out of every list until unlocked.
         val parental = ParentalControls.enabled(s)
         fun locked(id: String, name: String): Boolean =
-            parental && id !in unlocked && (id in user.lockedGroups || (s.lockAdultContent && ParentalControls.isAdult(name)))
+            parental && id !in unlocked && (id in user.lockedGroups || (s.lockAdultContent && ParentalControls.isAdultGroup(id, name)))
         val lockedIds = HashSet<String>()
         val lockedTitles = LinkedHashMap<String, String>()
         if (parental) {
             val seenGroups = HashSet<String>()
             shown.forEach { c -> if (seenGroups.add(c.groupId) && locked(c.groupId, c.group)) { lockedIds += c.groupId; lockedTitles[c.groupId] = c.group } }
+            // Hidden channels count too: a locked group stays locked when every channel in it is
+            // hidden, or copies of them in other groups would open without the PIN.
+            if (shown !== ownChannels) ownChannels.forEach { c -> if (seenGroups.add(c.groupId) && locked(c.groupId, c.group)) lockedIds += c.groupId }
         }
         user.customGroups.forEach { g -> if (g.id !in user.hiddenGroups && locked(g.id, g.name)) { lockedIds += g.id; lockedTitles[g.id] = g.name } }
         val visible = if (lockedIds.isEmpty()) shown else shown.filterOrSame { it.groupId !in lockedIds }
