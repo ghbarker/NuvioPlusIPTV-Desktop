@@ -9,3 +9,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * supplies a see-through window for this. Null where the app can simply draw on top.
  */
 internal val LocalOverVideo = staticCompositionLocalOf<(@Composable (@Composable () -> Unit) -> Unit)?> { null }
+
+/** Shows a popup above the live preview when there is one, which would otherwise hide it. */
+@Composable
+internal fun AbovePreview(popup: @Composable () -> Unit) {
+    val overVideo = LocalOverVideo.current
+    if (overVideo != null && LivePane.launchId != null) overVideo(popup) else popup()
+}

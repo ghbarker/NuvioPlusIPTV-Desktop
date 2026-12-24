@@ -484,7 +484,21 @@ class GuideScreenDesktopTest {
             picture("real-preview", shot())
             assertEquals(1, streamRequests.get(), "one connection for the preview")
 
-            click(slot().center.x.toInt(), slot().center.y.toInt())
+            // A popup of the Guide's must not be hidden behind the picture.
+            click(408, 28)
+            until("Guide filters open over the preview") {
+                window.ownedWindows.any { it is ComposeDialog && it.isShowing } &&
+                    java.awt.Color(shot().getRGB(slot().center.x.toInt(), slot().center.y.toInt())).green < 150
+            }
+            delay(1_000)
+            picture("real-popup", shot())
+            robot.keyPress(java.awt.event.KeyEvent.VK_ESCAPE); robot.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE)
+            until("Esc closes the popup") { window.ownedWindows.none { it is ComposeDialog && it.isShowing } }
+            until("the preview is back") { green(slot().center.x.toInt(), slot().center.y.toInt()) }
+
+            // This is what the player's page calls on a click. The page itself doesn't load on a
+            // build machine, so the click is checked on a PC.
+            com.nuvio.app.features.player.LivePane.expand()
             until("a click fills the window") { WindowsTv.previewFillsWindow && green(150, area().height / 2) && green(area().width - 150, area().height / 2) }
             robot.mouseMove(area().x + 600, area().y + 400)
             delay(1_500)
