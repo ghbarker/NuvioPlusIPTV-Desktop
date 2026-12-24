@@ -254,7 +254,7 @@ internal class MediaCatalog(private val music: Boolean) {
         return !page.videoHomeFinished
     }
 
-    fun receiveVideoHome(ticket: Int, batch: VideoHomeFeed.Batch?, finished: Boolean): Boolean {
+    fun receiveVideoHome(ticket: Int, batch: VideoHomeFeed.Batch?, finished: Boolean, pause: Boolean = false): Boolean {
         if (ticket != request || !isTvVideoBrowse) return false
         val page = current
         if (batch == null) {
@@ -274,6 +274,7 @@ internal class MediaCatalog(private val music: Boolean) {
             page.videoHomeNext = batch.next
             page.videoHomeSignIn = batch.signIn
             page.videoHomeFinished = finished
+            if (pause) end = false
         }
         loading = false
         return true
