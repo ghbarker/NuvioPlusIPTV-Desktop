@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.window.DialogWindow
 import com.nuvio.app.core.ui.ComposePopupFocus
 import com.nuvio.app.core.ui.DesktopEscapeShortcut
+import com.nuvio.app.core.ui.composeKeyTarget
 import java.awt.Dialog
 import java.awt.Rectangle
 import java.awt.Window
@@ -57,7 +58,11 @@ internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
             val pane = (owner as RootPaneContainer).contentPane
             // Full screen (F11) hands the keyboard to the window underneath: take it back once it settles.
             val refocus = javax.swing.Timer(300) {
-                if (dialog.isShowing && owner.isFocused) { dialog.toFront(); dialog.requestFocus() }
+                if (dialog.isShowing && (owner.isFocused || dialog.isFocused)) {
+                    dialog.toFront()
+                    // The surface that draws the panel, not the window round it: that takes no keys.
+                    composeKeyTarget(dialog)?.requestFocusInWindow()
+                }
             }.apply { isRepeats = false }
             val follow = object : ComponentAdapter() {
                 override fun componentMoved(event: ComponentEvent) = dialog.coverOwner(owner)
