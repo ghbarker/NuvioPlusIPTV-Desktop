@@ -79,7 +79,7 @@ class AuditScreensDesktopTest {
         }
     }
 
-    private val game = SportsEvent("audit-game", "nfl", 0, true, GameState.POST, "A at B", null, "Final/OT", null, null)
+    private val game = SportsEvent("audit-game", "football/nfl", 0, true, GameState.POST, "A at B", null, "Final/OT", null, null)
 
     private fun match(key: String, name: String, how: MatchReason = MatchReason.ChannelName) = ChannelMatch(
         LiveChannel(key, "p", "Provider", name, null, null, null, "g", "Group", 1, "http://stream.example.invalid/$key"),
@@ -132,7 +132,7 @@ class AuditScreensDesktopTest {
         val before = keys.associateWith { System.getProperty(it) }
         keys.forEach { System.setProperty(it, if (it.endsWith("Host")) "127.0.0.1" else "9") }
         try {
-            offScreen({ SportsLeagueScreen("nfl", onBack = {}, actions = SportsActions({ _, _ -> }, { _, _ -> }, {}, {})) }) {
+            offScreen({ SportsLeagueScreen("football/nfl", onBack = {}, actions = SportsActions({ _, _ -> }, { _, _ -> }, {}, {})) }) {
                 until("the failure") { shows("Couldn't load the table.") }
                 assertTrue(shows("Retry"))
             }
