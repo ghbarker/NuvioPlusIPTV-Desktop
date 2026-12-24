@@ -26,12 +26,12 @@ class NuTubeCaptionsTest {
         try {
             val store = com.nuvio.app.core.storage.DesktopStorage.Store("fixture", directory.resolve("settings.properties"))
             val initial = NuTubeSettings(store)
-            assertTrue(initial.captionsOn)
+            assertFalse(initial.captionsOn)
             assertTrue(initial.hideUpcoming)
-            initial.setCaptionsOn(false)
+            initial.setCaptionsOn(true)
             initial.setHideUpcoming(false)
             val restored = NuTubeSettings(store)
-            assertFalse(restored.captionsOn)
+            assertTrue(restored.captionsOn)
             assertFalse(restored.hideUpcoming)
         } finally {
             directory.toFile().deleteRecursively()
