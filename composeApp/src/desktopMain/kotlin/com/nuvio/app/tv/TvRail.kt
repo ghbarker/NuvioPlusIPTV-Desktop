@@ -8,6 +8,7 @@
 
 package com.nuvio.app.tv
 
+import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.foundation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -116,7 +117,7 @@ internal fun TvRail(
                     TvPage.Library -> page(VideoLibrary, label, AppScreenTab.Library)
                     TvPage.Calendar -> add(Destination(DateRange, label, active == TvBrowsePage.Calendar, surface.calendar))
                     TvPage.Guide -> add(Destination(LiveTv, label,
-                        (guide || tab == AppScreenTab.LiveTv) && mediaMusic == null, openGuide))
+                        guide && mediaMusic == null, openGuide))
                     TvPage.Sports -> add(Destination(SportsSoccer, label,
                         mediaMusic == null && (tab == AppScreenTab.Sports || active == TvBrowsePage.Sports)) {
                         navigate(AppScreenTab.Sports)
@@ -133,6 +134,9 @@ internal fun TvRail(
                     })
                 }
             }
+            // The Live TV page: the channel lists, group options and Manage, which the guide doesn't have.
+            if (menu.visible(TvPage.Guide)) add(Destination(Tv, "Channel lists",
+                mediaMusic == null && tab == AppScreenTab.LiveTv) { navigate(AppScreenTab.LiveTv) })
             if (live.showInSidebar) {
                 add(Destination(GridView, "Multiview", action = surface.multiview))
                 if (tab != AppScreenTab.Sports) add(Destination(ViewList, "Quick channels", action = quick))
