@@ -4018,6 +4018,16 @@ const isControlsSurfaceEvent = event => {
   return false;
 };
 
+// IPTV: the small Guide preview has no controls, so a click anywhere on the picture means full screen.
+// Caught before the page's own handlers, which would keep parts of it for hidden controls or pause.
+for (const type of ["pointerdown", "click", "dblclick"]) {
+  window.addEventListener(type, event => {
+    if (!state.liveButtons?.includes("guidePreview") || playbackErrorText()) return;
+    event.stopImmediatePropagation();
+    if (type === "click" && event.button === 0) send("toggleChrome", 0);
+  }, true);
+}
+
 let preSpeedBoostRate = null;
 let isSpeedBoosting = false;
 let speedBoostHoldTimer = null;
