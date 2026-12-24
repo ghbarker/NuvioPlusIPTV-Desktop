@@ -148,7 +148,7 @@ internal fun Modifier.tvNavigation(enabled: Boolean, overPage: Boolean = false):
     // A full screen preview covers the page: its keys mustn't move or play anything underneath.
     // What is drawn over the preview itself says so with overPage, and keeps its keys.
     val covered = onPreviewKeyEvent {
-        tvExtensions?.previewFillsWindow == true && it.key != Key.Escape && it.key != Key.Back && it.key != Key.F11
+        !overPage && tvExtensions?.previewFillsWindow == true && it.key != Key.Escape && it.key != Key.Back && it.key != Key.F11
     }
     if (!enabled) return covered
     val manager = LocalFocusManager.current
