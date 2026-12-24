@@ -655,7 +655,7 @@ internal fun LiveTvPlayerOverlay(
                 }
                 val channels = section?.channels.orEmpty()
                 if (guide) {
-                    MiniGuide(channels, currentKey, now, onSwitch = ::tune)
+                    MiniGuide(channels, currentKey, now, focusPlaying = windows != null && !recentFirst, onSwitch = ::tune)
                 } else {
                     val start = channels.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
                     val listState = rememberLazyListState(initialFirstVisibleItemIndex = start)
@@ -896,7 +896,7 @@ private fun PanelChannelDetails(channel: LiveChannel, now: Long, generation: Int
 
 /** The next few hours for the group's channels: tap a show on now to switch, a later one for its details. */
 @Composable
-private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Long, onSwitch: (LiveChannel, String?) -> Unit) {
+private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Long, focusPlaying: Boolean, onSwitch: (LiveChannel, String?) -> Unit) {
     val tokens = MaterialTheme.nuvio
     val density = LocalDensity.current
     val from = guideSlot(now)
@@ -932,6 +932,8 @@ private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Lon
             }
         }
         val start = channels.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
+        // Arrow keys start from the channel you're watching, as in the Channels list.
+        val playingRow = remember { FocusRequester() }
         LazyColumn(
             state = rememberLazyListState(initialFirstVisibleItemIndex = start),
             modifier = Modifier.fillMaxSize(),
@@ -939,7 +941,10 @@ private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Lon
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
         ) {
             items(channels, key = { it.key }) { c ->
+                val focus = focusPlaying && c.key == currentKey
+                if (focus) LaunchedEffect(Unit) { playingRow.requestFocus() }
                 MiniGuideRow(c, programs[c.key].orEmpty(), from, to, now, playing = c.key == currentKey, hScroll = hScroll, pxPerMs = pxPerMs,
+                    channelModifier = if (focus) Modifier.focusRequester(playingRow) else Modifier,
                     onChannel = { onSwitch(c, programs[c.key]?.firstOrNull { it.startMs <= now && it.stopMs > now }?.title) },
                     onProgram = { p -> if (p.startMs <= now && p.stopMs > now) onSwitch(c, p.title) else detail = c to p },
                 )
@@ -972,6 +977,7 @@ private fun MiniGuideRow(
     playing: Boolean,
     hScroll: ScrollState,
     pxPerMs: Float,
+    channelModifier: Modifier,
     onChannel: () -> Unit,
     onProgram: (EpgProgram) -> Unit,
 ) {
@@ -983,6 +989,7 @@ private fun MiniGuideRow(
             modifier = Modifier.width(MiniChannelWidth).fillMaxHeight().clip(shape)
                 .background(tokens.colors.surface)
                 .border(if (playing) 1.5.dp else 0.dp, if (playing) tokens.colors.accent else Color.Transparent, shape)
+                .then(channelModifier)
                 .clickable(onClick = onChannel),
             contentAlignment = Alignment.Center,
         ) {
