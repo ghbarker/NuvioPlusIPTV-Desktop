@@ -226,7 +226,7 @@ internal object DesktopMenuBarMode {
         val active = LiveTvRecorder.recordings.value.filter { it.isRecording }
         if (active.isEmpty() && LiveTvRecorder.writerCount.value == 0) return
         runCatching {
-            active.forEach { LiveTvRecorder.stop(it.id) }
+            active.forEach { LiveTvRecorder.stopForShutdown(it.id) }
             runBlocking { withTimeoutOrNull(3_000L) { LiveTvRecorder.writerCount.first { it == 0 } } }
         }
     }

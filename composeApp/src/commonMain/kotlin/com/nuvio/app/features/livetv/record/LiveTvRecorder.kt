@@ -127,7 +127,36 @@ internal object LiveTvRecorder {
     fun ensureLoaded() {
         if (loaded) return
         loaded = true
-        scope.launch { runCatching { load() }; startRetention() }
+        loadJob = scope.launch { runCatching { load() }; startRetention() }
+    }
+
+    private var loadJob: Job? = null
+
+    /** Returns once the recordings on the device have been read. */
+    suspend fun awaitLoaded() { ensureLoaded(); loadJob?.join() }
+
+    /** Set while the app closes: what it stops then is carried on next time. */
+    @kotlin.concurrent.Volatile private var closing = false
+
+    /** Stops a recording because the app is closing (not by hand). */
+    fun stopForShutdown(id: String) {
+        closing = true
+        stop(id)
+    }
+
+    private fun forgetResume(id: String) { if (!closing) RecordingResumeNotes.remove(id) }
+
+    /** Recordings cut off when the app last closed. Each one is handed out once. */
+    internal fun takeInterrupted(): List<InterruptedRecording> = synchronized(lock) {
+        RecordingResumeNotes.ids().filter { it !in jobs.keys }.mapNotNull { id ->
+            RecordingResumeNotes.read(id).also { RecordingResumeNotes.remove(id) }
+        }
+    }
+
+    /** Keeps the schedule a running catch-up save came from, so it can be set again if cut off. */
+    internal fun noteSchedule(id: String, schedule: String): Unit = synchronized(lock) {
+        val note = RecordingResumeNotes.read(id) ?: return@synchronized
+        RecordingResumeNotes.write(note.recording, note.channel, schedule)
     }
 
     /** Called only by the local settings picker, separately from sync or preference import. */
@@ -325,6 +354,8 @@ internal object LiveTvRecorder {
             dir = dir,
             seriesId = seriesId,
             fromCatchup = finite,
+            groupId = channel.groupId.ifEmpty { null },
+            group = channel.group.ifEmpty { null },
         )
         if (!RecordingPlatform.available || root.isBlank()) {
             val failed = rec.copy(status = RecordingStatus.FAILED, endedAtMs = now, problem = text("Recording isn't available on this device") { getString(Res.string.livetv_rec_problem_not_available) })
@@ -345,6 +376,7 @@ internal object LiveTvRecorder {
             return failed
         }
         if (!documentRequested) save(rec)
+        if (!documentRequested) RecordingResumeNotes.write(rec, ChannelSnapshot.of(channel))
         // Storage set to the network folder: recorded here, then copied there once it finishes.
         if (!documentRequested && NetworkUploads.wanted()) NetworkUploads.mark(dir)
         update(rec)
@@ -354,8 +386,6 @@ internal object LiveTvRecorder {
                 (if (fallbacks.isNotEmpty()) " (${fallbacks.size} other link(s) to try)" else "")
         )
         RecordingPlatform.keepAlive(true)
-            groupId = channel.groupId.ifEmpty { null },
-            group = channel.group.ifEmpty { null },
         if (finite) synchronized(lock) { catchupSources[id] = channel.sourceId }
         val job = scope.launch(start = CoroutineStart.LAZY) {
             var prepared = rec
@@ -432,6 +462,7 @@ internal object LiveTvRecorder {
             return
         }
         val hasVideo = RecordingPlatform.fileSize(filePath(latest)) > 0
+        forgetResume(id)
         val done = latest.copy(
             status = if (hasVideo) RecordingStatus.DONE else RecordingStatus.FAILED,
             endedAtMs = LiveTvClock.nowMs(),
@@ -471,6 +502,7 @@ internal object LiveTvRecorder {
         val document = _recordings.value.firstOrNull { it.id == id && it.dir.startsWith("doc-") }
         if (document != null) { deleteDocument(document); return }
         RecordingCommercialDetection.cancel(id)
+        RecordingResumeNotes.remove(id)
         if (!RecordingMoves.editWhenIdle {
         val rec = synchronized(lock) {
             val current = _recordings.value.firstOrNull { it.id == id }
@@ -648,6 +680,7 @@ internal object LiveTvRecorder {
         val rec = _recordings.value.firstOrNull { it.id == id } ?: return
         val r = rec.copy(stopAtMs = stopAtMs)
         save(r); update(r)
+        synchronized(lock) { RecordingResumeNotes.read(id)?.let { RecordingResumeNotes.write(r, it.channel, it.schedule) } }
     }
 
     // ------------------------------------------------------------------ recording
@@ -867,6 +900,7 @@ internal object LiveTvRecorder {
             }
             com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("Recording \"${done.title}\" finished: ${done.status}, ${(latest.durationSec / 60).toInt()} of ${(expectedSec / 60).toInt()} min" +
                 (if (byHand) ", stopped by hand" else "") + (done.problem?.let { " ($it)" } ?: ""))
+            forgetResume(rec.id)
             synchronized(lock) { jobs.remove(rec.id); stopRequested.remove(rec.id) }
             stopServiceIfIdle()
             // Stopped by hand before anything came in: not a failure to try again later.
@@ -895,6 +929,7 @@ internal object LiveTvRecorder {
         return r
     }
 
+    private val FIRST_RETRY_MS = 5_000L
     private val STREAM_INF = Regex("""#EXT-X-STREAM-INF""")
     private val BANDWIDTH = Regex("""BANDWIDTH=(\d+)""")
     private val MEDIA_SEQUENCE = Regex("""#EXT-X-MEDIA-SEQUENCE:(\d+)""")
@@ -930,7 +965,20 @@ internal object LiveTvRecorder {
             RecordingDocumentCapturePlatform.check(rec.dir)
             return RecordingPlatform.fetchTextAt(mediaUrl, hdrs, mediaPolicy)
         }
-        var text = (initialPlaylist ?: checkedPlaylist()).let { (t, at) -> mediaUrl = at; t }
+        var first = initialPlaylist
+        while (first == null) {
+            try {
+                first = checkedPlaylist()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A catch-up download has other links to try; a live one keeps trying until it stops.
+                if (finite || refresh != null || LiveTvClock.nowMs() + FIRST_RETRY_MS >= currentStop(rec.id)) throw e
+                com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("Recording \"${rec.title}\": the channel didn't answer, trying again")
+                delay(FIRST_RETRY_MS)
+            }
+        }
+        var text = first.let { (t, at) -> mediaUrl = at; t }
         if (!text.removePrefix("\uFEFF").trimStart().startsWith("#EXTM3U")) return getString(Res.string.livetv_rec_problem_invalid_playlist) to null
         if (STREAM_INF.containsMatchIn(text)) {
             mediaUrl = resolve(mediaUrl, pickVariant(text) ?: return getString(Res.string.livetv_rec_problem_stream_unreadable) to null)
@@ -1131,6 +1179,28 @@ internal object LiveTvRecorder {
 
     // ------------------------------------------------------------------ list and files
 
+    /** Saves each finished recording's channel group while the channel is there to ask. */
+    fun rememberGroups(channels: List<com.nuvio.app.features.livetv.model.LiveChannel>) {
+        val missing = _recordings.value.filter { it.groupId == null && !it.isRecording && !it.dir.startsWith("doc-") &&
+            !NetworkLibrary.isNetwork(it) }
+        if (missing.isEmpty() || channels.isEmpty()) return
+        val byKey = channelsOf(missing, channels)
+        scope.launch {
+            NetworkUploads.withStorageLock {
+                if (RecordingMoves.busy) return@withStorageLock
+                for (rec in missing) {
+                    val channel = byKey[rec.channelKey] ?: continue
+                    synchronized(lock) {
+                        val current = _recordings.value.firstOrNull { it.id == rec.id && it.dir == rec.dir }
+                        if (current == null || current.isRecording || !RecordingPlatform.ownsRecordingDirectory(current.dir, current.id)) return@synchronized
+                        val known = current.copy(groupId = channel.groupId, group = channel.group)
+                        if (save(known)) update(known)
+                    }
+                }
+            }
+        }
+    }
+
     private fun save(rec: LiveTvRecording): Boolean = runCatching {
         RecordingPlatform.writeText(rec.dir + "/info.json", rec.toJson().toString())
         if (rec.dir.startsWith("doc-")) {
@@ -1179,28 +1249,6 @@ internal object LiveTvRecorder {
                 RecordingNotices.show(text("Storage is low: deleted the oldest recording, \"${r.title}\"") { getString(Res.string.livetv_rec_storage_low_deleted_oldest, r.title) })
             }
         }
-    /** Saves each finished recording's channel group while the channel is there to ask. */
-    fun rememberGroups(channels: List<com.nuvio.app.features.livetv.model.LiveChannel>) {
-        val missing = _recordings.value.filter { it.groupId == null && !it.isRecording && !it.dir.startsWith("doc-") &&
-            !NetworkLibrary.isNetwork(it) }
-        if (missing.isEmpty() || channels.isEmpty()) return
-        val byKey = channelsOf(missing, channels)
-        scope.launch {
-            NetworkUploads.withStorageLock {
-                if (RecordingMoves.busy) return@withStorageLock
-                for (rec in missing) {
-                    val channel = byKey[rec.channelKey] ?: continue
-                    synchronized(lock) {
-                        val current = _recordings.value.firstOrNull { it.id == rec.id && it.dir == rec.dir }
-                        if (current == null || current.isRecording || !RecordingPlatform.ownsRecordingDirectory(current.dir, current.id)) return@synchronized
-                        val known = current.copy(groupId = channel.groupId, group = channel.group)
-                        if (save(known)) update(known)
-                    }
-                }
-            }
-        }
-    }
-
         return free() >= MIN_FREE
     }
 
