@@ -45,7 +45,8 @@ object VodContinueTwins {
 
     private fun nameKey(e: WatchProgressEntry): String? {
         val name = VodTitles.displayTitle(e.title).lowercase()
-            .replace(TRAILING_YEAR, "")
+            // Only a believable release year: "Blade Runner 2049" isn't "Blade Runner".
+            .replace(TRAILING_YEAR) { m -> if (m.value.filter(Char::isDigit).toInt() > VodTitles.latestYear()) m.value else "" }
             .filter { it.isLetterOrDigit() }
         if (name.isEmpty()) return null
         return (if (e.parentMetaType.isSeriesLikeWatchingContentType()) "s|" else "m|") + name
