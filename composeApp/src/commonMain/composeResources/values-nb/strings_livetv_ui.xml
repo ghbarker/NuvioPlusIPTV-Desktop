@@ -143,7 +143,7 @@
     <string name="livetv_ui_tap_to_manage">Trykk for å administrere</string>
     <string name="livetv_ui_add_multiview">Legg til i Multiview</string>
     <string name="livetv_ui_backups">Sikkerhetskopier</string>
-    <string name="livetv_ui_also_showing">\"Viser også %1$s\"</string>
+    <string name="livetv_ui_also_showing">"Viser også %1$s"</string>
     <string name="livetv_ui_this_game">denne kampen</string>
     <string name="livetv_ui_addon_stream">Tilleggsstrøm · %1$s</string>
     <string name="livetv_ui_same_channel_other">Samme kanal, andre strømmer</string>
@@ -206,7 +206,7 @@
     <string name="livetv_country_za">Sør-Afrika</string>
     <string name="livetv_offset_hours">%1$s%2$d t</string>
     <string name="livetv_offset_hours_minutes">%1$s%2$d t %3$d min</string>
-    <string name="livetv_delete_source_title">%1$s \"%2$s\"?</string>
+    <string name="livetv_delete_source_title">%1$s "%2$s"?</string>
     <string name="livetv_ui_mv_audio_selected">Lyd valgt</string>
     <string name="livetv_ui_mv_change_pane">Bytt rute %1$d</string>
     <string name="livetv_ui_mv_clear_pane">Tøm rute %1$d</string>

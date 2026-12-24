@@ -93,7 +93,7 @@
     <string name="livetv_logo_finding">لوگو تلاش ہو رہے ہیں…</string>
     <string name="livetv_logo_looking">لوگو لائبریریوں اور TMDB میں تلاش ہو رہی ہے…</string>
     <string name="livetv_logo_none">اس چینل کے لیے کوئی لوگو نہیں ملا۔ کسی اور نام سے تلاش کر کے دیکھیں۔</string>
-    <string name="livetv_logo_none_query">کوئی لوگو \"%1$s\" سے میل نہیں کھاتا۔</string>
+    <string name="livetv_logo_none_query">کوئی لوگو "%1$s" سے میل نہیں کھاتا۔</string>
     <string name="livetv_group_new">نیا گروپ</string>
     <string name="livetv_group_new_hint">آپ نے ابھی تک کوئی گروپ نہیں بنایا۔ ایک بنانے کے لیے نیچے نام لکھیں۔</string>
     <string name="livetv_epg_automatic">خودکار</string>
@@ -172,7 +172,7 @@
     <string name="livetv_switch_backup">بیک اپ چینل پر تبدیل کریں</string>
     <string name="livetv_adaptive_buffer">Adaptive Live TV Buffer</string>
     <string name="livetv_adaptive_buffer_description">ExoPlayer 20 سیکنڈ کی بفر شدہ ویڈیو کی طرف بڑھتا ہے۔ اس ہدف سے نیچے پلے بیک آہستہ آہستہ سست ہوتی ہے، 10 سیکنڈ یا اس سے کم پر 0.90× تک۔ آوازوں کی پچ برقرار رہتی ہے۔ بفر کم رہے تو فیڈ بدلنے کے لیے بیک اپ چینلز فعال کریں۔</string>
-    <string name="livetv_switch_backup_description">اگر کوئی چینل نہ چلے تو کسی اور گروپ یا پلے لسٹ سے اسی نام کا دوسرا چینل چلائیں (جیسے \"ESPN\" اور \"ESPN Backup\")</string>
+    <string name="livetv_switch_backup_description">اگر کوئی چینل نہ چلے تو کسی اور گروپ یا پلے لسٹ سے اسی نام کا دوسرا چینل چلائیں (جیسے "ESPN" اور "ESPN Backup")</string>
     <string name="livetv_remember_audio">آڈیو ٹریک یاد رکھیں</string>
     <string name="livetv_remember_audio_description">آپ کسی چینل پر جو آڈیو ٹریک چنتے ہیں وہ اگلی بار چلنے پر پھر استعمال ہوتا ہے</string>
     <string name="livetv_drive_unavailable">Google Drive بیک اپ اسی کو سیٹ اپ کرنا ہوگا جو یہ ایپ بناتا ہے۔</string>
@@ -234,7 +234,7 @@
     <string name="livetv_clean_vod_group_names_description">فلم اور سیریز گروپس کے لیے وہی Channel Name Cleanup الفاظ استعمال کریں۔ الفاظ TV ایپ میں رکھے جاتے ہیں اور ہم وقت ہوتے ہیں۔ آپ کے بدلے ہوئے گروپس کے نام برقرار رہتے ہیں۔</string>
     <string name="livetv_hide_stray_entries">بکھری اندراجات چھپائیں</string>
     <string name="livetv_hide_stray_entries_description">کچھ فراہم کنندگان کی پلے لسٹس میں شامل عجیب بچے کھچے اندراجات چھوڑ دیتا ہے، جیسے کوئی قسط اپنے اکیلے ایک آئٹم والے گروپ میں۔ اصل چینلز کبھی نہیں چھپائے جاتے</string>
-    <string name="livetv_clean_group_names_description">Channel Name Cleanup الفاظ (TV ایپ میں رکھے گئے) گروپ کے ناموں سے بھی ہٹا دیں، جیسے \"| NL | Sports\"</string>
+    <string name="livetv_clean_group_names_description">Channel Name Cleanup الفاظ (TV ایپ میں رکھے گئے) گروپ کے ناموں سے بھی ہٹا دیں، جیسے "| NL | Sports"</string>
     <string name="livetv_time_shifts_note">کیچ اپ اور گائیڈ وقت کی تبدیلیاں ہر پلے لسٹ اور گائیڈ کے لیے رکھی جاتی ہیں: بدلنے کے لیے پلے لسٹس یا گائیڈز کے تحت کسی پر ٹیپ کریں۔</string>
     <string name="livetv_on_demand">On Demand</string>
     <string name="livetv_vod_movies">فلمیں</string>
@@ -242,7 +242,7 @@
     <string name="livetv_vod_recently_added">حال ہی میں شامل</string>
     <string name="livetv_vod_search_hint">فلمیں اور سیریز تلاش کریں</string>
     <string name="livetv_vod_empty_title">ابھی کوئی فلم یا سیریز نہیں</string>
-    <string name="livetv_vod_empty_body">Live TV ترتیبات میں کسی پلے لسٹ کے لیے \"فلمیں اور سیریز درآمد کریں\" آن کریں۔ Xtream لاگ اِن اپنی فلمیں اور سیریز لاتے ہیں؛ M3U پلے لسٹس اپنی فلم اندراجات لاتی ہیں۔</string>
+    <string name="livetv_vod_empty_body">Live TV ترتیبات میں کسی پلے لسٹ کے لیے "فلمیں اور سیریز درآمد کریں" آن کریں۔ Xtream لاگ اِن اپنی فلمیں اور سیریز لاتے ہیں؛ M3U پلے لسٹس اپنی فلم اندراجات لاتی ہیں۔</string>
     <string name="livetv_vod_sort">ترتیب</string>
     <string name="livetv_vod_manage_groups">گروپس کا نظم کریں</string>
     <string name="livetv_vod_mark_watched">دیکھا ہوا نشان لگائیں</string>
@@ -395,7 +395,7 @@
     <string name="livetv_network_find_new_folder_name">نئے فولڈر کا نام</string>
     <string name="livetv_network_find_new_folder_in">یہ %1$s کے اندر بنتا ہے۔</string>
     <string name="livetv_network_find_create">بنائیں</string>
-    <string name="livetv_network_find_bad_folder_name">سلیش یا : * ? \" &lt; &gt; | کے بغیر فولڈر کا نام لکھیں</string>
+    <string name="livetv_network_find_bad_folder_name">سلیش یا : * ? " &lt; &gt; | کے بغیر فولڈر کا نام لکھیں</string>
     <string name="livetv_network_find_loading_folders">فولڈرز لوڈ ہو رہے ہیں…</string>
     <string name="livetv_rec_space_rule">جب اسٹوریج کم ہو جائے</string>
     <string name="livetv_rec_space_rule_description">500 MB سے کم خالی ہو تو ریکارڈنگ روکیں یا جگہ بنائیں</string>

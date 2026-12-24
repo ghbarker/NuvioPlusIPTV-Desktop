@@ -395,7 +395,7 @@
     <string name="livetv_network_find_new_folder_name">Име на новата папка</string>
     <string name="livetv_network_find_new_folder_in">Създава се в %1$s.</string>
     <string name="livetv_network_find_create">Създаване</string>
-    <string name="livetv_network_find_bad_folder_name">Въведете име на папка без наклонени черти или : * ? \" &lt; &gt; |</string>
+    <string name="livetv_network_find_bad_folder_name">Въведете име на папка без наклонени черти или : * ? " &lt; &gt; |</string>
     <string name="livetv_network_find_loading_folders">Зареждане на папки…</string>
     <string name="livetv_rec_space_rule">Когато мястото за съхранение е малко</string>
     <string name="livetv_rec_space_rule_description">Под 500 MB свободни спрете записа или освободете място</string>

@@ -69,7 +69,7 @@
     <string name="home_rows_sort_ending">Se termină cel mai curând</string>
     <string name="home_rows_option_next">Afișează ce urmează</string>
     <string name="home_rows_option_hide_empty">Ascunde canalele fără ghid</string>
-    <string name="home_rows_option_hide_empty_hint">Omite canalele care arată \\\"Nicio informație\\\"</string>
+    <string name="home_rows_option_hide_empty_hint">Omite canalele care arată \\"Nicio informație\\"</string>
     <string name="home_rows_option_tap">Atingerea unui card</string>
     <string name="home_rows_tap_full">Redă pe tot ecranul</string>
     <string name="home_rows_tap_guide">Deschide ghidul</string>

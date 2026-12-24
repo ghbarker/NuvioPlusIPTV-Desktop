@@ -93,7 +93,7 @@
     <string name="livetv_logo_finding">লোগো খোঁজা হচ্ছে…</string>
     <string name="livetv_logo_looking">লোগো লাইব্রেরি ও TMDB-তে দেখা হচ্ছে…</string>
     <string name="livetv_logo_none">এই চ্যানেলের জন্য কোনো লোগো পাওয়া যায়নি। অন্য নাম দিয়ে খুঁজে দেখুন।</string>
-    <string name="livetv_logo_none_query">\"%1$s\"-এর সাথে কোনো লোগো মেলে না।</string>
+    <string name="livetv_logo_none_query">"%1$s"-এর সাথে কোনো লোগো মেলে না।</string>
     <string name="livetv_group_new">নতুন গ্রুপ</string>
     <string name="livetv_group_new_hint">আপনি এখনও কোনো গ্রুপ বানাননি। একটি বানাতে নিচে নাম লিখুন।</string>
     <string name="livetv_epg_automatic">স্বয়ংক্রিয়</string>
@@ -172,7 +172,7 @@
     <string name="livetv_switch_backup">ব্যাকআপ চ্যানেলে সুইচ করুন</string>
     <string name="livetv_adaptive_buffer">অ্যাডাপ্টিভ Live TV বাফার</string>
     <string name="livetv_adaptive_buffer_description">ExoPlayer ২০ সেকেন্ডের বাফার করা ভিডিওর দিকে এগিয়ে যায়। ওই লক্ষ্যের নিচে প্লেব্যাক ধীরে ধীরে ধীর হয়, ১০ সেকেন্ড বা তার কমে 0.90× পর্যন্ত। কণ্ঠস্বর তাদের পিচ রাখে। বাফার কম থাকলে ফিড সুইচ করতে ব্যাকআপ চ্যানেল চালু করুন।</string>
-    <string name="livetv_switch_backup_description">কোনো চ্যানেল না চললে অন্য গ্রুপ বা প্লেলিস্ট থেকে একই নামের অন্য চ্যানেলে সুইচ করুন (যেমন \"ESPN\" ও \"ESPN Backup\")</string>
+    <string name="livetv_switch_backup_description">কোনো চ্যানেল না চললে অন্য গ্রুপ বা প্লেলিস্ট থেকে একই নামের অন্য চ্যানেলে সুইচ করুন (যেমন "ESPN" ও "ESPN Backup")</string>
     <string name="livetv_remember_audio">অডিও ট্র্যাক মনে রাখুন</string>
     <string name="livetv_remember_audio_description">চ্যানেলে আপনি যে অডিও ট্র্যাক বেছে নেন তা পরের বার চলার সময় আবার ব্যবহৃত হয়</string>
     <string name="livetv_drive_unavailable">Google Drive ব্যাকআপ যিনি এই অ্যাপ তৈরি করেন তাঁকে সেট আপ করতে হবে।</string>
@@ -234,7 +234,7 @@
     <string name="livetv_clean_vod_group_names_description">মুভি ও সিরিজ গ্রুপের জন্য একই Channel Name Cleanup শব্দ ব্যবহার করুন। শব্দ TV অ্যাপে সেট করা হয় ও সিঙ্ক হয়। আপনার নাম বদলানো গ্রুপ তাদের নাম রাখে।</string>
     <string name="livetv_hide_stray_entries">বিচ্ছিন্ন এন্ট্রি লুকান</string>
     <string name="livetv_hide_stray_entries_description">কিছু প্রদানকারী তাদের প্লেলিস্টে যোগ করা অদ্ভুত অবশিষ্টাংশ বাদ দেয়, যেমন নিজের এক-আইটেম গ্রুপে থাকা শো পর্ব। আসল চ্যানেল কখনো লুকানো হয় না</string>
-    <string name="livetv_clean_group_names_description">গ্রুপের নাম থেকেও Channel Name Cleanup শব্দ (TV অ্যাপে সেট করা) সরান, যেমন \"| NL | Sports\"</string>
+    <string name="livetv_clean_group_names_description">গ্রুপের নাম থেকেও Channel Name Cleanup শব্দ (TV অ্যাপে সেট করা) সরান, যেমন "| NL | Sports"</string>
     <string name="livetv_time_shifts_note">প্রতিটি প্লেলিস্ট ও গাইডের জন্য ক্যাচ আপ ও গাইড সময় শিফট সেট করা হয়: বদলাতে প্লেলিস্ট বা গাইড-এর অধীনে একটিতে ট্যাপ করুন।</string>
     <string name="livetv_on_demand">On Demand</string>
     <string name="livetv_vod_movies">সিনেমা</string>
@@ -242,7 +242,7 @@
     <string name="livetv_vod_recently_added">সম্প্রতি যোগ করা</string>
     <string name="livetv_vod_search_hint">মুভি ও সিরিজ খুঁজুন</string>
     <string name="livetv_vod_empty_title">এখনো কোনো মুভি বা সিরিজ নেই</string>
-    <string name="livetv_vod_empty_body">Live TV সেটিংসে একটি প্লেলিস্টের জন্য \"মুভি ও সিরিজ ইমপোর্ট করুন\" চালু করুন। Xtream লগইন তাদের মুভি ও সিরিজ আনে; M3U প্লেলিস্ট তাদের মুভি এন্ট্রি আনে।</string>
+    <string name="livetv_vod_empty_body">Live TV সেটিংসে একটি প্লেলিস্টের জন্য "মুভি ও সিরিজ ইমপোর্ট করুন" চালু করুন। Xtream লগইন তাদের মুভি ও সিরিজ আনে; M3U প্লেলিস্ট তাদের মুভি এন্ট্রি আনে।</string>
     <string name="livetv_vod_sort">সাজান</string>
     <string name="livetv_vod_manage_groups">গ্রুপ পরিচালনা করুন</string>
     <string name="livetv_vod_mark_watched">দেখা হয়েছে হিসেবে মার্ক করুন</string>
@@ -395,7 +395,7 @@
     <string name="livetv_network_find_new_folder_name">নতুন ফোল্ডারের নাম</string>
     <string name="livetv_network_find_new_folder_in">এটি %1$s-এর ভিতরে তৈরি হয়।</string>
     <string name="livetv_network_find_create">তৈরি করুন</string>
-    <string name="livetv_network_find_bad_folder_name">স্ল্যাশ বা : * ? \" &lt; &gt; | ছাড়া ফোল্ডারের নাম লিখুন</string>
+    <string name="livetv_network_find_bad_folder_name">স্ল্যাশ বা : * ? " &lt; &gt; | ছাড়া ফোল্ডারের নাম লিখুন</string>
     <string name="livetv_network_find_loading_folders">ফোল্ডার লোড হচ্ছে…</string>
     <string name="livetv_rec_space_rule">স্টোরেজ কম হলে</string>
     <string name="livetv_rec_space_rule_description">500 MB-এর কম খালি থাকলে রেকর্ডিং থামান বা জায়গা খালি করুন</string>

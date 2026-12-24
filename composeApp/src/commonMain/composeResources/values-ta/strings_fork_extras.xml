@@ -93,7 +93,7 @@
     <string name="livetv_logo_finding">லோகோக்களைக் கண்டறிகிறது…</string>
     <string name="livetv_logo_looking">லோகோ நூலகங்களிலும் TMDB-இலும் தேடுகிறது…</string>
     <string name="livetv_logo_none">இந்தச் சேனலுக்கு லோகோக்கள் கிடைக்கவில்லை. வேறு பெயரில் தேடிப் பார்க்கவும்.</string>
-    <string name="livetv_logo_none_query">\"%1$s\"-க்குப் பொருந்தும் லோகோக்கள் இல்லை.</string>
+    <string name="livetv_logo_none_query">"%1$s"-க்குப் பொருந்தும் லோகோக்கள் இல்லை.</string>
     <string name="livetv_group_new">புதிய குழு</string>
     <string name="livetv_group_new_hint">நீங்கள் இன்னும் எந்தக் குழுக்களையும் உருவாக்கவில்லை. ஒன்றை உருவாக்க கீழே ஒரு பெயரை உள்ளிடவும்.</string>
     <string name="livetv_epg_automatic">தானியங்கி</string>
@@ -172,7 +172,7 @@
     <string name="livetv_switch_backup">காப்புச் சேனலுக்கு மாறவும்</string>
     <string name="livetv_adaptive_buffer">தகவமைப்பு Live TV பஃபர்</string>
     <string name="livetv_adaptive_buffer_description">ExoPlayer 20 வினாடிகள் buffer செய்யப்பட்ட வீடியோவை நோக்கி உருவாக்குகிறது. அந்த இலக்கிற்குக் கீழே பிளேபேக் படிப்படியாக மெதுவாகும், 10 வினாடிகள் அல்லது அதற்குக் குறைவாக இருக்கும்போது 0.90× வரை. குரல்கள் அவற்றின் pitch-ஐ வைத்திருக்கும். buffer குறைவாகவே இருந்தால் feeds-ஐ மாற்ற காப்புச் சேனல்களை இயக்கவும்.</string>
-    <string name="livetv_switch_backup_description">ஒரு சேனல் இயங்கவில்லை என்றால், வேறு குழு அல்லது பிளேலிஸ்ட்டிலிருந்து அதே பெயருள்ள வேறு சேனலுக்கு மாறவும் (\"ESPN\" மற்றும் \"ESPN Backup\" போன்றவை)</string>
+    <string name="livetv_switch_backup_description">ஒரு சேனல் இயங்கவில்லை என்றால், வேறு குழு அல்லது பிளேலிஸ்ட்டிலிருந்து அதே பெயருள்ள வேறு சேனலுக்கு மாறவும் ("ESPN" மற்றும் "ESPN Backup" போன்றவை)</string>
     <string name="livetv_remember_audio">ஆடியோ டிராக்கை நினைவில் கொள்</string>
     <string name="livetv_remember_audio_description">ஒரு சேனலில் நீங்கள் தேர்ந்தெடுக்கும் ஆடியோ டிராக் அது அடுத்த முறை இயங்கும்போது மீண்டும் பயன்படுத்தப்படும்</string>
     <string name="livetv_drive_unavailable">Google Drive காப்புப்பிரதியை இந்த ஆப்பை உருவாக்குபவர் அமைக்க வேண்டும்.</string>
@@ -234,7 +234,7 @@
     <string name="livetv_clean_vod_group_names_description">திரைப்பட மற்றும் தொடர் குழுக்களுக்கும் அதே Channel Name Cleanup சொற்களைப் பயன்படுத்தவும். சொற்கள் TV செயலியில் அமைக்கப்பட்டு ஒத்திசைக்கப்படும். நீங்கள் மறுபெயரிட்ட குழுக்கள் தங்கள் பெயர்களைத் தக்கவைக்கும்.</string>
     <string name="livetv_hide_stray_entries">தனித்த உள்ளீடுகளை மறைக்கவும்</string>
     <string name="livetv_hide_stray_entries_description">சில வழங்குநர்கள் தங்கள் பிளேலிஸ்ட்களில் சேர்க்கும் விசித்திரமான மீதிகளை விட்டுவிடும், எடுத்துக்காட்டாகத் தனது சொந்த ஒற்றை உருப்படி குழுவில் இருக்கும் ஒரு நிகழ்ச்சி அத்தியாயம். உண்மையான சேனல்கள் ஒருபோதும் மறைக்கப்படாது</string>
-    <string name="livetv_clean_group_names_description">Channel Name Cleanup சொற்களை (TV செயலியில் அமைக்கப்பட்டவை) குழுப் பெயர்களிலிருந்தும் நீக்கவும், எடுத்துக்காட்டாக \"| NL | Sports\"</string>
+    <string name="livetv_clean_group_names_description">Channel Name Cleanup சொற்களை (TV செயலியில் அமைக்கப்பட்டவை) குழுப் பெயர்களிலிருந்தும் நீக்கவும், எடுத்துக்காட்டாக "| NL | Sports"</string>
     <string name="livetv_time_shifts_note">கேட்ச்-அப் மற்றும் வழிகாட்டி நேர மாற்றங்கள் ஒவ்வொரு பிளேலிஸ்டுக்கும் வழிகாட்டிக்கும் அமைக்கப்படும்: மாற்ற, பிளேலிஸ்ட்கள் அல்லது வழிகாட்டிகளின் கீழ் உள்ள ஒன்றைத் தட்டவும்.</string>
     <string name="livetv_on_demand">On Demand</string>
     <string name="livetv_vod_movies">திரைப்படங்கள்</string>
@@ -242,7 +242,7 @@
     <string name="livetv_vod_recently_added">சமீபத்தில் சேர்க்கப்பட்டவை</string>
     <string name="livetv_vod_search_hint">திரைப்படங்களையும் தொடர்களையும் தேடவும்</string>
     <string name="livetv_vod_empty_title">இன்னும் திரைப்படங்களோ தொடர்களோ இல்லை</string>
-    <string name="livetv_vod_empty_body">Live TV அமைப்புகளில் ஒரு பிளேலிஸ்டுக்கு \"திரைப்படங்கள் &amp; தொடர்களை இறக்குமதி செய்\" என்பதை இயக்கவும். Xtream உள்நுழைவுகள் தங்கள் திரைப்படங்களையும் தொடர்களையும் கொண்டுவரும்; M3U பிளேலிஸ்ட்கள் தங்கள் திரைப்பட உள்ளீடுகளைக் கொண்டுவரும்.</string>
+    <string name="livetv_vod_empty_body">Live TV அமைப்புகளில் ஒரு பிளேலிஸ்டுக்கு "திரைப்படங்கள் &amp; தொடர்களை இறக்குமதி செய்" என்பதை இயக்கவும். Xtream உள்நுழைவுகள் தங்கள் திரைப்படங்களையும் தொடர்களையும் கொண்டுவரும்; M3U பிளேலிஸ்ட்கள் தங்கள் திரைப்பட உள்ளீடுகளைக் கொண்டுவரும்.</string>
     <string name="livetv_vod_sort">வரிசைப்படுத்து</string>
     <string name="livetv_vod_manage_groups">குழுக்களை நிர்வகிக்கவும்</string>
     <string name="livetv_vod_mark_watched">பார்த்ததாக குறி</string>
@@ -395,7 +395,7 @@
     <string name="livetv_network_find_new_folder_name">புதிய கோப்புறையின் பெயர்</string>
     <string name="livetv_network_find_new_folder_in">இது %1$s இன் உள்ளே உருவாக்கப்படுகிறது.</string>
     <string name="livetv_network_find_create">உருவாக்கு</string>
-    <string name="livetv_network_find_bad_folder_name">சாய்வுக்கோடுகள் அல்லது : * ? \" &lt; &gt; | இல்லாமல் கோப்புறையின் பெயரைத் தட்டச்சு செய்யவும்</string>
+    <string name="livetv_network_find_bad_folder_name">சாய்வுக்கோடுகள் அல்லது : * ? " &lt; &gt; | இல்லாமல் கோப்புறையின் பெயரைத் தட்டச்சு செய்யவும்</string>
     <string name="livetv_network_find_loading_folders">கோப்புறைகளை ஏற்றுகிறது…</string>
     <string name="livetv_rec_space_rule">சேமிப்பு குறையும்போது</string>
     <string name="livetv_rec_space_rule_description">500 MB-க்கும் குறைவான இடம் இருந்தால், பதிவை நிறுத்தவும் அல்லது இடம் ஒதுக்கவும்</string>
@@ -458,7 +458,7 @@
     <string name="livetv_game_alerts_description">உங்கள் அணிகளின் போட்டிகள் தொடங்கும்போதும் அவை ஸ்கோர் செய்யும்போதும் அறிவிப்புகள்</string>
     <string name="livetv_game_alerts_off">அணை</string>
     <string name="livetv_game_alerts_starting">போட்டி தொடங்குகிறது</string>
-    <string name="livetv_game_alerts_starting_description">நீங்கள் பின்தொடரும் அணி அல்லது லீகின் ஒவ்வொரு போட்டிக்கும் முன் ஒரு அறிவிப்பு (நீங்கள் \"எனக்கு நினைவூட்டவும்\" எனத் தட்டும் போட்டிகளுக்கு எப்போதும் ஒன்று கிடைக்கும்)</string>
+    <string name="livetv_game_alerts_starting_description">நீங்கள் பின்தொடரும் அணி அல்லது லீகின் ஒவ்வொரு போட்டிக்கும் முன் ஒரு அறிவிப்பு (நீங்கள் "எனக்கு நினைவூட்டவும்" எனத் தட்டும் போட்டிகளுக்கு எப்போதும் ஒன்று கிடைக்கும்)</string>
     <string name="livetv_game_alerts_how_early">எவ்வளவு முன்கூட்டியே</string>
     <string name="livetv_game_alerts_scores">எனது அணிகளுக்கான ஸ்கோர்கள்</string>
     <string name="livetv_game_alerts_scores_description">நீங்கள் பின்தொடரும் அணி ஸ்கோர் செய்யும்போதும் போட்டி முடியும்போதும் ஒரு அறிவிப்பு, மற்றும் அவை விளையாடும்போது உங்கள் திரையின் மேல்பகுதியில் நேரலை ஸ்கோர்</string>
@@ -539,7 +539,7 @@
     <string name="livetv_section_reminders">நினைவூட்டல்கள்</string>
     <string name="livetv_reminders_list">உங்கள் நினைவூட்டல்கள்</string>
     <string name="livetv_reminders_list_description">நீங்கள் நினைவூட்டக் கேட்ட நிகழ்ச்சிகள்; ஒன்றை ரத்துசெய்ய அதைத் தட்டவும்</string>
-    <string name="livetv_reminders_none">நினைவூட்டல்கள் இல்லை. வழிகாட்டியில் ஒரு நிகழ்ச்சியைத் திறந்து \"எனக்கு நினைவூட்டவும்\" என்பதைத் தட்டவும்.</string>
+    <string name="livetv_reminders_none">நினைவூட்டல்கள் இல்லை. வழிகாட்டியில் ஒரு நிகழ்ச்சியைத் திறந்து "எனக்கு நினைவூட்டவும்" என்பதைத் தட்டவும்.</string>
     <string name="livetv_reminders_count">%1$d</string>
     <string name="livetv_reminder_lead">எனக்கு நினைவூட்டவும்</string>
     <string name="livetv_reminder_lead_description">நிகழ்ச்சி தொடங்குவதற்கு எவ்வளவு நேரம் முன் அதன் அறிவிப்பு வரும்; திற என்பது சேனலை இயக்கும்</string>

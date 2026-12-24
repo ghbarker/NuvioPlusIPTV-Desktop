@@ -69,7 +69,7 @@
     <string name="home_rows_sort_ending">Завършващи най-скоро</string>
     <string name="home_rows_option_next">Покажи какво следва</string>
     <string name="home_rows_option_hide_empty">Скриване на канали без програмен водач</string>
-    <string name="home_rows_option_hide_empty_hint">Пропуска канали, показващи \\\"Няма информация\\\"</string>
+    <string name="home_rows_option_hide_empty_hint">Пропуска канали, показващи \\"Няма информация\\"</string>
     <string name="home_rows_option_tap">Докосване на карта</string>
     <string name="home_rows_tap_full">Възпроизвежда на цял екран</string>
     <string name="home_rows_tap_guide">Отваря програмния водач</string>

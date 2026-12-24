@@ -143,7 +143,7 @@
     <string name="livetv_ui_tap_to_manage">Koppints a kezeléshez</string>
     <string name="livetv_ui_add_multiview">Hozzáadás a Multiview-hoz</string>
     <string name="livetv_ui_backups">Biztonsági mentések</string>
-    <string name="livetv_ui_also_showing">\"Ezek is adják: %1$s\"</string>
+    <string name="livetv_ui_also_showing">"Ezek is adják: %1$s"</string>
     <string name="livetv_ui_this_game">ezt a mérkőzést</string>
     <string name="livetv_ui_addon_stream">Kiegészítő stream · %1$s</string>
     <string name="livetv_ui_same_channel_other">Ugyanaz a csatorna, más streamek</string>
@@ -204,7 +204,7 @@
     <string name="livetv_country_za">Dél-afrikai Köztársaság</string>
     <string name="livetv_offset_hours">%1$s%2$d ó</string>
     <string name="livetv_offset_hours_minutes">%1$s%2$d ó %3$d p</string>
-    <string name="livetv_delete_source_title">%1$s \"%2$s\"?</string>
+    <string name="livetv_delete_source_title">%1$s "%2$s"?</string>
     <string name="livetv_stream_format_auto">Automatikus</string>
     <string name="livetv_playlist_default_name">Lejátszási lista</string>
     <string name="livetv_ui_mv_audio_selected">Hang kiválasztva</string>

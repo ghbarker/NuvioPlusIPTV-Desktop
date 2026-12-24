@@ -69,7 +69,7 @@
     <string name="home_rows_sort_ending">Λήγουν πρώτα</string>
     <string name="home_rows_option_next">Εμφάνιση τι ακολουθεί</string>
     <string name="home_rows_option_hide_empty">Απόκρυψη καναλιών χωρίς οδηγό</string>
-    <string name="home_rows_option_hide_empty_hint">Παραλείπει κανάλια που δείχνουν \"Καμία πληροφορία\"</string>
+    <string name="home_rows_option_hide_empty_hint">Παραλείπει κανάλια που δείχνουν "Καμία πληροφορία"</string>
     <string name="home_rows_option_tap">Πάτημα σε κάρτα</string>
     <string name="home_rows_tap_full">Αναπαραγωγή σε πλήρη οθόνη</string>
     <string name="home_rows_tap_guide">Ανοίγει τον οδηγό</string>

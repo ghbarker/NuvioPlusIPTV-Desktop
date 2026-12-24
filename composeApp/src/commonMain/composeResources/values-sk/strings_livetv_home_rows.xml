@@ -69,7 +69,7 @@
     <string name="home_rows_sort_ending">Najskôr končiace</string>
     <string name="home_rows_option_next">Zobraziť, čo bude ďalej</string>
     <string name="home_rows_option_hide_empty">Skryť kanály bez sprievodcu</string>
-    <string name="home_rows_option_hide_empty_hint">Vynechá kanály zobrazujúce \"Žiadne informácie\"</string>
+    <string name="home_rows_option_hide_empty_hint">Vynechá kanály zobrazujúce "Žiadne informácie"</string>
     <string name="home_rows_option_tap">Klepnutie na kartu</string>
     <string name="home_rows_tap_full">Prehrá na celú obrazovku</string>
     <string name="home_rows_tap_guide">Otvorí sprievodcu</string>

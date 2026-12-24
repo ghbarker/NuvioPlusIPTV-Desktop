@@ -8,7 +8,7 @@
     <string name="iptv_sports_guide_listing_ended">Njezin program je završio</string>
     <string name="iptv_sports_guide_not_in_guide">Nije u vodiču ovog kanala</string>
     <string name="iptv_sports_network_no_guide_info">Nema podataka iz vodiča</string>
-    <string name="iptv_sports_nuvio_sports_tip">\" Savjet: %1$s (%2$s) ima ponavljanja većine utakmica: dodajte ga u Dodacima.</string>
+    <string name="iptv_sports_nuvio_sports_tip">" Savjet: %1$s (%2$s) ima ponavljanja većine utakmica: dodajte ga u Dodacima.</string>
     <string name="iptv_sports_opening_video">Otvaranje videozapisa…</string>
     <string name="iptv_sports_video_cant_play">Taj videozapis trenutačno nije moguće reproducirati. Pokušajte drugi.</string>
     <string name="iptv_sports_looking_for_replays">Traženje ponavljanja i najboljih trenutaka…</string>
