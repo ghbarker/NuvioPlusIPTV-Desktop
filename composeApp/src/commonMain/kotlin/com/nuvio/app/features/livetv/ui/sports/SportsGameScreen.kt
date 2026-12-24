@@ -343,6 +343,7 @@ fun SportsGameScreen(
         }
     }
     GameAlertsOffer()
+    SportsAutoplayProgress()
 }
 
 // ------------------------------------------------------------------ what the guide says

@@ -356,6 +356,7 @@ private fun SportsHub(
     if (screenActive && showSettings) SportsSettingsSheet(settings, onDismiss = { showSettings = false })
     if (screenActive && showTeamPicker) PickYourTeamsSheet(settings, follows, onDismiss = { showTeamPicker = false })
     if (screenActive) GameAlertsOffer()
+    if (screenActive) SportsAutoplayProgress()
 }
 
 @Composable
