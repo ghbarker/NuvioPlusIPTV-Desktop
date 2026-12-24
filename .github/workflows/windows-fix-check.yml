@@ -1,0 +1,62 @@
+name: Windows fix check
+on:
+  push:
+    branches: ["claude/project-thread-pk5qoq"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Prepare Windows player inputs
+        shell: pwsh
+        run: |
+          New-Item -ItemType File -Path local.properties | Out-Null
+          $sdk = "$env:RUNNER_TEMP/WebView2"
+          Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4078.44/microsoft.web.webview2.1.0.4078.44.nupkg -OutFile "$sdk.zip"
+          Expand-Archive "$sdk.zip" -DestinationPath $sdk
+          $mpv = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/mpv"
+          Invoke-WebRequest https://media.githubusercontent.com/media/NuvioMedia/NuvioDesktop/841a190fbfd9e5189fa62f574995d64dafc604b2/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll -OutFile "$mpv/libmpv-2.dll"
+          if ((Get-FileHash "$mpv/libmpv-2.dll").Hash -ne '07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906') { throw "Unexpected mpv runtime" }
+          $media = "$env:RUNNER_TEMP/nuvio-media-tools"
+          ./scripts/prepare-windows-media-tools.ps1 -Destination $media
+          "nuvio.windows.mediaToolsDir=$($media.Replace('\','/'))" >> gradle.properties
+          "" >> gradle.properties
+          "nuvio.webview2.dir=$($sdk.Replace('\','/'))" >> gradle.properties
+          "nuvio.windows.libmpv.runtimeDir=$($mpv.FullName.Replace('\','/'))" >> gradle.properties
+      - name: Run the tests
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew :composeApp:desktopTest -Pnuvio.desktop=true \
+            --tests '*DesktopDownloadFilesTest' --tests '*LiveTvFilesInUseDesktopTest' --tests '*RecordingDetailsInUseTest' \
+            --tests '*LiveTvFilesDesktopTest' --tests '*Recording*' --tests '*features.downloads.*' \
+            --no-configuration-cache --no-daemon --max-workers=2 \
+            "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process \
+            > gradle.log 2>&1 || { grep -E "^e: |error:|FAILED|What went wrong" -A3 gradle.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+      - name: Report results
+        if: always()
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem composeApp/build/test-results/desktopTest/*.xml -ErrorAction SilentlyContinue
+          $total = 0; $failed = @()
+          foreach ($f in $files) {
+            [xml]$x = Get-Content $f
+            $total += [int]$x.testsuite.tests
+            foreach ($case in $x.testsuite.testcase) {
+              if ($case.failure) { $failed += "$($case.classname.Split('.')[-1]).$($case.name): $(($case.failure.message -split "`n")[0])" }
+            }
+          }
+          echo "::notice::$total tests, $($failed.Count) failed"
+          $failed | Select-Object -First 8 | ForEach-Object { echo "::error::$_" }
