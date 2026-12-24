@@ -129,13 +129,14 @@ class GuideScreenDesktopTest {
             }
             error("no channels")
         }
+        val video = Picture()
         window.setContent {
             val overVideo: @Composable (@Composable () -> Unit) -> Unit = { content -> OverVideoWindow(window, content) }
             CompositionLocalProvider(LocalOverVideo provides overVideo) {
                 NuvioTheme(darkTheme = true) {
                     DesktopKeyboardShortcutHost()
                     Box(Modifier.fillMaxSize()) {
-                        SwingPanel(factory = { java.awt.Canvas().apply { background = java.awt.Color(0, 255, 0) } },
+                        SwingPanel(factory = { video },
                             modifier = Modifier.fillMaxSize())
                         LiveTvPlayerOverlay(currentKey = channels.first().key, controlsVisible = false, enabled = true,
                             onPanelOpened = {}, onSwitch = { channel, _ -> switched += channel.name },
@@ -204,8 +205,43 @@ class GuideScreenDesktopTest {
             press(java.awt.event.KeyEvent.VK_ENTER)
             until("Enter on a channel switches to it") { switched.isNotEmpty() }
             assertEquals(listOf(channels[1].name), switched, "one press down from the channel being watched")
+
+            // Pictures over something like a broadcast, bright areas and all.
+            video.broadcast = true
+            video.repaint()
+            for ((command, name) in listOf("liveChannels" to "broadcast-channels", "liveGuide" to "broadcast-guide")) {
+                if (controls.open) controls.dismiss()
+                until("closed") { !controls.open && panel() == null }
+                assertTrue(controls.press(command), command)
+                until("$name opens") { controls.open && panel()?.bounds == area() }
+                delay(1_500)
+                // The pointer over a row further down, to show what hovering looks like.
+                robot.mouseMove(area().x + area().width - if (command == "liveChannels") 500 else 250, area().y + 310)
+                delay(500)
+                picture(name, shot())
+            }
         } finally {
             window.dispose()
+        }
+    }
+
+    /** Stands in for the video: plain green to test against, or a busy bright frame for pictures. */
+    private class Picture : java.awt.Canvas() {
+        var broadcast = false
+        override fun paint(g: java.awt.Graphics) {
+            val g2 = g as java.awt.Graphics2D
+            if (!broadcast) { g2.color = java.awt.Color(0, 255, 0); g2.fillRect(0, 0, width, height); return }
+            g2.paint = java.awt.GradientPaint(0f, 0f, java.awt.Color(120, 190, 250), 0f, height * 0.6f, java.awt.Color(245, 250, 255))
+            g2.fillRect(0, 0, width, height)
+            g2.color = java.awt.Color(70, 120, 60); g2.fillRect(0, height * 6 / 10, width, height * 4 / 10)
+            g2.color = java.awt.Color(255, 214, 90); g2.fillOval(width * 7 / 10, height / 12, height / 4, height / 4)
+            g2.color = java.awt.Color.WHITE
+            for (i in 0..5) g2.fillOval(width * i / 6, height / 5 + (i % 2) * 40, width / 5, height / 7)
+            g2.color = java.awt.Color(20, 40, 110); g2.fillRect(30, height - 130, width * 2 / 3, 64)
+            g2.color = java.awt.Color(200, 30, 30); g2.fillRect(30, height - 66, width / 3, 30)
+            g2.color = java.awt.Color.WHITE
+            g2.font = java.awt.Font("SansSerif", java.awt.Font.BOLD, 30); g2.drawString("MORNING FORECAST", 48, height - 88)
+            g2.font = java.awt.Font("SansSerif", java.awt.Font.BOLD, 16); g2.drawString("SUNNY, HIGH OF 41", 48, height - 45)
         }
     }
 
