@@ -9,6 +9,7 @@ public class Probe {
     public static void main(String[] args) {
         try {
             say("CoInitializeEx " + Ole32.INSTANCE.CoInitializeEx(null, Ole32.COINIT_MULTITHREADED));
+            say("parsed " + new Guid.CLSID("{DCB00C01-570F-4A9B-8D69-199FDBA5723B}").toGuidString());
             var found = new PointerByReference();
             var created = Ole32.INSTANCE.CoCreateInstance(
                 new Guid.CLSID("{DCB00C01-570F-4A9B-8D69-199FDBA5723B}"), null, WTypes.CLSCTX_ALL,
