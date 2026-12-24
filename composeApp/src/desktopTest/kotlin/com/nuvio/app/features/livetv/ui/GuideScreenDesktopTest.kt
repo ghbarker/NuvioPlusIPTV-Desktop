@@ -9,7 +9,6 @@
 package com.nuvio.app.features.livetv.ui
 
 import com.nuvio.app.TvExtensions
-import com.nuvio.app.features.player.OverPlayer
 import com.nuvio.app.features.player.desktop.WithOverVideo
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
@@ -213,7 +212,7 @@ class GuideScreenDesktopTest {
         }
         val video = Picture()
         window.setContent {
-            val overVideo: @Composable (@Composable () -> Unit) -> Unit = { content -> OverVideoWindow(window, content = content) }
+            val overVideo: @Composable (@Composable () -> Unit) -> Unit = { content -> OverVideoWindow(window, content) }
             CompositionLocalProvider(LocalOverVideo provides overVideo) {
                 NuvioTheme(darkTheme = true) {
                     // The app's own key handling, which takes the arrows before any window sees them.
@@ -268,6 +267,17 @@ class GuideScreenDesktopTest {
             window.setSize(980, 640)
             window.setSize(1000, 660)
             until("the panel has the keyboard again") { panel()?.isFocused == true && panel()?.bounds == area() }
+            delay(1_000)
+            // Focused isn't enough: an arrow has to move from the row, and Enter pick the next one.
+            robot.keyPress(java.awt.event.KeyEvent.VK_DOWN); robot.keyRelease(java.awt.event.KeyEvent.VK_DOWN)
+            delay(500)
+            robot.keyPress(java.awt.event.KeyEvent.VK_ENTER); robot.keyRelease(java.awt.event.KeyEvent.VK_ENTER)
+            until("arrow and Enter after the size change") { switched.isNotEmpty() }
+            assertEquals(listOf(channels[1].name), switched, "after the size change")
+            switched.clear()
+            if (controls.open) controls.dismiss()
+            until("closed") { !controls.open && panel() == null }
+            open("liveChannels")
             delay(500)
 
             // A click on the picture closes the panel.
@@ -320,58 +330,6 @@ class GuideScreenDesktopTest {
                 delay(500)
                 picture(name, shot())
             }
-        } finally {
-            window.dispose()
-        }
-    }
-
-    @Test fun chatAndButtonsShowOverTheVideoAndLeaveItTheKeyboard() {
-        assumeTrue("needs a Windows desktop", System.getProperty("os.name").startsWith("Windows") &&
-            !java.awt.GraphicsEnvironment.isHeadless())
-        runBlocking { withContext(Dispatchers.Main) { overABoxedVideo() } }
-    }
-
-    private suspend fun overABoxedVideo() {
-        val window = ComposeWindow().apply { setSize(900, 600); setLocation(0, 0) }
-        val video = Picture()
-        var videoClicks = 0
-        video.addMouseListener(object : java.awt.event.MouseAdapter() {
-            override fun mousePressed(e: java.awt.event.MouseEvent) { videoClicks++ }
-        })
-        window.setContent {
-            com.nuvio.app.features.player.desktop.WithOverVideo(window) {
-                // As NuTube beside the sidebar: the video doesn't start at the window's corner.
-                Box(Modifier.fillMaxSize().padding(start = 120.dp, top = 80.dp)) {
-                    SwingPanel(factory = { video }, modifier = Modifier.fillMaxSize())
-                    OverPlayer {
-                        Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter).size(120.dp, 60.dp)
-                            .background(androidx.compose.ui.graphics.Color.Red))
-                    }
-                }
-            }
-        }
-        window.isVisible = true
-        window.toFront()
-        val robot = java.awt.Robot()
-        fun area() = java.awt.Rectangle(window.contentPane.locationOnScreen, window.contentPane.size)
-        fun at(x: Int, y: Int) = java.awt.Color(robot.createScreenCapture(area()).getRGB(x, y))
-        try {
-            val scale = window.graphicsConfiguration.defaultTransform.scaleX
-            val middle = (120 + (area().width - 120) / 2)
-            repeat(200) {
-                val c = at(middle, 100)
-                if (c.red > 200 && c.green < 60) return@repeat
-                delay(100)
-            }
-            picture("over-player", robot.createScreenCapture(area()))
-            assertTrue(at(middle, 100).let { it.red > 200 && it.green < 60 }, "drawn over the video, at its top (scale $scale)")
-            assertTrue(at(middle, 300).green > 200, "the rest of the video is untouched")
-            assertTrue(window.isFocused, "the keyboard stays with the player's window")
-            robot.mouseMove(area().x + middle, area().y + 300)
-            robot.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
-            robot.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
-            delay(500)
-            assertEquals(1, videoClicks, "a click beside the button still reaches the video")
         } finally {
             window.dispose()
         }

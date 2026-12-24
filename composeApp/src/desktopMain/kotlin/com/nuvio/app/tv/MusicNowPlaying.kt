@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nuvio.app.features.player.OverPlayer
 import com.nuvio.app.TvChoice
 import com.nuvio.app.tv.music.DownloadProgressRingButton
 import com.nuvio.app.tv.music.MusicArtworkBox
@@ -208,17 +207,15 @@ internal fun MusicNowPlaying(
                 onUnavailable = ::exitMusicVideo,
                 onBack = ::exitMusicVideo,
             )
-            OverPlayer {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
-                    shape = RoundedCornerShape(50),
-                    color = Color.Black.copy(alpha = 0.72f),
-                ) {
-                    TextButton(onClick = ::exitMusicVideo) {
-                        Icon(Icons.Outlined.MusicNote, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Back to Audio", color = Color.White)
-                    }
+            Surface(
+                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
+                shape = RoundedCornerShape(50),
+                color = Color.Black.copy(alpha = 0.72f),
+            ) {
+                TextButton(onClick = ::exitMusicVideo) {
+                    Icon(Icons.Outlined.MusicNote, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Back to Audio", color = Color.White)
                 }
             }
         }

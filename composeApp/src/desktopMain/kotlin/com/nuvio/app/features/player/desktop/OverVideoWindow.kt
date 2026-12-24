@@ -3,7 +3,6 @@ package com.nuvio.app.features.player.desktop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import com.nuvio.app.features.player.LocalOverVideo
-import com.nuvio.app.features.player.LocalOverVideoNoFocus
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.platform.LocalFocusManager
@@ -23,13 +22,9 @@ import javax.swing.RootPaneContainer
 /** The Windows video is a native window; panels over it need one of their own. */
 @Composable
 internal fun WithOverVideo(window: Window, content: @Composable () -> Unit) {
-    val overVideo: @Composable (@Composable () -> Unit) -> Unit = { layer -> OverVideoWindow(window, content = layer) }
-    val overVideoNoFocus: @Composable (@Composable () -> Unit) -> Unit = { layer ->
-        OverVideoWindow(window, takesKeyboard = false, content = layer)
-    }
+    val overVideo: @Composable (@Composable () -> Unit) -> Unit = { layer -> OverVideoWindow(window, layer) }
     CompositionLocalProvider(
         LocalOverVideo provides overVideo.takeIf { DesktopHostOs.current == DesktopHostOs.WINDOWS },
-        LocalOverVideoNoFocus provides overVideoNoFocus.takeIf { DesktopHostOs.current == DesktopHostOs.WINDOWS },
         content = content,
     )
 }
@@ -39,14 +34,12 @@ internal fun WithOverVideo(window: Window, content: @Composable () -> Unit) {
  * its owner, native video included, and it follows the owner when minimised.
  */
 @Composable
-internal fun OverVideoWindow(owner: Window, takesKeyboard: Boolean = true, content: @Composable () -> Unit) {
+internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
     DialogWindow(
         create = {
             ComposeDialog(owner, Dialog.ModalityType.MODELESS).apply {
                 isUndecorated = true
                 isTransparent = true
-                // Chat or a button over a video leaves the keyboard to the player.
-                focusableWindowState = takesKeyboard
                 // Alt+F4 here means "close what's on screen", not "hide this window and leave it open".
                 defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
                 addWindowListener(object : WindowAdapter() {
@@ -64,7 +57,7 @@ internal fun OverVideoWindow(owner: Window, takesKeyboard: Boolean = true, conte
             val pane = (owner as RootPaneContainer).contentPane
             // Full screen (F11) hands the keyboard to the window underneath: take it back once it settles.
             val refocus = javax.swing.Timer(300) {
-                if (takesKeyboard && dialog.isShowing && owner.isFocused) { dialog.toFront(); dialog.requestFocus() }
+                if (dialog.isShowing && owner.isFocused) { dialog.toFront(); dialog.requestFocus() }
             }.apply { isRepeats = false }
             val follow = object : ComponentAdapter() {
                 override fun componentMoved(event: ComponentEvent) = dialog.coverOwner(owner)
@@ -85,8 +78,8 @@ internal fun OverVideoWindow(owner: Window, takesKeyboard: Boolean = true, conte
         // The app moves focus itself on arrow keys: without this, in the window underneath.
         val focus = LocalFocusManager.current
         DisposableEffect(focus) {
-            if (takesKeyboard) ComposePopupFocus.push(focus)
-            onDispose { if (takesKeyboard) ComposePopupFocus.pop(focus) }
+            ComposePopupFocus.push(focus)
+            onDispose { ComposePopupFocus.pop(focus) }
         }
         content()
     }
