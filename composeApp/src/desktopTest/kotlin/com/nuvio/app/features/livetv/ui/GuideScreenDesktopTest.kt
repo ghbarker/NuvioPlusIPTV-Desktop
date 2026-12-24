@@ -420,7 +420,7 @@ class GuideScreenDesktopTest {
         val profile = LiveTvPreferences.activeProfile.value
         val downloads = WindowsDownloads(DeskSettings("guide-real-player-test", profile), null)
         val newPlayers = mutableListOf<String>()
-        val window = ComposeWindow().apply { setSize(1280, 760); setLocation(0, 0) }
+        val window = ComposeWindow().apply { setSize(1010, 670); setLocation(0, 0) }
         window.setContent {
             WithOverVideo(window) {
                 CompositionLocalProvider(LocalTvSurface provides surface, LocalTvDownloads provides downloads) {
