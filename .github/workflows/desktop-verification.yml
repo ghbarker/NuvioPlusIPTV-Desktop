@@ -55,7 +55,10 @@ jobs:
           cat > "$RUNNER_TEMP/headful.gradle" <<'INIT'
           allprojects {
             tasks.withType(Test).configureEach {
-              doFirst { systemProperty 'java.awt.headless', 'false' }
+              doFirst {
+                systemProperty 'java.awt.headless', 'false'
+                jvmArgs '--add-opens=java.desktop/java.awt=ALL-UNNAMED', '--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED', '--enable-native-access=ALL-UNNAMED'
+              }
               testLogging { events 'passed', 'skipped', 'failed'; showStandardStreams = true; exceptionFormat 'full' }
             }
           }
