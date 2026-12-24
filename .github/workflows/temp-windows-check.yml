@@ -56,12 +56,13 @@ jobs:
                       f+=1; print('FAILED', r.get('name'), c.get('name'))
           print('TOTAL tests',t,'failed',f,'skipped',s)
           P
-  torrent-test-without-fix:
+  preview-tracks-on-old-code:
     runs-on: windows-2025
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 08419c1877e543efc08bfa4447402acca8f0bb44
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -88,11 +89,7 @@ jobs:
           "" >> gradle.properties
           "nuvio.webview2.dir=$($sdk.Replace('\','/'))" >> gradle.properties
           "nuvio.windows.libmpv.runtimeDir=$($mpv.FullName.Replace('\','/'))" >> gradle.properties
-      - name: The new test must fail without the fix
+      - name: The preview tracks test on the code before these changes
         shell: bash
         run: |
-          f=composeApp/src/desktopMain/kotlin/com/nuvio/app/features/downloads/DownloadsPlatformDownloader.desktop.kt
-          sed -i 's/if (source == null) {/if (source == null || System.nanoTime() != 0L) {/' "$f"
-          ./gradlew :composeApp:desktopTest --tests '*DesktopTorrentDownloadTest' -Pnuvio.desktop=true --no-configuration-cache --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx8g" -Pkotlin.compiler.execution.strategy=in-process > red.log 2>&1 && { echo "Passed without the fix"; exit 1; }
-          grep -E "DesktopTorrentDownloadTest.*FAILED" -A3 red.log || { tail -40 red.log; echo "Did not fail in the test itself"; exit 1; }
-          echo "Failed without the fix, as expected"
+          ./gradlew :composeApp:desktopTest --tests '*LivePreviewTracksTest' -Pnuvio.desktop=true --no-configuration-cache --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx8g" -Pkotlin.compiler.execution.strategy=in-process
