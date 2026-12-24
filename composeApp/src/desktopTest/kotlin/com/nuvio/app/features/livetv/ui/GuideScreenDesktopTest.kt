@@ -8,6 +8,7 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 package com.nuvio.app.features.livetv.ui
 
+import com.nuvio.app.features.player.OverPlayer
 import com.nuvio.app.features.player.desktop.WithOverVideo
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
@@ -187,7 +188,7 @@ class GuideScreenDesktopTest {
         }
         val video = Picture()
         window.setContent {
-            val overVideo: @Composable (@Composable () -> Unit) -> Unit = { content -> OverVideoWindow(window, content) }
+            val overVideo: @Composable (@Composable () -> Unit) -> Unit = { content -> OverVideoWindow(window, content = content) }
             CompositionLocalProvider(LocalOverVideo provides overVideo) {
                 NuvioTheme(darkTheme = true) {
                     // The app's own key handling, which takes the arrows before any window sees them.
@@ -317,7 +318,7 @@ class GuideScreenDesktopTest {
                 // As NuTube beside the sidebar: the video doesn't start at the window's corner.
                 Box(Modifier.fillMaxSize().padding(start = 120.dp, top = 80.dp)) {
                     SwingPanel(factory = { video }, modifier = Modifier.fillMaxSize())
-                    com.nuvio.app.features.player.OverPlayer {
+                    OverPlayer {
                         Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter).size(120.dp, 60.dp)
                             .background(androidx.compose.ui.graphics.Color.Red))
                     }
