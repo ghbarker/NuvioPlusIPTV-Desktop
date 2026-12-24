@@ -1,0 +1,96 @@
+# Temporary: checks this branch on Windows. Removed before the branch is handed over.
+name: Temporary Windows check
+on:
+  push:
+    branches: [claude/project-thread-l6szu6]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          # The default also asks for "tools", which Google no longer serves.
+          packages: platform-tools
+      - name: Prepare an empty local configuration
+        shell: bash
+        run: |
+          touch local.properties
+          chmod +x gradlew
+      - name: Prepare Windows player inputs
+        shell: pwsh
+        run: |
+          $sdk = "$env:RUNNER_TEMP/WebView2"
+          Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4078.44/microsoft.web.webview2.1.0.4078.44.nupkg -OutFile "$sdk.zip"
+          Expand-Archive "$sdk.zip" -DestinationPath $sdk
+          $mpv = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/mpv"
+          Invoke-WebRequest https://media.githubusercontent.com/media/NuvioMedia/NuvioDesktop/841a190fbfd9e5189fa62f574995d64dafc604b2/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll -OutFile "$mpv/libmpv-2.dll"
+          if ((Get-FileHash "$mpv/libmpv-2.dll").Hash -ne '07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906') { throw "Unexpected mpv runtime" }
+          "" >> gradle.properties
+          "nuvio.webview2.dir=$($sdk.Replace('\','/'))" >> gradle.properties
+          "nuvio.windows.libmpv.runtimeDir=$($mpv.FullName.Replace('\','/'))" >> gradle.properties
+      - name: Desktop tests
+        shell: bash
+        run: |
+          ./gradlew :composeApp:desktopTest -Pnuvio.desktop=true --continue --no-configuration-cache --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
+      - name: Summarise
+        if: always()
+        shell: bash
+        run: |
+          python - <<'P'
+          import glob, xml.etree.ElementTree as E
+          t=f=s=0
+          for x in glob.glob('composeApp/build/test-results/desktopTest/*.xml'):
+              r=E.parse(x).getroot(); t+=int(r.get('tests')); s+=int(r.get('skipped'))
+              for c in r.findall('testcase'):
+                  if c.find('failure') is not None or c.find('error') is not None:
+                      f+=1; print('FAILED', r.get('name'), c.get('name'))
+          print('TOTAL tests',t,'failed',f,'skipped',s)
+          P
+  torrent-test-without-fix:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          # The default also asks for "tools", which Google no longer serves.
+          packages: platform-tools
+      - name: Prepare an empty local configuration
+        shell: bash
+        run: |
+          touch local.properties
+          chmod +x gradlew
+      - name: Prepare Windows player inputs
+        shell: pwsh
+        run: |
+          $sdk = "$env:RUNNER_TEMP/WebView2"
+          Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4078.44/microsoft.web.webview2.1.0.4078.44.nupkg -OutFile "$sdk.zip"
+          Expand-Archive "$sdk.zip" -DestinationPath $sdk
+          $mpv = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/mpv"
+          Invoke-WebRequest https://media.githubusercontent.com/media/NuvioMedia/NuvioDesktop/841a190fbfd9e5189fa62f574995d64dafc604b2/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll -OutFile "$mpv/libmpv-2.dll"
+          if ((Get-FileHash "$mpv/libmpv-2.dll").Hash -ne '07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906') { throw "Unexpected mpv runtime" }
+          "" >> gradle.properties
+          "nuvio.webview2.dir=$($sdk.Replace('\','/'))" >> gradle.properties
+          "nuvio.windows.libmpv.runtimeDir=$($mpv.FullName.Replace('\','/'))" >> gradle.properties
+      - name: The new test must fail without the fix
+        shell: bash
+        run: |
+          f=composeApp/src/desktopMain/kotlin/com/nuvio/app/features/downloads/DownloadsPlatformDownloader.desktop.kt
+          sed -i 's/if (source == null) {/if (true) {/' "$f"
+          ./gradlew :composeApp:desktopTest --tests '*DesktopTorrentDownloadTest' -Pnuvio.desktop=true --no-configuration-cache --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx8g" -Pkotlin.compiler.execution.strategy=in-process && { echo "Passed without the fix"; exit 1; } || echo "Failed without the fix, as expected"
