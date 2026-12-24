@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -104,6 +106,8 @@ internal fun GroupActionsSheet(
             }
         }
         NuvioBottomSheetDivider()
+        // The rows scroll where the window is too short for all of them.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         // Favorites itself can't be starred (it's not a playlist or your own group).
         if (group.id != ChannelGroup.FAVORITES) NuvioBottomSheetActionRow(
             title = stringResource(if (favorite) Res.string.livetv_remove_favorite_group else Res.string.livetv_add_favorite_group),
@@ -163,6 +167,7 @@ internal fun GroupActionsSheet(
                 onClick = { close(it.onManage) })
         }
         Spacer(Modifier.height(NuvioTokens.Space.s12))
+        }
     }
 }
 

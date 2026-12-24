@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -42,6 +43,12 @@ internal class OffScreen(private val scene: ImageComposeScene) {
         error("never: $what; on screen: ${dump()}")
     }
 
+    /** The mouse wheel, turned down over the middle of the screen's lower part. */
+    suspend fun wheelDown(at: Offset) {
+        scene.sendPointerEvent(PointerEventType.Move, at, type = PointerType.Mouse)
+        repeat(10) { scene.sendPointerEvent(PointerEventType.Scroll, at, scrollDelta = Offset(0f, 5f), type = PointerType.Mouse); settle(4) }
+    }
+
     /** Clicks the lowest place [text] is written: a dialog's button rather than its title. */
     suspend fun click(text: String) {
         until("\"$text\" is shown") { shows(text) }
@@ -55,11 +62,11 @@ internal class OffScreen(private val scene: ImageComposeScene) {
     }
 }
 
-internal fun offScreen(content: @Composable () -> Unit, check: suspend OffScreen.() -> Unit) = runBlocking {
+internal fun offScreen(content: @Composable () -> Unit, height: Int = 900, check: suspend OffScreen.() -> Unit) = runBlocking {
     withContext(Dispatchers.Main) {
         val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
         owner.lifecycle.currentState = Lifecycle.State.RESUMED
-        val scene = ImageComposeScene(1200, 900, Density(1f)) {
+        val scene = ImageComposeScene(1200, height, Density(1f)) {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
                 NuvioTheme(darkTheme = true) { Box(Modifier.fillMaxSize()) { content() } }
             }
