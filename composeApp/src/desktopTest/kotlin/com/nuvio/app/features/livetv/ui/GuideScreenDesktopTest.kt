@@ -8,6 +8,8 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.runtime.DisposableEffect
 import com.nuvio.app.TvExtensions
 import com.nuvio.app.features.player.desktop.WithOverVideo
 import androidx.compose.foundation.layout.size
@@ -121,8 +123,16 @@ class GuideScreenDesktopTest {
             val id = checkNotNull(groupId) { "no Test group" }
             val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
             owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            // As with the preview running on Windows: what isn't drawn above the video is hidden by it.
+            var above = 0
+            val overVideo: @Composable (@Composable () -> Unit) -> Unit = { popup ->
+                DisposableEffect(Unit) { above++; onDispose { above-- } }
+                popup()
+            }
+            com.nuvio.app.features.player.LivePane.launchId = 1L
             val scene = ImageComposeScene(1400, 850, Density(1f)) {
-                CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalTvSurface provides TvSurface()) {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalTvSurface provides TvSurface(),
+                    LocalOverVideo provides overVideo) {
                     NuvioTheme(darkTheme = true) {
                         Box(Modifier.fillMaxSize().tvNavigation(true)) {
                             LiveTvGuideScreen(onBack = {}, onPlayChannel = { _, _ -> })
@@ -131,9 +141,10 @@ class GuideScreenDesktopTest {
                 }
             }
             fun SemanticsNode.walk(): Sequence<SemanticsNode> = sequenceOf(this) + children.asSequence().flatMap { it.walk() }
-            fun boxes(match: (String) -> Boolean): List<Rect> = scene.semanticsOwners.asSequence()
+            fun nodes(match: (String) -> Boolean) = scene.semanticsOwners.asSequence()
                 .flatMap { it.unmergedRootSemanticsNode.walk() }
                 .filter { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { match(it.text) } == true }
+            fun boxes(match: (String) -> Boolean): List<Rect> = nodes(match)
                 .map { it.boundsInRoot }.filter { it.width > 0 && it.height > 0 }.toList()
             fun shows(text: String) = boxes { it == text }.isNotEmpty()
             /** The group's row in the column on the left (with its count while it isn't locked). */
@@ -156,6 +167,7 @@ class GuideScreenDesktopTest {
                 until("its menu") { shows("Manage groups and channels") }
                 settle()
                 for (row in listOf("Rename group", "Hide group", "Lock with PIN")) assertTrue(shows(row), "no \"$row\" in the menu")
+                assertTrue(above > 0, "the menu opens behind the preview")
                 click(boxes { it == "Lock with PIN" }.first().center)
                 until("the group is locked") { id in LiveTvPreferences.currentUserState().lockedGroups }
                 until("the menu closes") { !shows("Manage groups and channels") }
@@ -164,10 +176,23 @@ class GuideScreenDesktopTest {
                 until("a locked group stays listed") { group() != null }
                 click(group()!!)
                 until("it asks for the PIN") { shows("“Test” is locked. Enter your PIN") }
+                settle()
+                assertTrue(above > 0, "the PIN prompt opens behind the preview")
+                click(boxes { it == "Cancel" }.first().center)
+                until("the prompt closes") { above == 0 }
+
+                // The keyboard's Menu key opens the same menu.
+                val row = generateSequence(nodes { it == "Test" }.minBy { it.boundsInRoot.left }) { it.parent }
+                    .first { it.config.getOrNull(SemanticsActions.RequestFocus) != null }
+                row.config[SemanticsActions.RequestFocus].action!!.invoke()
+                settle()
+                scene.sendKeyEvent(KeyEvent(Key.Menu, KeyEventType.KeyDown))
+                until("the Menu key's menu") { shows("Manage groups and channels") }
             } finally {
                 scene.close()
             }
         } finally {
+            com.nuvio.app.features.player.LivePane.launchId = null
             groupId?.let { LiveTvPreferences.setGroupLocked(it, false) }
             LiveTvPreferences.updateSettings { it.copy(parentalPin = before) }
         }

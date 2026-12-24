@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui
 
+import com.nuvio.app.features.player.AbovePreview
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,13 +33,13 @@ internal class PinGate {
 @Composable
 internal fun rememberPinGate(): PinGate {
     val gate = remember { PinGate() }
-    gate.pending?.let { action ->
+    gate.pending?.let { action -> AbovePreview(gate::dismiss) {
         ParentalPinDialog(
             title = stringResource(Res.string.livetv_parental_pin),
             onDismiss = gate::dismiss,
             onPin = { pin -> ParentalControls.checkPin(pin).also { if (it) action() } },
         )
-    }
+    } }
     return gate
 }
 
@@ -58,7 +59,7 @@ internal class LockedChannelGate {
 @Composable
 internal fun rememberLockedChannelGate(): LockedChannelGate {
     val gate = remember { LockedChannelGate() }
-    gate.pending?.let { (channel, play) ->
+    gate.pending?.let { (channel, play) -> AbovePreview(gate::dismiss) {
         ParentalPinDialog(
             title = stringResource(Res.string.livetv_parental_group_is_locked, channel.group),
             onDismiss = gate::dismiss,
@@ -71,6 +72,6 @@ internal fun rememberLockedChannelGate(): LockedChannelGate {
                 }
             },
         )
-    }
+    } }
     return gate
 }
