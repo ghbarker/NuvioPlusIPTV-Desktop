@@ -144,10 +144,11 @@ private fun Modifier.tvHighlight(
 // Desktop forwards Tab traversal, but an unhandled arrow need not move focus.
 // Let text inputs, popups, horizontal scrollers and row-edge actions go first.
 @Composable
-internal fun Modifier.tvNavigation(enabled: Boolean): Modifier {
+internal fun Modifier.tvNavigation(enabled: Boolean, overPage: Boolean = false): Modifier {
     // A full screen preview covers the page: its keys mustn't move or play anything underneath.
+    // What is drawn over the preview itself says so with overPage, and keeps its keys.
     val covered = onPreviewKeyEvent {
-        tvExtensions?.previewFillsWindow == true && it.key != Key.Escape && it.key != Key.Back && it.key != Key.F11
+        !overPage && tvExtensions?.previewFillsWindow == true && it.key != Key.Escape && it.key != Key.Back && it.key != Key.F11
     }
     if (!enabled) return covered
     val manager = LocalFocusManager.current

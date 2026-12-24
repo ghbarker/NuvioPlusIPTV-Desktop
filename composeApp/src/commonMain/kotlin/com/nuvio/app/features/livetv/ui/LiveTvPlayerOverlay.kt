@@ -541,7 +541,7 @@ internal fun LiveTvPlayerOverlay(
                         panelOpen = false
                         true
                     } else false
-                }.tvNavigation(true)
+                }.tvNavigation(true, overPage = true)
             }
             Column(
                 modifier = Modifier
