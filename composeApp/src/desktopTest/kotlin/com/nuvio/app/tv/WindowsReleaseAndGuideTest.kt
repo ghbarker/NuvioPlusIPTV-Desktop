@@ -87,6 +87,21 @@ class WindowsReleaseAndGuideTest {
         }
     }
 
+    @Test fun dayLabelsFollowTheDeviceRatherThanEasternTime() {
+        val original = java.util.TimeZone.getDefault()
+        try {
+            for (zone in listOf("Europe/London", "Asia/Tokyo", "America/Los_Angeles")) {
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(zone))
+                val midnight = LocalDate.of(2026, 12, 20).atStartOfDay(ZoneId.of(zone)).toInstant().toEpochMilli()
+                assertTrue(guideTick(midnight, midnight - 1, "00:00").endsWith(" 00:00"), zone)
+                assertEquals("01:00", guideTick(midnight + 3_600_000, midnight, "01:00"), zone)
+                assertEquals("23:00", guideTick(midnight - 3_600_000, midnight - 1, "23:00"), zone)
+            }
+        } finally {
+            java.util.TimeZone.setDefault(original)
+        }
+    }
+
     @Test fun midnightGetsNewLocalDayLabel() {
         val midnight = LocalDate.of(2026, 12, 20).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         assertEquals("11:59", guideTick(midnight - 1, midnight - 1000, "11:59"))

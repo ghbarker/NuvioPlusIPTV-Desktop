@@ -154,7 +154,7 @@ internal fun TvGuideHeader(
                         }
                         if (show != null) {
                             val time = buildString {
-                                if (SportsDates.dayKey(now) != SportsDates.dayKey(show.startMs))
+                                if (SportsDates.localDayKey(now) != SportsDates.localDayKey(show.startMs))
                                     append(SportsDates.dayLabel(show.startMs) + "  ·  ")
                                 append(formatClock(show.startMs) + " – " + formatClock(show.stopMs))
                                 if (show.isLive(now)) append("  ·  " + ((show.stopMs - now + 59999) / 60000) + " min left")
