@@ -2,6 +2,7 @@
 // https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/features/livetv/ui/sports/SportsGameScreen.kt
 package com.nuvio.app.features.livetv.ui.sports
 
+import com.nuvio.app.features.livetv.sports.replayName
 import com.nuvio.app.core.ui.onDesktopSecondaryClick
 import com.nuvio.app.features.livetv.ui.liveTvSideInsets
 import com.nuvio.app.features.livetv.ui.localizedGuideTitle
@@ -883,7 +884,7 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
             }
             if (replays.isNotEmpty()) {
                 val shown = if (moreReplays) replays else replays.take(4)
-                items(shown, key = { "r:" + it.channel.key }) { m -> ReplayRow(m, sides, onPlay = { playVideo(m) }) }
+                items(shown, key = { "r:" + it.channel.key }) { m -> ReplayRow(m, sides, hide, onPlay = { playVideo(m) }) }
                 if (replays.size > 4 && !moreReplays) {
                     item(key = "replays-more") {
                         Text(
@@ -1254,7 +1255,7 @@ private fun AgainRow(title: String, subtitle: String, tag: String, full: Boolean
 
 /** A replay or highlight: a tile in the teams' colours, its name, where it's from and how long, and a tag. */
 @Composable
-private fun ReplayRow(m: ChannelMatch, sides: List<Side>, onPlay: () -> Unit) {
+private fun ReplayRow(m: ChannelMatch, sides: List<Side>, hideScores: Boolean, onPlay: () -> Unit) {
     val tokens = MaterialTheme.nuvio
     val kind = (m.how as? MatchReason.Video)?.kind
     val how = m.how.text()
@@ -1280,7 +1281,8 @@ private fun ReplayRow(m: ChannelMatch, sides: List<Side>, onPlay: () -> Unit) {
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2)) {
-            Text(m.channel.name, style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // A replay's own title can tell the result: only its kind while scores are hidden.
+            Text(replayName(m, hideScores), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOfNotNull(how, m.quality).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             tag?.let { (text, full) ->
                 SportsBadge(stringResource(text), if (full) tokens.colors.accent.copy(alpha = 0.22f) else tokens.colors.surfaceElevated, if (full) tokens.colors.accent else tokens.colors.textSecondary)

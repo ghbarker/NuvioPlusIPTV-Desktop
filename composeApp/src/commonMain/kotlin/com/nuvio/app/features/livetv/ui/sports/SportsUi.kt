@@ -180,7 +180,7 @@ internal fun startLabel(ev: SportsEvent, use24h: Boolean): String = when {
 internal fun cornerStatus(ev: SportsEvent, use24h: Boolean, hideScores: Boolean): String = when (ev.state) {
     GameState.LIVE -> ev.displayStatus()?.takeIf { !hideScores && ev.source != EventSource.GUIDE && ev.hasScore }
         ?: stringResource(Res.string.livetv_sports_started_at, clockText(ev.startMs, use24h))
-    GameState.POST -> if (ev.source == EventSource.GUIDE) stringResource(Res.string.livetv_sports_ended) else (ev.displayStatus() ?: stringResource(Res.string.livetv_sports_final))
+    GameState.POST -> if (ev.source == EventSource.GUIDE) stringResource(Res.string.livetv_sports_ended) else (ev.displayStatus(hideScores) ?: stringResource(Res.string.livetv_sports_final))
     GameState.OFF -> ev.displayStatus() ?: stringResource(Res.string.iptv_sports_postponed)
     GameState.PRE -> startLabel(ev, use24h)
 }
@@ -236,7 +236,7 @@ internal fun countdownLabel(startMs: Long, now: Long): String {
 @Composable
 internal fun whenLabel(ev: SportsEvent, now: Long, use24h: Boolean, hideScores: Boolean): String = when (ev.state) {
     GameState.LIVE -> cornerStatus(ev, use24h, hideScores)
-    GameState.POST -> (if (ev.source == EventSource.GUIDE) stringResource(Res.string.livetv_sports_ended) else (ev.displayStatus() ?: stringResource(Res.string.livetv_sports_final))) + " · " + dayWord(ev.startMs, now)
+    GameState.POST -> (if (ev.source == EventSource.GUIDE) stringResource(Res.string.livetv_sports_ended) else (ev.displayStatus(hideScores) ?: stringResource(Res.string.livetv_sports_final))) + " · " + dayWord(ev.startMs, now)
     GameState.OFF -> ev.displayStatus() ?: stringResource(Res.string.iptv_sports_postponed)
     GameState.PRE -> dayWord(ev.startMs, now) + (if (ev.hasTime) " " + clockText(ev.startMs, use24h) else "")
 }
@@ -247,7 +247,25 @@ internal fun whenLabel(ev: SportsEvent, now: Long, use24h: Boolean, hideScores: 
  * stored English text shows, as it always did (old cached games, clocks like "72'").
  */
 @Composable
-internal fun SportsEvent.displayStatus(): String? = statusText { res, args -> stringResource(res, *args) }
+internal fun SportsEvent.displayStatus(hideScores: Boolean = false): String? =
+    if (hideScores && statusTellsScore(this)) null else statusText { res, args -> stringResource(res, *args) }
+
+private val SETTLED_LATE = Regex("""^(final|ft|f)\b|\b(aet|ot|so|pens?|penalties)\b""", RegexOption.IGNORE_CASE)
+
+/**
+ * True when the feed's own status text gives away how the game stands or ended, as on the TV:
+ * cricket's says it outright, and elsewhere an ending in overtime or on penalties says it was level.
+ */
+internal fun statusTellsScore(ev: SportsEvent): Boolean {
+    val status = ev.status
+    if (ev.statusCode != null || status.isNullOrBlank()) return false
+    val cricket = SportsCatalog.league(ev.leagueId)?.sport == Sport.CRICKET
+    return when (ev.state) {
+        GameState.LIVE -> cricket
+        GameState.POST -> cricket || SETTLED_LATE.containsMatchIn(status.trim())
+        else -> false
+    }
+}
 
 /** [displayStatus] for code that is not inside a composable (a notification, a toast). */
 internal suspend fun SportsEvent.displayStatusText(): String? = statusText { res, args -> getString(res, *args) }
