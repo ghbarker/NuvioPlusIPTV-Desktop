@@ -26,6 +26,12 @@ internal object SportsDates {
         return "${t.year}${two(t.month)}${two(t.day)}"
     }
 
+    /** "yyyyMMdd" for the day [ms] falls on where the device is, for labels. */
+    fun localDayKey(ms: Long): String {
+        val t = CivilTime.at(ms, LiveTvTimeZones.SYSTEM)
+        return "${t.year}${two(t.month)}${two(t.day)}"
+    }
+
     /** "yyyyMM" in US Eastern time. */
     fun monthKey(ms: Long): String {
         val t = CivilTime.at(ms, EASTERN)

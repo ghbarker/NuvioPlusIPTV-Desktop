@@ -1729,7 +1729,7 @@ internal fun guidePage(first: Int, visible: Int, total: Int): IntRange {
 }
 
 internal fun guideTick(time: Long, now: Long, clock: String): String =
-    if (SportsDates.dayKey(time) == SportsDates.dayKey(now)) clock
+    if (SportsDates.localDayKey(time) == SportsDates.localDayKey(now)) clock
     else SportsDates.weekdayLabel(time) + " " + clock
 
 /** Bucket by eight rows so a one-row scroll need not requery the database. */
