@@ -93,7 +93,7 @@
     <string name="livetv_logo_finding">Εύρεση λογοτύπων…</string>
     <string name="livetv_logo_looking">Αναζήτηση στις βιβλιοθήκες λογοτύπων και στο TMDB…</string>
     <string name="livetv_logo_none">Δεν βρέθηκαν λογότυπα για αυτό το κανάλι. Δοκιμάστε αναζήτηση με άλλο όνομα.</string>
-    <string name="livetv_logo_none_query">Κανένα λογότυπο δεν αντιστοιχεί στο \"%1$s\".</string>
+    <string name="livetv_logo_none_query">Κανένα λογότυπο δεν αντιστοιχεί στο "%1$s".</string>
     <string name="livetv_group_new">Νέα ομάδα</string>
     <string name="livetv_group_new_hint">Δεν έχετε δημιουργήσει ομάδες ακόμη. Πληκτρολογήστε ένα όνομα παρακάτω για να δημιουργήσετε μία.</string>
     <string name="livetv_epg_automatic">Αυτόματο</string>
@@ -172,7 +172,7 @@
     <string name="livetv_switch_backup">Μετάβαση σε εφεδρικό κανάλι</string>
     <string name="livetv_adaptive_buffer">Προσαρμοστικό buffer Live TV</string>
     <string name="livetv_adaptive_buffer_description">Το ExoPlayer στοχεύει σε 20 δευτερόλεπτα βίντεο σε buffer. Η αναπαραγωγή επιβραδύνεται σταδιακά κάτω από αυτόν τον στόχο, έως 0.90× στα 10 δευτερόλεπτα ή λιγότερο. Οι φωνές διατηρούν τον τόνο τους. Ενεργοποιήστε τα εφεδρικά κανάλια για αλλαγή ροής αν το buffer παραμένει χαμηλό.</string>
-    <string name="livetv_switch_backup_description">Αν ένα κανάλι δεν παίζει, αλλάξτε σε άλλο κανάλι με το ίδιο όνομα από άλλη ομάδα ή λίστα (όπως \"ESPN\" και \"ESPN Backup\")</string>
+    <string name="livetv_switch_backup_description">Αν ένα κανάλι δεν παίζει, αλλάξτε σε άλλο κανάλι με το ίδιο όνομα από άλλη ομάδα ή λίστα (όπως "ESPN" και "ESPN Backup")</string>
     <string name="livetv_remember_audio">Απομνημόνευση κομματιού ήχου</string>
     <string name="livetv_remember_audio_description">Το κομμάτι ήχου που επιλέγετε σε ένα κανάλι χρησιμοποιείται ξανά την επόμενη φορά που παίζει</string>
     <string name="livetv_drive_unavailable">Το εφεδρικό Google Drive πρέπει να ρυθμιστεί από όποιον δημιουργεί αυτή την εφαρμογή.</string>
@@ -234,7 +234,7 @@
     <string name="livetv_clean_vod_group_names_description">Χρησιμοποιήστε τις ίδιες λέξεις Channel Name Cleanup για ομάδες ταινιών και σειρών. Οι λέξεις ορίζονται στην εφαρμογή TV και συγχρονίζονται. Οι μετονομασμένες ομάδες σας κρατούν τα ονόματά τους.</string>
     <string name="livetv_hide_stray_entries">Απόκρυψη διάσπαρτων καταχωρίσεων</string>
     <string name="livetv_hide_stray_entries_description">Αφήνει έξω περίεργα υπολείμματα που ορισμένοι πάροχοι προσθέτουν στις λίστες τους, όπως ένα επεισόδιο εκπομπής σε δική του ομάδα ενός στοιχείου. Τα πραγματικά κανάλια δεν κρύβονται ποτέ</string>
-    <string name="livetv_clean_group_names_description">Αφαιρέστε τις λέξεις Channel Name Cleanup (που ορίζονται στην εφαρμογή TV) και από τα ονόματα ομάδων, όπως \"| NL | Sports\"</string>
+    <string name="livetv_clean_group_names_description">Αφαιρέστε τις λέξεις Channel Name Cleanup (που ορίζονται στην εφαρμογή TV) και από τα ονόματα ομάδων, όπως "| NL | Sports"</string>
     <string name="livetv_time_shifts_note">Οι μετατοπίσεις ώρας catch-up και οδηγού ορίζονται για κάθε λίστα και οδηγό: πατήστε μία στις Λίστες ή στους Οδηγούς για να την αλλάξετε.</string>
     <string name="livetv_on_demand">On Demand</string>
     <string name="livetv_vod_movies">Ταινίες</string>
@@ -242,7 +242,7 @@
     <string name="livetv_vod_recently_added">Πρόσφατα προστέθηκαν</string>
     <string name="livetv_vod_search_hint">Αναζήτηση ταινιών και σειρών</string>
     <string name="livetv_vod_empty_title">Δεν υπάρχουν ταινίες ή σειρές ακόμη</string>
-    <string name="livetv_vod_empty_body">Ενεργοποιήστε το \"Εισαγωγή ταινιών και σειρών\" για μια λίστα στις ρυθμίσεις Live TV. Οι συνδέσεις Xtream φέρνουν τις ταινίες και σειρές τους· οι λίστες M3U φέρνουν τις καταχωρίσεις ταινιών τους.</string>
+    <string name="livetv_vod_empty_body">Ενεργοποιήστε το "Εισαγωγή ταινιών και σειρών" για μια λίστα στις ρυθμίσεις Live TV. Οι συνδέσεις Xtream φέρνουν τις ταινίες και σειρές τους· οι λίστες M3U φέρνουν τις καταχωρίσεις ταινιών τους.</string>
     <string name="livetv_vod_sort">Ταξινόμηση</string>
     <string name="livetv_vod_manage_groups">Διαχείριση ομάδων</string>
     <string name="livetv_vod_mark_watched">Επισήμανση ως προβληθέν</string>
@@ -395,7 +395,7 @@
     <string name="livetv_network_find_new_folder_name">Όνομα νέου φακέλου</string>
     <string name="livetv_network_find_new_folder_in">Δημιουργείται μέσα στο %1$s.</string>
     <string name="livetv_network_find_create">Δημιουργία</string>
-    <string name="livetv_network_find_bad_folder_name">Πληκτρολογήστε όνομα φακέλου χωρίς κάθετες ή : * ? \" &lt; &gt; |</string>
+    <string name="livetv_network_find_bad_folder_name">Πληκτρολογήστε όνομα φακέλου χωρίς κάθετες ή : * ? " &lt; &gt; |</string>
     <string name="livetv_network_find_loading_folders">Φόρτωση φακέλων…</string>
     <string name="livetv_rec_space_rule">Όταν ο χώρος εξαντλείται</string>
     <string name="livetv_rec_space_rule_description">Κάτω από 500 MB ελεύθερα, διακοπή εγγραφής ή απελευθέρωση χώρου</string>

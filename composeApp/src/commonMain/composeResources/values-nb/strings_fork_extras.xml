@@ -93,7 +93,7 @@
     <string name="livetv_logo_finding">Finner logoer…</string>
     <string name="livetv_logo_looking">Leter i logobibliotekene og TMDB…</string>
     <string name="livetv_logo_none">Ingen logoer funnet for denne kanalen. Prøv å søke med et annet navn.</string>
-    <string name="livetv_logo_none_query">Ingen logoer samsvarer med \"%1$s\".</string>
+    <string name="livetv_logo_none_query">Ingen logoer samsvarer med "%1$s".</string>
     <string name="livetv_group_new">Ny gruppe</string>
     <string name="livetv_group_new_hint">Du har ikke laget noen grupper ennå. Skriv et navn nedenfor for å lage en.</string>
     <string name="livetv_epg_automatic">Automatisk</string>
@@ -172,7 +172,7 @@
     <string name="livetv_switch_backup">Bytt til en reservekanal</string>
     <string name="livetv_adaptive_buffer">Adaptiv Live TV-buffer</string>
     <string name="livetv_adaptive_buffer_description">ExoPlayer bygger opp mot 20 sekunder med bufret video. Avspillingen bremses gradvis under det målet, ned til 0.90× ved 10 sekunder eller mindre. Stemmer beholder tonehøyden. Aktiver reservekanaler for å bytte strøm hvis bufferen forblir lav.</string>
-    <string name="livetv_switch_backup_description">Hvis en kanal ikke vil spille, bytt til en annen kanal med samme navn fra en annen gruppe eller spilleliste (som \"ESPN\" og \"ESPN Backup\")</string>
+    <string name="livetv_switch_backup_description">Hvis en kanal ikke vil spille, bytt til en annen kanal med samme navn fra en annen gruppe eller spilleliste (som "ESPN" og "ESPN Backup")</string>
     <string name="livetv_remember_audio">Husk lydspor</string>
     <string name="livetv_remember_audio_description">Lydsporet du velger på en kanal, brukes igjen neste gang den spilles av</string>
     <string name="livetv_drive_unavailable">Google Drive-sikkerhetskopi må settes opp av den som bygger denne appen.</string>
@@ -234,7 +234,7 @@
     <string name="livetv_clean_vod_group_names_description">Bruk de samme ordene fra Channel Name Cleanup for film- og seriegrupper. Ordene settes i TV-appen og synkroniseres. Gruppene du har gitt nytt navn, beholder navnene sine.</string>
     <string name="livetv_hide_stray_entries">Skjul løse oppføringer</string>
     <string name="livetv_hide_stray_entries_description">Utelater rare rester noen leverandører legger til i spillelistene sine, som en episode som ligger i sin egen gruppe med bare ett element. Ekte kanaler skjules aldri</string>
-    <string name="livetv_clean_group_names_description">Fjern ordene fra Channel Name Cleanup (satt i TV-appen) fra gruppenavn også, som \"| NL | Sports\"</string>
+    <string name="livetv_clean_group_names_description">Fjern ordene fra Channel Name Cleanup (satt i TV-appen) fra gruppenavn også, som "| NL | Sports"</string>
     <string name="livetv_time_shifts_note">Tidsforskyvning for catch-up og guide settes for hver spilleliste og guide: trykk på en under Spillelister eller Guider for å endre den.</string>
     <string name="livetv_on_demand">On Demand</string>
     <string name="livetv_vod_movies">Filmer</string>
@@ -242,7 +242,7 @@
     <string name="livetv_vod_recently_added">Nylig lagt til</string>
     <string name="livetv_vod_search_hint">Søk etter filmer og serier</string>
     <string name="livetv_vod_empty_title">Ingen filmer eller serier ennå</string>
-    <string name="livetv_vod_empty_body">Slå på \"Importer filmer og serier\" for en spilleliste i Live TV-innstillingene. Xtream-innlogginger tar med filmene og seriene sine; M3U-spillelister tar med filmoppføringene sine.</string>
+    <string name="livetv_vod_empty_body">Slå på "Importer filmer og serier" for en spilleliste i Live TV-innstillingene. Xtream-innlogginger tar med filmene og seriene sine; M3U-spillelister tar med filmoppføringene sine.</string>
     <string name="livetv_vod_sort">Sortering</string>
     <string name="livetv_vod_manage_groups">Administrer grupper</string>
     <string name="livetv_vod_mark_watched">Marker som sett</string>
@@ -395,7 +395,7 @@
     <string name="livetv_network_find_new_folder_name">Navn på ny mappe</string>
     <string name="livetv_network_find_new_folder_in">Den lages inne i %1$s.</string>
     <string name="livetv_network_find_create">Opprett</string>
-    <string name="livetv_network_find_bad_folder_name">Skriv et mappenavn uten skråstreker eller : * ? \" &lt; &gt; |</string>
+    <string name="livetv_network_find_bad_folder_name">Skriv et mappenavn uten skråstreker eller : * ? " &lt; &gt; |</string>
     <string name="livetv_network_find_loading_folders">Laster mapper…</string>
     <string name="livetv_rec_space_rule">Når lagringsplassen er lav</string>
     <string name="livetv_rec_space_rule_description">Under 500 MB ledig, stopp opptak eller frigjør plass</string>

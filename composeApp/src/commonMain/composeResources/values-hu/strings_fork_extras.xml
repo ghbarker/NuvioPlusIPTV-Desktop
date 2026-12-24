@@ -93,7 +93,7 @@
     <string name="livetv_logo_finding">Logók keresése…</string>
     <string name="livetv_logo_looking">Keresés a logókönyvtárakban és a TMDB-ben…</string>
     <string name="livetv_logo_none">Ehhez a csatornához nem található logó. Próbálj másik névvel keresni.</string>
-    <string name="livetv_logo_none_query">Nincs logó, amely illene erre: \"%1$s\"</string>
+    <string name="livetv_logo_none_query">Nincs logó, amely illene erre: "%1$s"</string>
     <string name="livetv_group_new">Új csoport</string>
     <string name="livetv_group_new_hint">Még nem hoztál létre csoportot. Írj be egy nevet alább a létrehozáshoz.</string>
     <string name="livetv_epg_automatic">Automatikus</string>
@@ -172,7 +172,7 @@
     <string name="livetv_switch_backup">Váltás tartalék csatornára</string>
     <string name="livetv_adaptive_buffer">Adaptív Live TV-puffer</string>
     <string name="livetv_adaptive_buffer_description">Az ExoPlayer 20 másodperces pufferelt videó felé építkezik. A lejátszás e cél alatt fokozatosan lassul, 10 másodpercnél vagy kevesebbnél egészen 0,90× sebességig. A hangok magassága megmarad. Engedélyezd a tartalék csatornákat, hogy alacsony puffer esetén streamet váltson.</string>
-    <string name="livetv_switch_backup_description">Ha egy csatorna nem játszható le, válts egy másik csoportból vagy lejátszási listából származó, azonos nevű másik csatornára (például \"ESPN\" és \"ESPN Backup\")</string>
+    <string name="livetv_switch_backup_description">Ha egy csatorna nem játszható le, válts egy másik csoportból vagy lejátszási listából származó, azonos nevű másik csatornára (például "ESPN" és "ESPN Backup")</string>
     <string name="livetv_remember_audio">Hangsáv megjegyzése</string>
     <string name="livetv_remember_audio_description">A csatornán kiválasztott hangsávot a következő lejátszáskor is használja</string>
     <string name="livetv_drive_unavailable">A Google Drive biztonsági mentést annak kell beállítania, aki ezt az alkalmazást összeállítja.</string>
@@ -234,7 +234,7 @@
     <string name="livetv_clean_vod_group_names_description">Használd ugyanazokat a Channel Name Cleanup szavakat a film- és sorozatcsoportokhoz. A szavak a TV-alkalmazásban vannak beállítva és szinkronizálódnak. Az átnevezett csoportjaid megtartják a nevüket.</string>
     <string name="livetv_hide_stray_entries">Szórt bejegyzések elrejtése</string>
     <string name="livetv_hide_stray_entries_description">Kihagyja a furcsa maradékokat, amelyeket egyes szolgáltatók hozzáadnak a lejátszási listáikhoz, például egy saját, egyelemes csoportban lévő műsorepizódot. A valódi csatornák soha nem rejtődnek el</string>
-    <string name="livetv_clean_group_names_description">A Channel Name Cleanup szavakat (a TV-alkalmazásban beállítva) vedd le a csoportnevekről is, például \"| NL | Sports\"</string>
+    <string name="livetv_clean_group_names_description">A Channel Name Cleanup szavakat (a TV-alkalmazásban beállítva) vedd le a csoportnevekről is, például "| NL | Sports"</string>
     <string name="livetv_time_shifts_note">A visszanézés és a műsor időeltolását minden lejátszási listánál és műsornál külön állíthatod be: koppints egyre a Lejátszási listák vagy a Műsorok alatt a módosításhoz.</string>
     <string name="livetv_on_demand">On Demand</string>
     <string name="livetv_vod_movies">Filmek</string>
@@ -242,7 +242,7 @@
     <string name="livetv_vod_recently_added">Legutóbb hozzáadott</string>
     <string name="livetv_vod_search_hint">Filmek és sorozatok keresése</string>
     <string name="livetv_vod_empty_title">Még nincsenek filmek vagy sorozatok</string>
-    <string name="livetv_vod_empty_body">Kapcsold be a \"Filmek és sorozatok importálása\" lehetőséget egy lejátszási listánál a Live TV beállításokban. Az Xtream bejelentkezések hozzák a filmjeiket és sorozataikat; az M3U lejátszási listák a filmbejegyzéseiket hozzák.</string>
+    <string name="livetv_vod_empty_body">Kapcsold be a "Filmek és sorozatok importálása" lehetőséget egy lejátszási listánál a Live TV beállításokban. Az Xtream bejelentkezések hozzák a filmjeiket és sorozataikat; az M3U lejátszási listák a filmbejegyzéseiket hozzák.</string>
     <string name="livetv_vod_sort">Rendezés</string>
     <string name="livetv_vod_manage_groups">Csoportok kezelése</string>
     <string name="livetv_vod_mark_watched">Megjelölés megtekintettként</string>
@@ -395,7 +395,7 @@
     <string name="livetv_network_find_new_folder_name">Új mappa neve</string>
     <string name="livetv_network_find_new_folder_in">Itt jön létre: %1$s.</string>
     <string name="livetv_network_find_create">Létrehozás</string>
-    <string name="livetv_network_find_bad_folder_name">Adj meg egy mappanevet perjelek és : * ? \" &lt; &gt; | jelek nélkül</string>
+    <string name="livetv_network_find_bad_folder_name">Adj meg egy mappanevet perjelek és : * ? " &lt; &gt; | jelek nélkül</string>
     <string name="livetv_network_find_loading_folders">Mappák betöltése…</string>
     <string name="livetv_rec_space_rule">Amikor a tárhely fogytán van</string>
     <string name="livetv_rec_space_rule_description">500 MB szabad hely alatt állítsd le a felvételt, vagy szabadíts fel helyet</string>

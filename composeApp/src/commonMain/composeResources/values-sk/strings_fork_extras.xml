@@ -93,7 +93,7 @@
     <string name="livetv_logo_finding">Hľadajú sa logá…</string>
     <string name="livetv_logo_looking">Hľadá sa v knižniciach log a v TMDB…</string>
     <string name="livetv_logo_none">Pre tento kanál sa nenašli žiadne logá. Skúste hľadať pod iným názvom.</string>
-    <string name="livetv_logo_none_query">Žiadne logá nezodpovedajú \"%1$s\".</string>
+    <string name="livetv_logo_none_query">Žiadne logá nezodpovedajú "%1$s".</string>
     <string name="livetv_group_new">Nová skupina</string>
     <string name="livetv_group_new_hint">Ešte ste nevytvorili žiadne skupiny. Nižšie napíšte názov a vytvorte jednu.</string>
     <string name="livetv_epg_automatic">Automaticky</string>
@@ -172,7 +172,7 @@
     <string name="livetv_switch_backup">Prepnúť na záložný kanál</string>
     <string name="livetv_adaptive_buffer">Adaptívny buffer Live TV</string>
     <string name="livetv_adaptive_buffer_description">ExoPlayer vytvára až 20 sekúnd videa vo vyrovnávacej pamäti. Prehrávanie sa pod týmto cieľom postupne spomaľuje, až na 0.90× pri 10 sekundách alebo menej. Hlasy si zachovávajú výšku. Povoľte záložné kanály na prepínanie zdrojov, ak vyrovnávacia pamäť zostáva nízka.</string>
-    <string name="livetv_switch_backup_description">Ak sa kanál nedá prehrať, prepnite na iný kanál s rovnakým názvom z inej skupiny alebo playlistu (napríklad \"ESPN\" a \"ESPN Backup\")</string>
+    <string name="livetv_switch_backup_description">Ak sa kanál nedá prehrať, prepnite na iný kanál s rovnakým názvom z inej skupiny alebo playlistu (napríklad "ESPN" a "ESPN Backup")</string>
     <string name="livetv_remember_audio">Zapamätať si zvukovú stopu</string>
     <string name="livetv_remember_audio_description">Zvuková stopa, ktorú vyberiete na kanáli, sa použije znova pri jeho ďalšom prehrávaní</string>
     <string name="livetv_drive_unavailable">Zálohu na Disku Google musí nastaviť ten, kto zostavuje túto aplikáciu.</string>
@@ -395,7 +395,7 @@
     <string name="livetv_network_find_new_folder_name">Názov nového priečinka</string>
     <string name="livetv_network_find_new_folder_in">Vytvorí sa vnútri %1$s.</string>
     <string name="livetv_network_find_create">Vytvoriť</string>
-    <string name="livetv_network_find_bad_folder_name">Zadajte názov priečinka bez lomiek alebo : * ? \" &lt; &gt; |</string>
+    <string name="livetv_network_find_bad_folder_name">Zadajte názov priečinka bez lomiek alebo : * ? " &lt; &gt; |</string>
     <string name="livetv_network_find_loading_folders">Načítavajú sa priečinky…</string>
     <string name="livetv_rec_space_rule">Keď dochádza miesto v úložisku</string>
     <string name="livetv_rec_space_rule_description">Pri menej ako 500 MB voľného miesta zastaviť nahrávanie alebo uvoľniť miesto</string>

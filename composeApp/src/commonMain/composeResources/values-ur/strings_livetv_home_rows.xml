@@ -69,7 +69,7 @@
     <string name="home_rows_sort_ending">سب سے پہلے ختم ہونے والے</string>
     <string name="home_rows_option_next">اگلا کیا ہے دکھائیں</string>
     <string name="home_rows_option_hide_empty">بغیر گائیڈ والے چینلز چھپائیں</string>
-    <string name="home_rows_option_hide_empty_hint">وہ چینلز چھوڑ دیتا ہے جو \"No information\" دکھاتے ہیں</string>
+    <string name="home_rows_option_hide_empty_hint">وہ چینلز چھوڑ دیتا ہے جو "No information" دکھاتے ہیں</string>
     <string name="home_rows_option_tap">کارڈ پر ٹیپ کرنا</string>
     <string name="home_rows_tap_full">فل اسکرین چلاتا ہے</string>
     <string name="home_rows_tap_guide">گائیڈ کھولتا ہے</string>

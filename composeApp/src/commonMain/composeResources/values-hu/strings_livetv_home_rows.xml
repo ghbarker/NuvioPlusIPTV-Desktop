@@ -69,7 +69,7 @@
     <string name="home_rows_sort_ending">Leghamarabb végződő</string>
     <string name="home_rows_option_next">Mutasd, mi jön ezután</string>
     <string name="home_rows_option_hide_empty">Műsorújság nélküli csatornák elrejtése</string>
-    <string name="home_rows_option_hide_empty_hint">Kihagyja a \\\"Nincs információ\\\" feliratú csatornákat</string>
+    <string name="home_rows_option_hide_empty_hint">Kihagyja a \\"Nincs információ\\" feliratú csatornákat</string>
     <string name="home_rows_option_tap">Kártyára koppintás</string>
     <string name="home_rows_tap_full">Teljes képernyőn játssza le</string>
     <string name="home_rows_tap_guide">Megnyitja a műsorújságot</string>

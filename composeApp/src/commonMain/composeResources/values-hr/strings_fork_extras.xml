@@ -93,7 +93,7 @@
     <string name="livetv_logo_finding">Traže se logotipi…</string>
     <string name="livetv_logo_looking">Pretražujem knjižnice logotipa i TMDB…</string>
     <string name="livetv_logo_none">Nisu pronađeni logotipi za ovaj kanal. Pokušajte pretražiti s drugim nazivom.</string>
-    <string name="livetv_logo_none_query">Nijedan logotip ne odgovara \"%1$s\".</string>
+    <string name="livetv_logo_none_query">Nijedan logotip ne odgovara "%1$s".</string>
     <string name="livetv_group_new">Nova grupa</string>
     <string name="livetv_group_new_hint">Još niste izradili nijednu grupu. Upišite naziv u nastavku da biste izradili jednu.</string>
     <string name="livetv_epg_automatic">Automatski</string>
@@ -172,7 +172,7 @@
     <string name="livetv_switch_backup">Prijeđite na rezervni kanal</string>
     <string name="livetv_adaptive_buffer">Prilagodljivi međuspremnik za Live TV</string>
     <string name="livetv_adaptive_buffer_description">ExoPlayer gradi do 20 sekundi videa u međuspremniku. Reprodukcija se postupno usporava ispod tog cilja, do 0,90× pri 10 sekundi ili manje. Glasovi zadržavaju visinu. Omogućite pričuvne kanale za prebacivanje prijenosa ako međuspremnik ostane nizak.</string>
-    <string name="livetv_switch_backup_description">Ako se kanal ne može reproducirati, prebacite se na drugi kanal s istim nazivom iz druge grupe ili popisa (poput \"ESPN\" i \"ESPN Backup\")</string>
+    <string name="livetv_switch_backup_description">Ako se kanal ne može reproducirati, prebacite se na drugi kanal s istim nazivom iz druge grupe ili popisa (poput "ESPN" i "ESPN Backup")</string>
     <string name="livetv_remember_audio">Zapamti zvučni zapis</string>
     <string name="livetv_remember_audio_description">Zvučni zapis koji odaberete na kanalu ponovno se koristi pri sljedećoj reprodukciji</string>
     <string name="livetv_drive_unavailable">Sigurnosnu kopiju na Google Drive mora postaviti onaj tko gradi ovu aplikaciju.</string>
@@ -234,7 +234,7 @@
     <string name="livetv_clean_vod_group_names_description">Upotrijebite iste riječi za čišćenje naziva kanala za grupe filmova i serija. Riječi se postavljaju u TV aplikaciji i sinkroniziraju. Vaše preimenovane grupe zadržavaju svoje nazive.</string>
     <string name="livetv_hide_stray_entries">Sakrijte zalutale unose</string>
     <string name="livetv_hide_stray_entries_description">Izostavlja čudne ostatke koje neki pružatelji dodaju svojim popisima, poput epizode emisije u vlastitoj grupi s jednom stavkom. Pravi kanali nikada se ne skrivaju</string>
-    <string name="livetv_clean_group_names_description">Uklonite i riječi za čišćenje naziva kanala (postavljene u aplikaciji za TV) iz naziva grupa, poput \"| NL | Sports\"</string>
+    <string name="livetv_clean_group_names_description">Uklonite i riječi za čišćenje naziva kanala (postavljene u aplikaciji za TV) iz naziva grupa, poput "| NL | Sports"</string>
     <string name="livetv_time_shifts_note">Pomaci vremena za Sustigni i vodič postavljaju se za svaki popis i vodič: dodirnite jedan pod Popisi ili Vodiči da biste ga promijenili.</string>
     <string name="livetv_on_demand">On Demand</string>
     <string name="livetv_vod_movies">Filmovi</string>
@@ -242,7 +242,7 @@
     <string name="livetv_vod_recently_added">Nedavno dodano</string>
     <string name="livetv_vod_search_hint">Pretražite filmove i serije</string>
     <string name="livetv_vod_empty_title">Još nema filmova ni serija</string>
-    <string name="livetv_vod_empty_body">Uključite \"Uvoz filmova i serija\" za popis u postavkama za Live TV. Xtream prijave donose svoje filmove i serije; M3U popisi donose svoje unose filmova.</string>
+    <string name="livetv_vod_empty_body">Uključite "Uvoz filmova i serija" za popis u postavkama za Live TV. Xtream prijave donose svoje filmove i serije; M3U popisi donose svoje unose filmova.</string>
     <string name="livetv_vod_sort">Sortiranje</string>
     <string name="livetv_vod_manage_groups">Upravljajte grupama</string>
     <string name="livetv_vod_mark_watched">Označi kao pogledano</string>
@@ -395,7 +395,7 @@
     <string name="livetv_network_find_new_folder_name">Naziv nove mape</string>
     <string name="livetv_network_find_new_folder_in">Izrađuje se unutar %1$s.</string>
     <string name="livetv_network_find_create">Stvori</string>
-    <string name="livetv_network_find_bad_folder_name">Upišite naziv mape bez kosih crta ili : * ? \" &lt; &gt; |</string>
+    <string name="livetv_network_find_bad_folder_name">Upišite naziv mape bez kosih crta ili : * ? " &lt; &gt; |</string>
     <string name="livetv_network_find_loading_folders">Učitavanje mapa…</string>
     <string name="livetv_rec_space_rule">Kada pohrana ponestaje</string>
     <string name="livetv_rec_space_rule_description">Ispod 500 MB slobodno zaustavite snimanje ili oslobodite prostor</string>

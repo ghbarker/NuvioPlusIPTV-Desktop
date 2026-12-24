@@ -69,7 +69,7 @@
     <string name="home_rows_sort_ending">সবার আগে শেষ হচ্ছে</string>
     <string name="home_rows_option_next">এরপর কী আছে দেখান</string>
     <string name="home_rows_option_hide_empty">গাইড নেই এমন চ্যানেল লুকান</string>
-    <string name="home_rows_option_hide_empty_hint">\\\"কোনো তথ্য নেই\\\" দেখানো চ্যানেলগুলো বাদ দেয়</string>
+    <string name="home_rows_option_hide_empty_hint">\\"কোনো তথ্য নেই\\" দেখানো চ্যানেলগুলো বাদ দেয়</string>
     <string name="home_rows_option_tap">কার্ডে ট্যাপ করা</string>
     <string name="home_rows_tap_full">ফুলস্ক্রিনে প্লে করে</string>
     <string name="home_rows_tap_guide">গাইড খোলে</string>

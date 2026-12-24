@@ -143,7 +143,7 @@
     <string name="livetv_ui_tap_to_manage">পরিচালনা করতে ট্যাপ করুন</string>
     <string name="livetv_ui_add_multiview">মাল্টিভিউতে যোগ করুন</string>
     <string name="livetv_ui_backups">ব্যাকআপ</string>
-    <string name="livetv_ui_also_showing">\"আরও যেখানে চলছে: %1$s\"</string>
+    <string name="livetv_ui_also_showing">"আরও যেখানে চলছে: %1$s"</string>
     <string name="livetv_ui_this_game">এই খেলা</string>
     <string name="livetv_ui_addon_stream">অ্যাডন স্ট্রিম · %1$s</string>
     <string name="livetv_ui_same_channel_other">একই চ্যানেল, অন্য স্ট্রিম</string>
@@ -204,7 +204,7 @@
     <string name="livetv_country_za">দক্ষিণ আফ্রিকা</string>
     <string name="livetv_offset_hours">%1$s%2$d ঘণ্টা</string>
     <string name="livetv_offset_hours_minutes">%1$s%2$d ঘণ্টা %3$d মিনিট</string>
-    <string name="livetv_delete_source_title">%1$s \"%2$s\"?</string>
+    <string name="livetv_delete_source_title">%1$s "%2$s"?</string>
     <string name="livetv_stream_format_auto">অটো</string>
     <string name="livetv_playlist_default_name">প্লেলিস্ট</string>
     <string name="livetv_ui_mv_audio_selected">অডিও বাছা হয়েছে</string>

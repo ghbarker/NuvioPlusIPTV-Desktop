@@ -23,10 +23,10 @@
     <string name="livetv_ui_zone_moscow">מוסקבה</string>
     <string name="livetv_ui_zone_gulf">המפרץ (דובאי)</string>
     <string name="livetv_ui_zone_india">הודו</string>
-    <string name="livetv_ui_zone_us_eastern">מזרח ארה\"ב (ניו יורק)</string>
-    <string name="livetv_ui_zone_us_central">מרכז ארה\"ב (שיקגו)</string>
-    <string name="livetv_ui_zone_us_mountain">אזור ההרים בארה\"ב (דנוור)</string>
-    <string name="livetv_ui_zone_us_pacific">מערב ארה\"ב (לוס אנג'לס)</string>
+    <string name="livetv_ui_zone_us_eastern">מזרח ארה"ב (ניו יורק)</string>
+    <string name="livetv_ui_zone_us_central">מרכז ארה"ב (שיקגו)</string>
+    <string name="livetv_ui_zone_us_mountain">אזור ההרים בארה"ב (דנוור)</string>
+    <string name="livetv_ui_zone_us_pacific">מערב ארה"ב (לוס אנג'לס)</string>
     <string name="livetv_ui_cal_upcoming_row">שורת הקרובים בבית</string>
     <string name="livetv_ui_cal_upcoming_row_desc">הפרקים הבאים של התוכניות שלך בשורת 'הקרובים' בדף הבית.</string>
     <string name="livetv_ui_cal_new_cards">כרטיסי פרקים חדשים בדף הבית</string>
@@ -149,7 +149,7 @@
     <string name="livetv_ui_tap_to_manage">יש להקיש לניהול</string>
     <string name="livetv_ui_add_multiview">הוספה ל-Multiview</string>
     <string name="livetv_ui_backups">גיבויים</string>
-    <string name="livetv_ui_also_showing">\"משדרים גם את %1$s\"</string>
+    <string name="livetv_ui_also_showing">"משדרים גם את %1$s"</string>
     <string name="livetv_ui_this_game">משחק זה</string>
     <string name="livetv_ui_addon_stream">זרם תוסף · %1$s</string>
     <string name="livetv_ui_same_channel_other">אותו ערוץ, זרמים אחרים</string>
@@ -210,8 +210,8 @@
     <string name="livetv_country_za">דרום אפריקה</string>
     <string name="livetv_offset_hours">%1$s%2$d שע׳</string>
     <string name="livetv_offset_hours_minutes">%1$s%2$d שע׳ %3$d דק׳</string>
-    <string name="livetv_delete_source_title">%1$s \"%2$s\"?</string>
-    <string name="livetv_stream_format_auto">\"אוטומטי\"</string>
+    <string name="livetv_delete_source_title">%1$s "%2$s"?</string>
+    <string name="livetv_stream_format_auto">"אוטומטי"</string>
     <string name="livetv_playlist_default_name">פלייליסט</string>
     <string name="livetv_ui_mv_audio_selected">השמע נבחר</string>
     <string name="livetv_ui_mv_change_pane">החלפת חלונית %1$d</string>

@@ -69,7 +69,7 @@
     <string name="home_rows_sort_ending">விரைவில் முடிபவை</string>
     <string name="home_rows_option_next">அடுத்து என்ன உள்ளது என்பதைக் காட்டு</string>
     <string name="home_rows_option_hide_empty">வழிகாட்டி இல்லாத சேனல்களை மறைக்கவும்</string>
-    <string name="home_rows_option_hide_empty_hint">\\\"No information\\\" காட்டும் சேனல்களை விட்டுவிடுகிறது</string>
+    <string name="home_rows_option_hide_empty_hint">\\"No information\\" காட்டும் சேனல்களை விட்டுவிடுகிறது</string>
     <string name="home_rows_option_tap">அட்டையைத் தட்டுவது</string>
     <string name="home_rows_tap_full">முழுத் திரையில் இயக்குகிறது</string>
     <string name="home_rows_tap_guide">வழிகாட்டியைத் திறக்கிறது</string>

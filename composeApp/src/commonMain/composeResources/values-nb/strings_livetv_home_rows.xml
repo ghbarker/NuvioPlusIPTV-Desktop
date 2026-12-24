@@ -69,7 +69,7 @@
     <string name="home_rows_sort_ending">Slutter først</string>
     <string name="home_rows_option_next">Vis hva som er neste</string>
     <string name="home_rows_option_hide_empty">Skjul kanaler uten guide</string>
-    <string name="home_rows_option_hide_empty_hint">Utelater kanaler som viser \"Ingen informasjon\"</string>
+    <string name="home_rows_option_hide_empty_hint">Utelater kanaler som viser "Ingen informasjon"</string>
     <string name="home_rows_option_tap">Trykk på et kort</string>
     <string name="home_rows_tap_full">Spiller av i fullskjerm</string>
     <string name="home_rows_tap_guide">Åpner guiden</string>

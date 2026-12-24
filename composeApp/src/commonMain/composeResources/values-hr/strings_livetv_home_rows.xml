@@ -69,7 +69,7 @@
     <string name="home_rows_sort_ending">Najprije završava</string>
     <string name="home_rows_option_next">Prikaži što je sljedeće</string>
     <string name="home_rows_option_hide_empty">Sakrij kanale bez vodiča</string>
-    <string name="home_rows_option_hide_empty_hint">Izostavlja kanale koji prikazuju \"Nema informacija\"</string>
+    <string name="home_rows_option_hide_empty_hint">Izostavlja kanale koji prikazuju "Nema informacija"</string>
     <string name="home_rows_option_tap">Dodirivanje kartice</string>
     <string name="home_rows_tap_full">Reproducira preko cijelog zaslona</string>
     <string name="home_rows_tap_guide">Otvara vodič</string>
