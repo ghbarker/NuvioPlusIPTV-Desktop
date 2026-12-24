@@ -64,7 +64,7 @@ BREAKS = [
     # Second and third rounds: a second part of a test already broken above.
     b(2, 'theGroupMenuAndThePinPrompt', UI + 'WindowsGuideNavigation.kt', '.takeIf { lockable && !lockSet }', '.takeIf { false }'),
     b(2, 'aShowPlaysTheFirstUnwatchedEpisodeAndCanBeMarkedWatched', UI + 'RecordingShows.kt', 'if (show.episodes.any { spots[it.id]?.watched != true }) TextButton', 'if (false) TextButton'),
-    b(2, 'hiddenScoresCoverTheStatusAndTheReplayName', C + 'sports/SportsMatchReasonText.kt', 'if (hideScores && kind != null)', 'if (false && kind != null)'),
+    b(2, 'hiddenScoresCoverTheStatusAndTheReplayName', C + 'sports/SportsMatchReasonText.kt', 'return if (hideScores && kind != null) videoKindText(kind) else m.channel.name', 'return m.channel.name'),
     b(3, 'theGroupMenuAndThePinPrompt', UI + 'LiveTvGuideScreen.kt', '(it.channels.isNotEmpty() || it.group.locked)', 'it.channels.isNotEmpty()'),
 ]
 
@@ -87,9 +87,9 @@ def restore():
 sys.stdout.reconfigure(encoding='utf-8')
 # Seen to fail in run 51629935486, so not run again.
 SEEN = set(['aCatchupSaveCutOffIsSetAgain', 'aChannelThatDoesntAnswerAtFirstIsTriedAgain', 'aCopyInALockedGroupNeedsThePin', 'aCutOffRecordingIsHandedOutOnce', 'aFailedGroupListStopsTheUpdate', 'aHomeFeedThatPausesCanBeAskedForMore', 'aLongPlaylistIsReadToTheEnd', 'aNewProfileOrPinLocksAgain', 'aReminderForALockedChannelAsksFirst', 'aRenamedAdultGroupStaysLocked', 'anEpisodeThatMovedLeavesItsOldTime', 'anotherSeasonsListDoesntStandInForTheOneAsked', 'comingBackFromTheTrayLocksWhatThePinOpened', 'keepingTheNewestCountsShowsNotFiles', 'lockingAGroupAgainTakesBackWhatThePinOpened', 'newProfilesUseTvCaptionAndUpcomingDefaultsWithoutOverwritingChoices', 'recordingsOfALockedGroupAreLeftOut', 'repeatsAreDroppedAndTheRestPutInOrder', 'signOutDetachesAnAddedAccountsMediaWithoutExposingItToTheNextAccount', 'signingOutOfTheFirstSlotKeepsTheLiveTvSetupRecordingsAndDownloads', 'theGroupIsSavedWithTheRecording', 'theGroupMenuAndThePinPrompt', 'theNextShowIsSetWhileTheLastOneStillRecords', 'theShowBeingRecordedIsntStartedAgain', 'whatTheAppStopsAsItClosesIsKeptForNextTime'])
-BREAKS = [x for x in BREAKS if x[0] > 1 or not set(x[1]) <= SEEN]
+BREAKS = [x for x in BREAKS if x[0] > 1]
 bad = 0
-for number in (1, 2, 3):
+for number in (2, 3):
     chosen = [x for x in BREAKS if x[0] == number]
     for _, _, path, old, new in chosen:
         apply(path, old, new)
