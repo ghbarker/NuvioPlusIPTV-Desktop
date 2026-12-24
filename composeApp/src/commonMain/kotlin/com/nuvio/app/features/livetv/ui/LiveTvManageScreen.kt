@@ -1,7 +1,5 @@
 package com.nuvio.app.features.livetv.ui
 
-import nuvio.composeapp.generated.resources.livetv_parental_pin
-import com.nuvio.app.features.livetv.parental.ParentalControls
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -93,6 +91,8 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import nuvio.composeapp.generated.resources.home_rows_pick_favorites
 import nuvio.composeapp.generated.resources.home_rows_pick_recent
+import com.nuvio.app.features.livetv.parental.ParentalControls
+import nuvio.composeapp.generated.resources.livetv_parental_pin
 
 /**
  * Manage: groups (drag to reorder, rename, show or hide) and channels (pick a group; drag to
