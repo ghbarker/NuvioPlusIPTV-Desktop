@@ -63,7 +63,7 @@ internal fun TvPlaybackControls(
         }
     }
     val dark = Color.Black.copy(alpha = .88f)
-    BoxWithConstraints(Modifier.fillMaxSize().tvNavigation(true)
+    BoxWithConstraints(Modifier.fillMaxSize().tvNavigation(true, overPage = true)
         .onFocusChanged {
             if (it.hasFocus) TvPlayerFocus.owner = token
             else if (TvPlayerFocus.owner === token) TvPlayerFocus.owner = null

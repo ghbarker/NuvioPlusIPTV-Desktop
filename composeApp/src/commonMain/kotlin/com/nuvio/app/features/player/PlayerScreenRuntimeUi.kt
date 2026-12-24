@@ -152,8 +152,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val panelModifier = if (fold != null) Modifier.fillMaxSize().padding(top = fold.bottom) else Modifier.fillMaxSize()
     val playbackGesturesEnabled = grid == null && initialLoadCompleted && errorMessage == null
     val keyFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(keyFocusRequester) {
-        keyFocusRequester.requestFocus()
+    val smallPane = LivePane.isPane(args.launchId) && !LivePane.full // IPTV Guide preview
+    LaunchedEffect(keyFocusRequester, smallPane) {
+        if (!smallPane) keyFocusRequester.requestFocus()
     }
 
     BindAutoSyncRuntimeEffects() // AutoSync hook

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventType
 import com.nuvio.app.features.player.LocalOverVideo
@@ -540,14 +541,14 @@ internal fun LiveTvPlayerOverlay(
                         panelOpen = false
                         true
                     } else false
-                }.tvNavigation(true)
+                }.tvNavigation(true, overPage = true)
             }
             Column(
                 modifier = Modifier
                     .width(panelWidth)
                     .height(maxHeight - panelTop)
                     .clip(shape)
-                    .background(tokens.colors.background.copy(alpha = if (overVideo != null) 0.78f else 0.95f))
+                    .background(tokens.colors.background.copy(alpha = if (overVideo != null) 0.86f else 0.95f))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .then(navigation)
                     .safeDrawingPadding()
@@ -654,14 +655,19 @@ internal fun LiveTvPlayerOverlay(
                 }
                 val channels = section?.channels.orEmpty()
                 if (guide) {
-                    MiniGuide(channels, currentKey, now, onSwitch = ::tune)
-                } else {
+                    // Made again for each group, so the arrow keys follow a group picked with the mouse.
+                    androidx.compose.runtime.key(section?.group?.id) {
+                        MiniGuide(channels, currentKey, now, takeFocus = windows != null, onSwitch = ::tune)
+                    }
+                } else androidx.compose.runtime.key(section?.group?.id) {
                     val start = channels.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
                     val listState = rememberLazyListState(initialFirstVisibleItemIndex = start)
                     // A small window keeps the list only, so there is still a picture to see.
                     val details = windows != null && liveSettings.overlayShowDetails && panelWidth >= 640.dp
-                    // Arrow keys start from the channel you're watching.
+                    // Arrow keys start from the channel you're watching, or the first of another group.
+                    // "Recently watched" opened on its own keeps the focus on the way to the Guide.
                     val playingRow = remember { FocusRequester() }
+                    val startKey = channels.getOrNull(start)?.key
                     var highlighted by remember(section?.group?.id, currentKey) { mutableStateOf(currentKey) }
                     Row(Modifier.fillMaxSize()) {
                     LazyColumn(
@@ -672,8 +678,8 @@ internal fun LiveTvPlayerOverlay(
                     ) {
                         items(channels, key = { it.key }) { c ->
                             val nn = visibleListing(c.key, now, generation)?.now
-                            val start = windows != null && !recentFirst && c.key == currentKey
-                            if (start) LaunchedEffect(section?.group?.id) { playingRow.requestFocus() }
+                            val start = windows != null && !recentFirst && c.key == startKey
+                            if (start) LaunchedEffect(Unit) { playingRow.requestFocus() }
                             PanelChannelRow(c, nn, now, playing = c.key == currentKey,
                                 modifier = if (start) Modifier.focusRequester(playingRow) else Modifier,
                                 onHighlight = if (details) ({ highlighted = c.key }) else null) { tune(c, nn?.title) }
@@ -766,6 +772,8 @@ private fun ChannelBanner(channel: LiveChannel, nowTitle: String?) {
 private fun PanelPill(label: String, selected: Boolean, onClick: () -> Unit) {
     val tokens = MaterialTheme.nuvio
     val shape = RoundedCornerShape(NuvioTokens.Radius.full)
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
     Text(
         text = label,
         style = MaterialTheme.typography.labelLarge,
@@ -774,9 +782,9 @@ private fun PanelPill(label: String, selected: Boolean, onClick: () -> Unit) {
         maxLines = 1,
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) tokens.colors.accent else Color.Transparent)
-            .border(1.dp, if (selected) tokens.colors.accent else tokens.colors.textPrimary.copy(alpha = 0.16f), shape)
-            .clickable(onClick = onClick)
+            .background(if (selected) tokens.colors.accent else if (hovered) tokens.colors.textPrimary.copy(alpha = 0.14f) else Color.Transparent)
+            .border(1.dp, if (selected) tokens.colors.accent else tokens.colors.textPrimary.copy(alpha = if (hovered) 0.55f else 0.16f), shape)
+            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
             .padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s6),
     )
 }
@@ -784,11 +792,13 @@ private fun PanelPill(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun SegmentButton(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val tokens = MaterialTheme.nuvio
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(NuvioTokens.Radius.sm))
-            .background(if (selected) tokens.colors.surfaceCard else Color.Transparent)
-            .clickable(onClick = onClick)
+            .background(if (selected) tokens.colors.surfaceCard else if (hovered) tokens.colors.textPrimary.copy(alpha = 0.1f) else Color.Transparent)
+            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
             .padding(vertical = NuvioTokens.Space.s6),
         contentAlignment = Alignment.Center,
     ) {
@@ -820,10 +830,12 @@ private fun PanelChannelRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (playing) tokens.colors.accent.copy(alpha = 0.22f)
+            .background(if (playing) tokens.colors.accent.copy(alpha = if (hovered) 0.36f else 0.26f)
+                else if (hovered) tokens.colors.surfaceCard
                 else tokens.colors.surface.copy(alpha = if (LocalOverVideo.current != null) 0.65f else 1f))
-            .border(if (steering) 3.dp else if (playing) 1.5.dp else 0.dp,
-                if (steering) tokens.colors.focusRing else if (playing) tokens.colors.accent else Color.Transparent, shape)
+            .border(if (steering) 3.dp else if (playing || hovered) 1.5.dp else 0.dp,
+                if (steering) tokens.colors.focusRing else if (playing) tokens.colors.accent
+                else if (hovered) tokens.colors.textPrimary.copy(alpha = 0.5f) else Color.Transparent, shape)
             .hoverable(source)
             .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
             .padding(horizontal = NuvioTokens.Space.s8, vertical = NuvioTokens.Space.s8),
@@ -876,9 +888,12 @@ private fun PanelChannelDetails(channel: LiveChannel, now: Long, generation: Int
             }
         }
         items(later, key = { it.startMs }) { p ->
+            // One column for the times, so the show names line up under each other.
             Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10)) {
-                Text(formatClock(p.startMs), style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted, maxLines = 1)
-                Text(localizedGuideTitle(p.title), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(formatClock(p.startMs), style = MaterialTheme.typography.labelMedium, color = tokens.colors.textSecondary, maxLines = 1,
+                    textAlign = TextAlign.End, modifier = Modifier.width(72.dp).alignByBaseline())
+                Text(localizedGuideTitle(p.title), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textPrimary, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).alignByBaseline())
             }
         }
     }
@@ -886,7 +901,7 @@ private fun PanelChannelDetails(channel: LiveChannel, now: Long, generation: Int
 
 /** The next few hours for the group's channels: tap a show on now to switch, a later one for its details. */
 @Composable
-private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Long, onSwitch: (LiveChannel, String?) -> Unit) {
+private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Long, takeFocus: Boolean, onSwitch: (LiveChannel, String?) -> Unit) {
     val tokens = MaterialTheme.nuvio
     val density = LocalDensity.current
     val from = guideSlot(now)
@@ -922,6 +937,9 @@ private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Lon
             }
         }
         val start = channels.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
+        // Arrow keys start from the channel you're watching, or the first one, as in the Channels list.
+        val startRow = remember { FocusRequester() }
+        val startKey = channels.getOrNull(start)?.key
         LazyColumn(
             state = rememberLazyListState(initialFirstVisibleItemIndex = start),
             modifier = Modifier.fillMaxSize(),
@@ -929,7 +947,10 @@ private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Lon
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
         ) {
             items(channels, key = { it.key }) { c ->
+                val focus = takeFocus && c.key == startKey
+                if (focus) LaunchedEffect(Unit) { startRow.requestFocus() }
                 MiniGuideRow(c, programs[c.key].orEmpty(), from, to, now, playing = c.key == currentKey, hScroll = hScroll, pxPerMs = pxPerMs,
+                    channelModifier = if (focus) Modifier.focusRequester(startRow) else Modifier,
                     onChannel = { onSwitch(c, programs[c.key]?.firstOrNull { it.startMs <= now && it.stopMs > now }?.title) },
                     onProgram = { p -> if (p.startMs <= now && p.stopMs > now) onSwitch(c, p.title) else detail = c to p },
                 )
@@ -942,6 +963,8 @@ private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Lon
             detail = null
             openTitle(type, id, name)
         }
+        // Escape closes this before it closes the panel.
+        com.nuvio.app.core.ui.PlatformBackHandler(enabled = true) { detail = null }
         ProgramDetailsDialog(
             channel = c, program = p, now = now,
             onDismiss = { detail = null },
@@ -962,6 +985,7 @@ private fun MiniGuideRow(
     playing: Boolean,
     hScroll: ScrollState,
     pxPerMs: Float,
+    channelModifier: Modifier,
     onChannel: () -> Unit,
     onProgram: (EpgProgram) -> Unit,
 ) {
@@ -973,6 +997,7 @@ private fun MiniGuideRow(
             modifier = Modifier.width(MiniChannelWidth).fillMaxHeight().clip(shape)
                 .background(tokens.colors.surface)
                 .border(if (playing) 1.5.dp else 0.dp, if (playing) tokens.colors.accent else Color.Transparent, shape)
+                .then(channelModifier)
                 .clickable(onClick = onChannel),
             contentAlignment = Alignment.Center,
         ) {

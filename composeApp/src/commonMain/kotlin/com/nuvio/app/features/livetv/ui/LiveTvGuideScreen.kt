@@ -8,6 +8,7 @@ import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.onDesktopSecondaryClick
 import com.nuvio.app.core.ui.onDesktopHorizontalWheel
 import nuvio.composeapp.generated.resources.livetv_guide_filtered
+import com.nuvio.app.features.player.AbovePreview
 import com.nuvio.app.features.player.languageLabelResForCode
 import androidx.compose.material.icons.outlined.FilterAlt
 import com.nuvio.app.features.livetv.record.matchesGuideAiring
@@ -1047,10 +1048,10 @@ private fun GuideGrid(
     }
 
     if (showFilters) {
-        GuideFiltersDialog(languagesByKey, onDismiss = { showFilters = false })
+        AbovePreview({ showFilters = false }) { GuideFiltersDialog(languagesByKey, onDismiss = { showFilters = false }) }
     }
 
-    detail?.let { (channel, program) ->
+    detail?.let { (channel, program) -> AbovePreview({ detail = null }) {
         ProgramDetailsDialog(
             channel, program, now,
             onDismiss = { detail = null },
@@ -1063,8 +1064,8 @@ private fun GuideGrid(
             onCheckAlternatives = if (CurrentGuideStationProbeHost(channel.key).channels().size >= 2)
                 ({ detail = null; stationToCheck = channel }) else null,
         )
-    }
-    stationActions?.let { station ->
+    } }
+    stationActions?.let { station -> AbovePreview({ stationActions = null }) {
         val current = programs[station.key]?.firstOrNull { it.isLive(now) }
         ChannelActionsSheet(
             channel = station,
@@ -1085,13 +1086,13 @@ private fun GuideGrid(
                 }
             },
         )
-    }
-    stationToCheck?.let { station ->
+    } }
+    stationToCheck?.let { station -> AbovePreview({ stationToCheck = null }) {
         GuideStationChecksDialog(station, onDismiss = { stationToCheck = null }, onPlay = { selected ->
             stationToCheck = null
             onPlayChannel(selected, programs[selected.key]?.firstOrNull { it.isLive(now) }?.title)
         })
-    }
+    } }
 }
 
 @Composable

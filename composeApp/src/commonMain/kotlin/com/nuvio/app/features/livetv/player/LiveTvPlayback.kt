@@ -286,6 +286,11 @@ internal object LiveTvPlayback {
         PlayerLaunchStore.put(launch)
     }
 
+    /** For the Guide's preview: playing there isn't yet watching it, so it isn't added to Recent. */
+    suspend fun prepareQuietly(channel: LiveChannel, profileId: Int): Long = withSportsPlaybackHandoff {
+        PlayerLaunchStore.put(launchFor(channel, profileId, null))
+    }
+
     private suspend inline fun <T> withSportsPlaybackHandoff(prepare: () -> T): T {
         if (!sportsProbeSupported) return prepare()
         SportsChannelChecks.beginPlaybackOpen()
