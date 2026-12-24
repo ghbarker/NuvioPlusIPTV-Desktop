@@ -113,9 +113,15 @@ internal object DesktopMenuBarMode {
 
     /** Shows the window (from the tray, a notification or a second launch), then opens [url]. */
     fun openWindow(url: String?) {
-        windowOpen.value = true
+        showFromTray()
         focusRequests.intValue++
         url?.let(::handleAppUrl)
+    }
+
+    /** A window coming back from the tray counts as opening the app again: what the PIN opened locks, as on the TV. */
+    private fun showFromTray() {
+        if (!windowOpen.value) com.nuvio.app.features.livetv.parental.ParentalControls.relock()
+        windowOpen.value = true
     }
 
     private fun traySupported() = runCatching { DesktopMenuBarTray.isSupported }.getOrDefault(false)
@@ -260,7 +266,7 @@ internal object DesktopMenuBarMode {
                 if (open) DesktopMenuBarTray.hide()
                 else if (!DesktopMenuBarTray.show(actions)) {
                     log.w { "couldn't add the tray icon: showing the window" }
-                    windowOpen.value = true
+                    showFromTray()
                     return@collect
                 }
                 MacosDockIcon.setVisible(open)
