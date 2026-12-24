@@ -1,0 +1,63 @@
+package com.nuvio.app.features.player.desktop
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.awt.ComposeDialog
+import androidx.compose.ui.window.DialogWindow
+import com.nuvio.app.core.ui.DesktopEscapeShortcut
+import java.awt.Dialog
+import java.awt.Rectangle
+import java.awt.Window
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import javax.swing.JDialog
+import javax.swing.RootPaneContainer
+
+/**
+ * A see-through window kept exactly over [owner]'s contents. An owned window always sits above
+ * its owner, native video included, and it follows the owner when minimised.
+ */
+@Composable
+internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
+    DialogWindow(
+        create = {
+            ComposeDialog(owner, Dialog.ModalityType.MODELESS).apply {
+                isUndecorated = true
+                isTransparent = true
+                // Alt+F4 here means "close what's on screen", not "hide this window and leave it open".
+                defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
+                addWindowListener(object : WindowAdapter() {
+                    override fun windowClosing(event: WindowEvent) {
+                        DesktopEscapeShortcut.onBack?.invoke()
+                    }
+                })
+                coverOwner(owner)
+            }
+        },
+        dispose = ComposeDialog::dispose,
+    ) {
+        DisposableEffect(window) {
+            val dialog = window
+            val pane = (owner as RootPaneContainer).contentPane
+            val follow = object : ComponentAdapter() {
+                override fun componentMoved(event: ComponentEvent) = dialog.coverOwner(owner)
+                override fun componentResized(event: ComponentEvent) = dialog.coverOwner(owner)
+            }
+            owner.addComponentListener(follow)
+            pane.addComponentListener(follow)
+            dialog.coverOwner(owner)
+            onDispose {
+                owner.removeComponentListener(follow)
+                pane.removeComponentListener(follow)
+            }
+        }
+        content()
+    }
+}
+
+private fun Window.coverOwner(owner: Window) {
+    val pane = (owner as RootPaneContainer).contentPane
+    if (pane.isShowing) bounds = Rectangle(pane.locationOnScreen, pane.size)
+}

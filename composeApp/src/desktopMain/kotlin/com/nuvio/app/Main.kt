@@ -2,6 +2,10 @@
 // https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/desktopMain/kotlin/com/nuvio/app/Main.kt
 package com.nuvio.app
 
+import com.nuvio.app.features.player.desktop.OverVideoWindow
+import com.nuvio.app.features.player.LocalOverVideo
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Composable
 import com.nuvio.app.features.livetv.record.RecordingMoves
 import com.nuvio.app.features.livetv.record.WindowsRecordingWake
 import com.nuvio.app.features.livetv.record.WindowsRecordingSession
@@ -353,7 +357,15 @@ private fun launchDesktopApp(args: Array<String>, arrivals: Channel<Array<String
                     ProvideDesktopWindowInsets(
                         isFullscreen = windowState.placement == WindowPlacement.Fullscreen,
                     ) {
-                        MiddleClickAutoscroll { App() }
+                        // The Windows video is a native window; panels over it need their own.
+                        val overVideo: @Composable (@Composable () -> Unit) -> Unit = { content ->
+                            OverVideoWindow(window, content)
+                        }
+                        CompositionLocalProvider(
+                            LocalOverVideo provides overVideo.takeIf { DesktopHostOs.current == DesktopHostOs.WINDOWS },
+                        ) {
+                            MiddleClickAutoscroll { App() }
+                        }
                     }
                 }
             } else {

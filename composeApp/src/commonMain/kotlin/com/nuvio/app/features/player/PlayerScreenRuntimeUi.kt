@@ -148,12 +148,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val grid = liveGrid
     val gestureCallbacks = rememberSurfaceGestureCallbacks()
     val fold = LocalFold.current?.takeIf { !isInPip }
-    val videoModifier = when {
-        fold != null -> Modifier.fillMaxWidth().height(fold.top)
-        !isInPip && isLiveTv && windowsLiveControls?.open == true ->
-            Modifier.fillMaxWidth(0.6f).fillMaxHeight()
-        else -> Modifier.fillMaxSize()
-    }
+    val videoModifier = if (fold != null) Modifier.fillMaxWidth().height(fold.top) else Modifier.fillMaxSize()
     val panelModifier = if (fold != null) Modifier.fillMaxSize().padding(top = fold.bottom) else Modifier.fillMaxSize()
     val playbackGesturesEnabled = grid == null && initialLoadCompleted && errorMessage == null
     val keyFocusRequester = remember { FocusRequester() }
