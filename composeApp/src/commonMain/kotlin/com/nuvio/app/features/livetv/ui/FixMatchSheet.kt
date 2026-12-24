@@ -50,7 +50,9 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.livetv.data.TitleMatchFixes
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.livetv_fix_match
@@ -105,7 +107,7 @@ internal fun FixMatchSheet(
         if (q.isEmpty()) { results = emptyList(); searched = false; return@LaunchedEffect }
         delay(450) // typing: wait for a pause
         searching = true
-        results = runCatching { TitleMatchFixes.search(q, series, yearText.trim().toIntOrNull()) }.getOrDefault(emptyList())
+        results = stillWanted { TitleMatchFixes.search(q, series, yearText.trim().toIntOrNull()) }.orEmpty()
         searching = false
         searched = true
     }
@@ -191,4 +193,11 @@ private fun MatchCard(c: TitleMatchFixes.Candidate, current: Boolean, onClick: (
             style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted, maxLines = 1,
         )
     }
+}
+
+/** [search]'s answer (null when it failed), unless a newer search has replaced this one: then this one just stops. */
+internal suspend fun <T> stillWanted(search: suspend () -> T): T? {
+    val found = runCatching { search() }.getOrNull()
+    currentCoroutineContext().ensureActive()
+    return found
 }
