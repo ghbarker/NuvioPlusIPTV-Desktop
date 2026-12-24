@@ -145,10 +145,14 @@ private fun Modifier.tvHighlight(
 // Let text inputs, popups, horizontal scrollers and row-edge actions go first.
 @Composable
 internal fun Modifier.tvNavigation(enabled: Boolean): Modifier {
-    if (!enabled) return this
+    // A full screen preview covers the page: its keys mustn't move or play anything underneath.
+    val covered = onPreviewKeyEvent {
+        tvExtensions?.previewFillsWindow == true && it.key != Key.Escape && it.key != Key.Back && it.key != Key.F11
+    }
+    if (!enabled) return covered
     val manager = LocalFocusManager.current
     val shell = LocalTvSurface.current
-    return onPreviewKeyEvent { shell?.shortcut?.invoke(it) == true }.onKeyEvent {
+    return covered.onPreviewKeyEvent { shell?.shortcut?.invoke(it) == true }.onKeyEvent {
         if (it.type != KeyEventType.KeyDown || it.isAltPressed || it.isCtrlPressed || it.isMetaPressed) return@onKeyEvent false
         when (it.key) {
             Key.DirectionLeft -> manager.moveFocus(FocusDirection.Left)

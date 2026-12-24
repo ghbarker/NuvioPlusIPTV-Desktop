@@ -68,6 +68,10 @@ internal class NativeMpvSurfacePlayer(
     @Volatile private var requestedSize = 0L
     @Volatile private var frontBuffer: FrameBuffer? = null
 
+    private var viewWidth = 0
+    private var viewHeight = 0
+    private var fullSize = false
+
     private val frameCounter = mutableIntStateOf(0)
     private val released = CompletableDeferred<Unit>()
 
@@ -88,13 +92,23 @@ internal class NativeMpvSurfacePlayer(
 
     fun setSize(width: Int, height: Int) {
         if (width < MinFrameSide || height < MinFrameSide) return
+        viewWidth = width
+        viewHeight = height
         // Keep each view's conversion/upload cost bounded even on a high resolution monitor.
-        val limitWidth = if (live) 960 else MaxFrameWidth
-        val limitHeight = if (live) 540 else MaxFrameHeight
+        // A live pane is small unless it fills the window.
+        val small = live && !fullSize
+        val limitWidth = if (small) 960 else MaxFrameWidth
+        val limitHeight = if (small) 540 else MaxFrameHeight
         val scale = minOf(1f, limitWidth.toFloat() / width, limitHeight.toFloat() / height)
         val targetWidth = (width * scale).roundToInt().coerceAtLeast(MinFrameSide)
         val targetHeight = (height * scale).roundToInt().coerceAtLeast(MinFrameSide)
         requestedSize = (targetWidth.toLong() shl 32) or targetHeight.toLong()
+    }
+
+    /** Lets a live pane that now fills the window render up to 1080p, on the same connection. */
+    fun setFullSize(full: Boolean) {
+        fullSize = full
+        setSize(viewWidth, viewHeight)
     }
 
     fun setPaused(paused: Boolean) {
