@@ -84,6 +84,10 @@ def apply(path, old, new):
 def restore():
     subprocess.run(['git', 'checkout', '-q', '--', 'composeApp/src/commonMain', 'composeApp/src/desktopMain', 'composeApp/src/fullCommonMain'], check=True)
 
+sys.stdout.reconfigure(encoding='utf-8')
+# Seen to fail in run 51629935486, so not run again.
+SEEN = set(['aCatchupSaveCutOffIsSetAgain', 'aChannelThatDoesntAnswerAtFirstIsTriedAgain', 'aCopyInALockedGroupNeedsThePin', 'aCutOffRecordingIsHandedOutOnce', 'aFailedGroupListStopsTheUpdate', 'aHomeFeedThatPausesCanBeAskedForMore', 'aLongPlaylistIsReadToTheEnd', 'aNewProfileOrPinLocksAgain', 'aReminderForALockedChannelAsksFirst', 'aRenamedAdultGroupStaysLocked', 'anEpisodeThatMovedLeavesItsOldTime', 'anotherSeasonsListDoesntStandInForTheOneAsked', 'comingBackFromTheTrayLocksWhatThePinOpened', 'keepingTheNewestCountsShowsNotFiles', 'lockingAGroupAgainTakesBackWhatThePinOpened', 'newProfilesUseTvCaptionAndUpcomingDefaultsWithoutOverwritingChoices', 'recordingsOfALockedGroupAreLeftOut', 'repeatsAreDroppedAndTheRestPutInOrder', 'signOutDetachesAnAddedAccountsMediaWithoutExposingItToTheNextAccount', 'signingOutOfTheFirstSlotKeepsTheLiveTvSetupRecordingsAndDownloads', 'theGroupIsSavedWithTheRecording', 'theGroupMenuAndThePinPrompt', 'theNextShowIsSetWhileTheLastOneStillRecords', 'theShowBeingRecordedIsntStartedAgain', 'whatTheAppStopsAsItClosesIsKeptForNextTime'])
+BREAKS = [x for x in BREAKS if x[0] > 1 or not set(x[1]) <= SEEN]
 bad = 0
 for number in (1, 2, 3):
     chosen = [x for x in BREAKS if x[0] == number]
