@@ -346,8 +346,13 @@ internal object WindowsTv : TvExtensions {
         MediaDesk.stop()
         return PlaybackHooks.load().takeIf { it.options.enabled }?.let(::WindowsPlaybackObserver)
     }
-    override var previewFillsWindow by mutableStateOf(false)
-        private set
+    private var dbgFills by mutableStateOf(false)
+    override var previewFillsWindow: Boolean
+        get() = dbgFills
+        private set(value) {
+            if (value != dbgFills) println("DBG fills=$value from " + Throwable().stackTrace.filter { "nuvio" in it.className }.take(6).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" })
+            dbgFills = value
+        }
     private var previewPlayable = false
     /** The preview's own volume, kept from one channel to the next while the app runs. */
     private var previewVolume by mutableIntStateOf(100)
@@ -356,6 +361,7 @@ internal object WindowsTv : TvExtensions {
         previewFillsWindow = false
     }
     override fun expandPreview(channel: LiveChannel): Boolean {
+        println("DBG expand from " + Throwable().stackTrace.filter { "nuvio" in it.className }.take(8).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" })
         println("DBG expand pinned=${pinned?.key == channel.key} playable=$previewPlayable permitted=${permitted(channel)}")
         if (pinned?.key != channel.key || !previewPlayable || !permitted(channel)) return false
         // As the full player does; adult channels never go in Recently watched.
