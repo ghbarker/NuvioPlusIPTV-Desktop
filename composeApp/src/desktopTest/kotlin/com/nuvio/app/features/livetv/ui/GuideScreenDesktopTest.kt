@@ -553,7 +553,6 @@ class GuideScreenDesktopTest {
             }
             delay(1_000)
             picture("real-popup", shot())
-            println("DBG before escape: focused=${java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow?.javaClass?.simpleName} top=${DesktopEscapeShortcut.onBack?.javaClass?.name}")
             robot.keyPress(java.awt.event.KeyEvent.VK_ESCAPE); robot.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE)
             until("Esc closes the popup") { window.ownedWindows.none { it is ComposeDialog && it.isShowing } }
             until("the preview is back") { green(slot().center.x.toInt(), slot().center.y.toInt()) }
