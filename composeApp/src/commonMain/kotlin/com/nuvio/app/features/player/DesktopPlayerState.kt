@@ -428,7 +428,9 @@ internal fun PlayerScreenRuntime.desktopPlayerState(): PlayerControlsState {
             !activeSubmitIntroImdbId().isNullOrBlank(),
         showVideoSettings = isIos,
         showSources = !isLiveTv && activeVideoId != null,
-        liveButtons = if (isLiveTv && !isInPip && !playerControlsLocked && liveGrid == null && !smallPane)
+        // "guidePreview" shows no button: it tells the page that a click anywhere means full screen.
+        liveButtons = if (smallPane) listOf("guidePreview")
+        else if (isLiveTv && !isInPip && !playerControlsLocked && liveGrid == null)
             windowsLiveControls?.buttons.orEmpty() else emptyList(),
         livePanelOpen = !isInPip && liveGrid == null && windowsLiveControls?.open == true,
         showEpisodes = !isLiveTv && isSeries,
@@ -621,12 +623,6 @@ internal fun PlayerScreenRuntime.handlePlayerControlsAction(action: PlayerContro
 }
 
 internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: Double): Boolean {
-    // Small in the Guide, the first click on the picture (which the page reads as pause) means full screen.
-    if (LivePane.isPane(args.launchId) && !LivePane.full && type.startsWith("setPlaybackState")) {
-        applyNativePlaybackState(play = true)
-        LivePane.expand()
-        return true
-    }
     if (isLiveTv && !playerControlsLocked && liveGrid == null && windowsLiveControls?.press(type) == true) return true
     if (type.shouldLogPlayerControlsEvent()) {
         playerControlsLog.d { "event type=$type value=$value ${playerControlLogContext()}" }
