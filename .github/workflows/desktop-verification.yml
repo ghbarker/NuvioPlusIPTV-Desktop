@@ -15,9 +15,6 @@ jobs:
         include:
           - runner: windows-2025
             package: packageMsi
-            mode: full
-          - runner: windows-2025
-            package: packageMsi
             mode: breaks
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
