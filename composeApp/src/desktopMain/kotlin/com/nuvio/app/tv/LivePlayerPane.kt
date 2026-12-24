@@ -44,6 +44,7 @@ internal fun LivePlayerPane(
 
     LaunchedEffect(channel.key) {
         // The player moved there itself: it is already playing this.
+        println("DBG pane effect key=${channel.key} playing=$playingKey")
         if (channel.key == playingKey) return@LaunchedEffect
         launchId = null
         LivePane.launchId = null
@@ -61,7 +62,9 @@ internal fun LivePlayerPane(
         }
     }
     DisposableEffect(Unit) {
+        println("DBG pane composed")
         onDispose {
+            println("DBG pane disposed " + Throwable().stackTrace.size)
             LivePane.launchId = null
             LivePane.full = false
             LivePane.startingSession = false
