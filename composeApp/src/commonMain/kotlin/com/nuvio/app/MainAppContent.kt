@@ -5,6 +5,7 @@ package com.nuvio.app
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.nuvio.app.core.ui.onDesktopMouseBack
+import com.nuvio.app.core.ui.PlatformEscapeShortcut
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
@@ -1885,6 +1886,12 @@ internal fun MainAppContent(
                     LocalVerticalBarPadding provides if (drawsUnderVerticalBar) verticalBarPadding else PaddingValues(),
                     LocalLibraryMembershipLookup provides libraryMembershipLookup,
                 ) {
+                // Escape on pages with no back handler of their own. The player keeps its own keys.
+                PlatformEscapeShortcut {
+                    if (navController.currentRoute !is PlayerRoute && !navController.popBackStack()) {
+                        selectedTab = AppScreenTab.Home
+                    }
+                }
                 NavDisplay(
                     backStack = navBackStack,
                     modifier = Modifier
