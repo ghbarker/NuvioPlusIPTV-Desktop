@@ -222,7 +222,7 @@
     <string name="sharing_f_live_show_group_counts">إظهار أعداد القنوات</string>
     <string name="sharing_f_live_show_import_progress">إظهار تقدّم الاستيراد</string>
     <string name="sharing_f_live_show_in_search">إظهار Live TV في البحث</string>
-    <string name="sharing_f_live_show_now_line">إظهار خط \\"الآن\\"</string>
+    <string name="sharing_f_live_show_now_line">إظهار خط "الآن"</string>
     <string name="sharing_f_live_show_playlist_in_info">إظهار اسم قائمة التشغيل في المعلومات</string>
     <string name="sharing_f_live_show_posters">إظهار الملصقات</string>
     <string name="sharing_f_live_show_preview">إظهار المعاينة</string>

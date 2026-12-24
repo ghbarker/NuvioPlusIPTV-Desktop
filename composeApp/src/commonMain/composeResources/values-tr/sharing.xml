@@ -222,7 +222,7 @@
     <string name="sharing_f_live_show_group_counts">Kanal sayılarını göster</string>
     <string name="sharing_f_live_show_import_progress">İçe aktarma ilerlemesini göster</string>
     <string name="sharing_f_live_show_in_search">Live TV'yi aramada göster</string>
-    <string name="sharing_f_live_show_now_line">\\"şimdi\\" satırını göster</string>
+    <string name="sharing_f_live_show_now_line">"şimdi" satırını göster</string>
     <string name="sharing_f_live_show_playlist_in_info">Bilgide oynatma listesi adını göster</string>
     <string name="sharing_f_live_show_posters">Posterleri göster</string>
     <string name="sharing_f_live_show_preview">Önizlemeyi göster</string>
