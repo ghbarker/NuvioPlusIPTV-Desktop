@@ -102,6 +102,73 @@ class GuideScreenDesktopTest {
 
     @Test fun aClickPreviewsAChannelInAnyGroup() = withGuide { clickToPreview() }
 
+    /** Right-click on a group: its menu, locking it from there, and the PIN a locked group asks for. */
+    @Test fun theGroupMenuAndThePinPrompt() = withGuide { lockAGroup() }
+
+    private suspend fun lockAGroup() {
+        val before = LiveTvPreferences.currentSettings().parentalPin
+        LiveTvPreferences.updateSettings { it.copy(parentalPin = "1234") }
+        var groupId: String? = null
+        try {
+            repeat(300) {
+                groupId = LiveTvViewState.list.value.sections.firstOrNull { it.group.title == "Test" }?.group?.id
+                if (groupId == null) delay(100)
+            }
+            val id = checkNotNull(groupId) { "no Test group" }
+            val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            val scene = ImageComposeScene(1400, 850, Density(1f)) {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalTvSurface provides TvSurface()) {
+                    NuvioTheme(darkTheme = true) {
+                        Box(Modifier.fillMaxSize().tvNavigation(true)) {
+                            LiveTvGuideScreen(onBack = {}, onPlayChannel = { _, _ -> })
+                        }
+                    }
+                }
+            }
+            fun SemanticsNode.walk(): Sequence<SemanticsNode> = sequenceOf(this) + children.asSequence().flatMap { it.walk() }
+            fun boxes(match: (String) -> Boolean): List<Rect> = scene.semanticsOwners.asSequence()
+                .flatMap { it.unmergedRootSemanticsNode.walk() }
+                .filter { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { match(it.text) } == true }
+                .map { it.boundsInRoot }.filter { it.width > 0 && it.height > 0 }.toList()
+            fun shows(text: String) = boxes { it == text }.isNotEmpty()
+            /** The group's row in the column on the left (with its count while it isn't locked). */
+            fun group() = boxes { it == "Test" || it.startsWith("Test · ") }.minByOrNull { it.left }?.center
+            suspend fun settle(frames: Int = 30) = repeat(frames) { scene.render(System.nanoTime()).close(); delay(16) }
+            suspend fun until(what: String, ready: () -> Boolean) {
+                repeat(120) { if (ready()) return; settle(10) }
+                error("never: $what")
+            }
+            fun click(at: Offset, button: PointerButton = PointerButton.Primary) {
+                scene.sendPointerEvent(PointerEventType.Move, at, type = PointerType.Mouse)
+                scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Mouse, button = button,
+                    buttons = PointerButtons(isPrimaryPressed = button == PointerButton.Primary, isSecondaryPressed = button == PointerButton.Secondary))
+                scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Mouse, button = button)
+            }
+            try {
+                until("the group is listed") { group() != null }
+                settle()
+                click(group()!!, PointerButton.Secondary)
+                until("its menu") { shows("Manage groups and channels") }
+                settle()
+                for (row in listOf("Rename group", "Hide group", "Lock with PIN")) assertTrue(shows(row), "no \"$row\" in the menu")
+                click(boxes { it == "Lock with PIN" }.first().center)
+                until("the group is locked") { id in LiveTvPreferences.currentUserState().lockedGroups }
+                until("the menu closes") { !shows("Manage groups and channels") }
+                settle()
+
+                until("a locked group stays listed") { group() != null }
+                click(group()!!)
+                until("it asks for the PIN") { shows("“Test” is locked. Enter your PIN") }
+            } finally {
+                scene.close()
+            }
+        } finally {
+            groupId?.let { LiveTvPreferences.setGroupLocked(it, false) }
+            LiveTvPreferences.updateSettings { it.copy(parentalPin = before) }
+        }
+    }
+
     /** Full screen and back with a real player: one connection to the channel throughout. */
     @Test fun fullScreenEnlargesTheRunningPreview() {
         assumeTrue("needs libmpv", com.nuvio.app.features.trailer.desktop.LibMpv.instance != null)
