@@ -53,6 +53,7 @@ import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.data.LiveTvRepository
 import com.nuvio.app.features.livetv.model.LiveChannel
+import com.nuvio.app.features.livetv.multiview.WindowsMultiviewPlayer
 import com.nuvio.app.features.livetv.parental.ParentalControls
 import com.nuvio.app.features.livetv.ui.*
 import com.nuvio.app.features.livetv.ui.sports.SportsChannelPreview
@@ -346,6 +347,8 @@ internal object WindowsTv : TvExtensions {
     override var previewFillsWindow by mutableStateOf(false)
         private set
     private var previewPlayable = false
+    /** The preview's own volume, kept from one channel to the next while the app runs. */
+    private var previewVolume by mutableIntStateOf(100)
     override fun stopPreview() {
         pinned = null
         previewFillsWindow = false
@@ -526,7 +529,7 @@ internal object WindowsTv : TvExtensions {
                 else leaveMedia()
             }
             val full = previewFillsWindow && channel != null
-            var previewMuted by remember(channel?.key, full) { mutableStateOf(false) }
+            var previewMuted by remember(full) { mutableStateOf(false) }
             LaunchedEffect(tab, guide) { previewFillsWindow = false }
             // Added only while full screen, so Back and Escape reach it before the page's own.
             if (full) com.nuvio.app.core.ui.PlatformBackHandler(enabled = true) { previewFillsWindow = false }
@@ -647,18 +650,31 @@ internal object WindowsTv : TvExtensions {
                                         onClose = ::stopPreview, embedded = full || slot != null,
                                         muted = previewMuted, fullScreen = full,
                                         onExpand = { expandPreview(channel) },
-                                        onPlayable = { previewPlayable = it })
+                                        onPlayable = { previewPlayable = it },
+                                        over = { player ->
+                                            val windows = player as? WindowsMultiviewPlayer
+                                            LaunchedEffect(player, previewVolume) { windows?.setVolume(previewVolume) }
+                                            if (full) FullScreenPreviewControls(windows, channel, lineup, previewMuted,
+                                                previewVolume, onVolume = { previewVolume = it; previewMuted = false },
+                                                onMute = { previewMuted = !previewMuted },
+                                                onChannel = { step ->
+                                                    neighbour(lineup, channel, step)?.takeIf(::permitted)?.let { next ->
+                                                        previewPlayable = false
+                                                        LiveTvPreferences.recordWatched(next.key, sourceId = next.sourceId,
+                                                            addToRecent = !ParentalControls.isAdultChannel(next))
+                                                        pinned = next
+                                                    }
+                                                },
+                                                onBack = { previewFillsWindow = false },
+                                                onAllControls = {
+                                                    // The full player opens its own connection.
+                                                    stopPreview()
+                                                    play(channel)
+                                                })
+                                        })
                                     if (expanded && !full) Programme(channel, lineup)
                                 }
                             }
-                            if (full) FullScreenPreviewControls(channel, lineup, previewMuted,
-                                onMute = { previewMuted = !previewMuted },
-                                onBack = { previewFillsWindow = false },
-                                onAllControls = {
-                                    // The full player opens its own connection.
-                                    stopPreview()
-                                    play(channel)
-                                })
                         }
                     }
                 }
@@ -755,9 +771,13 @@ internal object WindowsTv : TvExtensions {
 
 /** What lies over the enlarged preview. It takes every click, so nothing reaches the page underneath. */
 @Composable private fun FullScreenPreviewControls(
-    channel: LiveChannel, lineup: LiveTvListState, muted: Boolean,
-    onMute: () -> Unit, onBack: () -> Unit, onAllControls: () -> Unit
+    player: WindowsMultiviewPlayer?, channel: LiveChannel, lineup: LiveTvListState, muted: Boolean,
+    volume: Int, onVolume: (Int) -> Unit, onMute: () -> Unit, onChannel: (Int) -> Unit,
+    onBack: () -> Unit, onAllControls: () -> Unit
 ) {
+    val surface = player?.surface?.collectAsState()?.value
+    val tracks = surface?.tracks?.value.orEmpty()
+    var menuOpen by remember { mutableStateOf(false) }
     com.nuvio.app.features.player.EnterImmersivePlayerMode(keepScreenAwake = true)
     var moved by remember { mutableIntStateOf(0) }
     var shown by remember { mutableStateOf(true) }
@@ -776,7 +796,8 @@ internal object WindowsTv : TvExtensions {
             }
         }
     }) {
-        if (!shown) return@Box
+        // An open track list keeps the controls up.
+        if (!shown && !menuOpen) return@Box
         val shade = Color.Black.copy(alpha = .6f)
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().background(shade).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -787,7 +808,58 @@ internal object WindowsTv : TvExtensions {
             TextButton(onClick = onAllControls) { Text("All player controls", color = Color.White) }
             IconButton(onClick = onBack) { Icon(Icons.Outlined.Close, "Back to preview", tint = Color.White) }
         }
+        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(shade).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { onChannel(1) }) { Text("Channel up", color = Color.White) }
+            TextButton(onClick = { onChannel(-1) }) { Text("Channel down", color = Color.White) }
+            Spacer(Modifier.weight(1f))
+            val audio = tracks.filter { it.audio }
+            if (audio.size > 1) TrackMenu("Audio", audio.map { Triple(it.id, it.label, it.selected) },
+                onOpen = { menuOpen = it }) { player?.selectAudio(it) }
+            val subtitles = tracks.filter { !it.audio }
+            if (subtitles.isNotEmpty()) TrackMenu("Subtitles",
+                listOf(Triple(0, "Off", subtitles.none { it.selected })) +
+                    subtitles.map { Triple(it.id, it.label, it.selected) },
+                onOpen = { menuOpen = it }) { player?.selectSubtitle(it) }
+            Text("Volume", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Slider(value = if (muted) 0f else volume.toFloat(), onValueChange = { onVolume(it.toInt()) },
+                valueRange = 0f..100f, modifier = Modifier.width(160.dp))
+        }
     }
+}
+
+/** One button that lists tracks as (libmpv number, name, chosen). */
+@Composable private fun TrackMenu(
+    title: String, tracks: List<Triple<Int, String, Boolean>>, onOpen: (Boolean) -> Unit, choose: (Int) -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    fun show(value: Boolean) {
+        open = value
+        onOpen(value)
+    }
+    DisposableEffect(Unit) { onDispose { onOpen(false) } }
+    // Escape closes the list first, not full screen.
+    if (open) com.nuvio.app.core.ui.PlatformBackHandler(enabled = true) { show(false) }
+    Box {
+        TextButton(onClick = { show(true) }) { Text(title, color = Color.White) }
+        DropdownMenu(expanded = open, onDismissRequest = { show(false) }) {
+            tracks.forEach { (id, label, chosen) ->
+                DropdownMenuItem(text = { Text(if (chosen) "$label  ✓" else label) },
+                    onClick = { show(false); choose(id) })
+            }
+        }
+    }
+}
+
+/** The channel [step] places along in the list this one is in, going round at the ends. */
+private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int): LiveChannel? {
+    // Recently watched reorders itself as you go, so it isn't a list to step through.
+    val list = lineup.sections.firstOrNull { section ->
+        section.group.id != com.nuvio.app.features.livetv.model.ChannelGroup.RECENT &&
+            section.channels.any { it.key == channel.key }
+    }?.channels ?: lineup.visible
+    val at = list.indexOfFirst { it.key == channel.key }
+    return if (at < 0 || list.size < 2) null else list[Math.floorMod(at + step, list.size)]
 }
 
 @Composable private fun HomeChannels(

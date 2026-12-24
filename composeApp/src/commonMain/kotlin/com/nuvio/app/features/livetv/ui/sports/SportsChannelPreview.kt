@@ -39,6 +39,7 @@ import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.livetv.model.LiveChannel
+import com.nuvio.app.features.livetv.multiview.MultiviewPlayer
 import com.nuvio.app.features.livetv.multiview.PlatformMultiviewSurface
 import com.nuvio.app.features.livetv.multiview.isMultiviewSupported
 import com.nuvio.app.features.livetv.multiview.rememberMultiviewPlayer
@@ -106,6 +107,8 @@ internal fun SportsChannelPreview(
     onExpand: (() -> Boolean)? = null,
     /** Whether there's a preview player here without an error, so it can be enlarged. */
     onPlayable: (Boolean) -> Unit = {},
+    /** Drawn over the picture, with the player behind it. */
+    over: (@Composable (MultiviewPlayer) -> Unit)? = null,
 ) {
     if (!isMultiviewSupported) return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -261,6 +264,7 @@ internal fun SportsChannelPreview(
                     } else if (!state.hasRenderedVideoFrame || state.isLoading || state.isReconnecting) {
                         NuvioLoadingIndicator()
                     }
+                    over?.invoke(player)
                 }
             }
             if (!embedded) Row(

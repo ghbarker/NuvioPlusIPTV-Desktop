@@ -3,7 +3,9 @@ package com.nuvio.app.features.trailer.desktop
 import com.nuvio.app.features.vpn.WindowsPlaybackVpn
 
 import androidx.compose.runtime.IntState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import com.nuvio.app.features.player.sanitizePlaybackHeaders
@@ -31,7 +33,11 @@ private const val MinFrameSide = 16
 private const val FirstFrameTimeoutNanos = 15_000_000_000L
 private const val EventWaitSeconds = 0.008
 private const val EndOfFilePollIntervalNanos = 250_000_000L
+private const val TrackReadIntervalNanos = 1_000_000_000L
 private const val OpaqueAlphaMask = 0xFF000000.toInt()
+
+/** An audio or subtitle track of what's playing, by libmpv's own number. */
+internal data class SurfaceTrack(val id: Int, val audio: Boolean, val label: String, val selected: Boolean)
 
 /**
  * Plays one trailer with libmpv's software render API and exposes the frames as Compose images.
@@ -65,6 +71,14 @@ internal class NativeMpvSurfacePlayer(
     @Volatile private var disposed = false
     @Volatile private var paused = !playWhenReady
     @Volatile private var muted = initialMuted
+    @Volatile private var volume = 100
+    /** Null leaves libmpv's own choice; 0 for subtitles means off. */
+    @Volatile private var audioTrack: Int? = null
+    @Volatile private var subtitleTrack: Int? = null
+    private val trackList = mutableStateOf(emptyList<SurfaceTrack>())
+
+    /** The live stream's audio and subtitle tracks, once it has shown them. */
+    val tracks: State<List<SurfaceTrack>> get() = trackList
     @Volatile private var requestedSize = 0L
     @Volatile private var frontBuffer: FrameBuffer? = null
 
@@ -117,6 +131,18 @@ internal class NativeMpvSurfacePlayer(
 
     fun setMuted(muted: Boolean) {
         this.muted = muted
+    }
+
+    fun setVolume(percent: Int) {
+        volume = percent.coerceIn(0, 100)
+    }
+
+    fun selectAudio(id: Int?) {
+        audioTrack = id
+    }
+
+    fun selectSubtitle(id: Int?) {
+        subtitleTrack = id
     }
 
     fun dispose() {
@@ -220,6 +246,10 @@ internal class NativeMpvSurfacePlayer(
         var backIndex = 0
         var appliedPaused = paused
         var appliedMuted = muted
+        var appliedVolume = 100
+        var appliedAudio: Int? = null
+        var appliedSubtitle: Int? = null
+        var lastTrackReadAt = 0L
         var ready = false
         var ended = false
         val startedAt = System.nanoTime()
@@ -252,6 +282,27 @@ internal class NativeMpvSurfacePlayer(
             if (muted != appliedMuted) {
                 appliedMuted = muted
                 api.mpv_set_property_string(mpv, "mute", if (appliedMuted) "yes" else "no")
+            }
+
+            if (volume != appliedVolume) {
+                appliedVolume = volume
+                api.mpv_set_property_string(mpv, "volume", appliedVolume.toString())
+            }
+            // A track is set only once the file has its tracks.
+            if (ready && audioTrack != appliedAudio) {
+                appliedAudio = audioTrack
+                api.mpv_set_property_string(mpv, "aid", appliedAudio?.toString() ?: "auto")
+                lastTrackReadAt = 0L
+            }
+            if (ready && subtitleTrack != appliedSubtitle) {
+                appliedSubtitle = subtitleTrack
+                api.mpv_set_property_string(mpv, "sid", appliedSubtitle?.takeIf { it > 0 }?.toString() ?: "no")
+                lastTrackReadAt = 0L
+            }
+            if (live && ready && System.nanoTime() - lastTrackReadAt > TrackReadIntervalNanos) {
+                lastTrackReadAt = System.nanoTime()
+                val found = readTracks(api, mpv)
+                if (found != trackList.value) trackList.value = found
             }
 
             val size = requestedSize
@@ -290,6 +341,25 @@ internal class NativeMpvSurfacePlayer(
                     report("mpv surface ended", onEnded)
                 }
             }
+        }
+    }
+
+    private fun readTracks(api: LibMpv, mpv: Pointer): List<SurfaceTrack> {
+        fun property(name: String): String? = api.mpv_get_property_string(mpv, name)?.let { value ->
+            try { value.getString(0L, "UTF-8") } finally { api.mpv_free(value) }
+        }
+        val count = property("track-list/count")?.toIntOrNull() ?: 0
+        return (0 until count).mapNotNull { index ->
+            val type = property("track-list/$index/type")
+            if (type != "audio" && type != "sub") return@mapNotNull null
+            val id = property("track-list/$index/id")?.toIntOrNull() ?: return@mapNotNull null
+            val names = listOfNotNull(property("track-list/$index/title"), property("track-list/$index/lang"))
+            SurfaceTrack(
+                id = id,
+                audio = type == "audio",
+                label = names.joinToString(" · ").ifBlank { "Track $id" },
+                selected = property("track-list/$index/selected") == "yes",
+            )
         }
     }
 
