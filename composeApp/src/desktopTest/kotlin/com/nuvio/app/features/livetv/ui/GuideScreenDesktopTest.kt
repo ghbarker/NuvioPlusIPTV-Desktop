@@ -238,45 +238,6 @@ class GuideScreenDesktopTest {
         }
     }
 
-    /** Audit pictures only: screens at the logical sizes 150% and 200% scaling leave on a 1080p screen. */
-    @Test fun auditPictures() = withGuide {
-        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
-        owner.lifecycle.currentState = Lifecycle.State.RESUMED
-        repeat(300) { if (LiveTvViewState.list.value.visible.size < 30) delay(100) }
-        val channels = LiveTvViewState.list.value.visible
-        suspend fun shoot(name: String, density: Float, content: @Composable () -> Unit) {
-            val scene = ImageComposeScene(1920, 1080, Density(density)) {
-                CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalTvSurface provides TvSurface()) {
-                    NuvioTheme(darkTheme = true) {
-                        androidx.compose.material3.Surface(Modifier.fillMaxSize().tvNavigation(true),
-                            color = androidx.compose.ui.graphics.Color(0xff10131a)) { content() }
-                    }
-                }
-            }
-            try {
-                repeat(150) { scene.render(System.nanoTime()).close(); delay(20) }
-                scene.render(System.nanoTime()).use { frame ->
-                    val full = javax.imageio.ImageIO.read(frame.encodeToData(EncodedImageFormat.PNG)!!.bytes.inputStream())
-                    val small = java.awt.image.BufferedImage(960, 540, java.awt.image.BufferedImage.TYPE_INT_RGB)
-                    small.createGraphics().apply {
-                        setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-                        drawImage(full, 0, 0, 960, 540, null); dispose()
-                    }
-                    picture(name, small)
-                }
-            } catch (e: Throwable) { println("PICTUREFAIL $name $e") } finally { scene.close() }
-        }
-        for ((tag, d) in listOf("150" to 1.5f, "200" to 2f)) {
-            shoot("guide-$tag", d) { LiveTvGuideScreen(onBack = {}, onPlayChannel = { _, _ -> }) }
-            shoot("channelmenu-$tag", d) {
-                ChannelActionsSheet(channels.first(), false, emptyList(), onDismiss = {}, onPlay = {})
-            }
-            shoot("record-$tag", d) { ManualRecordingDialog(channels.first(), false) {} }
-            shoot("favorites-$tag", d) { PickFavoritesSheet("Test", channels, emptySet()) {} }
-            shoot("manage-$tag", d) { LiveTvManageScreen(onBack = {}, modifier = Modifier.fillMaxSize()) }
-        }
-    }
-
     private fun withGuide(check: suspend () -> Unit) = runBlocking {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val origin = "http://127.0.0.1:${server.address.port}"

@@ -7,7 +7,7 @@ permissions:
 jobs:
   pictures:
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,13 +32,13 @@ jobs:
           "" >> gradle.properties
           "nuvio.webview2.dir=$($sdk.Replace('\','/'))" >> gradle.properties
           "nuvio.windows.libmpv.runtimeDir=$($mpv.FullName.Replace('\','/'))" >> gradle.properties
-      - name: Draw the pictures
+      - name: Test
         shell: bash
         run: |
           chmod +x gradlew
-          cat > "$RUNNER_TEMP/log.gradle" <<'G'
-          allprojects { tasks.withType(Test).configureEach { testLogging { showStandardStreams = true } } }
-          G
-          ./gradlew -I "$RUNNER_TEMP/log.gradle" :composeApp:desktopTest --tests '*GuideScreenDesktopTest.auditPictures' --tests '*UnifiedMusicScreenTest.auditPictures' -Pnuvio.desktop=true \
+          ./gradlew :composeApp:desktopTest --tests '*WindowsFriendlyTest' -Pnuvio.desktop=true \
             --no-configuration-cache --no-daemon --max-workers=2 \
-            "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
+            "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process \
+            > gradle.log 2>&1; code=$?
+          grep -E "^e: |FAILED|AssertionError|What went wrong|tests completed|BUILD" -A2 gradle.log | head -60
+          exit $code
