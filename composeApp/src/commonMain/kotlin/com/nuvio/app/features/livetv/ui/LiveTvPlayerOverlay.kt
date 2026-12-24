@@ -957,6 +957,8 @@ private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Lon
             detail = null
             openTitle(type, id, name)
         }
+        // Escape closes this before it closes the panel.
+        com.nuvio.app.core.ui.PlatformBackHandler(enabled = true) { detail = null }
         ProgramDetailsDialog(
             channel = c, program = p, now = now,
             onDismiss = { detail = null },

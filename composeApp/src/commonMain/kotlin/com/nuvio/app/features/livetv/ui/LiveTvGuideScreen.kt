@@ -1037,10 +1037,10 @@ private fun GuideGrid(
     }
 
     if (showFilters) {
-        AbovePreview { GuideFiltersDialog(languagesByKey, onDismiss = { showFilters = false }) }
+        AbovePreview({ showFilters = false }) { GuideFiltersDialog(languagesByKey, onDismiss = { showFilters = false }) }
     }
 
-    detail?.let { (channel, program) -> AbovePreview {
+    detail?.let { (channel, program) -> AbovePreview({ detail = null }) {
         ProgramDetailsDialog(
             channel, program, now,
             onDismiss = { detail = null },
@@ -1054,7 +1054,7 @@ private fun GuideGrid(
                 ({ detail = null; stationToCheck = channel }) else null,
         )
     } }
-    stationActions?.let { station -> AbovePreview {
+    stationActions?.let { station -> AbovePreview({ stationActions = null }) {
         val current = programs[station.key]?.firstOrNull { it.isLive(now) }
         ChannelActionsSheet(
             channel = station,
@@ -1076,7 +1076,7 @@ private fun GuideGrid(
             },
         )
     } }
-    stationToCheck?.let { station -> AbovePreview {
+    stationToCheck?.let { station -> AbovePreview({ stationToCheck = null }) {
         GuideStationChecksDialog(station, onDismiss = { stationToCheck = null }, onPlay = { selected ->
             stationToCheck = null
             onPlayChannel(selected, programs[selected.key]?.firstOrNull { it.isLive(now) }?.title)
