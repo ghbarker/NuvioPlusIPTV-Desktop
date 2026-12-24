@@ -169,10 +169,13 @@ internal fun EmbeddedMedia(
             if (MediaDesk.room.value !== section || accounts.revision != accountRevision ||
                 (tvAuth?.revision ?: 0) != tvAuthRevision || !WindowsPlaybackVpn.isCurrent(vpnRoute)) break
             val next = batch?.next
-            val finished = next == null || !seen.add(next.token) || seen.size >= maxPages
-            if (!catalog.receiveVideoHome(ticket, batch, finished)) break
+            val stuck = next == null || !seen.add(next.token)
+            // Home stops at its limit; other pages wait there and go on when you scroll to the end.
+            val pause = !stuck && !catalog.isVideoHome && seen.size >= maxPages
+            val finished = stuck || catalog.isVideoHome && seen.size >= maxPages
+            if (!catalog.receiveVideoHome(ticket, batch, finished, pause)) break
             mediaHomeLog.i { "NuTube TV browse ($pagePath): rows=${batch?.rows?.size ?: 0}, signIn=${batch?.signIn == true}, success=${batch != null}" }
-            if (finished) break
+            if (finished || pause) break
             cursor = next
         }
     }
@@ -1165,7 +1168,9 @@ private fun MediaHomeShelves(
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center) {
                             TextButton({ model.retryApi() }) { Text("Couldn't load more · Try again") }
                         }
-                    } else if (section.music && !model.end && !model.loading) item {
+                    } else if (!model.end && !model.loading) item {
+                        // Video pages carry on by themselves once this comes into view.
+                        if (!section.music) LaunchedEffect(model.request) { model.more() }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                             TextButton(model::more) { Text("Show more") }
                         }
