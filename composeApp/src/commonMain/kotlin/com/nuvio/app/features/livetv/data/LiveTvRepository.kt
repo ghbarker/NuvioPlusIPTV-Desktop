@@ -552,6 +552,9 @@ internal object LiveTvRepository {
     }
 
     fun updateEpg(source: EpgSource) {
+        // Another guide at the new link: a smaller one isn't a copy still being filled in, so its first download is used.
+        val before = prefs.currentEpgSources().firstOrNull { it.id == source.id }
+        if (before != null && guideKey(before.url) != guideKey(source.url)) writeGuideShrunk(source.id, "", GUIDE_COLLAPSE_ACCEPT_AFTER - 1)
         prefs.updateEpgSources { list ->
             list.map { old ->
                 if (old.id != source.id) old
@@ -751,7 +754,7 @@ internal object LiveTvRepository {
             val file = epgFile(target.fileId)
             val exists = LiveTvFiles.exists(LiveTvDirs.EPG, file)
             val stale = !exists || now - LiveTvFiles.lastModified(LiveTvDirs.EPG, file) > settings.epgRefreshHours.coerceAtLeast(1) * HOUR
-            val forcedHere = target.sourceId in forceIds || target.playlistId in forceIds
+            val forcedHere = target.sourceId in forceIds || target.playlistId in forceIds || target.alsoFor.any { it in forceIds }
             if (!(forceEpg || stale || forcedHere)) continue
             if (routine && _channels.value.isNotEmpty()) VideoPlaying.awaitLiveTune()
             setStatus(loading = true, message = getString(Res.string.livetv_repository_downloading_guide, target.name))
@@ -1072,8 +1075,13 @@ internal object LiveTvRepository {
         // The panel's API failed: the plain playlist link usually still works.
         REPORT.add("Playlist \"${pl.name}\": the Xtream API didn't answer (${e?.message?.take(120) ?: "no reason given"}); trying the plain playlist link")
         val downloading = getString(Res.string.livetv_repository_downloading_playlist_size, pl.name, PROGRESS_MARK)
-        return LiveTvFiles.download(pl.resolvedUrl(), LiveTvDirs.PLAYLISTS, file, pl.userAgent) { bytes ->
-            setStatus(loading = true, message = downloading.replace(PROGRESS_MARK, sizeLabel(bytes)))
+        return try {
+            LiveTvFiles.download(pl.resolvedUrl(), LiveTvDirs.PLAYLISTS, file, pl.userAgent, checkPlaylist = true) { bytes ->
+                setStatus(loading = true, message = downloading.replace(PROGRESS_MARK, sizeLabel(bytes)))
+            }
+        } catch (_: NotAPlaylistException) {
+            // The API's own problem says more than "a web page came back".
+            error(e?.message ?: "Download failed")
         }
     }
 
@@ -1088,7 +1096,11 @@ internal object LiveTvRepository {
         val url = pl.resolvedUrl()
         val downloading = getString(Res.string.livetv_repository_downloading_playlist_size, pl.name, PROGRESS_MARK)
         val progress: (Long) -> Unit = { bytes -> setStatus(loading = true, message = downloading.replace(PROGRESS_MARK, sizeLabel(bytes))) }
-        if (pl.userAgent.isNotBlank()) return LiveTvFiles.download(url, LiveTvDirs.PLAYLISTS, file, pl.userAgent, onProgress = progress)
+        if (pl.userAgent.isNotBlank()) return try {
+            LiveTvFiles.download(url, LiveTvDirs.PLAYLISTS, file, pl.userAgent, checkPlaylist = true, onProgress = progress)
+        } catch (e: NotAPlaylistException) {
+            error("The link sent ${e.what} instead of a channel list. If the provider asks for a specific user agent, enter it in this playlist's settings.")
+        }
         val first = pl.fallbackUserAgent.ifBlank { XtreamClient.DEFAULT_UA }
         val second = if (first == XtreamClient.DEFAULT_UA) PLAYER_UA else XtreamClient.DEFAULT_UA
         val firstProblem = try {
@@ -1533,6 +1545,8 @@ internal object LiveTvRepository {
         val autoAgent: Boolean = false,
         /** An add-on list's own guide (Stremio's native EPG): read from the add-on, not downloaded from [url]. */
         val addonSource: PlaylistSource? = null,
+        /** Other playlists whose own (built-in) guide is this same one. */
+        val alsoFor: Set<String> = emptySet(),
     )
 
     /**
@@ -1579,6 +1593,24 @@ internal object LiveTvRepository {
     /** Each guide file's time shift (ms), as last collected. */
     @kotlin.concurrent.Volatile private var targetShifts: Map<String, Long> = emptyMap()
 
+    /** False until the guides have been collected once: [targetShifts] says nothing before that. */
+    @kotlin.concurrent.Volatile private var targetsCollected = false
+
+    /** A guide that was deleted or switched off: a channel given it is matched automatically. */
+    fun guideIsGone(sourceId: String): Boolean = targetsCollected && sourceId !in targetShifts
+
+    /**
+     * A built-in guide several playlists share is stored once, with the first one's time shift.
+     * Guide file id -> how much further the others' channels are moved (ms), by playlist.
+     */
+    @kotlin.concurrent.Volatile private var sharedGuideShifts: Map<String, Map<String, Long>> = emptyMap()
+
+    private fun sharedShift(guideId: String, playlistId: String): Long = sharedGuideShifts[guideId]?.get(playlistId) ?: 0L
+
+    /** [sharedGuideShifts] as the fingerprint sees them (null when there are none: older stamps stay valid). */
+    private fun sharedShiftStamp(): String? = sharedGuideShifts.takeIf { it.isNotEmpty() }?.toSortedMap()?.entries
+        ?.joinToString(";") { (id, m) -> id + "=" + m.toSortedMap().entries.joinToString(",") { "${it.key}:${it.value}" } }?.hashCode()?.toString()
+
     /**
      * How far a channel's stored listings were moved: the time shift of the guide it's matched to
      * (or given in Assign EPG; its playlist's own guide when it has none) plus the playlist's
@@ -1587,15 +1619,15 @@ internal object LiveTvRepository {
     fun guideShiftMs(channel: LiveChannel): Long {
         // A spot's own guide pick wins; otherwise the original's pick, then the automatic match.
         val overrides = prefs.currentUserState().epgOverrides
-        val a = overrides[channel.key]?.takeUnless { it.isNone }
-            ?: overrides[ChannelPlacement.baseKeyOf(channel.key)]?.takeUnless { it.isNone }
+        val a = overrides[channel.key]?.takeUnless { it.isNone || guideIsGone(it.sourceId) }
+            ?: overrides[ChannelPlacement.baseKeyOf(channel.key)]?.takeUnless { it.isNone || guideIsGone(it.sourceId) }
             ?: _autoMatches.value[ChannelPlacement.baseKeyOf(channel.key)]
         val named = a?.let { m -> prefs.currentEpgSources().firstOrNull { it.id == m.sourceId } }
         val source = named?.let { it.shiftMinutes * MINUTE }
             ?: a?.let { targetShifts[it.sourceId] }
             ?: prefs.currentPlaylists().firstOrNull { it.id == channel.sourceId }?.let { it.guideShiftMinutes * MINUTE }
             ?: 0L
-        return source + channel.tvgShiftMinutes * MINUTE
+        return source + (a?.let { sharedShift(it.sourceId, channel.sourceId) } ?: 0L) + channel.tvgShiftMinutes * MINUTE
     }
 
     private fun List<EpgProgram>.shiftedBy(ms: Long): List<EpgProgram> =
@@ -1668,6 +1700,9 @@ internal object LiveTvRepository {
                 val existing = targets.firstOrNull { it.stalkerSource == null && it.addonSource == null && it.url.isNotBlank() && guideKey(it.url) == guideKey(link) }
                 val url = existing?.url ?: link
                 ownersByUrl.getOrPut(url) { HashSet() } += pl.id
+                if (existing != null && existing.playlistId != pl.id) {
+                    targets[targets.indexOf(existing)] = existing.copy(alsoFor = existing.alsoFor + pl.id)
+                }
                 if (existing == null) {
                     targets += EpgTarget(
                         GuideIds.builtIn(url), null, "${pl.name} (built-in)", url, pl.effectiveUserAgent,
@@ -1703,6 +1738,12 @@ internal object LiveTvRepository {
         val everyone = live.mapTo(HashSet()) { it.id }
         guideUsers = users.filter { (id, set) -> set != everyone && targets.any { it.fileId == id } }
         targetShifts = targets.associate { it.fileId to it.shiftMs }
+        targetsCollected = true
+        // Not for a guide added on its own: that one has a time shift of its own.
+        val ownShifts = allPlaylists.associate { it.id to it.guideShiftMinutes * MINUTE }
+        sharedGuideShifts = targets.filter { it.sourceId == null && it.alsoFor.isNotEmpty() }.associate { t ->
+            t.fileId to t.alsoFor.associateWith { (ownShifts[it] ?: 0L) - t.shiftMs }.filterValues { it != 0L }
+        }.filterValues { it.isNotEmpty() }
         return targets
     }
 
@@ -1756,7 +1797,14 @@ internal object LiveTvRepository {
         val window = LiveTvClock.nowMs() / (settings.epgRefreshHours.coerceIn(1, 12) * HOUR)
         return "v$GUIDE_VERSION|win=$window|$h|${overrides.hashCode()}|${settings.epgPastHours}|${settings.epgFutureDays}|" + targets.joinToString(",") { targetStamp(it) } +
             (guideUsersStamp()?.let { "|gu=$it" } ?: "") +
+            (sharedShiftStamp()?.let { "|gs=$it" } ?: "") +
             (nameMatchOff().takeIf { it.isNotEmpty() }?.let { "|nm=" + it.sorted().joinToString(",") } ?: "")
+    }
+
+    /** The time shift (ms) guide file [fileId] had when the guide with [fingerprint] was stored; null when it wasn't part of it. */
+    internal fun storedShiftMs(fingerprint: String?, fileId: String): Long? {
+        val stamp = fingerprint?.split('|', ',')?.firstOrNull { it.startsWith("$fileId:") } ?: return null
+        return Regex(""":s=(-?\d+)$""").find(stamp)?.groupValues?.get(1)?.toLongOrNull()?.times(MINUTE) ?: 0L
     }
 
     private fun defaultWindow(now: Long = LiveTvClock.nowMs()) = (now - 3 * HOUR) to (now + 12 * HOUR)
@@ -1791,12 +1839,11 @@ internal object LiveTvRepository {
         val userNow = prefs.currentUserState()
         // Built only when a copy spot has a guide of its own (a map of every channel otherwise).
         val byBaseKey by lazy { shownChannels.associateBy { it.key } }
+        // Taken from the picks themselves: those are shared by every profile, while the copies
+        // are each profile's own, and the stored guide is the same one for all of them.
         val spotChannels = buildList {
-            val spots = HashSet<String>()
-            userNow.channelCopies.values.forEach { spots += it }
-            userNow.customGroups.forEach { spots += it.channelKeys }
-            spots.forEach { spot ->
-                if (spot in userNow.epgOverrides) {
+            userNow.epgOverrides.keys.forEach { spot ->
+                if (ChannelPlacement.isPlacement(spot)) {
                     byBaseKey[ChannelPlacement.baseKeyOf(spot)]?.let { base ->
                         add(base.copy(key = spot, groupId = ChannelPlacement.groupOf(spot) ?: base.groupId))
                     }
@@ -1813,7 +1860,10 @@ internal object LiveTvRepository {
             else {
                 val present = HashSet<String>()
                 channels.forEach { if (it.key in picked) present += it.key }
-                picked.filterKeys { it in present }
+                // A pick from a guide that was deleted or switched off can't show anything: the
+                // channel is matched automatically until that guide is back.
+                val guides = targets.mapTo(HashSet()) { it.fileId }
+                picked.filter { (key, a) -> key in present && (a.isNone || a.sourceId in guides) }
             }
         }
 
@@ -1860,6 +1910,11 @@ internal object LiveTvRepository {
             runCatching { EpgStore.autoMatches() }.getOrDefault(emptyMap()) + overrides
         }
         val channelsByKeyAll: Map<String, LiveChannel> by lazy { channels.associateBy { it.key } }
+        // How much further a guide's shows are moved now than when they were stored (its time shift was changed).
+        val storedStamp = runCatching { EpgStore.fingerprint() }.getOrNull()
+        val movedBy = targets.associate { t -> t.fileId to (storedShiftMs(storedStamp, t.fileId)?.let { t.shiftMs - it } ?: 0L) }
+        // A guide that shrank was taken after being refused twice: the whole match shrinks with it.
+        var shrunkAccepted = false
 
         for ((order, target) in targets.withIndex()) {
             val file = epgFile(target.fileId)
@@ -1946,7 +2001,12 @@ internal object LiveTvRepository {
                             if (had != null && had.isNotEmpty()) repeated += xid
                             (had ?: ArrayList<EpgProgram>().also { collected[xid] = it }).addAll(list.shiftedBy(target.shiftMs))
                         },
+                        selectLater = { chan ->
+                            matchOne(chan.id, chan.displayNames)
+                            chan.id in pinnedHere || idHits.containsKey(chan.id) || nameHits.containsKey(chan.id)
+                        },
                         selectChannels = { chans ->
+                            // (The parser's own map: channels listed further down the file are added to it.)
                             listed = chans
                             if (chans.isEmpty()) null
                             else {
@@ -1960,6 +2020,22 @@ internal object LiveTvRepository {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 REPORT.add("Guide \"${target.name}\" couldn't be read (${e.message?.take(140) ?: e::class.simpleName}); ${LiveTvFiles.size(LiveTvDirs.EPG, file) / 1024} KB")
             }.getOrNull() ?: continue
+            /** Uses the listings stored from this guide before instead of the new copy's. */
+            fun keepStored(mine: Map<String, EpgAssignment>) {
+                val moved = movedBy[src] ?: 0L
+                val kept = runCatching { EpgStore.range(windowStart - moved, windowEnd - moved, channels = mine.keys) }.getOrDefault(emptyMap())
+                kept.forEach { (key, list) ->
+                    val a = mine[key] ?: return@forEach
+                    val c = channelsByKeyAll[key]
+                    // Stored listings already carry the channel's own shifts, which are added again below.
+                    val shift = (c?.tvgShiftMinutes ?: 0) * MINUTE + (c?.let { sharedShift(src, it.sourceId) } ?: 0L)
+                    val score = if (key in overrides) 9 else 3
+                    if (list.isNotEmpty() && (best[key]?.score ?: -1) < score) best[key] = Candidate(score, src, a.xmltvId, list.shiftedBy(moved - shift), null)
+                }
+                readFiles += src
+                if (keepLists) sourceLists += EpgSourceChannels(src, target.name, hostOf(target.url) ?: target.name,
+                    listed.values.map { EpgChannelEntry(it.id, it.displayNames, it.icon) }, mine.values.mapTo(HashSet()) { it.xmltvId }, guideUsers[src])
+            }
             // A guide file broken part-way (cut off, bad characters) is still used for what it has,
             // but not when the listings stored from it before reach further ahead: a short broken
             // copy then replaced a good one, leaving channels with empty guides for days.
@@ -1972,20 +2048,40 @@ internal object LiveTvRepository {
                     val oldCount = old.values.sumOf { it.size }
                     val oldLast = old.values.maxOfOrNull { l -> l.maxOfOrNull { it.stopMs } ?: 0L } ?: 0L
                     if (oldLast > now && oldLast > newLast && newCount < oldCount) {
-                        val kept = runCatching { EpgStore.range(windowStart, windowEnd, channels = mine.keys) }.getOrDefault(emptyMap())
-                        kept.forEach { (key, list) ->
-                            val a = mine[key] ?: return@forEach
-                            // Stored listings already carry the playlist's tvg-shift, which is added again below.
-                            val shift = (channelsByKeyAll[key]?.tvgShiftMinutes ?: 0) * MINUTE
-                            val score = if (key in overrides) 9 else 3
-                            if (list.isNotEmpty() && (best[key]?.score ?: -1) < score) best[key] = Candidate(score, src, a.xmltvId, list.shiftedBy(-shift), null)
-                        }
-                        readFiles += src
-                        if (keepLists) sourceLists += EpgSourceChannels(src, target.name, hostOf(target.url) ?: target.name,
-                            listed.values.map { EpgChannelEntry(it.id, it.displayNames, it.icon) }, mine.values.mapTo(HashSet()) { it.xmltvId }, guideUsers[src])
+                        keepStored(mine)
                         REPORT.add("Guide \"${target.name}\": the new copy is broken (${result.error}) and has less in it ($newCount listings ahead) than the one stored before ($oldCount); kept the stored one")
                         continue
                     }
+                }
+            }
+            // A copy that lost most of the channels using this guide is probably still being filled in
+            // at the provider. The check on the whole match further down only sees all guides together,
+            // so one guide out of several could still lose nearly everything: checked here on its own.
+            val users = channels.filter { c ->
+                c.key !in overrides && c.sourceId !in noNameMatch && guideFor(src, c.sourceId) && storedMatches[c.key]?.sourceId == src
+            }
+            if (users.size >= MIN_GUIDE_FOR_COLLAPSE_CHECK &&
+                runCatching { EpgStore.range(now, windowEnd, light = true, channels = users.map { it.key }) }.getOrDefault(emptyMap()).isNotEmpty()
+            ) {
+                fun found(xid: String) = !collected[xid].isNullOrEmpty()
+                val served = HashSet<String>()
+                listOf(idHits, nameHits).forEach { hits -> hits.forEach { (xid, chans) -> if (found(xid)) chans.forEach { served += it.key } } }
+                val left = users.count { c -> c.key in served || storedMatches[c.key]?.let { found(it.xmltvId) } == true }
+                if (left * 2 >= users.size) clearGuideShrunk(src)
+                else {
+                    // Counted once per download, like the check on the whole match.
+                    val stamp = targetStamp(target)
+                    val last = readGuideShrunk(src)
+                    val seen = if (last?.first == stamp) last.second else (last?.second ?: 0) + 1
+                    writeGuideShrunk(src, stamp, seen)
+                    if (seen < GUIDE_COLLAPSE_ACCEPT_AFTER) {
+                        keepStored(storedMatches.filterValues { it.sourceId == src })
+                        REPORT.add("Guide \"${target.name}\": the new copy has listings for $left of the ${users.size} channels using it " +
+                            "(probably still being filled in; seen $seen time(s)); kept the stored one")
+                        continue
+                    }
+                    REPORT.add("Guide \"${target.name}\": listings for $left of ${users.size} channels in $seen downloads in a row, so the smaller guide is used")
+                    shrunkAccepted = true
                 }
             }
             if (repeated.isNotEmpty()) {
@@ -2032,9 +2128,12 @@ internal object LiveTvRepository {
         val logos = HashMap<String, String>()
         // Channels with a tvg-shift in the playlist: their listings moved by that too.
         val tvgShifts = channels.filter { it.tvgShiftMinutes != 0 }.associate { it.key to it.tvgShiftMinutes * MINUTE }
+        // Plus what its playlist adds to a built-in guide it shares with another playlist.
+        fun shiftFor(key: String, guideId: String): Long = (tvgShifts[key] ?: 0L) +
+            (if (sharedGuideShifts.isEmpty()) 0L else channelsByKeyAll[key]?.let { sharedShift(guideId, it.sourceId) } ?: 0L)
         best.forEach { (key, c) ->
             // Entries that only say there's nothing listed aren't stored: the guide shows a gap the same way.
-            programs[key] = c.programs.let { l -> if (l.any { isEmptyListing(it) }) l.filterNot { isEmptyListing(it) } else l }.shiftedBy(tvgShifts[key] ?: 0L)
+            programs[key] = c.programs.let { l -> if (l.any { isEmptyListing(it) }) l.filterNot { isEmptyListing(it) } else l }.shiftedBy(shiftFor(key, c.sourceId))
             if (key !in overrides) auto[key] = EpgAssignment(c.sourceId, c.xmltvId)
             c.icon?.takeIf { it.isNotBlank() }?.let { logos[key] = it }
         }
@@ -2051,10 +2150,11 @@ internal object LiveTvRepository {
                 before.sourceId == c.sourceId && before.xmltvId == c.xmltvId
             }
             var carried = 0
-            for (part in same.chunked(400)) {
-                val old = EpgStore.range(windowStart, now, light = false, channels = part)
+            // Shows from a guide whose time shift was changed since move along with it.
+            for ((moved, keys) in same.groupBy { movedBy[best[it]?.sourceId] ?: 0L }) for (part in keys.chunked(400)) {
+                val old = EpgStore.range(windowStart - moved, now - moved, light = false, channels = part)
                 for (key in part) {
-                    val before = old[key] ?: continue
+                    val before = old[key]?.shiftedBy(moved) ?: continue
                     carryAired(before, programs[key].orEmpty(), windowStart, now)?.let { (list, added) ->
                         programs[key] = list; carried += added
                     }
@@ -2080,7 +2180,7 @@ internal object LiveTvRepository {
                 src != null && src !in nameOff && key !in overrides && m.sourceId in readFiles && guideFor(m.sourceId, src)
             }
             val after = auto.keys.count { key -> key !in overrides && sourceOf[key].let { it != null && it !in nameOff } }
-            if (before >= MIN_GUIDE_FOR_COLLAPSE_CHECK && after * 2 < before) {
+            if (!shrunkAccepted && before >= MIN_GUIDE_FOR_COLLAPSE_CHECK && after * 2 < before) {
                 // Counted once per new guide download (the fingerprint holds each guide file's
                 // stamp), not once per app start that reads the same file again.
                 val fp = guideFingerprint(settings, targets)
@@ -2123,7 +2223,7 @@ internal object LiveTvRepository {
         val window = HashMap<String, List<EpgProgram>>(best.size)
         best.forEach { (key, c) ->
             val list = copies.forGuide(c.sourceId, c.xmltvId, c.programs)
-            if (list.isNotEmpty()) window[key] = tvgShifts[key]?.let { list.shiftedBy(it) } ?: list
+            if (list.isNotEmpty()) window[key] = list.shiftedBy(shiftFor(key, c.sourceId))
         }
         _programs.value = window
         _guideGeneration.value++
@@ -2528,6 +2628,22 @@ internal object LiveTvRepository {
         val lines = LiveTvFiles.readSmall(LiveTvDirs.STATE, GUIDE_COLLAPSE_FILE)?.lines() ?: return null
         lines[0] to lines[1].trim().toInt()
     }.getOrNull()
+
+    /** The same for one guide file [src]: the stamp of the copy last refused, and how many downloads in a row were. */
+    private fun guideShrunkFile(src: String) = "$GUIDE_COLLAPSE_FILE-${src.hashCode().toUInt().toString(16)}"
+
+    private fun readGuideShrunk(src: String): Pair<String, Int>? = runCatching {
+        val lines = LiveTvFiles.readSmall(LiveTvDirs.STATE, guideShrunkFile(src))?.lines() ?: return null
+        lines[0] to lines[1].trim().toInt()
+    }.getOrNull()
+
+    private fun writeGuideShrunk(src: String, stamp: String, count: Int) {
+        runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, guideShrunkFile(src), stamp + "\n" + count) }
+    }
+
+    private fun clearGuideShrunk(src: String) {
+        runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, guideShrunkFile(src)) }
+    }
 
     /** The device ran out of storage (the guide database or a file couldn't be written). */
     private fun isStorageFull(e: Throwable): Boolean {

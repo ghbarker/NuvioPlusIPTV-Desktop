@@ -39,8 +39,9 @@ object XmltvParser {
         windowEndMs: Long,
         keepUnlisted: ((String) -> Boolean)? = null,
         onPrograms: ((String, List<EpgProgram>) -> Unit)? = null,
+        selectLater: ((XmltvChannel) -> Boolean)? = null,
         selectChannels: (Map<String, XmltvChannel>) -> Set<String>?
-    ): XmltvResult = parse(sequenceOf(text), windowStartMs, windowEndMs, keepUnlisted, onPrograms, selectChannels)
+    ): XmltvResult = parse(sequenceOf(text), windowStartMs, windowEndMs, keepUnlisted, onPrograms, selectLater, selectChannels)
 
     fun parse(
         /** The guide's text in pieces (already unzipped), read one after the other. */
@@ -59,6 +60,11 @@ object XmltvParser {
          * shows are split up arrives in more than one part. With it, the result has no programs.
          */
         onPrograms: ((String, List<EpgProgram>) -> Unit)? = null,
+        /**
+         * Some guides list each channel just before its own shows instead of all of them at the
+         * top: whether to keep the shows of a channel listed after [selectChannels] was asked.
+         */
+        selectLater: ((XmltvChannel) -> Boolean)? = null,
         selectChannels: (Map<String, XmltvChannel>) -> Set<String>?
     ): XmltvResult {
         val parser = XmlScanner(chunks.iterator())
@@ -70,13 +76,29 @@ object XmltvParser {
         var wantedResolved = false
         val seenIds = HashSet<String>()
         val unlistedAnswers = HashMap<String, Boolean>()
+        val wantedLater = HashSet<String>()
         var bufId: String? = null
         var buf = ArrayList<EpgProgram>()
+        // The last show read for a channel, while its end isn't known (see [closeOpenShow]).
+        val openShows = HashMap<String, EpgProgram>()
         fun flush() {
             val id = bufId ?: return
             if (buf.isNotEmpty()) onPrograms?.invoke(id, orderedPrograms(buf))
             buf = ArrayList()
             bufId = null
+        }
+
+        fun keepShow(channelId: String, program: EpgProgram) {
+            if (onPrograms != null) {
+                if (bufId != channelId) { flush(); bufId = channelId }
+                buf.add(program)
+            } else {
+                programs.getOrPut(channelId) { ArrayList() }.add(program)
+            }
+        }
+        fun endOpenShow(channelId: String, nextStart: Long?) {
+            val program = openShows.remove(channelId) ?: return
+            closeOpenShow(program, nextStart).takeIf { it.stopMs > windowStartMs }?.let { keepShow(channelId, it) }
         }
 
         var error: String? = null
@@ -89,7 +111,11 @@ object XmltvParser {
                 if (event == XmlScanner.START_TAG) {
                     when (parser.name) {
                         "tv" -> if (parser.depth == 1) tvOpen = true
-                        "channel" -> readChannel(parser)?.let { channels[it.id] = it }
+                        "channel" -> readChannel(parser)?.let {
+                            val later = wanted != null && it.id !in channels
+                            channels[it.id] = it
+                            if (later && selectLater?.invoke(it) == true) wantedLater += it.id
+                        }
                         "programme" -> { // XMLTV's element name: keep this spelling
                             if (!wantedResolved) {
                                 wanted = selectChannels(channels)
@@ -99,19 +125,16 @@ object XmltvParser {
                             if (channelId != null) seenIds += channelId
                             val w = wanted
                             val keep = channelId != null && when {
-                                w != null -> channelId in w
+                                w != null -> channelId in w || channelId in wantedLater
                                 keepUnlisted != null -> unlistedAnswers.getOrPut(channelId) { keepUnlisted(channelId) }
                                 else -> true
                             }
                             if (keep) {
                                 val program = readProgramme(parser, windowStartMs, windowEndMs, strings)
                                 if (program != null) {
-                                    if (onPrograms != null) {
-                                        if (bufId != channelId) { flush(); bufId = channelId }
-                                        buf.add(program)
-                                    } else {
-                                        programs.getOrPut(channelId!!) { ArrayList() }.add(program)
-                                    }
+                                    endOpenShow(channelId!!, program.startMs)
+                                    if (program.stopMs == NO_STOP) openShows[channelId] = program
+                                    else keepShow(channelId, program)
                                 }
                             } else {
                                 skipProgramme(parser)
@@ -137,9 +160,22 @@ object XmltvParser {
         // the stored listings are kept when they reach further ahead than what this copy holds.
         if (error == null && tvOpen) error = "line ${parser.lineNumber}: guide ended before </tv>"
         // The last channel's shows (also when the guide broke partway: what was read is kept).
-        runCatching { flush() }
+        runCatching { openShows.keys.toList().forEach { endOpenShow(it, null) }; flush() }
         val sorted = programs.mapValues { (_, list) -> orderedPrograms(list) }
         return XmltvResult(channels, sorted, error, seenIds)
+    }
+
+    /** Stands in for a missing end while the channel's next show hasn't been read yet. */
+    private const val NO_STOP = Long.MIN_VALUE
+
+    /** A show with no end is never taken to run longer than this (a gap in the guide follows it). */
+    private const val OPEN_SHOW_MAX_MS = 6 * 3_600_000L
+
+    /** [program], which came without an end: it ends where the next one starts, or after an hour when there is none. */
+    private fun closeOpenShow(program: EpgProgram, nextStart: Long?): EpgProgram {
+        val stop = if (nextStart != null && nextStart > program.startMs) minOf(nextStart, program.startMs + OPEN_SHOW_MAX_MS)
+            else program.startMs + 3_600_000L
+        return program.copy(stopMs = stop)
     }
 
     /**
@@ -184,7 +220,8 @@ object XmltvParser {
     ): EpgProgram? {
         val start = parseTime(parser.getAttributeValue("start"))
         val stop = parseTime(parser.getAttributeValue("stop"))
-        if (start == null || stop == null || stop <= windowStart || start >= windowEnd) {
+        // XMLTV allows a show without an end: it runs until the channel's next one.
+        if (start == null || start >= windowEnd || (stop ?: (start + OPEN_SHOW_MAX_MS)) <= windowStart) {
             skipProgramme(parser)
             return null
         }
@@ -212,7 +249,8 @@ object XmltvParser {
                     "episode-num" -> {
                         val system = parser.getAttributeValue("system")
                         val t = readText(parser)
-                        if (system == "onscreen" || episode == null) episode = formatEpisode(system, t)
+                        // An "onscreen" value that is only an id keeps the number already read.
+                        if (system == "onscreen" || episode == null) episode = formatEpisode(system, t) ?: episode
                     }
                     "icon" -> { icon = parser.getAttributeValue("src"); skip(parser) }
                     "date" -> { val t = readText(parser); if (date == null) date = t }
@@ -242,7 +280,7 @@ object XmltvParser {
         }
         return EpgProgram(
             startMs = start,
-            stopMs = stop,
+            stopMs = stop ?: NO_STOP,
             title = title?.trim().orEmpty().ifBlank { "No information" }
                 .let { if (newTag && !com.nuvio.app.features.livetv.record.RecordingRules.isNewTitle(it)) "$it (New)" else it }
                 .let(strings::reuse),
@@ -403,7 +441,9 @@ object XmltvParser {
         if (end - offset >= 5 && (value[offset] == '+' || value[offset] == '-')) {
             val sign = if (value[offset] == '-') -1 else 1
             val oh = signedPairOrZero(value, offset + 1)
-            val om = signedPairOrZero(value, offset + 3)
+            // Some guides write the offset with a colon ("+05:30").
+            val minutesAt = if (value[offset + 3] == ':' && end - offset >= 6) offset + 4 else offset + 3
+            val om = signedPairOrZero(value, minutesAt)
             ms -= sign * (oh * 3_600_000L + om * 60_000L)
         }
         return ms

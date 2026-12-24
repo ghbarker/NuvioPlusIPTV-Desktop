@@ -271,7 +271,9 @@ private fun AssignEpgDialog(channel: LiveChannel, onDismiss: () -> Unit) {
         onDispose { LiveTvRepository.releaseSourceLists() }
     }
     var query by remember { mutableStateOf("") }
-    val current = user.epgOverrides[channel.key] ?: user.epgOverrides[ChannelPlacement.baseKeyOf(channel.key)]
+    // A guide channel you picked whose guide is gone doesn't count: the automatic match is used then.
+    val current = (user.epgOverrides[channel.key] ?: user.epgOverrides[ChannelPlacement.baseKeyOf(channel.key)])
+        ?.takeUnless { !it.isNone && LiveTvRepository.guideIsGone(it.sourceId) }
     val matched = auto[channel.key] ?: auto[ChannelPlacement.baseKeyOf(channel.key)]
     // The guide channel this channel uses now (your own pick), shown first and ticked when the
     // list opens: it's usually further down than the first channels each guide shows.
