@@ -188,7 +188,12 @@ internal fun WindowsGuideGroups(
     menuFor?.let { section ->
         val group = section.group
         val own = group.id.startsWith(ChannelGroup.CUSTOM_PREFIX)
+        // Locking needs a PIN to be set, and taking a lock off asks for it (as on the TV).
+        val lockable = group.id != ChannelGroup.ALL && group.id != ChannelGroup.SEARCH && ParentalControls.enabled()
+        val lockSet = ParentalControls.isLockedByChoice(group.id)
         GroupActionsSheet(group, section.channels, manage = GroupManageActions(
+            onLock = { LiveTvPreferences.setGroupLocked(group.id, true) }.takeIf { lockable && !lockSet },
+            onRemoveLock = { pinGate.run { LiveTvPreferences.setGroupLocked(group.id, false) } }.takeIf { lockable && lockSet },
             onRename = { guarded(group) { renaming = group } }.takeUnless { group.special },
             onHide = { LiveTvPreferences.setGroupHidden(group.id, true); Unit }.takeUnless { group.special },
             onDelete = { guarded(group) { deleting = group } }.takeIf { own },

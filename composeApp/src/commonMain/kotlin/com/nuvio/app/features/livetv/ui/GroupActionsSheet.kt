@@ -12,6 +12,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Star
@@ -52,6 +54,8 @@ import nuvio.composeapp.generated.resources.livetv_addon_guide_matching_on
 import nuvio.composeapp.generated.resources.livetv_update_now
 import nuvio.composeapp.generated.resources.livetv_recent_clear
 import nuvio.composeapp.generated.resources.livetv_recent_cleared
+import nuvio.composeapp.generated.resources.livetv_group_lock
+import nuvio.composeapp.generated.resources.livetv_group_remove_lock
 import nuvio.composeapp.generated.resources.livetv_remove_favorite_group
 import nuvio.composeapp.generated.resources.livetv_sort_a_z
 import org.jetbrains.compose.resources.stringResource
@@ -61,6 +65,8 @@ internal class GroupManageActions(
     val onRename: (() -> Unit)? = null,
     val onHide: (() -> Unit)? = null,
     val onDelete: (() -> Unit)? = null,
+    val onLock: (() -> Unit)? = null,
+    val onRemoveLock: (() -> Unit)? = null,
     val onManage: () -> Unit,
 )
 
@@ -139,6 +145,14 @@ internal fun GroupActionsSheet(
         manage?.onHide?.let { hide ->
             NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_group_hide), icon = Icons.Filled.VisibilityOff,
                 onClick = { close(hide) })
+        }
+        manage?.onLock?.let { lock ->
+            NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_group_lock), icon = Icons.Filled.Lock,
+                onClick = { close(lock) })
+        }
+        manage?.onRemoveLock?.let { unlock ->
+            NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_group_remove_lock), icon = Icons.Filled.LockOpen,
+                onClick = { close(unlock) })
         }
         manage?.onDelete?.let { delete ->
             NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_group_delete), icon = Icons.Filled.Delete,
