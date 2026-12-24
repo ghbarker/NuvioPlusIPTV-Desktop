@@ -348,7 +348,7 @@ class InAppYouTubeExtractor {
                     val mimeType = format.stringValue("mimeType").orEmpty()
                     if (!mimeType.contains("video/") && mimeType.isNotBlank()) continue
 
-                    val height = (
+                    val height = pictureQuality(format.numberValue("width"),
                         format.numberValue("height")
                             ?: parseQualityLabel(format.stringValue("qualityLabel"))?.toDouble()
                             ?: 0.0
@@ -378,7 +378,7 @@ class InAppYouTubeExtractor {
                     val hasAudio = mimeType.contains("audio/") || mimeType.startsWith("audio/")
 
                     if (hasVideo) {
-                        val height = (
+                        val height = pictureQuality(format.numberValue("width"),
                             format.numberValue("height")
                                 ?: parseQualityLabel(format.stringValue("qualityLabel"))?.toDouble()
                                 ?: 0.0
@@ -734,6 +734,10 @@ class InAppYouTubeExtractor {
         if (codec !in setOf("avc", "vp9", "av1")) return items
         return items.filter { it.videoCodec == codec }.ifEmpty { items }
     }
+
+    /** A quality is the picture's short side: on an upright video, where 1080p is 1080 x 1920, its width. */
+    internal fun pictureQuality(width: Double?, height: Double): Double =
+        if (width != null && width > 0 && width < height) width else height
 
     internal fun preferVideoHeight(items: List<StreamCandidate>, height: Int): List<StreamCandidate> {
         if (height <= 0 || items.isEmpty()) return items
