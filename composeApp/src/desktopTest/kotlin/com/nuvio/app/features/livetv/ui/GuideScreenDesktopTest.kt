@@ -208,6 +208,18 @@ class GuideScreenDesktopTest {
             until("Enter on a channel switches to it") { switched.isNotEmpty() }
             assertEquals(listOf(channels[1].name), switched, "one press down from the channel being watched")
 
+            // The same in the Guide: one press down is the next channel.
+            switched.clear()
+            if (controls.open) controls.dismiss()
+            until("closed") { !controls.open && panel() == null }
+            open("liveGuide")
+            press(java.awt.event.KeyEvent.VK_DOWN)
+            delay(500)
+            picture("over-video-guide-keys", shot())
+            press(java.awt.event.KeyEvent.VK_ENTER)
+            until("Enter on a Guide row switches to it") { switched.isNotEmpty() }
+            assertEquals(listOf(channels[1].name), switched, "one press down in the Guide")
+
             // Pictures over something like a broadcast, bright areas and all.
             video.broadcast = true
             video.repaint()
