@@ -15,9 +15,12 @@ jobs:
         include:
           - runner: windows-2025
             package: packageMsi
-            mode: breaks
+          - runner: ubuntu-24.04
+            package: packageDeb
+          - runner: macos-15
+            package: packageDmg
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 120
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,19 +66,11 @@ jobs:
           NUVIO_SUPABASE_URL: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_URL || '' }}
           NUVIO_SUPABASE_ANON_KEY: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_ANON_KEY || '' }}
         run: |
-          printf '%s\n' 'allprojects { tasks.withType(Test).configureEach {' \
-            ' testLogging { events "failed"; exceptionFormat "full" }' \
-            ' afterSuite { d, r -> if (d.parent == null) println("TOTAL tests=$r.testCount failed=$r.failedTestCount skipped=$r.skippedTestCount") }' \
-            ' } }' > "$RUNNER_TEMP/totals.gradle"
-          common=(-I "$RUNNER_TEMP/totals.gradle" -Pnuvio.desktop=true --no-configuration-cache --no-daemon --max-workers=2
-            "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process)
-          if [ "${{ matrix.mode }}" = breaks ]; then
-            python .ci/breaks.py "$(cygpath -w "$BASH")" ./gradlew "${common[@]}" :composeApp:desktopTest
-          else
-            ./gradlew "${common[@]}" :composeApp:desktopTest ":composeApp:$PACKAGE_TASK" --continue
-          fi
+          ./gradlew :composeApp:desktopTest ":composeApp:$PACKAGE_TASK" -Pnuvio.desktop=true \
+            --continue --no-configuration-cache --no-daemon --max-workers=2 \
+            "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
       - name: Check packaged Windows sign-in configuration
-        if: runner.os == 'Windows' && matrix.mode == 'full'
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           java -cp "composeApp/build/compose/binaries/main/app/Nuvio Plus IPTV/app/*" scripts/CheckWindowsSignIn.java
@@ -83,7 +78,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: desktop-results-${{ matrix.runner }}-${{ matrix.mode }}
+          name: desktop-results-${{ matrix.runner }}
           path: composeApp/build/reports/tests/desktopTest/
           if-no-files-found: ignore
           retention-days: 7
