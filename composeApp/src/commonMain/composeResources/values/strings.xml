@@ -3273,6 +3273,7 @@
     <string name="livetv_sports_table">Table</string>
     <string name="livetv_sports_games">Games</string>
     <string name="livetv_sports_no_table">No table for this competition.</string>
+    <string name="livetv_sports_table_failed">Couldn't load the table.</string>
     <string name="livetv_sports_show">Show Sports</string>
     <string name="livetv_sports_show_description">The Sports hub in the Live TV tab: scores, your teams, and which channels show each game</string>
     <string name="livetv_sports_score_chip">Live scores on channels</string>
