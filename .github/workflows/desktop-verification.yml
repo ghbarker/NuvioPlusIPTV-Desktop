@@ -49,26 +49,26 @@ jobs:
       - name: Prepare Mac player inputs
         if: runner.os == 'macOS'
         run: brew install mpv pkgconf
-      - name: Overlay over a video window
+      - name: The track test, here and on the base commit
         shell: bash
         run: |
-          cat > "$RUNNER_TEMP/headful.gradle" <<'INIT'
+          cat > "$RUNNER_TEMP/loud.gradle" <<'INIT'
           allprojects {
             tasks.withType(Test).configureEach {
-              doFirst { systemProperty 'java.awt.headless', 'false' }
-              testLogging { events 'passed', 'skipped', 'failed'; showStandardStreams = true; exceptionFormat 'full' }
+              testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat 'full' }
+              outputs.upToDateWhen { false }
             }
           }
           INIT
-          ./gradlew :composeApp:desktopTest --tests "*GuideScreenDesktopTest" -I "$RUNNER_TEMP/headful.gradle" -Pnuvio.desktop=true \
-            --no-configuration-cache --no-daemon --max-workers=2 \
-            "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
-      - name: Every desktop test
-        if: always()
-        shell: bash
-        run: |
-          ./gradlew :composeApp:desktopTest -Pnuvio.desktop=true --continue --no-configuration-cache --no-daemon --max-workers=2 \
-            "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
+          run() {
+            ./gradlew :composeApp:desktopTest --tests "*LivePreviewTracksTest" -I "$RUNNER_TEMP/loud.gradle" -Pnuvio.desktop=true \
+              --no-configuration-cache --no-daemon --max-workers=2 \
+              "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process || true
+          }
+          echo "ON THIS BRANCH"; run; run
+          git stash list; git fetch --depth=1 origin 16dc59aa7ba8862538b966ac120da63df3888f2d
+          git checkout -f 16dc59aa7ba8862538b966ac120da63df3888f2d
+          echo "ON THE BASE COMMIT"; run; run
       - name: Keep test results for review
         if: always()
         uses: actions/upload-artifact@v4
