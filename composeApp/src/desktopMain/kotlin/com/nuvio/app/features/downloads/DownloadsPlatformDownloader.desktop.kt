@@ -3,6 +3,9 @@ package com.nuvio.app.features.downloads
 import com.nuvio.app.core.storage.DesktopStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -15,6 +18,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.createDirectories
 
 private val desktopDownloadHttpClient by lazy {
@@ -34,7 +40,35 @@ internal actual object DownloadsPlatformDownloader {
             item
         }
 
+    /** The transfer writing each file. A cancelled one can hold it for a moment longer. */
+    private val writers = ConcurrentHashMap<String, Job>()
+
     actual fun start(
+        request: DownloadPlatformRequest,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+        onSuccess: (localFileUri: String, totalBytes: Long?) -> Unit,
+        onFailure: (message: String) -> Unit,
+        onPaused: () -> Unit,
+    ): DownloadsTaskHandle {
+        // Whoever cancels has already marked the download paused or removed it. A late report from
+        // this transfer would be taken for the one that replaced it, and pause that.
+        val cancelled = AtomicBoolean()
+        val handle = startTransfer(
+            request,
+            { bytes, total -> if (!cancelled.get()) onProgress(bytes, total) },
+            { uri, total -> if (!cancelled.get()) onSuccess(uri, total) },
+            { message -> if (!cancelled.get()) onFailure(message) },
+            { if (!cancelled.get()) onPaused() },
+        )
+        return object : DownloadsTaskHandle {
+            override fun cancel() {
+                cancelled.set(true)
+                handle.cancel()
+            }
+        }
+    }
+
+    private fun startTransfer(
         request: DownloadPlatformRequest,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
         onSuccess: (localFileUri: String, totalBytes: Long?) -> Unit,
@@ -51,7 +85,12 @@ internal actual object DownloadsPlatformDownloader {
             return startDesktopFolderDownload(scope, request.item, onProgress, onSuccess, onFailure, onPaused)
         }
 
-        scope.launch {
+        val activeCall = AtomicReference<okhttp3.Call?>()
+        val fileName = request.destinationFileName
+        var previous: Job? = null
+        val writer = scope.launch(start = CoroutineStart.LAZY) {
+            // Two writers on one partial file would mix their bytes.
+            withContext(NonCancellable) { previous?.join() }
             val destination = File(downloadsDir, request.destinationFileName)
             val tempFile = File(downloadsDir, "${request.destinationFileName}.part")
 
@@ -62,7 +101,7 @@ internal actual object DownloadsPlatformDownloader {
             while (true) {
                 val bytesBeforeAttempt = tempFile.partialLength()
                 try {
-                    val totalBytes = transferToTempFile(request, tempFile, onProgress)
+                    val totalBytes = transferToTempFile(request, tempFile, activeCall, onProgress)
 
                     if (destination.exists()) {
                         destination.delete()
@@ -79,6 +118,7 @@ internal actual object DownloadsPlatformDownloader {
                     onPaused()
                     throw error
                 } catch (error: IOException) {
+                    currentCoroutineContext().ensureActive()
                     if (tempFile.partialLength() > bytesBeforeAttempt) {
                         failedAttemptsWithoutProgress = 0
                     }
@@ -95,7 +135,11 @@ internal actual object DownloadsPlatformDownloader {
             }
         }
 
-        return DesktopDownloadsTaskHandle(job)
+        previous = writers.put(fileName, writer)
+        writer.invokeOnCompletion { writers.remove(fileName, writer) }
+        writer.start()
+
+        return DesktopDownloadsTaskHandle(job, activeCall)
     }
 
     actual fun removeFile(localFileUri: String?): Boolean {
@@ -107,7 +151,11 @@ internal actual object DownloadsPlatformDownloader {
     actual fun removePartialFile(destinationFileName: String): Boolean {
         val tempFile = File(downloadsDir, "$destinationFileName.part")
         if (!tempFile.exists()) return true
-        return runCatching { tempFile.delete() }.getOrDefault(false)
+        if (runCatching { tempFile.delete() }.getOrDefault(false)) return true
+        // Windows keeps a file that is still being written. It goes when its transfer ends.
+        val writer = writers[destinationFileName] ?: return false
+        writer.invokeOnCompletion { runCatching { tempFile.delete() } }
+        return true
     }
 
     actual fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String? {
@@ -139,17 +187,18 @@ internal actual object DownloadsPlatformDownloader {
     private suspend fun transferToTempFile(
         request: DownloadPlatformRequest,
         tempFile: File,
+        activeCall: AtomicReference<okhttp3.Call?>,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): Long? {
         var resumeFromBytes = tempFile.partialLength()
-        var response = sendDownloadRequest(request, resumeFromBytes.takeIf { it > 0L })
+        var response = sendDownloadRequest(request, resumeFromBytes.takeIf { it > 0L }, activeCall)
 
         if (resumeFromBytes > 0L && (response.code == 416 ||
                 response.code == 206 && response.contentRange()?.start != resumeFromBytes)
         ) {
             response.close()
             resumeFromBytes = 0L
-            response = sendDownloadRequest(request, null)
+            response = sendDownloadRequest(request, null, activeCall)
         }
 
         val statusCode = response.code
@@ -194,6 +243,7 @@ internal actual object DownloadsPlatformDownloader {
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     val read = input.read(buffer)
+                    currentCoroutineContext().ensureActive()
                     if (read <= 0) break
                     if (freshRangeEndExclusive != null && read > freshRangeEndExclusive - downloadedBytes) {
                         throw IOException("Download server returned more bytes than its Content-Range")
@@ -218,9 +268,10 @@ internal actual object DownloadsPlatformDownloader {
         return totalBytes
     }
 
-    private fun sendDownloadRequest(
+    private suspend fun sendDownloadRequest(
         request: DownloadPlatformRequest,
         rangeStart: Long?,
+        activeCall: AtomicReference<okhttp3.Call?>,
     ): okhttp3.Response {
         val builder = okhttp3.Request.Builder().url(request.sourceUrl)
         request.sourceHeaders.forEach { (key, value) ->
@@ -231,7 +282,10 @@ internal actual object DownloadsPlatformDownloader {
         if (rangeStart != null && rangeStart > 0L) {
             builder.header("Range", "bytes=$rangeStart-")
         }
-        return desktopDownloadHttpClient.newCall(builder.build()).execute()
+        val call = desktopDownloadHttpClient.newCall(builder.build())
+        activeCall.set(call)
+        currentCoroutineContext().ensureActive()
+        return call.execute()
     }
 }
 
@@ -247,9 +301,12 @@ private fun openDirectoryWithPlatformCommand(directory: File): Boolean {
 
 private class DesktopDownloadsTaskHandle(
     private val job: Job,
+    private val activeCall: AtomicReference<okhttp3.Call?>,
 ) : DownloadsTaskHandle {
     override fun cancel() {
         job.cancel()
+        // A stalled provider would otherwise keep the file open until the read times out.
+        activeCall.get()?.cancel()
     }
 }
 

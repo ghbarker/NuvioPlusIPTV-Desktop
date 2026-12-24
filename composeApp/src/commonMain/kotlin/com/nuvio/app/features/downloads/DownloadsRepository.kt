@@ -348,7 +348,13 @@ object DownloadsRepository {
             if (!DownloadsPlatformDownloader.removeFile(item.localFileUri)) return false
         }
         activeHandles.remove(downloadId)?.cancel()
-        if (!completedInFolder) DownloadsPlatformDownloader.removeFile(playableLocalFileUri(item) ?: item.localFileUri)
+        if (!completedInFolder) {
+            val uri = playableLocalFileUri(item) ?: item.localFileUri
+            // Windows won't delete a video that is playing. Keep it listed, or the file is left behind.
+            if (!DownloadsPlatformDownloader.removeFile(uri) && item.status == DownloadStatus.Completed &&
+                DownloadsPlatformDownloader.resolveLocalFileUri(uri, item.fileName) != null
+            ) return false
+        }
         DownloadsPlatformDownloader.removePartialFile(item.fileName)
 
         publish(_uiState.value.items.filterNot { it.id == downloadId })

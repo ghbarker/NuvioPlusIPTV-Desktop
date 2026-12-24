@@ -60,6 +60,7 @@ import nuvio.composeapp.generated.resources.compose_settings_root_downloads_titl
 import nuvio.composeapp.generated.resources.downloads_delete_message
 import nuvio.composeapp.generated.resources.downloads_delete_title
 import nuvio.composeapp.generated.resources.downloads_empty_message
+import nuvio.composeapp.generated.resources.downloads_delete_in_use
 import nuvio.composeapp.generated.resources.downloads_empty_title
 import nuvio.composeapp.generated.resources.downloads_episodes
 import nuvio.composeapp.generated.resources.downloads_open_directory
@@ -233,11 +234,12 @@ fun DownloadsScreen(
     val deleteItem = deleteItemId?.let { id -> uiState.items.firstOrNull { it.id == id } }
     if (deleteItem != null) {
         val reconnectMessage = deleteItem.folder?.let { stringResource(Res.string.playlist_download_reconnect, it.label) }
+        val inUseMessage = stringResource(Res.string.downloads_delete_in_use)
         DeleteDownloadDialog(
             item = deleteItem,
             onConfirm = {
-                if (!DownloadsRepository.cancelDownload(deleteItem.id) && reconnectMessage != null) {
-                    NuvioToastController.show(reconnectMessage)
+                if (!DownloadsRepository.cancelDownload(deleteItem.id)) {
+                    NuvioToastController.show(reconnectMessage ?: inUseMessage)
                 }
                 deleteItemId = null
             },

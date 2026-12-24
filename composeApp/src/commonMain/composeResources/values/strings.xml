@@ -671,6 +671,7 @@
     <string name="downloads_delete_title">Delete %1$s?</string>
     <string name="downloads_downloading_count">%1$d downloading</string>
     <string name="downloads_empty_message">Long-press a stream and choose Download file to watch it offline.</string>
+    <string name="downloads_delete_in_use">Couldn\'t delete the file. If it\'s playing, stop it and delete it again.</string>
     <string name="downloads_empty_title">No downloads yet</string>
     <string name="downloads_open_directory">Open downloads folder</string>
     <string name="downloads_open_directory_failed">Couldn&apos;t open downloads folder</string>
