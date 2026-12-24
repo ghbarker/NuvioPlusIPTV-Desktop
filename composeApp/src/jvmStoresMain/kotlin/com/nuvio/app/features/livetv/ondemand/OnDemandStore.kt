@@ -469,8 +469,8 @@ internal actual object OnDemandStore {
 
     actual fun categoryNames(playlistId: String, kind: VodKind): Map<String, String> {
         val db = readable ?: return emptyMap()
-        val out = HashMap<String, String>()
-        db.rawQuery("SELECT id, name FROM categories WHERE pl = ? AND kind = ?", arrayOf(playlistId, kind.key)).use { c ->
+        val out = LinkedHashMap<String, String>()
+        db.rawQuery("SELECT id, name FROM categories WHERE pl = ? AND kind = ? ORDER BY position", arrayOf(playlistId, kind.key)).use { c ->
             while (c.moveToNext()) out[c.getString(0)] = c.getString(1)
         }
         return out

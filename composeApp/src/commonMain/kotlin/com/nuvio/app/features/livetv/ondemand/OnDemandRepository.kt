@@ -87,6 +87,8 @@ internal object OnDemandRepository {
     /** Each playlist's last import problem (by id), so one login's success doesn't hide another's failure. */
     private val problemByPlaylist = HashMap<String, String>()
     private val infoCache = HashMap<String, VodInfo>()
+    /** When each of [infoCache] was asked for. */
+    private val infoFetched = HashMap<String, Long>()
     private var started = false
 
     /** Playlists whose movies and series are imported. */
@@ -289,7 +291,12 @@ internal object OnDemandRepository {
     private suspend fun importXtream(pl: PlaylistSource, kind: VodKind): Int {
         val series = kind == VodKind.SERIES
         val what = if (series) "series" else "movies"
-        val categories = xtream.vodCategories(pl, series)
+        // Categories that didn't come: the saved ones, so the titles aren't left without any.
+        val categories = xtream.vodCategories(pl, series) ?: withContext(Dispatchers.Default) {
+            OnDemandStore.categoryNames(pl.id, kind).toList()
+        }.also {
+            com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("On Demand \"${pl.name}\": the provider sent no list of $what categories, so the ${it.size} saved ones are kept")
+        }
         _status.value = OnDemandStatus(true, getString(if (series) Res.string.livetv_od_importing_series else Res.string.livetv_od_importing_movies, pl.name), silent = quietImport)
         val latest = VodTitles.latestYear()
         val raw = xtream.vodItems(pl, series)
@@ -798,42 +805,72 @@ internal object OnDemandRepository {
 
     internal fun cachedMovieSizeEstimate(item: VodItem): Long? = infoCache[item.uid]?.estimatedBytes
 
-    /** Provider details for a movie or series (series include every episode). Cached. */
+    /**
+     * Provider details for a movie or series (series include every episode). Cached; a series is
+     * asked for again after a day (new episodes), and keeps the episodes it has if that fails.
+     */
     suspend fun info(item: VodItem): VodInfo? = withContext(Dispatchers.Default) {
-        infoCache[item.uid]?.let { return@withContext it }
+        val cached = infoCache[item.uid]
+        val now = LiveTvClock.nowMs()
+        if (cached != null && (item.kind != VodKind.SERIES || now - (infoFetched[item.uid] ?: 0L) < REFRESH_MS)) return@withContext cached
+        val fresh = try {
+            fetchInfo(item)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (cached == null) throw error
+            null
+        }
+        if (cached != null && fresh?.episodes.isNullOrEmpty()) {
+            // Asked again in an hour.
+            infoFetched[item.uid] = now - REFRESH_MS + 3_600_000L
+            return@withContext cached
+        }
+        if (fresh != null) {
+            infoCache[item.uid] = fresh
+            infoFetched[item.uid] = now
+        }
+        fresh
+    }
+
+    private suspend fun fetchInfo(item: VodItem): VodInfo? = withContext(Dispatchers.Default) {
         val pl = playlist(item.playlistId) ?: return@withContext null
-        if (pl.isStalker) return@withContext stalkerInfo(pl, item).also { infoCache[item.uid] = it }
-        if (item.id.startsWith(M3U_ID)) return@withContext m3uInfo(item, pl).also { infoCache[item.uid] = it }
+        if (pl.isStalker) return@withContext stalkerInfo(pl, item)
+        if (item.id.startsWith(M3U_ID)) return@withContext m3uInfo(item, pl)
         if (item.url != null || !pl.isXtream) return@withContext null
         val json = runCatching { xtream.vodInfo(pl, item.kind == VodKind.SERIES, item.id) }.getOrNull() ?: return@withContext null
         val info = json.optJSONObject("info") ?: JsonObject(emptyMap())
         val episodes = ArrayList<VodEpisode>()
-        json.optJSONObject("episodes")?.let { bySeason ->
-            bySeason.keys.forEach { seasonKey ->
-                val arr = bySeason[seasonKey] as? JsonArray ?: return@forEach
-                for ((i, el) in arr.withIndex()) {
-                    val e = el as? JsonObject ?: continue
-                    val id = e.optString("id").ifBlank { continue }
-                    val ext = e.optString("container_extension").ifBlank { "mp4" }
-                    val season = e.optString("season").toIntOrNull() ?: seasonKey.toIntOrNull() ?: 1
-                    val num = e.optString("episode_num").toIntOrNull() ?: (i + 1)
-                    val einfo = e.optJSONObject("info")
-                    episodes += VodEpisode(
-                        season = season,
-                        episode = num,
-                        id = id,
-                        ext = ext,
-                        title = e.optString("title").ifBlank { getString(Res.string.livetv_od_episode_number, num) },
-                        plot = einfo?.optString("plot")?.takeIf { it.isNotBlank() },
-                        image = einfo?.optString("movie_image")?.takeIf { it.startsWith("http") },
-                        url = "${pl.xtreamBase()}/series/${enc(pl.xtreamUsername)}/${enc(pl.xtreamPassword)}/$id.$ext",
-                        durationSecs = einfo?.optInt("duration_secs")?.takeIf { it > 0 },
-                        estimatedBytes = einfo?.estimatedFileSize(),
-                    )
-                }
+        // By season number, or as a list where the position is the season number.
+        val bySeason = when (val e = json["episodes"]) {
+            is JsonObject -> e.toList()
+            is JsonArray -> e.mapIndexed { i, season -> i.toString() to season }
+            else -> emptyList()
+        }
+        bySeason.forEach { (seasonKey, entries) ->
+            val arr = entries as? JsonArray ?: return@forEach
+            for ((i, el) in arr.withIndex()) {
+                val e = el as? JsonObject ?: continue
+                val id = e.optString("id").ifBlank { continue }
+                val ext = e.optString("container_extension").ifBlank { "mp4" }
+                val season = e.optString("season").toIntOrNull() ?: seasonKey.toIntOrNull() ?: 1
+                val num = e.optString("episode_num").toIntOrNull() ?: (i + 1)
+                val einfo = e.optJSONObject("info")
+                episodes += VodEpisode(
+                    season = season,
+                    episode = num,
+                    id = id,
+                    ext = ext,
+                    title = e.optString("title").ifBlank { getString(Res.string.livetv_od_episode_number, num) },
+                    plot = einfo?.optString("plot")?.takeIf { it.isNotBlank() },
+                    image = einfo?.optString("movie_image")?.takeIf { it.startsWith("http") },
+                    url = "${pl.xtreamBase()}/series/${enc(pl.xtreamUsername)}/${enc(pl.xtreamPassword)}/$id.$ext",
+                    durationSecs = einfo?.optInt("duration_secs")?.takeIf { it > 0 },
+                    estimatedBytes = einfo?.estimatedFileSize(),
+                )
             }
         }
-        val result = VodInfo(
+        VodInfo(
             plot = info.optString("plot").ifBlank { info.optString("description") }.takeIf { it.isNotBlank() },
             cover = (info.optString("movie_image").ifBlank { info.optString("cover") }).takeIf { it.startsWith("http") },
             backdrop = info.optJSONArray("backdrop_path")?.firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.takeIf { it.startsWith("http") },
@@ -844,8 +881,6 @@ internal object OnDemandRepository {
             episodes = episodes.sortedWith(compareBy({ it.season }, { it.episode })),
             estimatedBytes = info.estimatedFileSize(),
         )
-        infoCache[item.uid] = result
-        result
     }
 
     private fun JsonObject.estimatedFileSize(): Long? = com.nuvio.app.features.downloads.estimatePlaylistDownloadBytes(

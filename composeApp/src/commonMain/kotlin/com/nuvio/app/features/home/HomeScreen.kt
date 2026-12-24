@@ -703,7 +703,9 @@ fun HomeScreen(
             skipShows = have,
             dismissed = continueWatchingPreferences.dismissedNextUpKeys,
         ).withCustomPosterUrls(cwPosterPattern)
-        baseContinueWatchingItems + extra
+        com.nuvio.app.features.livetv.calendar.CalendarHomeFeed.withAirDates(
+            baseContinueWatchingItems, calendarState.entries, WatchProgressClock.nowEpochMs(),
+        ) + extra
     }
     // Use the same projection as returning to Home. A release can arrive while Home stays
     // visible, including an episode that is hidden until it airs.

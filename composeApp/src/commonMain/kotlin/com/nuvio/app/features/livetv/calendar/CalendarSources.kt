@@ -10,6 +10,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.encodeURLParameter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -98,37 +99,46 @@ internal object CalendarSources {
     /** Midnight (device time) of a "yyyy-MM-dd" date, or null. */
     fun dayOf(date: String?): Long? = SportsDates.localDateOf(date?.takeIf { it.length >= 10 })
 
-    private suspend fun fetch(url: String): String? = withContext(Dispatchers.Default) {
-        runCatching {
+    /** An answer from TVmaze or TMDB, whatever its status; no answer at all is null. */
+    private class Reply(val code: Int, val body: String?, val location: String?)
+
+    private suspend fun ask(url: String): Reply? = withContext(Dispatchers.Default) {
+        try {
             val r = client.get(url) { header("User-Agent", "NuvioPlusIPTV"); header("Accept", "application/json") }
-            if (r.status.value in 200..299) r.bodyAsText() else null
-        }.getOrNull()
+            Reply(r.status.value, if (r.status.value in 200..299) r.bodyAsText() else null, r.headers["Location"])
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
     }
 
+    private suspend fun tvm(path: String): String? = tvmReply(path)?.body
+
     /** One TVmaze request, at most about two a second (TVmaze allows 20 every 10 seconds). */
-    private suspend fun tvm(path: String): String? = tvmLock.withLock {
+    private suspend fun tvmReply(path: String): Reply? = tvmLock.withLock {
         repeat(2) { attempt ->
             val wait = 520L - (LiveTvClock.nowMs() - lastTvmCall)
             if (wait > 0) delay(wait)
             lastTvmCall = LiveTvClock.nowMs()
-            val result = withContext(Dispatchers.Default) {
-                runCatching {
-                    val r = client.get("https://api.tvmaze.com$path") { header("User-Agent", "NuvioPlusIPTV") }
-                    r.status.value to (if (r.status.value in 200..299) r.bodyAsText() else null)
-                }.getOrNull()
-            } ?: return@withLock null
-            if (result.first == 429 && attempt == 0) delay(10_000) else return@withLock result.second
+            val result = ask("https://api.tvmaze.com$path") ?: return@withLock null
+            if (result.code == 429 && attempt == 0) delay(10_000) else return@withLock result
         }
         null
     }
 
-    private suspend fun tmdb(path: String): JsonObject? {
+    /** TMDB's answer; [notFound] when it has nothing there (or there's no key to ask with), null when it didn't answer. */
+    private suspend fun tmdb(path: String, notFound: JsonObject? = null): JsonObject? {
         val key = TmdbSettingsRepository.effectiveApiKey()
-        if (key.isBlank()) return null
+        if (key.isBlank()) return notFound
         val sep = if ('?' in path) '&' else '?'
-        val raw = fetch("https://api.themoviedb.org/3$path${sep}api_key=$key") ?: return null
+        val reply = ask("https://api.themoviedb.org/3$path${sep}api_key=$key") ?: return null
+        if (reply.code == 404) return notFound
+        val raw = reply.body ?: return null
         return runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
     }
+
+    private val NOTHING = JsonObject(emptyMap())
 
     // ---- saved files
 
@@ -171,7 +181,7 @@ internal object CalendarSources {
 
     /**
      * TVmaze's id for a show, from its IMDb id (or TMDB id). Shows TVmaze doesn't know are asked
-     * about again after a week (new shows get added).
+     * about again after a week (new shows get added); a lookup that got no answer isn't remembered.
      */
     suspend fun tvmazeId(imdb: String?, tmdbId: Int?, name: String?): Int? {
         val key = imdb ?: tmdbId?.let { "tmdb:$it" } ?: return null
@@ -181,18 +191,26 @@ internal object CalendarSources {
             if (LiveTvClock.nowMs() - at < 7 * DAY) return null
         }
         var found: Int? = null
-        if (imdb != null) found = lookup("imdb=$imdb")
+        var unanswered = false
+        // 0: a real "no such show"; null: no answer.
+        fun take(answer: Int?): Int? {
+            if (answer == null) unanswered = true
+            return answer?.takeIf { it > 0 }
+        }
+        if (imdb != null) found = take(lookup("imdb=$imdb"))
         if (found == null) {
-            val tvdb = tmdbTvdbId(imdb, tmdbId)
-            if (tvdb != null) found = lookup("thetvdb=$tvdb")
+            val tvdb = take(tmdbTvdbId(imdb, tmdbId))
+            if (tvdb != null) found = take(lookup("thetvdb=$tvdb"))
         }
         // The lookup answers with a redirect; when that can't be followed, ask by name and
         // check the answer's IMDb id.
         if (found == null && imdb != null && !name.isNullOrBlank()) {
-            val raw = tvm("/singlesearch/shows?q=" + name.encodeURLParameter())
-            val o = raw?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() }
+            val reply = tvmReply("/singlesearch/shows?q=" + name.encodeURLParameter())
+            val o = reply?.body?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() }
+            if (o == null && reply?.code != 404) unanswered = true
             if (o != null && o.obj("externals")?.str("imdb") == imdb) found = o.int("id").takeIf { it > 0 }
         }
+        if (found == null && unanswered) return null
         map[key] = (found ?: 0) to LiveTvClock.nowMs()
         saveIds()
         return found
@@ -239,10 +257,17 @@ internal object CalendarSources {
         })
     }
 
+    /** TVmaze's id for the show; 0 when it has none, null when it didn't answer. */
     private suspend fun lookup(query: String): Int? {
-        val raw = tvm("/lookup/shows?$query") ?: return null
+        val reply = tvmReply("/lookup/shows?$query") ?: return null
+        if (reply.code == 404) return 0
+        // The answer is a redirect to the show, which isn't followed here: its address has the id.
+        if (reply.code in 300..399) return reply.location?.let { SHOW_LINK.find(it) }?.groupValues?.get(1)?.toIntOrNull()
+        val raw = reply.body ?: return null
         return runCatching { json.parseToJsonElement(raw).jsonObject.int("id") }.getOrNull()?.takeIf { it > 0 }
     }
+
+    private val SHOW_LINK = Regex("/shows/(\\d+)")
 
     /** The show a guide listing is about, by name (null when TVmaze has none, or no IMDb id for it). */
     suspend fun findShowByName(name: String): Show? {
@@ -263,7 +288,7 @@ internal object CalendarSources {
         return runCatching { parseShowData(o) }.getOrNull()?.also { shows[id] = it }
     }
 
-    /** Looks the show up again (the current and coming seasons only). */
+    /** Looks the show up again (the current and coming seasons only). Null, and nothing saved, when any part of it didn't come. */
     suspend fun fetchShow(id: Int): ShowData? {
         val showRaw = tvm("/shows/$id?embed[]=images") ?: return null
         val show = runCatching { parseShow(json.parseToJsonElement(showRaw).jsonObject) }.getOrNull() ?: return null
@@ -276,7 +301,7 @@ internal object CalendarSources {
                     Season(o.int("id"), o.int("episodeOrder").takeIf { it > 0 }, dayOf(o.str("premiereDate")), dayOf(o.str("endDate")))
                 }
             }.getOrNull()
-        }.orEmpty()
+        } ?: return null
         // Only seasons that overlap the Calendar's window (a month back, four months ahead).
         val wanted = seasons.filter { s ->
             val endOk = s.endMs == null || s.endMs >= now - 40 * DAY
@@ -285,14 +310,14 @@ internal object CalendarSources {
         }.takeLast(2)
         val episodes = ArrayList<Episode>()
         for (s in wanted) {
-            val raw = tvm("/seasons/${s.id}/episodes") ?: continue
+            val raw = tvm("/seasons/${s.id}/episodes") ?: return null
             runCatching {
                 for (el in json.parseToJsonElement(raw).jsonArray) {
                     val o = el as? JsonObject ?: continue
                     if (o["number"] is JsonNull || o["number"] == null) continue // specials
                     parseEpisode(o, s.order)?.let { episodes += it }
                 }
-            }
+            }.onFailure { return null }
         }
         val data = ShowData(show, episodes, now)
         shows[id] = data
@@ -309,13 +334,15 @@ internal object CalendarSources {
         val date = "${t.year}-${t.month.toString().padStart(2, '0')}-${t.day.toString().padStart(2, '0')}"
         val key = "$country|$date"
         val now = LiveTvClock.nowMs()
-        var raw = airingCache[key]?.takeIf { now - it.at < 2 * HOUR }
+        val saved = airingCache[key]
+        var raw = saved?.takeIf { now - it.at < 2 * HOUR }
         if (raw == null) {
             val tv = tvm("/schedule?country=$country&date=$date")
             val web = tvm("/schedule/web?date=$date")
-            if (tv == null && web == null) return null
-            raw = AiringRaw(now, tv ?: "[]", web ?: "[]")
-            airingCache[key] = raw
+            if (tv == null && web == null && saved == null) return null
+            // A list that didn't come: the earlier one, and asked for again next time.
+            raw = AiringRaw(now, tv ?: saved?.tv ?: "[]", web ?: saved?.web ?: "[]")
+            if (tv != null && web != null) airingCache[key] = raw
         }
         val out = ArrayList<Pair<Show, Episode>>()
         listOf(raw.tv, raw.web).forEachIndexed { which, text ->
@@ -466,11 +493,18 @@ internal object CalendarSources {
         writeJson("backdrops.json", buildJsonObject { for ((k, v) in m) put(k, v) })
     }
 
-    /** TheTVDB's id for a show, from TMDB (TVmaze knows shows by it too). */
+    /** TheTVDB's id for a show, from TMDB (TVmaze knows shows by it too); 0 when there is none, null when TMDB didn't answer. */
     private suspend fun tmdbTvdbId(imdb: String?, tmdbId: Int?): Int? {
-        val id = tmdbId ?: imdb?.let { (tmdb("/find/$it?external_source=imdb_id")?.arr("tv_results")?.firstOrNull() as? JsonObject)?.int("id") }
-        if (id == null || id <= 0) return null
-        return tmdb("/tv/$id/external_ids")?.int("tvdb_id")?.takeIf { it > 0 }
+        val id = tmdbId ?: tmdbFind(imdb, "tv_results") ?: return null
+        if (id <= 0) return 0
+        return tmdb("/tv/$id/external_ids", NOTHING)?.int("tvdb_id")
+    }
+
+    /** TMDB's id for an IMDb one; 0 when it has none, null when it didn't answer. */
+    private suspend fun tmdbFind(imdb: String?, list: String): Int? {
+        if (imdb == null) return 0
+        val o = tmdb("/find/$imdb?external_source=imdb_id", NOTHING) ?: return null
+        return (o.arr(list)?.firstOrNull() as? JsonObject)?.int("id") ?: 0
     }
 
     private var movies: MutableMap<String, JsonObject>? = null
@@ -496,6 +530,7 @@ internal object CalendarSources {
         val key = (imdb ?: tmdbId?.let { "tmdb:$it" } ?: return null) + "|" + country
         val map = movieMap()
         val now = LiveTvClock.nowMs()
+        var saved: MovieDates? = null
         map[key]?.let { o ->
             val at = o["at"]?.jsonPrimitive?.longOrNull ?: 0L
             fun ms(k: String) = o["_$k"]?.jsonPrimitive?.longOrNull?.takeIf { it > 0 }
@@ -503,15 +538,17 @@ internal object CalendarSources {
                 o.str("bg").ifBlank { null }, o.str("about").ifBlank { null })
             // Out at home long ago: nothing will change. Otherwise checked once a day.
             val settled = dates.digitalMs != null && dates.digitalMs < now - 60 * DAY
-            if (cachedOnly || now - at < (if (settled) 30 * DAY else DAY)) return dates.takeIf { o.str("ok") != "false" }
+            saved = dates.takeIf { o.str("ok") != "false" }
+            if (cachedOnly || now - at < (if (settled) 30 * DAY else DAY)) return saved
         }
         if (cachedOnly) return null
-        val id = tmdbId ?: imdb?.let { (tmdb("/find/$it?external_source=imdb_id")?.arr("movie_results")?.firstOrNull() as? JsonObject)?.int("id") }
-        val result: MovieDates? = if (id == null || id <= 0) null else {
-            val rd = tmdb("/movie/$id/release_dates")
-            val detail = tmdb("/movie/$id")
+        // No answer from TMDB: the saved dates stay, and it's asked again next time.
+        val id = tmdbId ?: tmdbFind(imdb, "movie_results") ?: return saved
+        val result: MovieDates? = if (id <= 0) null else {
+            val rd = tmdb("/movie/$id/release_dates", NOTHING) ?: return saved
+            val detail = tmdb("/movie/$id", NOTHING) ?: return saved
             var theater: Long? = null; var digital: Long? = null; var disc: Long? = null
-            val results = rd?.arr("results")
+            val results = rd.arr("results")
             fun read(code: String) {
                 for (el in results.orEmpty()) {
                     val r = el as? JsonObject ?: continue
@@ -529,13 +566,13 @@ internal object CalendarSources {
             }
             read(country)
             if (theater == null && digital == null && country != "US") read("US")
-            if (theater == null) theater = dayOf(detail?.str("release_date"))
+            if (theater == null) theater = dayOf(detail.str("release_date"))
             MovieDates(
                 theater, digital, disc,
-                detail?.str("title")?.ifBlank { null },
-                detail?.str("poster_path")?.takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w342$it" },
-                detail?.str("backdrop_path")?.takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w1280$it" },
-                detail?.str("overview")?.ifBlank { null },
+                detail.str("title").ifBlank { null },
+                detail.str("poster_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w342$it" },
+                detail.str("backdrop_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w1280$it" },
+                detail.str("overview").ifBlank { null },
             )
         }
         map[key] = buildJsonObject {

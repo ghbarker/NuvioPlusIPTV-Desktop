@@ -841,7 +841,8 @@ private fun EpisodeHorizontalCard(
         imdbRating?.takeIf { it > 0.0 && episodeRatingsVisibility.showRating(isWatched) }
             ?.let(::formatEpisodeRating)
     }
-    val formattedDate = remember(video.released) { video.released?.let { formatCompactReleaseDate(it) } }
+    val released = calendarReleaseOf(video)
+    val formattedDate = remember(released) { released?.let { formatCompactReleaseDate(it) } }
     val runtimeLabel = remember(video.runtime) { video.runtime?.takeIf { it > 0 }?.let(::formatEpisodeRuntime) }
     val imageUrl = video.thumbnail ?: fallbackImage
     val visibleProgressEntry = progressEntry?.takeIf { it.durationMs > 0L && !it.isCompleted }
@@ -1248,7 +1249,8 @@ private fun EpisodeListCard(
         imdbRating?.takeIf { it > 0.0 && episodeRatingsVisibility.showRating(isWatched) }
             ?.let(::formatEpisodeRating)
     }
-    val formattedDate = remember(video.released) { video.released?.let { formatReleaseDateForDisplay(it) } }
+    val released = calendarReleaseOf(video)
+    val formattedDate = remember(released) { released?.let { formatReleaseDateForDisplay(it) } }
     Box(
         modifier = modifier
             .fillMaxWidth()

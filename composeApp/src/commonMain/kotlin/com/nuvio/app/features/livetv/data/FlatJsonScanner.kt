@@ -28,6 +28,10 @@ internal class FlatJsonScanner(private val onObject: (Map<String, String>) -> Un
     /** UTF-8 bytes from the end of the last chunk that didn't make a whole character yet. */
     private var carry = ByteArray(0)
 
+    /** The text's first character, leaving out spaces and a byte order mark. */
+    var first: Char? = null
+        private set
+
     /** Objects handed over so far. */
     var count = 0
         private set
@@ -41,7 +45,10 @@ internal class FlatJsonScanner(private val onObject: (Map<String, String>) -> Un
     }
 
     fun feedText(chunk: String) {
-        for (c in chunk) step(c)
+        for (c in chunk) {
+            if (first == null && !c.isWhitespace() && c != '\uFEFF') first = c
+            step(c)
+        }
     }
 
     /** Throws if the list was cut off part-way (what the old whole-text parse also did). */

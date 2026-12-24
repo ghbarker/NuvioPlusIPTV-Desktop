@@ -299,22 +299,36 @@ internal class XtreamClient(
 
     // ---------- On Demand ----------
 
-    /** get_vod_categories / get_series_categories, in the provider's order (blank names become "Other"). */
-    suspend fun vodCategories(pl: PlaylistSource, series: Boolean): List<Pair<String, String>> {
+    /**
+     * get_vod_categories / get_series_categories, in the provider's order (blank names become "Other").
+     * Null when the provider didn't send a list of categories; an empty list is an answer.
+     */
+    suspend fun vodCategories(pl: PlaylistSource, series: Boolean): List<Pair<String, String>>? {
         val action = if (series) "get_series_categories" else "get_vod_categories"
         // Resolved once here: the mapping lambda below can't call getString.
         val other = getString(Res.string.livetv_od_other_category)
-        return runCatching {
-            jsonArrayOf(getText("${pl.xtreamApiUrl()}&action=$action", pl.userAgent)).mapNotNull { e ->
+        return try {
+            val entries = when (val root = liveTvJson.parseToJsonElement(getText("${pl.xtreamApiUrl()}&action=$action", pl.userAgent))) {
+                is JsonArray -> root
+                // Some panels send the entries keyed by number. An account error is an object too.
+                is JsonObject -> root.values.filter { it is JsonObject && "category_id" in it }.ifEmpty { return null }
+                else -> return null
+            }
+            entries.mapNotNull { e ->
                 val c = e as? JsonObject ?: return@mapNotNull null
                 c.optString("category_id") to c.optString("category_name").ifBlank { other }
             }
-        }.getOrDefault(emptyList())
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /**
      * get_vod_streams (movies) or get_series, the whole list or one category ([categoryId]).
-     * The same fields the TV app keeps for On Demand.
+     * The same fields the TV app keeps for On Demand. Fails when the reply isn't a list (an account
+     * error, a web page), so it's never taken for an empty catalog.
      */
     suspend fun vodItems(pl: PlaylistSource, series: Boolean, categoryId: String? = null): List<XtreamVodItem> {
         val action = if (series) "get_series" else "get_vod_streams"
@@ -322,7 +336,7 @@ internal class XtreamClient(
         if (categoryId != null) url += "&category_id=" + categoryId.encodeURLParameter()
         // Read a piece at a time: big catalogs ran phones out of memory when read whole.
         val out = ArrayList<XtreamVodItem>()
-        streamFlatObjects(url, pl.userAgent) { f ->
+        val start = streamFlatObjects(url, pl.userAgent) { f ->
             val id = (if (series) f["series_id"] else f["stream_id"]) ?: return@streamFlatObjects
             val name = f["name"]?.trim().orEmpty().ifBlank { f["title"].orEmpty() }
             if (name.isBlank()) return@streamFlatObjects
@@ -340,6 +354,7 @@ internal class XtreamClient(
                 genre = f["genre"]?.trim()?.takeIf { it.isNotBlank() }
             )
         }
+        if (out.isEmpty() && start != '[') error(getString(Res.string.livetv_xtream_not_api_response))
         return out
     }
 
@@ -413,8 +428,11 @@ internal class XtreamClient(
             text
         }
 
-    /** A list from the panel, read a piece at a time; [onObject] gets each item's simple fields. */
-    private suspend fun streamFlatObjects(url: String, userAgent: String, onObject: (Map<String, String>) -> Unit) {
+    /**
+     * A list from the panel, read a piece at a time; [onObject] gets each item's simple fields.
+     * Returns the reply's first character ('[' for a real list).
+     */
+    private suspend fun streamFlatObjects(url: String, userAgent: String, onObject: (Map<String, String>) -> Unit): Char? =
         get(url, userAgent) { response ->
             val code = response.status.value
             if (code !in 200..299) error(httpError(code))
@@ -432,8 +450,8 @@ internal class XtreamClient(
             }
             if (total == 0L) error(getString(Res.string.livetv_xtream_empty_response))
             scanner.finish()
+            scanner.first
         }
-    }
 
     private suspend fun <T> get(
         url: String,

@@ -92,6 +92,7 @@ import com.nuvio.app.features.livetv.data.LiveTvKeys
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.data.LiveTvRepository
 import com.nuvio.app.features.livetv.data.LiveTvDns
+import com.nuvio.app.features.livetv.data.latest
 import com.nuvio.app.features.livetv.data.DnsChoice
 import com.nuvio.app.features.livetv.data.CivilTime
 import com.nuvio.app.features.livetv.model.LiveTvClock
@@ -2969,7 +2970,7 @@ private fun M3uForm(existing: PlaylistSource?, onDismiss: () -> Unit) {
                 onClick = {
                     if (existing == null) LiveTvRepository.addPlaylist(name, url, ua, guideLink, importVod = includeVod)
                     else LiveTvRepository.updatePlaylist(
-                        existing.copy(
+                        LiveTvPreferences.currentPlaylists().latest(existing).copy(
                             name = name.ifBlank { defaultPlaylistName }, url = url.trim(), userAgent = ua.trim(), useEmbeddedEpg = embedded,
                             importVod = includeVod, vodSwitchSet = existing.vodSwitchSet || includeVod != existing.importVod
                         )
@@ -3019,7 +3020,7 @@ private fun XtreamForm(existing: PlaylistSource?, onDismiss: () -> Unit) {
                 onClick = {
                     if (existing == null) LiveTvRepository.addXtream(name, server, user, pass, importVod = includeVod, importLive = includeLive, epgUrl = guideLink, backupHosts = checkNotNull(backupHosts))
                     else LiveTvRepository.updatePlaylist(
-                        existing.copy(name = name.ifBlank { "Xtream" }, xtreamServer = server, xtreamUsername = user, xtreamPassword = pass, userAgent = ua.trim(), useEmbeddedEpg = embedded, importVod = includeVod, importLive = includeLive,
+                        LiveTvPreferences.currentPlaylists().latest(existing).copy(name = name.ifBlank { "Xtream" }, xtreamServer = server, xtreamUsername = user, xtreamPassword = pass, userAgent = ua.trim(), useEmbeddedEpg = embedded, importVod = includeVod, importLive = includeLive,
                             xtreamBackupHosts = checkNotNull(backupHosts))
                     )
                     onDismiss()
@@ -3089,7 +3090,7 @@ private fun StalkerForm(existing: PlaylistSource?, onDismiss: () -> Unit) {
                         deviceId2 = device2.trim(), signature = signature.trim(), timezone = timezone.trim().ifBlank { "UTC" },
                         language = language.trim().ifBlank { "en" })
                     if (existing == null) LiveTvRepository.addStalker(name, config, ua, includeVod, includeLive, embedded, guideLink)
-                    else LiveTvRepository.updatePlaylist(existing.copy(name = name.ifBlank { "Stalker" }, providerKind = "stalker",
+                    else LiveTvRepository.updatePlaylist(LiveTvPreferences.currentPlaylists().latest(existing).copy(name = name.ifBlank { "Stalker" }, providerKind = "stalker",
                         stalker = config, url = "", userAgent = ua.trim(), importVod = includeVod, importLive = includeLive,
                         useEmbeddedEpg = embedded))
                     OnDemandRepository.refreshSoon()
@@ -3546,7 +3547,7 @@ private fun EpgForm(existing: EpgSource?, onDismiss: () -> Unit) {
                 enabled = url.isNotBlank(),
                 onClick = {
                     if (existing == null) LiveTvRepository.addEpg(name, url, ua)
-                    else LiveTvRepository.updateEpg(existing.copy(name = name.ifBlank { "EPG" }, url = url.trim(), userAgent = ua.trim()))
+                    else LiveTvRepository.updateEpg(LiveTvPreferences.currentEpgSources().latest(existing).copy(name = name.ifBlank { "EPG" }, url = url.trim(), userAgent = ua.trim()))
                     onDismiss()
                 },
             )

@@ -320,7 +320,8 @@ internal object LiveTvDriveSync {
         emptyRefused = false
         _state.value = _state.value.copy(busy = true, message = if (force) getString(Res.string.livetv_status_backing_up) else null)
         val result = runCatching {
-            var data = projectXtreamBackupHosts(prefs.exportForSync())
+            val read = projectXtreamBackupHosts(prefs.exportForSync())
+            var data = read
             val base = readBase()
             // An unchanged remote skips merge(). Suppress layout echoes on that path too.
             if (!replaceRemote) data = withoutLayoutEcho(base, data)
@@ -336,9 +337,12 @@ internal object LiveTvDriveSync {
                 val remoteData = projectXtreamBackupHosts(checkNotNull(remote.optJSONObject("data")))
                 savedDeviceSettings = remoteData
                 if (remoteData.toString() != base?.toString()) {
-                    val merged = merge(base, local = data, remote = remoteData, localWinsWithoutBase = true, removedHere = removedHere)
+                    var merged = merge(base, local = data, remote = remoteData, localWinsWithoutBase = true, removedHere = removedHere)
                     if (current !== connection) return@runCatching false
-                    if (merged.toString() != data.toString()) applyLocally(merged)
+                    if (merged.toString() != data.toString()) {
+                        merged = withLaterEdits(merged, read)
+                        applyLocally(merged)
+                    }
                     data = merged
                 }
             }
@@ -449,6 +453,13 @@ internal object LiveTvDriveSync {
     }
 
     // ------------------------------------------------------------------ merging
+
+    /** [merged], with whatever changed on this device since [read] was taken (while Drive was answering) kept on top. */
+    internal fun withLaterEdits(merged: JsonObject, read: JsonObject): JsonObject {
+        val now = projectXtreamBackupHosts(prefs.exportForSync())
+        if (now.toString() == read.toString()) return merged
+        return merge(read, local = now, remote = merged, localWinsWithoutBase = true, removedHere = prefs.removedSourceIds())
+    }
 
     internal suspend fun applyLocally(data: JsonObject, explicitBackup: Boolean = false) {
         applying = true
@@ -688,6 +699,19 @@ internal object LiveTvDriveSync {
                 }
                 shell["v"] = JsonPrimitive(JsonObject(out).toString())
             }
+            "epg_overrides" -> {
+                // The guide picked for each channel: channel by channel, a change made here wins.
+                fun map(e: JsonObject?): Map<String, JsonElement> = (parsed(e) as? JsonObject).orEmpty()
+                val bm = map(b); val lm = map(l)
+                val out = LinkedHashMap(map(r))
+                (bm.keys + lm.keys).forEach { channel ->
+                    val was = bm[channel]; val here = lm[channel]
+                    if (here == was) return@forEach
+                    if (here == null) out.remove(channel)
+                    else if (was != null || channel !in out) out[channel] = here
+                }
+                shell["v"] = JsonPrimitive(JsonObject(out).toString())
+            }
             "custom_groups" -> {
                 fun groups(e: JsonObject?) = readSources(e?.optString("v"))
                 fun keys(o: JsonObject?) = arr(o?.get("keys"))
@@ -882,7 +906,7 @@ internal object LiveTvDriveSync {
     private const val MODE_FILE = "file"
     private val SOURCE_LISTS = setOf("playlists", "epg_sources")
     private val SET_ITEM_KEYS = setOf("hidden_channels", "hidden_groups", "vod_hidden_categories", "favorite_groups", "own_order_lists", "hidden_playlists")
-    private val ITEM_KEYS = SET_ITEM_KEYS + setOf("favorites", "custom_groups", "channel_copies", "recording_watched", SportsFollowsSync.KEY)
+    private val ITEM_KEYS = SET_ITEM_KEYS + setOf("favorites", "custom_groups", "channel_copies", "epg_overrides", "recording_watched", SportsFollowsSync.KEY)
     private val PROFILE_SUFFIX = Regex("""_p\d+$""")
     private val SCOPE_ATTEMPTS = listOf(
         "openid email https://www.googleapis.com/auth/drive.appdata" to MODE_APPDATA,

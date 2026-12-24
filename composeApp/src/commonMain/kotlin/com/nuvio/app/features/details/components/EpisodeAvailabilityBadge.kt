@@ -22,10 +22,22 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import com.nuvio.app.features.details.MetaVideo
+import androidx.compose.runtime.collectAsState
+import com.nuvio.app.features.livetv.calendar.CalendarHomeFeed
+import com.nuvio.app.features.livetv.calendar.CalendarRepository
 import kotlinx.coroutines.delay
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.episodes_unavailable
 import org.jetbrains.compose.resources.stringResource
+
+/** When [video] airs: the Calendar's time for shows on it (as Home uses), otherwise the add-on's date. */
+@Composable
+internal fun calendarReleaseOf(video: MetaVideo): String? {
+    val calendar by CalendarRepository.state.collectAsState()
+    return remember(video, calendar.entries) {
+        CalendarHomeFeed.airDateOf(calendar.entries, video.id, video.season, video.episode) ?: video.released
+    }
+}
 
 @Composable
 internal fun EpisodeAvailabilityBadge(
@@ -33,7 +45,8 @@ internal fun EpisodeAvailabilityBadge(
     modifier: Modifier = Modifier,
 ) {
     if (video.available) {
-        val releaseAt = remember(video.released) { parseEpisodeReleaseEpochMs(video.released) } ?: return
+        val released = calendarReleaseOf(video)
+        val releaseAt = remember(released) { parseEpisodeReleaseEpochMs(released) } ?: return
         var beforeRelease by remember(releaseAt) {
             mutableStateOf(EpisodeReleaseDatePlatform.nowEpochMs() < releaseAt)
         }

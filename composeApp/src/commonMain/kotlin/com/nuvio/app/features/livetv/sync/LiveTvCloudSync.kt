@@ -498,6 +498,8 @@ internal object LiveTvCloudSync {
                                 safetyBackup("the first sync after an update")
                         }
                         if (switches != SharingPolicy.current.switches) return@repeat
+                        // Changed here while the account answered: look again, so that change isn't undone.
+                        if (prefs.exportForSync().toString() != localFull.toString()) return@repeat
                         applyShared(uid, merged, localFull)
                     }
                     val news = if (changedHere) getString(Res.string.livetv_status_updated_other_device) else null

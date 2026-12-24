@@ -2628,7 +2628,9 @@ internal open class LiveTvPreferencesStore {
     private val keyListMaps = setOf(LiveTvKeys.channelOrder, LiveTvKeys.channelCopies)
     private val keyMaps = setOf(
         LiveTvKeys.channelNames, LiveTvKeys.channelLogos, LiveTvKeys.channelNumbers, LiveTvKeys.epgOverrides,
-        LiveTvKeys.pictureShapes, LiveTvKeys.channelAudio, LiveTvKeys.channelQuality
+        LiveTvKeys.pictureShapes, LiveTvKeys.channelAudio, LiveTvKeys.channelQuality,
+        // Only the TV app sets this one; it's kept here for syncing.
+        "channel_captions",
     )
 
     fun renamedChannelsChecked(): Boolean = _device.value.bool(LiveTvKeys.renamedChannelsChecked) == true
