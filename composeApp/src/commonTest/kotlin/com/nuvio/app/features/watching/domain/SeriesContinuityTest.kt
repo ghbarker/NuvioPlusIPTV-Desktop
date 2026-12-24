@@ -16,6 +16,13 @@ class SeriesContinuityTest {
     )
 
     @Test
+    fun seriesLikeContentType_supports_anime_only_when_requested() {
+        assertTrue(" TvShow ".isSeriesLikeWatchingContentType())
+        assertFalse("anime".isSeriesLikeWatchingContentType())
+        assertTrue(" ANIME ".isSeriesLikeWatchingContentType(includeAnime = true))
+    }
+
+    @Test
     fun decideSeriesPrimaryAction_restarts_completed_series_from_first_episode() {
         val action = decideSeriesPrimaryAction(
             content = show,

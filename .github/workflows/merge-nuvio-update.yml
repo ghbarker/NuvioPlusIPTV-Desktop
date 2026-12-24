@@ -1,15 +1,16 @@
-# Merge a Nuvio Mobile release into the dev branch by hand, keeping the fork's side wherever both
-# changed the same lines. Then fix anything the update broke, run "Live TV check" and
-# "Build Test App", and check it on a phone. Users only get it through "Release to Users"
-# (which releases from main).
+# Bring upstream Nuvio Desktop changes onto a review branch, by hand. Where both sides changed the
+# same lines the run stops, lists the files and pushes nothing: resolve those by hand, starting from
+# upstream's version. A clean merge goes to sync/upstream-<run number>, never straight to Dev. Run
+# "Verify desktop builds" on that branch and try the app before merging it into Dev.
 name: Merge Nuvio Update
 
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Nuvio Mobile release tag to merge, e.g. 0.6.7-beta"
+      ref:
+        description: "Nuvio Desktop branch or tag to merge"
         required: true
+        default: Dev
 
 permissions:
   contents: write
@@ -20,28 +21,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: dev
+          ref: Dev
           fetch-depth: 0
           token: ${{ secrets.SYNC_TOKEN || github.token }}
 
-      - name: Merge the release
+      - name: Merge onto a review branch
         env:
-          TAG: ${{ inputs.tag }}
+          UPSTREAM_REF: ${{ inputs.ref }}
+          UPSTREAM_URL: https://github.com/NuvioMedia/NuvioDesktop.git
+          REVIEW_BRANCH: sync/upstream-${{ github.run_number }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git remote add upstream "https://github.com/NuvioMedia/NuvioMobile.git"
-          git fetch --no-tags upstream "+refs/tags/$TAG:refs/remotes/upstream/release"
-          # Note which files both sides changed, before keeping the fork's version of them.
-          git merge --no-commit --no-ff refs/remotes/upstream/release >/dev/null 2>&1 || true
-          CONFLICTS=$(git diff --name-only --diff-filter=U || true)
-          git merge --abort 2>/dev/null || true
-          git merge --no-edit -X ours -m "Merge Nuvio Mobile $TAG" refs/remotes/upstream/release
-          git push
-          {
-            echo "Merged Nuvio Mobile $TAG into dev."
-            if [ -n "$CONFLICTS" ]; then
-              echo; echo "Both sides changed these files; the fork's version was kept, so check them:"
-              echo "$CONFLICTS" | sed 's/^/- /'
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          git remote add upstream "$UPSTREAM_URL"
+          git fetch --no-tags upstream "$UPSTREAM_REF"
+          git switch -c "$REVIEW_BRANCH"
+          if ! git merge --no-ff -m "Merge Nuvio Desktop $UPSTREAM_REF" FETCH_HEAD; then
+            {
+              echo "Nuvio Desktop $UPSTREAM_REF was not merged and nothing was pushed."
+              echo; echo "Both sides changed these files:"
+              git diff --name-only --diff-filter=U | sed 's/^/- /'
+            } >> "$GITHUB_STEP_SUMMARY"
+            git merge --abort
+            exit 1
+          fi
+          git push origin "$REVIEW_BRANCH"
+          echo "Merged Nuvio Desktop $UPSTREAM_REF into $REVIEW_BRANCH. Test it before merging into Dev." >> "$GITHUB_STEP_SUMMARY"

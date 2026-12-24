@@ -268,7 +268,6 @@ fun SupportersContributorsSettingsScreen(
     onBack: () -> Unit,
 ) {
     NuvioScreen(
-        titleAddsStatusBar = true,
         modifier = Modifier.fillMaxSize(),
     ) {
         stickyHeader {

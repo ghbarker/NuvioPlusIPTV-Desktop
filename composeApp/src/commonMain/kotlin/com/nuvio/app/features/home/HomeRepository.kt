@@ -677,3 +677,4 @@ private fun prioritizeDefinitions(
     }
     return priority + remainder
 }
+

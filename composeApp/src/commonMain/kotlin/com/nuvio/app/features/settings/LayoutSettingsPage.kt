@@ -142,7 +142,8 @@ internal fun LazyListScope.layoutSettingsContent(
             }
         }
     }
-    if (isDesktop || !isIos || liquidGlassNativeTabBarSupported) {
+    // The TV-style rail replaces the top bar and sidebar, so their settings would do nothing.
+    if (com.nuvio.app.tvExtensions == null && (isDesktop || !isIos || liquidGlassNativeTabBarSupported)) {
         item {
             var showNavBarStyleSheet by remember { mutableStateOf(false) }
             var showDesktopNavigationSheet by remember { mutableStateOf(false) }

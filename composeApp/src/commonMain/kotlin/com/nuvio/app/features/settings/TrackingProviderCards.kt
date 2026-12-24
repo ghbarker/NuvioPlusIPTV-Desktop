@@ -93,7 +93,6 @@ import nuvio.composeapp.generated.resources.action_collapse
 import nuvio.composeapp.generated.resources.action_expand
 import nuvio.composeapp.generated.resources.settings_simkl_authorization_expired
 import nuvio.composeapp.generated.resources.settings_simkl_authorization_revoked
-import nuvio.composeapp.generated.resources.settings_simkl_reconnect_required
 import nuvio.composeapp.generated.resources.settings_simkl_connect
 import nuvio.composeapp.generated.resources.settings_simkl_connected_as
 import nuvio.composeapp.generated.resources.settings_simkl_connected_description
@@ -104,6 +103,9 @@ import nuvio.composeapp.generated.resources.settings_simkl_finish_sign_in
 import nuvio.composeapp.generated.resources.settings_simkl_invalid_callback
 import nuvio.composeapp.generated.resources.settings_simkl_missing_credentials
 import nuvio.composeapp.generated.resources.settings_simkl_open_login
+import nuvio.composeapp.generated.resources.settings_simkl_pin_instructions
+import nuvio.composeapp.generated.resources.settings_simkl_pin_finish_sign_in
+import nuvio.composeapp.generated.resources.settings_simkl_open_pin
 import nuvio.composeapp.generated.resources.settings_simkl_sign_in_description
 import nuvio.composeapp.generated.resources.settings_simkl_sign_in_failed
 import nuvio.composeapp.generated.resources.settings_simkl_sync_info_action
@@ -326,10 +328,17 @@ private fun SimklProviderCard(
         ),
         connectedDescription = stringResource(Res.string.settings_simkl_connected_description),
         signInDescription = stringResource(Res.string.settings_simkl_sign_in_description),
-        finishSignInLabel = stringResource(Res.string.settings_simkl_finish_sign_in),
-        approvalDescription = stringResource(Res.string.settings_tracking_approval_redirect),
+        finishSignInLabel = stringResource(
+            if (uiState.usesPinFlow) Res.string.settings_simkl_pin_finish_sign_in else Res.string.settings_simkl_finish_sign_in,
+        ),
+        approvalDescription = stringResource(
+            if (uiState.usesPinFlow) Res.string.settings_simkl_pin_instructions else Res.string.settings_tracking_approval_redirect,
+        ),
+        authorizationCode = uiState.pendingPinUserCode,
         connectLabel = stringResource(Res.string.settings_simkl_connect),
-        openLoginLabel = stringResource(Res.string.settings_simkl_open_login),
+        openLoginLabel = stringResource(
+            if (uiState.usesPinFlow) Res.string.settings_simkl_open_pin else Res.string.settings_simkl_open_login,
+        ),
         disconnectLabel = stringResource(Res.string.settings_simkl_disconnect),
         syncLabel = stringResource(Res.string.settings_simkl_sync_now),
         infoLabel = stringResource(Res.string.settings_simkl_sync_info_action),
@@ -867,8 +876,6 @@ private fun simklErrorMessage(error: SimklAuthError?): String? = when (error) {
     -> stringResource(Res.string.settings_simkl_sign_in_failed)
     SimklAuthError.AUTHORIZATION_REVOKED ->
         stringResource(Res.string.settings_simkl_authorization_revoked)
-    SimklAuthError.RECONNECT_REQUIRED ->
-        stringResource(Res.string.settings_simkl_reconnect_required)
 }
 
 private val TrackingErrorColor = Color(0xFFFFDAD6)

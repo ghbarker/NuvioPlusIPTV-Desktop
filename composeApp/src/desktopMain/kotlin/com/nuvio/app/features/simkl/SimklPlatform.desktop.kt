@@ -39,11 +39,6 @@ internal actual object SimklAuthStorage {
         store.putString(ProfileScopedKey.of(accessTokenKey), value)
     }
 
-    actual fun loadRefreshToken(): String? = store.getString(ProfileScopedKey.of("simkl_refresh_token"))
-    actual fun saveRefreshToken(value: String?) {
-        store.putString(ProfileScopedKey.of("simkl_refresh_token"), value)
-    }
-
     actual fun loadCodeVerifier(): String? =
         store.getString(ProfileScopedKey.of(codeVerifierKey))
 
@@ -57,7 +52,6 @@ internal actual object SimklAuthStorage {
                 ProfileScopedKey.of(metadataKey, profileId),
                 ProfileScopedKey.of(accessTokenKey, profileId),
                 ProfileScopedKey.of(codeVerifierKey, profileId),
-                ProfileScopedKey.of("simkl_refresh_token", profileId),
             ),
         )
     }

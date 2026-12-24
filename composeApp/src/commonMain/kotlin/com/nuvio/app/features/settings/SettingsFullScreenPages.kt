@@ -40,7 +40,6 @@ fun HomescreenSettingsScreen(
     val homescreenSettingsUiState by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
 
     NuvioScreen(
-        titleAddsStatusBar = true,
         modifier = Modifier.fillMaxSize(),
     ) {
         stickyHeader {
@@ -68,7 +67,6 @@ fun CatalogsSettingsScreen(
     val homescreenSettingsUiState by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
 
     NuvioScreen(
-        titleAddsStatusBar = true,
         modifier = Modifier.fillMaxSize(),
         onReorder = ::moveSettingsListRow,
     ) {
@@ -124,7 +122,6 @@ fun MetaScreenSettingsScreen(
     }.collectAsStateWithLifecycle()
 
     NuvioScreen(
-        titleAddsStatusBar = true,
         modifier = Modifier.fillMaxSize(),
     ) {
         stickyHeader {
@@ -150,7 +147,6 @@ fun ContinueWatchingSettingsScreen(
     }.collectAsStateWithLifecycle()
 
     NuvioScreen(
-        titleAddsStatusBar = true,
         modifier = Modifier.fillMaxSize(),
     ) {
         stickyHeader {
@@ -182,7 +178,6 @@ fun AddonsSettingsScreen(
     val addonListRows = rememberAddonListRows()
 
     NuvioScreen(
-        titleAddsStatusBar = true,
         modifier = Modifier.fillMaxSize(),
         onReorder = ::moveSettingsListRow,
     ) {
@@ -210,7 +205,6 @@ fun PluginsSettingsScreen(
     }
 
     NuvioScreen(
-        titleAddsStatusBar = true,
         modifier = Modifier.fillMaxSize(),
     ) {
         stickyHeader {
@@ -228,7 +222,6 @@ fun AccountSettingsScreen(
     onBack: () -> Unit,
 ) {
     NuvioScreen(
-        titleAddsStatusBar = true,
         modifier = Modifier.fillMaxSize(),
     ) {
         stickyHeader {
