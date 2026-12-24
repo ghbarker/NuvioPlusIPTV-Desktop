@@ -195,9 +195,10 @@ internal class NuTubeSettings(private val store: DesktopStorage.Store) {
         "/${if (captionsOn) 1 else 0}/${captionLanguage.ifEmpty { "-" }}"
     } else ""
 
-    fun allows(tile: MediaTile): Boolean {
-        if (hideUpcoming && tile.upcoming || hideLive && tile.live) return false
-        if (tile.playable && hiddenWords.any { word ->
+    /** [history]: the History page, where only hidden channels are left out. */
+    fun allows(tile: MediaTile, history: Boolean = false): Boolean {
+        if (!history && (hideUpcoming && tile.upcoming || hideLive && tile.live)) return false
+        if (!history && tile.playable && hiddenWords.any { word ->
                 tile.title.contains(word, ignoreCase = true) || tile.author.contains(word, ignoreCase = true)
             }) return false
         if (hiddenChannels.isEmpty()) return true
