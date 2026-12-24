@@ -66,7 +66,7 @@ internal class NuTubeSettings(private val store: DesktopStorage.Store) {
     private var hiddenChannels by mutableStateOf(filterTerms(store.rawGet("hidden_channels").orEmpty()))
     val hiddenWordsText get() = hiddenWords.joinToString("\n")
     val hiddenChannelsText get() = hiddenChannels.joinToString("\n")
-    private var loadCaptions by mutableStateOf(read("captions_on", true))
+    private var loadCaptions by mutableStateOf(read("captions_on", false))
     val captionsOn get() = loadCaptions
     private var preferredCaptionTag by mutableStateOf(normalizeCaptionTag(store.rawGet("caption_language").orEmpty()).orEmpty())
     val captionLanguage get() = preferredCaptionTag
