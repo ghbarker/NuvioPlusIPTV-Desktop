@@ -8,6 +8,14 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.awt.ComposeDialog
+import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.awt.SwingPanel
+import com.nuvio.app.core.ui.DesktopKeyboardShortcutHost
+import com.nuvio.app.features.player.LocalOverVideo
+import com.nuvio.app.features.player.WindowsLiveControls
+import com.nuvio.app.features.player.desktop.OverVideoWindow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -98,6 +106,117 @@ class GuideScreenDesktopTest {
     @Test fun fullScreenEnlargesTheRunningPreview() {
         assumeTrue("needs libmpv", com.nuvio.app.features.trailer.desktop.LibMpv.instance != null)
         withGuide { enlargeThePreview() }
+    }
+
+    /**
+     * The player's Channels panel over a native window standing in for the video, on a real Windows
+     * desktop: the picture stays whole behind it, and the mouse and keyboard work it.
+     */
+    @Test fun channelsLieOverTheVideoOnWindows() {
+        assumeTrue("needs a Windows desktop", System.getProperty("os.name").startsWith("Windows") &&
+            !java.awt.GraphicsEnvironment.isHeadless())
+        withGuide { overTheVideo() }
+    }
+
+    private suspend fun overTheVideo() {
+        val controls = WindowsLiveControls()
+        val switched = mutableListOf<String>()
+        val window = ComposeWindow().apply { setSize(1000, 660); setLocation(0, 0) }
+        val channels = run {
+            repeat(300) {
+                if (LiveTvViewState.list.value.visible.isNotEmpty()) return@run LiveTvViewState.list.value.visible
+                delay(100)
+            }
+            error("no channels")
+        }
+        window.setContent {
+            val overVideo: @Composable (@Composable () -> Unit) -> Unit = { content -> OverVideoWindow(window, content) }
+            CompositionLocalProvider(LocalOverVideo provides overVideo) {
+                NuvioTheme(darkTheme = true) {
+                    DesktopKeyboardShortcutHost()
+                    Box(Modifier.fillMaxSize()) {
+                        SwingPanel(factory = { java.awt.Canvas().apply { background = java.awt.Color(0, 255, 0) } },
+                            modifier = Modifier.fillMaxSize())
+                        LiveTvPlayerOverlay(currentKey = channels.first().key, controlsVisible = false, enabled = true,
+                            onPanelOpened = {}, onSwitch = { channel, _ -> switched += channel.name },
+                            matchCenterEnabled = true, windows = controls)
+                    }
+                }
+            }
+        }
+        window.isVisible = true
+        window.toFront()
+        val robot = java.awt.Robot()
+        suspend fun until(what: String, ready: () -> Boolean) {
+            repeat(200) { if (ready()) return; delay(100) }
+            picture("over-video-failed", robot.createScreenCapture(window.bounds))
+            error("never: $what")
+        }
+        fun panel() = window.ownedWindows.firstOrNull { it is ComposeDialog && it.isShowing }
+        fun area(): java.awt.Rectangle = java.awt.Rectangle(window.contentPane.locationOnScreen, window.contentPane.size)
+        fun shot() = robot.createScreenCapture(area())
+        fun rgb(image: java.awt.image.BufferedImage, x: Int, y: Int) = java.awt.Color(image.getRGB(x, y))
+        fun video(c: java.awt.Color) = c.green > 200 && c.red < 60 && c.blue < 60
+        suspend fun open(command: String) {
+            assertTrue(controls.press(command), command)
+            until("$command opens") { controls.open && panel()?.bounds == area() && !video(rgb(shot(), area().width - 4, area().height - 4)) }
+            delay(1_500)
+        }
+        try {
+            until("the buttons") { "liveChannels" in controls.buttons }
+            until("the video") { video(rgb(shot(), 500, 300)) }
+
+            open("liveChannels")
+            var image = shot()
+            picture("over-video-channels", image)
+            assertTrue(video(rgb(image, 20, image.height / 2)), "the video beside the panel is untouched: ${rgb(image, 20, image.height / 2)}")
+            val through = rgb(image, image.width - 4, image.height - 4)
+            assertTrue(through.green in 25..120 && through.green > through.red + 15, "the video shows through the panel: $through")
+
+            window.setSize(760, 540)
+            until("the panel follows a smaller window") { panel()?.bounds == area() }
+            delay(1_000)
+            picture("over-video-small", shot())
+            window.setSize(1000, 660)
+            until("and a larger one") { panel()?.bounds == area() }
+            delay(500)
+
+            // A click on the picture closes the panel.
+            fun click(x: Int, y: Int) {
+                robot.mouseMove(area().x + x, area().y + y)
+                robot.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
+                robot.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
+            }
+            click(60, 300)
+            until("a click on the picture closes it") { !controls.open && panel() == null }
+            until("the whole picture is back") { video(rgb(shot(), area().width - 4, area().height - 4)) }
+
+            open("liveGuide")
+            picture("over-video-guide", shot())
+            fun press(key: Int) { robot.keyPress(key); robot.keyRelease(key) }
+            press(java.awt.event.KeyEvent.VK_ESCAPE)
+            until("Esc closes it") { !controls.open && panel() == null }
+
+            open("liveChannels")
+            press(java.awt.event.KeyEvent.VK_DOWN)
+            delay(500)
+            press(java.awt.event.KeyEvent.VK_DOWN)
+            delay(500)
+            picture("over-video-keys", shot())
+            press(java.awt.event.KeyEvent.VK_ENTER)
+            until("Enter on a channel switches to it") { switched.isNotEmpty() }
+            println("switched by keyboard: $switched")
+        } finally {
+            window.dispose()
+        }
+    }
+
+    /** Fixture pictures go into the job log: the only way out of CI for a cloud session. */
+    private fun picture(name: String, image: java.awt.image.BufferedImage) {
+        val out = java.io.ByteArrayOutputStream()
+        javax.imageio.ImageIO.write(image, "jpg", out)
+        java.util.Base64.getEncoder().encodeToString(out.toByteArray()).chunked(4000)
+            .forEach { println("PICTURE $name $it") }
     }
 
     private val streamRequests = java.util.concurrent.atomic.AtomicInteger()

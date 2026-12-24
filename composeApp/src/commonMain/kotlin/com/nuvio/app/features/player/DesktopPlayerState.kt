@@ -414,7 +414,9 @@ internal fun PlayerScreenRuntime.desktopPlayerState(): PlayerControlsState {
         isLoading = playbackSnapshot.isLoading,
         isLocked = playerControlsLocked,
         lockedOverlayVisible = lockedOverlayVisible,
-        controlsVisible = controlsVisible && !playerControlsLocked,
+        // The Channels / Guide overlay brings its own close button and clock.
+        controlsVisible = controlsVisible && !playerControlsLocked &&
+            !(!isInPip && liveGrid == null && windowsLiveControls?.open == true),
         parentalWarnings = parentalWarnings,
         showParentalGuide = showParentalGuide,
         showSubmitIntro = isSeries &&

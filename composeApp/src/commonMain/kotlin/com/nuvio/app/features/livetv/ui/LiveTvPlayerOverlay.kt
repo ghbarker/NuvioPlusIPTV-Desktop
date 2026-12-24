@@ -1,5 +1,8 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventType
+import com.nuvio.app.features.player.LocalOverVideo
 import androidx.compose.foundation.layout.widthIn
 import com.nuvio.app.features.livetv.sports.GameState
 import com.nuvio.app.features.livetv.sports.MatchReason
@@ -395,6 +398,9 @@ internal fun LiveTvPlayerOverlay(
         }
     }
 
+    // On Windows an open panel goes over the native video, in a window of its own.
+    val overVideo = LocalOverVideo.current.takeIf { windows != null }
+    val layer: @Composable () -> Unit = {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val tablet = minOf(maxWidth, maxHeight) >= 600.dp
         val landscape = maxWidth > maxHeight
@@ -489,7 +495,9 @@ internal fun LiveTvPlayerOverlay(
         if (panelOpen) {
             // Tapping outside the panel closes it.
             Box(
-                modifier = Modifier.fillMaxSize().clickable(
+                // Barely there, so the picture stays clear; Windows lets clicks through
+                // a see-through window wherever nothing at all is drawn.
+                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (overVideo != null) 0.01f else 0f)).clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) { panelOpen = false },
@@ -503,8 +511,10 @@ internal fun LiveTvPlayerOverlay(
             else -> (maxHeight / 2 + maxWidth * (9f / 32f)).coerceAtMost(maxHeight * 0.55f)
         }
         val panelWidth: Dp = when {
-            windows != null && panel == OverlayPanel.CHANNELS && !guide && liveSettings.overlayShowDetails -> maxWidth * 0.62f
-            windows != null -> maxWidth * 0.4f
+            windows != null && panel == OverlayPanel.CHANNELS && !guide && liveSettings.overlayShowDetails ->
+                maxOf(maxWidth * 0.55f, 640.dp).coerceAtMost(maxWidth)
+            // Wide enough to read in a small window.
+            windows != null -> maxOf(maxWidth * 0.4f, 460.dp).coerceAtMost(maxWidth)
             sideways -> minOf(maxWidth * 0.5f, 420.dp)
             else -> maxWidth
         }
@@ -537,7 +547,7 @@ internal fun LiveTvPlayerOverlay(
                     .width(panelWidth)
                     .height(maxHeight - panelTop)
                     .clip(shape)
-                    .background(tokens.colors.background.copy(alpha = 0.95f))
+                    .background(tokens.colors.background.copy(alpha = if (overVideo != null) 0.78f else 0.95f))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .then(navigation)
                     .safeDrawingPadding()
@@ -592,9 +602,22 @@ internal fun LiveTvPlayerOverlay(
                     )
                 }
                 // Groups, then the Channels / Guide switch.
+                val pills = rememberLazyListState()
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     LazyRow(
-                        modifier = Modifier.weight(1f),
+                        state = pills,
+                        // A mouse wheel over the groups moves along them.
+                        modifier = Modifier.weight(1f).then(if (windows == null) Modifier else Modifier.pointerInput(pills) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    if (event.type != PointerEventType.Scroll) continue
+                                    val turned = event.changes.fold(0f) { sum, c -> sum + c.scrollDelta.x + c.scrollDelta.y }
+                                    pills.dispatchRawDelta(turned * 64.dp.toPx())
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                        }),
                         contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s10),
                         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
                     ) {
@@ -609,6 +632,10 @@ internal fun LiveTvPlayerOverlay(
                                 }
                             }
                         }
+                    }
+                    if (overVideo != null) {
+                        Text(formatClock(now), style = MaterialTheme.typography.titleSmall, color = tokens.colors.textPrimary,
+                            maxLines = 1, modifier = Modifier.padding(horizontal = NuvioTokens.Space.s8))
                     }
                     Box(
                         modifier = Modifier.padding(end = NuvioTokens.Space.s8).size(34.dp).clip(CircleShape)
@@ -631,7 +658,7 @@ internal fun LiveTvPlayerOverlay(
                 } else {
                     val start = channels.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
                     val listState = rememberLazyListState(initialFirstVisibleItemIndex = start)
-                    val details = windows != null && liveSettings.overlayShowDetails
+                    val details = windows != null && liveSettings.overlayShowDetails && panelWidth >= 640.dp
                     var highlighted by remember(section?.group?.id, currentKey) { mutableStateOf(currentKey) }
                     Row(Modifier.fillMaxSize()) {
                     LazyColumn(
@@ -655,6 +682,8 @@ internal fun LiveTvPlayerOverlay(
             }
         }
     }
+    }
+    if (overVideo != null && panelOpen) overVideo(layer) else layer()
 }
 
 /** The goal pop-up's content: which game, who scored, and (when known) their place in the live table. */
@@ -783,7 +812,8 @@ private fun PanelChannelRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (playing) tokens.colors.accent.copy(alpha = 0.22f) else tokens.colors.surface)
+            .background(if (playing) tokens.colors.accent.copy(alpha = 0.22f)
+                else tokens.colors.surface.copy(alpha = if (LocalOverVideo.current != null) 0.65f else 1f))
             .border(if (playing) 1.5.dp else 0.dp, if (playing) tokens.colors.accent else Color.Transparent, shape)
             .hoverable(source)
             .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
@@ -1065,7 +1095,8 @@ private fun BackupRow(channel: LiveChannel, subtitle: String, playing: Boolean, 
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (playing) tokens.colors.accent.copy(alpha = 0.22f) else tokens.colors.surface)
+            .background(if (playing) tokens.colors.accent.copy(alpha = 0.22f)
+                else tokens.colors.surface.copy(alpha = if (LocalOverVideo.current != null) 0.65f else 1f))
             .border(if (playing) 1.5.dp else 0.dp, if (playing) tokens.colors.accent else Color.Transparent, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = NuvioTokens.Space.s8, vertical = NuvioTokens.Space.s8),
