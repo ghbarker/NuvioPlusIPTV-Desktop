@@ -169,6 +169,7 @@ class GuideScreenDesktopTest {
                 until("$command: down and Enter switch channel") { switched.isNotEmpty() }
                 assertEquals(listOf(channels[1].name), switched, "$command, one press down")
                 switched.clear()
+                if (controls.open) controls.dismiss()
                 until("the panel closes") { !controls.open }
                 settle()
                 assertTrue(controls.press(command))
