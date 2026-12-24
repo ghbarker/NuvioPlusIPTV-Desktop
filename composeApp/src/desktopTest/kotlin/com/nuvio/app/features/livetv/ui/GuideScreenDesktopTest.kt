@@ -549,7 +549,7 @@ class GuideScreenDesktopTest {
             click(408, 28)
             until("Guide filters open over the preview") {
                 window.ownedWindows.any { it is ComposeDialog && it.isShowing } &&
-                    java.awt.Color(shot().getRGB(slot().center.x.toInt(), slot().center.y.toInt())).green < 150
+                    !green(750, 100)
             }
             delay(1_000)
             picture("real-popup", shot())
