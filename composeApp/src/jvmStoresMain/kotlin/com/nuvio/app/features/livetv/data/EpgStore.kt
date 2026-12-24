@@ -287,19 +287,40 @@ internal actual object EpgStore {
         val out = ArrayList<Pair<String, EpgProgram>>()
         val sourceIdentities = HashMap<String, String>()
         val seen = HashSet<String>()
-        fun like(w: String) = "%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        // SQLite only ignores case for a to z. Any other letter matches anything here ("_"), and the row is checked below.
+        fun like(w: String) = buildString {
+            append('%')
+            var i = 0
+            while (i < w.length) {
+                val c = w.codePointAt(i)
+                when {
+                    c > 127 -> append('_')
+                    c == '\\'.code || c == '%'.code || c == '_'.code -> append('\\').append(c.toChar())
+                    else -> append(c.toChar())
+                }
+                i += Character.charCount(c)
+            }
+            append('%')
+        }
         clean.chunked(if (inDescription) 180 else 360).forEach { part ->
             if (out.size >= limit) return@forEach
+            val check = part.any { w -> w.any { it.code > 127 } }
             val conds = part.flatMap {
                 if (inDescription) listOf("title LIKE ? ESCAPE '\\'", "descr LIKE ? ESCAPE '\\'") else listOf("title LIKE ? ESCAPE '\\'")
             }.joinToString(" OR ")
             val args = listOf(fromMs.toString(), toMs.toString(), minStopMs.toString()) +
                 part.flatMap { w -> if (inDescription) listOf(like(w), like(w)) else listOf(like(w)) }
-            val sql = "SELECT ch, start, stop, title, descr, cat, stalker_program, stalker_archive, stalker_source FROM programs WHERE start >= ? AND start < ? AND stop > ? AND ($conds) LIMIT ${limit - out.size}"
+            val sql = "SELECT ch, start, stop, title, descr, cat, stalker_program, stalker_archive, stalker_source FROM programs WHERE start >= ? AND start < ? AND stop > ? AND ($conds)" +
+                if (check) "" else " LIMIT ${limit - out.size}"
             db.rawQuery(sql, args.toTypedArray()).use { c ->
-                while (c.moveToNext()) {
+                while (out.size < limit && c.moveToNext()) {
                     val ch = c.getString(0)
                     val start = c.getLong(1)
+                    if (check) {
+                        val title = c.getString(3)
+                        val about = if (!inDescription || c.isNull(4)) "" else c.getString(4)
+                        if (part.none { title.contains(it, ignoreCase = true) || about.contains(it, ignoreCase = true) }) continue
+                    }
                     if (!seen.add("$ch|$start")) continue
                     out += ch to EpgProgram(
                         startMs = start,

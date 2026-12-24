@@ -12,6 +12,7 @@ import java.time.ZoneId
 import java.time.temporal.IsoFields
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.exp
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
@@ -81,11 +82,16 @@ data class MusicCuration(
     val fansAlsoLike: List<MusicRelatedArtist> = emptyList(),
     val builtAtMs: Long = 0L,
     val fingerprint: String = "",
+    /** No online request answered, so only your own songs are here. Never saved. */
+    @kotlinx.serialization.Transient val offline: Boolean = false,
 ) {
     val isEmpty: Boolean
         get() = quickPicks.isEmpty() && dailyMixes.isEmpty() && jumpBackIn.isEmpty() &&
             onRepeat.isEmpty() && forgotten.isEmpty() && because.isEmpty() &&
             discoverWeekly == null && releaseRadar.isEmpty() && fansAlsoLike.isEmpty()
+
+    /** Whether to show this instead of [current]: one built offline only when there's nothing else. */
+    fun replaces(current: MusicCuration): Boolean = (!isEmpty && !offline) || current.isEmpty
 }
 
 /**
@@ -123,7 +129,7 @@ internal class MusicListeningHistory(
                     compareByDescending<MusicTrackListen> { it.plays }
                         .thenByDescending { it.lastPlayedMs },
                 )
-                .take(MAX_TRACKS)
+                .keepListens(MAX_TRACKS, updated)
             persistLocked()
         }
     }
@@ -164,6 +170,19 @@ internal class MusicListeningHistory(
     companion object {
         private const val KEY_HISTORY = "music_listening_history"
         private const val MAX_TRACKS = 1_000
+
+        /**
+         * Cuts a list ordered by plays back to [max]. What goes is the one played longest ago in the
+         * least-played quarter, never [justPlayed], so that something new can build up plays.
+         */
+        internal fun List<MusicTrackListen>.keepListens(max: Int, justPlayed: MusicTrackListen): List<MusicTrackListen> {
+            var kept = this
+            while (kept.size > max) {
+                val drop = kept.takeLast(max / 4 + 1).filter { it != justPlayed }.minByOrNull { it.lastPlayedMs } ?: break
+                kept = kept - drop
+            }
+            return kept
+        }
 
         internal fun decayWeight(
             lastPlayedMs: Long,
@@ -316,14 +335,16 @@ internal class WindowsMusicCurator(
             .take(2)
         val radioSeeds = (quickSeeds + anchorSeeds + recentSeeds + edgeSeeds).distinctBy { it.videoId }
 
+        // Stays false when every online request fails, for example with no connection.
+        val reached = AtomicBoolean(false)
         val (radios, overviews) = coroutineScope {
             val radioJobs = radioSeeds.associate { seed ->
-                seed.videoId to async { runCatching { fetchRadio(seed, region) }.getOrDefault(emptyList()) }
+                seed.videoId to async { runCatching { fetchRadio(seed, region, reached) }.getOrDefault(emptyList()) }
             }
             val overviewJobs = taste.artists.take(6).map { artist ->
                 async {
                     runCatching {
-                        fetchArtistOverview(artist.name, taste.artistIds[artist.key], region)
+                        fetchArtistOverview(artist.name, taste.artistIds[artist.key], region, reached)
                     }.getOrNull()
                 }
             }
@@ -456,8 +477,9 @@ internal class WindowsMusicCurator(
             fansAlsoLike = fansAlsoLike,
             builtAtMs = now,
             fingerprint = taste.fingerprint,
+            offline = !reached.get(),
         )
-        saveCached(curation)
+        if (!curation.offline) saveCached(curation)
         curation
     }
 
@@ -529,19 +551,21 @@ internal class WindowsMusicCurator(
         return Taste(artists, weights, heard, likedIds, ownByArtist, seeds, artistIds, fingerprint)
     }
 
-    private suspend fun fetchRadio(seed: Song, region: String?): List<Song> = radioGate.withPermit {
+    private suspend fun fetchRadio(seed: Song, region: String?, reached: AtomicBoolean): List<Song> = radioGate.withPermit {
         repository.radio(seed.videoId, region = region)
+            .onSuccess { reached.set(true) }
             .getOrNull()
             .orEmpty()
             .filter { it.videoId != seed.videoId && MusicFilters.isUsable(it) }
             .distinctBy { it.videoId }
     }
 
-    private suspend fun artistIdFor(name: String, region: String?): String? {
+    private suspend fun artistIdFor(name: String, region: String?, reached: AtomicBoolean): String? {
         val want = MusicFilters.normalizeArtistName(name)
         if (want.isBlank()) return null
         artistIdCache[want]?.let { return it }
-        val page = repository.searchPage(name, SearchFilter.ARTISTS, region = region).getOrNull() ?: return null
+        val page = repository.searchPage(name, SearchFilter.ARTISTS, region = region)
+            .onSuccess { reached.set(true) }.getOrNull() ?: return null
         val id = page.rows
             .filterIsInstance<SearchResult.Browse>()
             .map { it.item }
@@ -558,9 +582,11 @@ internal class WindowsMusicCurator(
         name: String,
         knownId: String?,
         region: String?,
+        reached: AtomicBoolean,
     ): ArtistOverview? = pageGate.withPermit {
-        val id = knownId?.takeIf { it.startsWith("UC") } ?: artistIdFor(name, region) ?: return@withPermit null
-        val page = repository.artistPage(id, region = region).getOrNull() ?: return@withPermit null
+        val id = knownId?.takeIf { it.startsWith("UC") } ?: artistIdFor(name, region, reached) ?: return@withPermit null
+        val page = repository.artistPage(id, region = region)
+            .onSuccess { reached.set(true) }.getOrNull() ?: return@withPermit null
         val releases = page.shelves
             .filter { shelf ->
                 val title = shelf.title.lowercase(Locale.ROOT)

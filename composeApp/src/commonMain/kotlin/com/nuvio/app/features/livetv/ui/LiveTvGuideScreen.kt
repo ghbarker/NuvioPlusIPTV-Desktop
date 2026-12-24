@@ -121,6 +121,7 @@ import com.nuvio.app.features.livetv.data.LiveTvRepository
 import com.nuvio.app.features.livetv.model.ChannelGroup
 import com.nuvio.app.features.livetv.model.EpgProgram
 import com.nuvio.app.features.livetv.data.CatchupUrlBuilder
+import com.nuvio.app.features.livetv.data.LiveTvTimeZones
 import com.nuvio.app.features.livetv.model.LiveChannel
 import com.nuvio.app.features.livetv.model.GuideQuality
 import com.nuvio.app.features.livetv.model.LiveTvSettings
@@ -197,12 +198,25 @@ internal fun modernGuideHalfHourWidth(timelineWidth: Dp, slots: Int): Dp {
 internal fun guideTickWidthPx(elapsed: Long, pxPerMs: Float): Int =
     ((elapsed + SLOT_MS) * pxPerMs).roundToInt() - (elapsed * pxPerMs).roundToInt()
 
+/** [show] as the guide lists it now: an update can replace it with another that starts at the same time. */
+internal fun currentListing(show: EpgProgram?, shows: List<EpgProgram>): EpgProgram? =
+    if (show == null) null else shows.firstOrNull { it.startMs == show.startMs } ?: show
+
+/**
+ * The local half hour at or before [t]. Half hours since 1970 are local ones only where the clock is a whole
+ * number of half hours from UTC: in Nepal and the Chatham Islands they fall on :15 and :45.
+ */
+internal fun guideSlot(t: Long): Long {
+    val offset = LiveTvTimeZones.offsetMs(LiveTvTimeZones.SYSTEM, t)
+    return (t + offset).floorDiv(SLOT_MS) * SLOT_MS - offset
+}
+
 /** As in the TV Guide, keep the live marker in view even for very long broadcasts. */
 internal fun guideLiveSlot(now: Long, showStart: Long?, visibleMinutes: Int): Long {
-    val current = now / SLOT_MS * SLOT_MS
+    val current = guideSlot(now)
     val earliest = now - (visibleMinutes - 15).coerceAtLeast(0) * 60_000L
-    val first = (earliest + SLOT_MS - 1) / SLOT_MS * SLOT_MS
-    val start = (showStart ?: now) / SLOT_MS * SLOT_MS
+    val first = guideSlot(earliest + SLOT_MS - 1)
+    val start = guideSlot(showStart ?: now)
     return start.coerceIn(maxOf(current - 2 * HOUR_MS, first).coerceAtMost(current), current)
 }
 
@@ -326,7 +340,7 @@ private fun GuideGrid(
     var offsetDays by rememberSaveable(futureDays) { mutableStateOf(0) }
     val page = offsetDays.coerceIn(0, futureDays - 1)
     val listingPage = if (channelsOnly) 0 else page
-    val today = remember(now / HOUR_MS) { (now / SLOT_MS) * SLOT_MS }
+    val today = remember(now / HOUR_MS) { guideSlot(now) }
     val guideStart = today - pastHours * HOUR_MS
     val gridStart = if (listingPage == 0) guideStart else today + listingPage * 24 * HOUR_MS
     val gridEnd = today + (listingPage + 1) * 24 * HOUR_MS
@@ -762,7 +776,7 @@ private fun GuideGrid(
                 if (highlightedKey != null && !selectedVisible && cursor?.first?.key == highlightedKey) cursor = null
             }
             val chosen = visibleSelection?.first ?: channels.getOrNull(listState.firstVisibleItemIndex)
-            val listing = visibleSelection?.second ?: programs[chosen?.key]?.firstOrNull {
+            val listing = currentListing(visibleSelection?.second, programs[chosen?.key].orEmpty()) ?: programs[chosen?.key]?.firstOrNull {
                 if (listingPage == 0) it.isLive(now) else it.stopMs > gridStart && it.startMs < gridEnd
             }
             TvGuideHeader(chosen, listing, now) {
@@ -1530,7 +1544,7 @@ internal fun ProgramDetailsDialog(
     val schedules by remember { LiveTvRecordingScheduler.start(); LiveTvRecordingScheduler.schedules }.collectAsStateWithLifecycle()
     val scheduled = remember(schedules, program) { LiveTvRecordingScheduler.isScheduled(channel.key, program) }
     val user by LiveTvPreferences.userState.collectAsStateWithLifecycle()
-    val reminded = remember(user.reminders, program) { user.reminders.any { it.channelKey == channel.key && it.startMs == program.startMs } }
+    val reminded = remember(user.reminders, program) { user.reminders.any { it.channelKey == com.nuvio.app.features.livetv.model.ChannelPlacement.baseKeyOf(channel.key) && it.startMs == program.startMs } }
     val upcoming = !fromSchedule && program.startMs > now
     val calendarBell = rememberCalendarLiveBell(full, channel, enabled = !fromSchedule)
     // Record: a show still to come or on now; a past show too when the channel keeps it in catch-up.

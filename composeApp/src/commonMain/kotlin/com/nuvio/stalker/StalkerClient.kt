@@ -71,9 +71,11 @@ class StalkerClient(
         val rows = all ?: pages("itv", mapOf("genre" to "*", "sortby" to "number"))
         checkItemCount(rows.size)
         val identities = HashSet<String>(rows.size)
-        rows.forEach { if (!identities.add(requiredId(it))) throw StalkerException(StalkerError.PAGINATION_FAILED) }
+        // A row with no id, or listed twice, is left out; it doesn't cost you the portal's other channels.
+        val usable = rows.filter { row -> row.text("id")?.let(identities::add) == true }
+        if (usable.isEmpty() && rows.isNotEmpty()) throw StalkerException(StalkerError.PAGINATION_FAILED)
         val endpoint = acquireSession().endpoint
-        return rows.map { row ->
+        return usable.map { row ->
             val id = requiredId(row)
             val archiveDays = (row.integer("tv_archive_duration", "archive_duration") ?: 0).coerceIn(0, 36500).toInt()
             StalkerChannel(

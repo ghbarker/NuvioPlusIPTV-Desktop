@@ -133,6 +133,8 @@ internal class MediaCatalog(private val music: Boolean) {
         var index = 0
         var offset = 0
         var keepViewport = false
+        /** How many cards there were, and the filter, when [moreNear] last went on past hidden ones. */
+        var hiddenLoad: Pair<Int, NuTubeSearchFilter>? = null
         var videoHomeScope: Any? = null
         var videoHomeNext: VideoHomeFeed.Cursor? = null
         var videoHomeSignIn by mutableStateOf(false)
@@ -569,6 +571,21 @@ internal class MediaCatalog(private val music: Boolean) {
     }
 
     fun more() { if (!loading && !end) { append = true; loading = true; request++ } }
+
+    /** The grid shows up to card [lastVisible]: loads on near its end, or when your filters hide every card so far. */
+    fun moreNear(lastVisible: Int) {
+        if (loading || end || apiProblem || web) return
+        val shown = visibleCards.size
+        if (shown > 0) {
+            if (lastVisible >= (shown - 8).coerceAtLeast(0)) more()
+            return
+        }
+        // Only on from cards that are new since the last time, so an empty page isn't asked for over and over.
+        val hidden = current.cards.size to current.searchFilter
+        if (hidden.first == 0 || hidden == current.hiddenLoad) return
+        current.hiddenLoad = hidden
+        more()
+    }
 
     fun retryApi() {
         if (!apiProblem || loading) return

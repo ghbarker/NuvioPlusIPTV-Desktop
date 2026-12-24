@@ -574,8 +574,8 @@ internal fun MediaGrid(
             snapshotFlow {
                 Triple(grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1,
                     model.visibleCards.size, !model.loading && !model.end && !model.apiProblem && !model.web)
-            }.collect { (lastVisible, count, ready) ->
-                if (ready && count > 0 && lastVisible >= (count - 8).coerceAtLeast(0)) model.more()
+            }.collect { (lastVisible, _, ready) ->
+                if (ready) model.moreNear(lastVisible)
             }
         }
         DisposableEffect(grid) {

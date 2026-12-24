@@ -1,6 +1,7 @@
 package com.nuvio.app.features.livetv.ui
 
 import com.nuvio.app.features.livetv.model.BackupOrder
+import com.nuvio.app.features.livetv.model.ChannelPlacement
 import com.nuvio.app.features.livetv.model.LiveChannel
 import com.nuvio.app.features.livetv.model.LiveStationIndex
 import com.nuvio.app.features.livetv.model.LiveTvSettings
@@ -27,17 +28,21 @@ internal class GuideStations private constructor(
             .sortedBy { rankByFeed[it.key] ?: Int.MAX_VALUE }.distinctBy { it.key }
     }
 
+    private fun rank(key: String) = rankByFeed[key] ?: Int.MAX_VALUE
+
     /** [channels] with one row per station, at the place of the station's first row. */
     fun rows(channels: List<LiveChannel>, backupEligible: Set<String>): List<LiveChannel> {
         if (isEmpty || channels.size < 2) return channels
         val positions = HashMap<String, Int>()
         val rows = ArrayList<LiveChannel>(channels.size)
         for (channel in channels) {
-            val station = if (channel.key in backupEligible) identities.stationFor(channel.key) else null
+            // A copy in one of your groups is the same feed as the channel it was copied from.
+            val key = ChannelPlacement.baseKeyOf(channel.key)
+            val station = if (key in backupEligible) identities.stationFor(key) else null
             val previous = station?.let { positions[it] }
             if (station != null && previous == null) positions[station] = rows.size
             if (previous == null) rows.add(channel)
-            else if ((rankByFeed[channel.key] ?: Int.MAX_VALUE) < (rankByFeed[rows[previous].key] ?: Int.MAX_VALUE)) rows[previous] = channel
+            else if (rank(key) < rank(ChannelPlacement.baseKeyOf(rows[previous].key))) rows[previous] = channel
         }
         return if (rows.size == channels.size) channels else rows
     }

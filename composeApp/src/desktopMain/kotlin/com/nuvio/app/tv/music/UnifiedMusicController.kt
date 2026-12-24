@@ -275,8 +275,8 @@ internal class UnifiedMusicController(
             val built = runCatching {
                 curator.build(liked = liked, recents = recents, region = currentRegion())
             }.getOrNull()
-            if (built != null) {
-                curator.saveCached(built)
+            // Offline: the saved mixes stay, unless there are none ([WindowsMusicCurator.build] saves a good one).
+            if (built != null && built.replaces(current)) {
                 _home.update { it.copy(curation = built, curationLoading = false) }
             } else {
                 _home.update { it.copy(curationLoading = false) }

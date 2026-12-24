@@ -25,7 +25,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -89,7 +93,11 @@ internal class MusicLastFmApi(
         return LastFmSession(user, session)
     }
 
-    suspend fun scrobble(account: LastFmSession, play: LastFmPlay): Boolean {
+    enum class Sent { YES, REFUSED, TRY_LATER }
+
+    suspend fun scrobble(account: LastFmSession, play: LastFmPlay): Boolean = submit(account, play) == Sent.YES
+
+    suspend fun submit(account: LastFmSession, play: LastFmPlay): Sent {
         val values = mutableMapOf(
             "sk" to account.token,
             "artist" to play.track.artist,
@@ -98,11 +106,19 @@ internal class MusicLastFmApi(
             "duration" to play.duration.toString(),
         )
         if (play.track.album.isNotBlank()) values["album"] = play.track.album
-        val result = send("track.scrobble", values, post = true)?.get("scrobbles") as? JsonObject
-        return (result?.get("@attr") as? JsonObject)?.string("accepted") == "1"
+        var refusal: Int? = null
+        val answer = send("track.scrobble", values, post = true) { refusal = it }
+            ?: return if (refusal == null || refusal in WORTH_ANOTHER_TRY) Sent.TRY_LATER else Sent.REFUSED
+        val result = answer["scrobbles"] as? JsonObject
+        return if ((result?.get("@attr") as? JsonObject)?.string("accepted") == "1") Sent.YES else Sent.REFUSED
     }
 
-    private suspend fun send(method: String, args: Map<String, String> = emptyMap(), post: Boolean = false): JsonObject? {
+    private suspend fun send(
+        method: String,
+        args: Map<String, String> = emptyMap(),
+        post: Boolean = false,
+        onRefused: (Int) -> Unit = {},
+    ): JsonObject? {
         val signed = args + mapOf("method" to method, "api_key" to key)
         val signatureInput = signed.toSortedMap().entries.joinToString("") { (name, value) -> name + value } + secret
         // Last.fm specifies MD5 for its method signature and excludes the response format.
@@ -116,16 +132,21 @@ internal class MusicLastFmApi(
             Request.Builder().url(url).build()
         }
         return client.newCall(request).readMusicResponse<JsonObject?>(null) { response ->
-            if (!response.isSuccessful) return@readMusicResponse null
             val body = response.body ?: return@readMusicResponse null
             if (body.source().request(64 * 1024 + 1L)) return@readMusicResponse null
-            (Json.parseToJsonElement(body.string()) as? JsonObject)?.takeIf { it["error"] == null }
+            // A refusal can come as HTTP 403 with its reason in the body.
+            val answer = runCatching { Json.parseToJsonElement(body.string()) as? JsonObject }.getOrNull()
+            answer?.string("error")?.toIntOrNull()?.let(onRefused)
+            answer?.takeIf { response.isSuccessful && it["error"] == null }
         }
     }
 
     private fun JsonObject.string(field: String) = (get(field) as? JsonPrimitive)?.contentOrNull
 
     companion object {
+        /** Session expired, service offline, a passing error, too many requests. */
+        private val WORTH_ANOTHER_TRY = setOf(9, 11, 16, 29)
+
         fun from(key: String, secret: String): MusicLastFmApi? {
             if (!key.matches(Regex("[a-fA-F0-9]{32}")) || !secret.matches(Regex("[a-fA-F0-9]{32}"))) return null
             return MusicLastFmApi(key, secret)
@@ -145,6 +166,11 @@ internal class MusicLastFm(
     private val problem: MutableStateFlow<String?>,
 ) {
     private class Grant(val account: LastFmSession, val job: Job)
+
+    /** A finished play that hasn't reached Last.fm yet. */
+    @Serializable
+    private data class Waiting(val user: String, val title: String, val artist: String, val album: String, val beganAt: Long, val duration: Int)
+    private val sending = Mutex()
     private var account: LastFmSession? = null
     @Volatile private var grant: Grant? = null
     private val _status = MutableStateFlow<LastFmStatus?>(null)
@@ -201,15 +227,42 @@ internal class MusicLastFm(
         account = next
         grant = next?.takeIf { enabled }?.let { Grant(it, Job(scope.coroutineContext.job)) }
         _status.value = next?.let { LastFmStatus(it.user, enabled) }
+        grant?.let { current -> scope.launch(current.job) { sendWaiting(current) } }
+    }
+
+    /** Reads, changes and saves the waiting plays in one step. Last.fm ignores plays older than two weeks. */
+    @Synchronized
+    private fun waiting(change: (List<Waiting>) -> List<Waiting> = { it }): List<Waiting> {
+        val saved = runCatching { Json.decodeFromString<List<Waiting>>(store.rawGet("lastfm_waiting") ?: "[]") }.getOrDefault(emptyList())
+        val now = System.currentTimeMillis() / 1000
+        val kept = change(saved).filter { now - it.beganAt < 14 * 24 * 3600L }.takeLast(200)
+        if (kept != saved) store.updateRaw { it["lastfm_waiting"] = Json.encodeToString(kept) }
+        return kept
+    }
+
+    /** Sends the waiting plays, oldest first, until one has to wait longer. */
+    private suspend fun sendWaiting(current: Grant) = sending.withLock {
+        while (grant === current) {
+            val next = waiting().firstOrNull { it.user == current.account.user } ?: break
+            val sent = api.submit(current.account, LastFmPlay(LastFmTrack(next.title, next.artist, next.album), next.beganAt, next.duration))
+            if (grant !== current) break
+            if (sent == MusicLastFmApi.Sent.TRY_LATER) {
+                problem.value = "Last.fm could not be reached. This track will be sent later."
+                break
+            }
+            if (sent == MusicLastFmApi.Sent.REFUSED) problem.value = "Last.fm could not record this track."
+            waiting { it - next }
+        }
     }
 
     fun onTrackStarted(): ((LastFmPlay) -> Unit)? {
         val current = grant ?: return null
         return { play ->
             scope.launch(current.job) {
-                if (grant === current && isActive && !api.scrobble(current.account, play) && grant === current) {
-                    problem.value = "Last.fm could not record this track."
-                }
+                if (grant !== current || !isActive) return@launch
+                // Saved before it's sent, so a failed request or a closed app doesn't lose it.
+                waiting { it + Waiting(current.account.user, play.track.title, play.track.artist, play.track.album, play.beganAt, play.duration) }
+                sendWaiting(current)
             }
         }
     }

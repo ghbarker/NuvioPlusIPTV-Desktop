@@ -495,7 +495,7 @@ fun LiveTvScreen(
                         close { LiveTvPreferences.removeRecent(channel.key) }
                     })
                 }
-                val active = recordings.firstOrNull { it.channelKey == channel.key && it.isRecording }
+                val active = recordings.firstOrNull { it.channelKey == com.nuvio.app.features.livetv.model.ChannelPlacement.baseKeyOf(channel.key) && it.isRecording }
                 if (active != null) {
                     NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_rec_stop), icon = Icons.Filled.Stop, onClick = { close { LiveTvRecorder.stop(active.id) } })
                 } else {

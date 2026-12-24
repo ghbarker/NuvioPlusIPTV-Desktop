@@ -24,8 +24,13 @@ internal actual object NetworkLibraryPlatform {
     /** The connection to [config]'s folder (one kept and reused). */
     internal fun folderFor(config: NetworkFolderConfig): SmbFolder = synchronized(this) {
         folder?.takeIf { it.config == config }?.let { return it }
-        runCatching { folder?.close() }
+        folder?.let(::closeLater)
         SmbFolder(config).also { folder = it }
+    }
+
+    /** Closing asks the network drive, which can be gone: not while someone waits. */
+    private fun closeLater(old: SmbFolder) {
+        thread(isDaemon = true, name = "network-folder-close") { runCatching { old.close() } }
     }
 
     actual suspend fun list(config: NetworkFolderConfig): Map<String, String> = withContext(Dispatchers.IO) {
@@ -64,7 +69,7 @@ internal actual object NetworkLibraryPlatform {
 
     actual fun configChanged(config: NetworkFolderConfig?) {
         synchronized(this) {
-            folder?.takeIf { it.config != config }?.let { old -> runCatching { old.close() }; folder = null }
+            folder?.takeIf { it.config != config }?.let { old -> closeLater(old); folder = null }
         }
     }
 

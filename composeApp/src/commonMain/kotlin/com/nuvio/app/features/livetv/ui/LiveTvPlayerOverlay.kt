@@ -850,7 +850,7 @@ private fun PanelChannelDetails(channel: LiveChannel, now: Long, generation: Int
 private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Long, onSwitch: (LiveChannel, String?) -> Unit) {
     val tokens = MaterialTheme.nuvio
     val density = LocalDensity.current
-    val from = (now / SLOT_MS) * SLOT_MS
+    val from = guideSlot(now)
     val to = from + 4 * HOUR_MS
     var programs by remember { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
     LaunchedEffect(channels, from) {

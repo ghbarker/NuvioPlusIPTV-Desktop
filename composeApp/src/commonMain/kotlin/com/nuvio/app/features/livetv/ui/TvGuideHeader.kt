@@ -40,6 +40,7 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_back
 import nuvio.composeapp.generated.resources.livetv_header_guide
 import nuvio.composeapp.generated.resources.livetv_manage_channels
+import nuvio.composeapp.generated.resources.livetv_section_catchup
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class TvGuideTab(val id: String) {
@@ -146,7 +147,7 @@ internal fun TvGuideHeader(
                             Text(show?.title ?: "No listings", Modifier.weight(1f, fill = false),
                                 fontSize = 23.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold,
                                 color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (channel.catchup != null) Text("CATCH-UP",
+                            if (channel.catchup != null) Text(stringResource(Res.string.livetv_section_catchup).uppercase(),
                                 Modifier.padding(start = 8.dp).background(Color.White.copy(alpha = .12f),
                                     RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                                 fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
