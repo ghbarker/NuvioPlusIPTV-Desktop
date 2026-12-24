@@ -655,14 +655,19 @@ internal fun LiveTvPlayerOverlay(
                 }
                 val channels = section?.channels.orEmpty()
                 if (guide) {
-                    MiniGuide(channels, currentKey, now, focusPlaying = windows != null && !recentFirst, onSwitch = ::tune)
-                } else {
+                    // Made again for each group, so the arrow keys follow a group picked with the mouse.
+                    androidx.compose.runtime.key(section?.group?.id) {
+                        MiniGuide(channels, currentKey, now, takeFocus = windows != null, onSwitch = ::tune)
+                    }
+                } else androidx.compose.runtime.key(section?.group?.id) {
                     val start = channels.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
                     val listState = rememberLazyListState(initialFirstVisibleItemIndex = start)
                     // A small window keeps the list only, so there is still a picture to see.
                     val details = windows != null && liveSettings.overlayShowDetails && panelWidth >= 640.dp
-                    // Arrow keys start from the channel you're watching.
+                    // Arrow keys start from the channel you're watching, or the first of another group.
+                    // "Recently watched" opened on its own keeps the focus on the way to the Guide.
                     val playingRow = remember { FocusRequester() }
+                    val startKey = channels.getOrNull(start)?.key
                     var highlighted by remember(section?.group?.id, currentKey) { mutableStateOf(currentKey) }
                     Row(Modifier.fillMaxSize()) {
                     LazyColumn(
@@ -673,8 +678,8 @@ internal fun LiveTvPlayerOverlay(
                     ) {
                         items(channels, key = { it.key }) { c ->
                             val nn = visibleListing(c.key, now, generation)?.now
-                            val start = windows != null && !recentFirst && c.key == currentKey
-                            if (start) LaunchedEffect(section?.group?.id) { playingRow.requestFocus() }
+                            val start = windows != null && !recentFirst && c.key == startKey
+                            if (start) LaunchedEffect(Unit) { playingRow.requestFocus() }
                             PanelChannelRow(c, nn, now, playing = c.key == currentKey,
                                 modifier = if (start) Modifier.focusRequester(playingRow) else Modifier,
                                 onHighlight = if (details) ({ highlighted = c.key }) else null) { tune(c, nn?.title) }
@@ -896,7 +901,7 @@ private fun PanelChannelDetails(channel: LiveChannel, now: Long, generation: Int
 
 /** The next few hours for the group's channels: tap a show on now to switch, a later one for its details. */
 @Composable
-private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Long, focusPlaying: Boolean, onSwitch: (LiveChannel, String?) -> Unit) {
+private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Long, takeFocus: Boolean, onSwitch: (LiveChannel, String?) -> Unit) {
     val tokens = MaterialTheme.nuvio
     val density = LocalDensity.current
     val from = guideSlot(now)
@@ -932,8 +937,9 @@ private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Lon
             }
         }
         val start = channels.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
-        // Arrow keys start from the channel you're watching, as in the Channels list.
-        val playingRow = remember { FocusRequester() }
+        // Arrow keys start from the channel you're watching, or the first one, as in the Channels list.
+        val startRow = remember { FocusRequester() }
+        val startKey = channels.getOrNull(start)?.key
         LazyColumn(
             state = rememberLazyListState(initialFirstVisibleItemIndex = start),
             modifier = Modifier.fillMaxSize(),
@@ -941,10 +947,10 @@ private fun MiniGuide(channels: List<LiveChannel>, currentKey: String?, now: Lon
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
         ) {
             items(channels, key = { it.key }) { c ->
-                val focus = focusPlaying && c.key == currentKey
-                if (focus) LaunchedEffect(Unit) { playingRow.requestFocus() }
+                val focus = takeFocus && c.key == startKey
+                if (focus) LaunchedEffect(Unit) { startRow.requestFocus() }
                 MiniGuideRow(c, programs[c.key].orEmpty(), from, to, now, playing = c.key == currentKey, hScroll = hScroll, pxPerMs = pxPerMs,
-                    channelModifier = if (focus) Modifier.focusRequester(playingRow) else Modifier,
+                    channelModifier = if (focus) Modifier.focusRequester(startRow) else Modifier,
                     onChannel = { onSwitch(c, programs[c.key]?.firstOrNull { it.startMs <= now && it.stopMs > now }?.title) },
                     onProgram = { p -> if (p.startMs <= now && p.stopMs > now) onSwitch(c, p.title) else detail = c to p },
                 )
