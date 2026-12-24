@@ -47,6 +47,15 @@ internal data class LiveTvListState(
     private val stationDisplay: List<LiveChannel>? = null,
     private val stationRaw: List<LiveChannel>? = null,
 ) {
+    /**
+     * Whether [channel] is on show in any list. Copies in your own groups, and favorites from hidden groups,
+     * aren't in [visible]. Locked groups are left out of every list, so nothing in them counts.
+     */
+    fun shows(channel: LiveChannel): Boolean {
+        fun List<LiveChannel>.has() = any { it.key == channel.key && it.url == channel.url }
+        return visible.has() || favorites.has() || sections.any { it.channels.has() }
+    }
+
     fun guideRows(channels: List<LiveChannel>): List<LiveChannel> =
         guideStations?.rows(channels, backupEligible) ?: channels
 

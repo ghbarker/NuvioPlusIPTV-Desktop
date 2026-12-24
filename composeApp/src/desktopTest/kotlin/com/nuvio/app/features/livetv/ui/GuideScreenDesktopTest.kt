@@ -10,6 +10,7 @@ package com.nuvio.app.features.livetv.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -26,18 +27,26 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.nuvio.app.LocalTvDownloads
 import com.nuvio.app.LocalTvSurface
 import com.nuvio.app.TvSurface
+import com.nuvio.app.tv.DeskSettings
+import com.nuvio.app.tv.WindowsDownloads
+import com.nuvio.app.tv.WindowsTv
+import com.nuvio.app.tvExtensions
 import com.nuvio.app.tvNavigation
 import com.nuvio.app.core.ui.DesktopEscapeShortcut
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.features.livetv.data.EpgStore
+import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.data.LiveTvRepository
 import com.nuvio.app.features.livetv.db.StoreContext
+import com.nuvio.app.features.livetv.model.ChannelPlacement
 import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.net.InetSocketAddress
@@ -80,7 +89,11 @@ class GuideScreenDesktopTest {
         append("</tv>")
     }
 
-    @Test fun hoverClickWheelKeysAndAnUpdate() = runBlocking {
+    @Test fun hoverClickWheelKeysAndAnUpdate() = withGuide { exercise() }
+
+    @Test fun aClickPreviewsAChannelInAnyGroup() = withGuide { clickToPreview() }
+
+    private fun withGuide(check: suspend () -> Unit) = runBlocking {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val origin = "http://127.0.0.1:${server.address.port}"
         server.createContext("/") { exchange ->
@@ -101,7 +114,7 @@ class GuideScreenDesktopTest {
         LiveTvRepository.ensureLoaded(0)
         val playlistId = LiveTvRepository.addPlaylist("Guide screen test", "$origin/list.m3u")
         try {
-            withContext(Dispatchers.Main) { exercise() }
+            withContext(Dispatchers.Main) { check() }
         } finally {
             LiveTvRepository.removePlaylist(playlistId)
             server.stop(0)
@@ -205,6 +218,80 @@ class GuideScreenDesktopTest {
         } finally {
             scene.close()
             owner.lifecycle.currentState = Lifecycle.State.DESTROYED
+        }
+    }
+
+    /** The guide beside the real Windows toolbar, which decides whether a click previews or opens full screen. */
+    private suspend fun clickToPreview() {
+        fun owner(state: Lifecycle.State) = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
+            .also { it.lifecycle.currentState = state }
+        val guideOwner = owner(Lifecycle.State.RESUMED)
+        // Not resumed: the preview is chosen and placed, but no player starts.
+        val toolbarOwner = owner(Lifecycle.State.STARTED)
+        val before = tvExtensions
+        tvExtensions = WindowsTv
+        val fullScreen = mutableListOf<String>()
+        val surface = TvSurface()
+        val profile = LiveTvPreferences.activeProfile.value
+        val downloads = WindowsDownloads(DeskSettings("guide-preview-test", profile), null)
+        val scene = ImageComposeScene(1400, 850, Density(1f)) {
+            CompositionLocalProvider(LocalTvSurface provides surface, LocalTvDownloads provides downloads) {
+                NuvioTheme(darkTheme = true) {
+                    CompositionLocalProvider(LocalLifecycleOwner provides guideOwner) {
+                        LiveTvGuideScreen(onBack = {}, onPlayChannel = { channel, _ ->
+                            if (tvExtensions?.preview(channel) != true) fullScreen += channel.key
+                        }, modifier = Modifier.padding(start = 64.dp))
+                    }
+                    CompositionLocalProvider(LocalLifecycleOwner provides toolbarOwner) {
+                        WindowsTv.Toolbar("", profile, true, null, {}, {}, { fullScreen += it.key })
+                    }
+                }
+            }
+        }
+        fun SemanticsNode.walk(): Sequence<SemanticsNode> = sequenceOf(this) + children.asSequence().flatMap { it.walk() }
+        fun boxes(text: String) = scene.semanticsOwners.asSequence().flatMap { it.unmergedRootSemanticsNode.walk() }
+            .filter { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true }
+            .map { it.boundsInRoot }.filter { it.width > 0 && it.height > 0 }.toList()
+        suspend fun settle() = repeat(25) { scene.render(System.nanoTime()).close(); delay(16) }
+        suspend fun until(what: String, ready: () -> Boolean) {
+            repeat(40) { if (ready()) return; settle() }
+            scene.render(System.nanoTime()).use { File("build/guide-preview-failed.png").writeBytes(it.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+            error("never: $what")
+        }
+        suspend fun click(text: String) {
+            val at = assertNotNull(boxes(text).maxByOrNull { it.top }, "$text isn't on screen").center
+            scene.sendPointerEvent(PointerEventType.Move, at, type = PointerType.Mouse)
+            scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Mouse, button = PointerButton.Primary,
+                buttons = PointerButtons(isPrimaryPressed = true))
+            scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Mouse, button = PointerButton.Primary)
+            settle()
+        }
+        var group: String? = null
+        try {
+            until("the guide shows its channels") { boxes("Station 13").isNotEmpty() }
+            settle()
+            val channel = LiveTvRepository.channels.value.single { it.name == "Station 12" }
+            click("Station 12")
+            assertEquals(channel.key, surface.previewChannel, "a click previews the channel")
+            assertEquals(emptyList(), fullScreen)
+
+            // The same channel in a group of your own is a copy with a key of its own.
+            group = LiveTvPreferences.createCustomGroup("Mine").also { LiveTvPreferences.addToCustomGroup(it, channel.key) }
+            until("the new group is listed") { boxes("Mine · 1").isNotEmpty() }
+            click("Mine · 1")
+            until("only that group shows") { boxes("Station 13").isEmpty() && boxes("Station 12").isNotEmpty() }
+            click("Station 12")
+            assertEquals(emptyList(), fullScreen, "one click doesn't open full screen")
+            assertEquals(ChannelPlacement.keyFor(channel.key, group), surface.previewChannel, "a click previews the copy")
+
+            // A second click opens what's previewed.
+            click("Station 12")
+            assertEquals(listOf(ChannelPlacement.keyFor(channel.key, group)), fullScreen)
+        } finally {
+            scene.close()
+            listOf(guideOwner, toolbarOwner).forEach { it.lifecycle.currentState = Lifecycle.State.DESTROYED }
+            group?.let(LiveTvPreferences::deleteCustomGroup)
+            tvExtensions = before
         }
     }
 }

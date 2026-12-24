@@ -343,7 +343,7 @@ internal object WindowsTv : TvExtensions {
     override fun stopPreview() { pinned = null }
     private fun permitted(channel: LiveChannel): Boolean =
         ownerProfile == LiveTvPreferences.activeProfile.value && !ParentalControls.isLocked(channel) &&
-            LiveTvViewState.list.value.visible.any { it.key == channel.key && it.url == channel.url }
+            LiveTvViewState.list.value.shows(channel)
 
     override fun holdPreview(channel: LiveChannel): Boolean {
         if (wideGuide) {

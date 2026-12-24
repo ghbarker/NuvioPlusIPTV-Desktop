@@ -145,4 +145,35 @@ class ChannelPlacementTest {
         assertEquals(listOf("sport"), state.sections.first { it.group.id == "Sports" }.channels.map { it.key })
         assertEquals(0, store.convertCopiesToPlacements(channels))
     }
+
+    @Test
+    fun aCopyIsOnShowUntilItIsHiddenOrLocked() {
+        val store = TestStore()
+        val mine = store.createCustomGroup("Mine")
+        store.addToCustomGroup(mine, "news")
+        val open = LiveTvSettings()
+        val locking = LiveTvSettings(parentalPin = "1234")
+        fun state(s: LiveTvSettings) = LiveTvViewState.build(channels, store.currentUserState(), s, hasSources = true)
+        val copy = state(open).sections.first { it.group.id == mine }.channels.single()
+        assertTrue(state(open).shows(copy))
+        assertFalse(state(open).shows(copy.copy(url = "http://h/other.ts")))
+
+        // Hiding a playlist group leaves the copy in your own group.
+        store.setGroupHidden("News", true)
+        assertTrue(state(open).shows(copy))
+        assertFalse(state(open).shows(channels[0]))
+        store.setGroupHidden("News", false)
+
+        store.setChannelHidden(copy.key, true)
+        assertFalse(state(open).shows(copy))
+        store.setChannelHidden(copy.key, false)
+
+        // Locking either its own group or the channel's playlist group keeps it out.
+        for (group in listOf(mine, "News")) {
+            store.setGroupLocked(group, true)
+            assertFalse(state(locking).shows(copy), group)
+            store.setGroupLocked(group, false)
+            assertTrue(state(locking).shows(copy), group)
+        }
+    }
 }
