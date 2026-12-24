@@ -683,7 +683,7 @@ private fun GameBody(ev: SportsEvent, gameActions: SportsActions, active: Boolea
                 Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10)) {
                     if (plays.isNotEmpty()) {
                         Text(stringResource(Res.string.livetv_sports_latest_scoring), style = MaterialTheme.typography.titleSmall, color = tokens.colors.textPrimary, fontWeight = FontWeight.Bold)
-                        plays.asReversed().take(12).forEach { p -> PlayRow(p) }
+                        plays.asReversed().take(12).forEach { p -> PlayRow(p, (league?.sport ?: Sport.OTHER).homeFirst) }
                     }
                     if (hasPeriods) PeriodTable(sides, sport)
                     if (hasResults) {
@@ -1448,7 +1448,7 @@ private fun ChannelCheckSummary(results: List<SportsProbeResult?>, now: Long) {
 }
 
 @Composable
-private fun PlayRow(p: ScoringPlay) {
+private fun PlayRow(p: ScoringPlay, homeFirst: Boolean) {
     val tokens = MaterialTheme.nuvio
     // The word behind an empty text ("Goal"/"Score" in the feed), then the assist after it (the feed used to put "(assist: …)" before the detail; same information, after the text now), then "(unassisted)" for a HockeyTech goal with no assists.
     val text = when (p.textCode) {
@@ -1461,8 +1461,15 @@ private fun PlayRow(p: ScoringPlay) {
         Text(p.clock, style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted, modifier = Modifier.width(64.dp))
         p.teamAbbr?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = tokens.colors.textSecondary, fontWeight = FontWeight.Bold, modifier = Modifier.width(36.dp)) }
         Text(text, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textPrimary, modifier = Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)
-        if (p.awayScore != null && p.homeScore != null) Text("${p.awayScore}–${p.homeScore}", style = MaterialTheme.typography.labelMedium, color = tokens.colors.textSecondary, fontWeight = FontWeight.Bold)
+        playScore(p, homeFirst)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = tokens.colors.textSecondary, fontWeight = FontWeight.Bold) }
     }
+}
+
+/** The score after a play, the teams in the order the scoreboard has them. */
+internal fun playScore(p: ScoringPlay, homeFirst: Boolean): String? {
+    val away = p.awayScore ?: return null
+    val home = p.homeScore ?: return null
+    return if (homeFirst) "$home–$away" else "$away–$home"
 }
 
 @Composable
@@ -1521,16 +1528,18 @@ private fun rememberGameExtras(ev: SportsEvent, scoreDelaySeconds: Int): GameExt
 // ------------------------------------------------------------------ dialogs and sheets
 
 @Composable
-private fun RecordDialog(ev: SportsEvent, matches: List<ChannelMatch>, use24h: Boolean, onRecord: (ChannelMatch, Int) -> Unit, onDismiss: () -> Unit) {
+internal fun RecordDialog(ev: SportsEvent, matches: List<ChannelMatch>, use24h: Boolean, onRecord: (ChannelMatch, Int) -> Unit, onDismiss: () -> Unit) {
     val tokens = MaterialTheme.nuvio
-    val channels = remember(matches) { matches.take(6) }
-    var pick by remember(ev.id) { mutableIntStateOf(0) }
+    // What you picked stays picked (and listed) while the matches are worked out again.
+    var pick by remember(ev.id) { mutableStateOf<ChannelMatch?>(null) }
+    val channels = recordChoices(matches, pick)
+    val chosen = channels.firstOrNull { it.channel.key == pick?.channel?.key } ?: channels.firstOrNull()
     var minutes by remember(ev.id) { mutableIntStateOf(SportsRecordings.defaultLength(ev)) }
     DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.livetv_sports_record), message = ev.title) {
         if (channels.isEmpty()) Text(stringResource(Res.string.iptv_sports_no_channel_for_game), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
         Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4)) {
-            channels.forEachIndexed { i, m ->
-                DialogOption(text = m.channel.name, description = listOfNotNull(m.channel.sourceName.takeIf { it.isNotBlank() }, if (m.sure) stringResource(Res.string.iptv_sports_showing_it_label) else stringResource(Res.string.iptv_sports_maybe_label)).joinToString(" · "), selected = i == pick, onClick = { pick = i })
+            channels.forEach { m ->
+                DialogOption(text = m.channel.name, description = listOfNotNull(m.channel.sourceName.takeIf { it.isNotBlank() }, if (m.sure) stringResource(Res.string.iptv_sports_showing_it_label) else stringResource(Res.string.iptv_sports_maybe_label)).joinToString(" · "), selected = m.channel.key == chosen?.channel?.key, onClick = { pick = m })
             }
         }
         Text(stringResource(Res.string.iptv_sports_record_for), style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted)
@@ -1539,9 +1548,15 @@ private fun RecordDialog(ev: SportsEvent, matches: List<ChannelMatch>, use24h: B
         }
         DialogButtons {
             DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)
-            DialogButton(text = stringResource(Res.string.livetv_sports_record), style = DialogButtonStyle.Primary, enabled = channels.isNotEmpty(), onClick = { channels.getOrNull(pick)?.let { onRecord(it, minutes) } })
+            DialogButton(text = stringResource(Res.string.livetv_sports_record), style = DialogButtonStyle.Primary, enabled = channels.isNotEmpty(), onClick = { chosen?.let { onRecord(it, minutes) } })
         }
     }
+}
+
+/** The channels offered for recording a game: the best six, and [picked] even when it has dropped below them. */
+internal fun recordChoices(matches: List<ChannelMatch>, picked: ChannelMatch?): List<ChannelMatch> {
+    val top = matches.take(6)
+    return if (picked == null || top.any { it.channel.key == picked.channel.key }) top else top + picked
 }
 
 @Composable
