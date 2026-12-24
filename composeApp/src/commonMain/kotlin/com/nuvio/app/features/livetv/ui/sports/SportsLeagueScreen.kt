@@ -63,7 +63,8 @@ import nuvio.composeapp.generated.resources.livetv_sports_follow
 import nuvio.composeapp.generated.resources.livetv_sports_following
 import nuvio.composeapp.generated.resources.livetv_sports_games
 import nuvio.composeapp.generated.resources.livetv_sports_no_games_ahead
-import nuvio.composeapp.generated.resources.livetv_sports_no_table
+import nuvio.composeapp.generated.resources.action_retry
+import nuvio.composeapp.generated.resources.livetv_sports_table_failed
 import nuvio.composeapp.generated.resources.livetv_sports_play_in
 import nuvio.composeapp.generated.resources.livetv_sports_playoff_line
 import nuvio.composeapp.generated.resources.livetv_sports_playoffs
@@ -103,13 +104,14 @@ private fun SportsLeaguePage(
     val use24h = use24h()
     val now by produceState(LiveTvClock.nowMs()) { while (true) { value = LiveTvClock.nowMs(); delay(30_000) } }
     var loading by remember(leagueId) { mutableStateOf(true) }
+    var attempt by remember(leagueId) { mutableStateOf(0) }
     var mode by rememberSaveable { mutableStateOf("table") }
     var view by rememberSaveable { mutableStateOf(StandingsView.DIVISION.name) }
     var conference by rememberSaveable { mutableStateOf<String?>(null) }
     var teamSheet by remember { mutableStateOf<TeamInfo?>(null) }
     val showTable = !settings.hideScores && league != null && repo.mayHaveTable(league)
     val tableSelected = showTable && mode == "table"
-    LaunchedEffect(leagueId, showTable) {
+    LaunchedEffect(leagueId, showTable, attempt) {
         if (!showTable) {
             teamSheet = null
             return@LaunchedEffect
@@ -203,7 +205,11 @@ private fun SportsLeaguePage(
                 if (tableSelected) Column(Modifier.weight(.60f)) {
                     when {
                         table == null && loading -> NuvioLoadingIndicator(modifier = Modifier.padding(NuvioTokens.Space.s24).align(Alignment.CenterHorizontally))
-                        table == null -> Text(stringResource(Res.string.livetv_sports_no_table), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted, modifier = Modifier.padding(NuvioTokens.Space.s16))
+                        // A league found to have no table drops out of [showTable], so what's left is a load that failed.
+                        table == null -> Column(Modifier.padding(NuvioTokens.Space.s16)) {
+                            Text(stringResource(Res.string.livetv_sports_table_failed), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted)
+                            androidx.compose.material3.TextButton(onClick = { attempt++ }) { Text(stringResource(Res.string.action_retry)) }
+                        }
                         else -> TableView(table, StandingsView.entries.first { it.name == view }, conference, follows.teams.map { it.teamId }.toSet(), onTeam = { teamSheet = repo.teamFor(leagueId, it) })
                     }
                 }
