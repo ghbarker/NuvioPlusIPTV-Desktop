@@ -218,6 +218,7 @@ private fun SportsLeaguePage(
     }
     if (showTable) teamSheet?.let { t -> TeamSheet(t, actions, onDismiss = { teamSheet = null }) }
     GameAlertsOffer()
+    SportsAutoplayProgress()
 }
 
 @Composable

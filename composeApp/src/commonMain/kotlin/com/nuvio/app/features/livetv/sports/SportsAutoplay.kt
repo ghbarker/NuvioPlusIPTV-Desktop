@@ -7,6 +7,9 @@ import com.nuvio.app.features.livetv.sports.probe.SportsChannelChecks
 import com.nuvio.app.features.livetv.sports.probe.SportsProbeStatus
 import com.nuvio.app.features.livetv.sports.probe.sportsProbeSupported
 import com.nuvio.app.features.livetv.ui.sports.SportsActions
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +38,20 @@ internal object SportsAutoplay {
 
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
     private var job: Job? = null
+
+    private val _checking = MutableStateFlow(false)
+    /** Streams are being checked for a game asked for: shown on screen, where Back stops it. */
+    val checking: StateFlow<Boolean> = _checking.asStateFlow()
+
+    /** [block], with [checking] on for as long as it runs. */
+    internal suspend fun <T> whileChecking(block: suspend () -> T): T {
+        _checking.value = true
+        try {
+            return block()
+        } finally {
+            _checking.value = false
+        }
+    }
 
     private fun replaceSelection(block: suspend CoroutineScope.() -> Unit) {
         val previous = job
@@ -97,7 +114,7 @@ internal object SportsAutoplay {
                 .let { SportsGameChannels.first(profile, ev.id, it) }
             val picked = when {
                 candidates.isEmpty() -> null
-                mode == SportsAutoplayMode.CHECK && sportsProbeSupported -> checkFirst(ev, profile, candidates, onPage = pageMatches != null)
+                mode == SportsAutoplayMode.CHECK && sportsProbeSupported -> whileChecking { checkFirst(ev, profile, candidates, onPage = pageMatches != null) }
                 else -> candidates.first()
             }
             if (picked != null && LiveTvPreferences.activeProfile.value == profile) {
