@@ -316,7 +316,9 @@ class WindowsOnlineMusicDownloadsTest {
 
     @Test
     fun `Windows answers when asked what the connection costs`() {
-        if (!System.getProperty("os.name").startsWith("Windows")) return
+        val os = System.getProperty("os.name")
+        // Windows Server, which CI runs on, has the network list but not its cost interface.
+        org.junit.Assume.assumeTrue("needs desktop Windows", os.startsWith("Windows") && "Server" !in os)
         kotlin.test.assertNotNull(readWindowsNetworkCost())
     }
 }
