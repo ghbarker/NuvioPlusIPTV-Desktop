@@ -11,7 +11,7 @@
 <string name="livetv_sports_add_pane">Add pane</string>
 <string name="livetv_sports_remove_selected_pane">Remove selected pane</string>
 <string name="livetv_sports_close_controls">Close Sports controls</string>
-<string name="livetv_sports_tap_game_hint">Tap a game to play it · hold for its other streams</string>
+<string name="livetv_sports_tap_game_hint">Click a game to play it · right-click for its other streams</string>
 <string name="livetv_sports_no_streams_title">No streams available yet</string>
 <string name="livetv_sports_no_streams_detail">Choose another game or check its broadcasts on the Sports page.</string>
 <string name="livetv_sports_no_live_games_title">No live games available</string>
