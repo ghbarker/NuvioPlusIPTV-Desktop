@@ -157,12 +157,14 @@ internal class MediaCatalog(private val music: Boolean) {
 
     private fun visibleVideo(page: Page): (MediaTile) -> Boolean {
         val settings = videoSettings
-        val watched = if (settings?.hideWatched == true && page.path != MediaLinks.videos["History"]) {
+        // History shows what you watched: only hidden channels and a search filter apply to it.
+        val history = page.path == MediaLinks.videos["History"]
+        val watched = if (settings?.hideWatched == true && !history) {
             videoHistory?.entries?.value.orEmpty().filter { it.percent >= 90 }.mapNotNull { it.tile.videoId }.toSet()
         } else emptySet()
         return { tile ->
-            (!shortsHidden || !tile.isShort) && page.searchFilter.includes(tile) &&
-                tile.videoId !in watched && (settings?.allows(tile) != false)
+            (history || !shortsHidden || !tile.isShort) && page.searchFilter.includes(tile) &&
+                tile.videoId !in watched && (settings?.allows(tile, history) != false)
         }
     }
     private val trail = mutableStateListOf<Page>()
