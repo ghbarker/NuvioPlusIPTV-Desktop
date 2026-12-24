@@ -124,18 +124,29 @@ class DesktopAccountsTest {
     }
 
     @Test
-    fun signOutDetachesLocalMediaWithoutExposingItToTheNextAccount() {
+    fun signOutDetachesAnAddedAccountsMediaWithoutExposingItToTheNextAccount() {
         val second = addTwoAccounts(DesktopAccounts(root))
-        for (id in listOf(second.currentId, LegacyDesktopAccount)) {
-            val dir = directories.data(id).resolve("livetv/recordings/rec1").createDirectories()
-            dir.resolve("video.ts").writeText(id)
-            directories.wipe(id)
-            assertFalse(dir.exists())
+        val data = directories.data(second.currentId)
+        data.resolve("livetv/recordings/rec1").createDirectories().resolve("video.ts").writeText("recording")
+        data.resolve("downloads").createDirectories().resolve("film.mp4").writeText("download")
+        directories.wipe(second.currentId)
+        assertFalse(data.exists())
+        fun saved(folder: String, file: String) = Files.list(root.resolve(folder)).use { paths ->
+            paths.map { it.resolve(file).readText() }.toList()
         }
-        val saved = Files.list(root.resolve("saved-recordings")).use { paths ->
-            paths.map { it.resolve("rec1/video.ts").readText() }.toList()
-        }
-        assertEquals(setOf(second.currentId, LegacyDesktopAccount), saved.toSet())
+        assertEquals(listOf("recording"), saved("saved-recordings", "rec1/video.ts"))
+        assertEquals(listOf("download"), saved("saved-downloads", "film.mp4"))
+    }
+
+    @Test
+    fun signingOutOfTheFirstSlotKeepsTheLiveTvSetupRecordingsAndDownloads() {
+        val kept = listOf("livetv/recordings/rec1/video.ts", "livetv/playlists/p", "livetv-settings.dat",
+            "databases/ondemand.db", "downloads/film.mp4", "nuvio_downloads.properties", "music-library-1.properties")
+        val wiped = listOf("nuvio_auth.properties", "nuvio_profiles.properties", "youtube-accounts-1.properties")
+        for (name in kept + wiped) root.resolve(name).also { it.parent.createDirectories() }.writeText(name)
+        directories.wipe(LegacyDesktopAccount)
+        for (name in kept) assertTrue(root.resolve(name).exists(), name)
+        for (name in wiped) assertFalse(root.resolve(name).exists(), name)
     }
 
     @Test

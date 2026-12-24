@@ -24,7 +24,15 @@ internal const val LegacyDesktopAccount = "legacy"
 private const val AccountsDir = "accounts"
 private const val AccountsFile = "desktop-accounts.json"
 private const val InstanceLock = ".desktop-instance.lock"
-private val preservedLegacyEntries = setOf(AccountsDir, AccountsFile, InstanceLock, desktopLaunchLinksFile, "saved-recordings")
+private val preservedLegacyEntries = setOf(AccountsDir, AccountsFile, InstanceLock, desktopLaunchLinksFile, "saved-recordings", "saved-downloads")
+// As on the TV, signing out keeps the Live TV setup, recordings and downloads of this PC's own
+// (first) slot. An added account's slot goes with its account.
+private val keptOnSignOut = setOf(
+    "livetv", "livetv-settings.dat", "livetv-device-settings.dat", "databases", "offline-network-recordings",
+    "livetv_dns.properties", "livetv_drive_sync.properties", "windows_live_cache.properties",
+    "desktop_recording_folders.properties", "downloads", "nuvio_downloads.properties", "playlist_download_folders.properties",
+)
+private val keptPrefixes = listOf("music-library-", "music-online-downloads-")
 private val accountIdPattern = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 private fun isAccountId(id: String) = id == LegacyDesktopAccount || accountIdPattern.matches(id)
 
@@ -48,6 +56,17 @@ internal class DesktopAccountDirectories(private val data: Path, private val cac
     fun data(id: String): Path = accountPath(data, id)
     fun cache(id: String): Path = accountPath(cache, id)
 
+    // An added account's downloads are moved aside, not deleted.
+    private fun detachDownloads(id: String) {
+        val downloads = data(id).resolve("downloads")
+        if (!Files.isDirectory(downloads, NOFOLLOW_LINKS)) return
+        if (!Files.list(downloads).use { it.findAny().isPresent }) return
+        val archive = data.resolve("saved-downloads")
+        if (!Files.exists(archive, NOFOLLOW_LINKS)) Files.createDirectory(archive)
+        check(Files.isDirectory(archive, NOFOLLOW_LINKS))
+        Files.move(downloads, archive.resolve(UUID.randomUUID().toString()))
+    }
+
     // Sign-out clears private app state. Preserve completed and partial media offline,
     // outside all selectable account roots. Do not copy it or scan it for a new sign-in.
     private fun detachRecordings(id: String) {
@@ -64,12 +83,19 @@ internal class DesktopAccountDirectories(private val data: Path, private val cac
     }
 
     fun wipe(id: String) {
-        detachRecordings(id)
+        if (id != LegacyDesktopAccount) {
+            detachRecordings(id)
+            detachDownloads(id)
+        }
         for (root in setOf(data(id), cache(id))) {
             if (!Files.exists(root, NOFOLLOW_LINKS)) continue
             if (id == LegacyDesktopAccount) {
                 Files.list(root).use { entries ->
-                    entries.filter { it.fileName.toString() !in preservedLegacyEntries }
+                    entries.filter { entry ->
+                        val name = entry.fileName.toString()
+                        name !in preservedLegacyEntries &&
+                            !(root == data(id) && (name in keptOnSignOut || keptPrefixes.any(name::startsWith)))
+                    }
                         .forEach(::deleteTree)
                 }
             } else {
