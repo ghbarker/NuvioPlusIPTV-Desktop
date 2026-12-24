@@ -433,6 +433,7 @@ class GuideScreenDesktopTest {
         val profile = LiveTvPreferences.activeProfile.value
         val downloads = WindowsDownloads(DeskSettings("guide-real-player-test", profile), null)
         val newPlayers = mutableListOf<String>()
+        var leftGuide = 0
         val window = ComposeWindow().apply { setSize(1010, 670); setLocation(0, 0) }
         window.setContent {
             WithOverVideo(window) {
@@ -440,7 +441,7 @@ class GuideScreenDesktopTest {
                     NuvioTheme(darkTheme = true) {
                         PlatformKeyboardNavigationHost()
                         Box(Modifier.fillMaxSize().tvNavigation(true)) {
-                            LiveTvGuideScreen(onBack = {}, onPlayChannel = { channel, _ -> WindowsTv.preview(channel) },
+                            LiveTvGuideScreen(onBack = { leftGuide++ }, onPlayChannel = { channel, _ -> WindowsTv.preview(channel) },
                                 modifier = Modifier.padding(start = 64.dp))
                         }
                         WindowsTv.Toolbar("", profile, true, null, {}, {}, { newPlayers += it.key })
@@ -495,6 +496,7 @@ class GuideScreenDesktopTest {
             robot.keyPress(java.awt.event.KeyEvent.VK_ESCAPE); robot.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE)
             until("Esc closes the popup") { window.ownedWindows.none { it is ComposeDialog && it.isShowing } }
             until("the preview is back") { green(slot().center.x.toInt(), slot().center.y.toInt()) }
+            assertEquals(0, leftGuide, "Escape closed the popup, not the Guide")
 
             // This is what the player's page calls on a click. The page itself doesn't load on a
             // build machine, so the click is checked on a PC.
