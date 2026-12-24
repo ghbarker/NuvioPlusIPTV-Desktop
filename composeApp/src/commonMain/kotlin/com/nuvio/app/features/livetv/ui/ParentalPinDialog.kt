@@ -55,7 +55,7 @@ internal fun ParentalPinDialog(
             visualTransformation = PasswordVisualTransformation(),
             isError = wrong,
             supportingText = if (wrong) ({ Text(stringResource(Res.string.livetv_parental_pin_wrong), color = tokens.colors.danger) }) else null,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().dialogField { if (pin.length >= 4) submit() },
         )
         DialogButtons {
             DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)

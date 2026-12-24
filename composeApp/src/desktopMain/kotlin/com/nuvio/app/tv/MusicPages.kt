@@ -207,6 +207,7 @@ internal fun MusicBrowser(
                                     Icon(Icons.Outlined.MoreVert, "Queue options")
                                 }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    PlatformBackHandler(true) { menu = false }
                                     DropdownMenuItem(text = { Text("Play next") }, onClick = { menu = false; enqueue(song, true) })
                                     DropdownMenuItem(text = { Text("Add to queue") }, onClick = { menu = false; enqueue(song, false) })
                                 }
@@ -265,6 +266,7 @@ internal fun MusicBrowser(
 @Composable
 internal fun MusicPlaylistPicker(song: LibraryTrack, shelf: MusicShelf, dismiss: () -> Unit, add: (String) -> Unit) {
     var name by remember(song) { mutableStateOf("") }
+    PlatformBackHandler(true, dismiss)
     AlertDialog(onDismissRequest = dismiss, title = { Text("Add to playlist") }, text = {
         Column {
             OutlinedTextField(name, { name = it.take(80) }, singleLine = true, label = { Text("New playlist") })
@@ -281,6 +283,7 @@ internal fun MusicPlaylistPicker(song: LibraryTrack, shelf: MusicShelf, dismiss:
 @Composable
 private fun ConfirmRemoval(title: String, message: String, cancel: () -> Unit, confirm: () -> Unit) {
     val safe = remember { FocusRequester() }
+    PlatformBackHandler(true, cancel)
     AlertDialog(onDismissRequest = cancel, title = { Text(title) }, text = { Text(message) },
         confirmButton = { TextButton(confirm) { Text("Remove") } },
         dismissButton = {

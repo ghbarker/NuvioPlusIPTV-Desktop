@@ -52,7 +52,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
             isMultiSelectionEnabled = true
             fileFilter = FileNameExtensionFilter("Music", "mp3", "wav", "flac", "aac", "ogg", "opus", "m4a", "wma", "aiff")
         }
-        if (picker.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+        if (picker.showOpenDialog(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow) == JFileChooser.APPROVE_OPTION) {
             val files = picker.selectedFiles.filter(::supportedAudio)
             library?.add(files)
             settings.replaceQueue(settings.queue + files)

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +47,8 @@ internal fun RenameRecordingDialog(recording: LiveTvRecording, onDismiss: () -> 
     val renameCopying = stringResource(Res.string.livetv_rec_rename_copying)
     val renameFolderChanged = stringResource(Res.string.livetv_rec_rename_folder_changed)
     DialogSurface(onDismissRequest = { if (!saving) onDismiss() }, title = stringResource(Res.string.livetv_rec_rename_title)) {
-        NuvioInputField(value = title, onValueChange = { if (!saving) { title = it; problem = null } }, placeholder = stringResource(Res.string.livetv_rec_manual_title))
+        NuvioInputField(value = title, onValueChange = { if (!saving) { title = it; problem = null } }, placeholder = stringResource(Res.string.livetv_rec_manual_title),
+            modifier = Modifier.dialogField())
         Text(stringResource(Res.string.livetv_rec_rename_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.nuvio.colors.textSecondary)
         if (NetworkLibrary.isNetwork(recording)) {
             Text(stringResource(Res.string.livetv_rec_rename_shared), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.nuvio.colors.textSecondary)

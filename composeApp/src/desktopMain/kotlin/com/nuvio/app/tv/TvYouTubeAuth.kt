@@ -7,6 +7,7 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -680,6 +681,7 @@ internal fun TvSignInDialog(
         code?.activateLink?.let { generateQrBitmap(it, 320) }
     }
 
+    PlatformBackHandler(true, onDismiss)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sign in to YouTube") },
@@ -730,23 +732,28 @@ internal fun TvSignInDialog(
                                     "1. Scan the QR code or visit:",
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
-                                Text(
-                                    active.verificationUrl,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    "2. Enter this code:",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Text(
-                                    active.userCode,
-                                    fontSize = 28.sp,
-                                    lineHeight = 34.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 2.sp,
-                                )
+                                // Selectable, to copy and paste into a browser.
+                                androidx.compose.foundation.text.selection.SelectionContainer {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            active.verificationUrl,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Text(
+                                            "2. Enter this code:",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                        Text(
+                                            active.userCode,
+                                            fontSize = 28.sp,
+                                            lineHeight = 34.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 2.sp,
+                                        )
+                                    }
+                                }
                                 Text(
                                     "Waiting for approval…",
                                     style = MaterialTheme.typography.bodySmall,
@@ -807,6 +814,7 @@ internal fun TvAccountPickerDialog(
         return
     }
 
+    PlatformBackHandler(true, onDismiss)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("YouTube account") },

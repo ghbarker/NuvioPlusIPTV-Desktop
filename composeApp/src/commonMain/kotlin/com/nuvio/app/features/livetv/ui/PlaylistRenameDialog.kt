@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,7 +78,8 @@ internal fun PlaylistRenameDialog(request: PlaylistRenameRequest, onDismiss: () 
     DisposableEffect(request) { onDispose { request.present = false } }
     fun close() { request.present = false; onDismiss() }
     DialogSurface(onDismissRequest = ::close, title = stringResource(Res.string.livetv_rec_rename) + ": " + request.choice.name) {
-        NuvioInputField(value = name, onValueChange = { name = it; failed = false }, placeholder = stringResource(Res.string.livetv_field_name))
+        NuvioInputField(value = name, onValueChange = { name = it; failed = false }, placeholder = stringResource(Res.string.livetv_field_name),
+            modifier = Modifier.dialogField())
         if (failed) Text(stringResource(Res.string.livetv_playlist_rename_error),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.nuvio.colors.danger)
         DialogButtons {

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -215,41 +217,46 @@ private fun ManageGroups(groups: List<ChannelGroup>, hidden: Set<String>) {
         LiveTvPreferences.setGroupOrder(order.map { it.id })
     }
     var renaming by remember { mutableStateOf<ChannelGroup?>(null) }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
-        verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
-    ) {
-        itemsIndexed(order, key = { _, group -> group.id }) { index, g ->
-            ReorderableItem(reorder, key = g.id) {
-                val isHidden = g.id in hidden
-                ManageRow(
-                    title = g.title,
-                    subtitle = listOfNotNull(if (g.id.startsWith(ChannelGroup.CUSTOM_PREFIX)) stringResource(Res.string.livetv_manage_your_group) else null, pluralStringResource(Res.plurals.livetv_ui_channels_n, g.count, g.count)).joinToString(" · "),
-                    hidden = isHidden,
-                    onToggle = { LiveTvPreferences.setGroupHidden(g.id, !isHidden) },
-                    onClick = { renaming = g },
-                    moveToTop = if (isWindows && index > 0) ({ moveGroup(g.id, toTop = true) }) else null,
-                    moveToBottom = if (isWindows && index < order.lastIndex) ({ moveGroup(g.id, toTop = false) }) else null,
-                    handle = Modifier.draggableHandle(
-                        onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                        onDragStopped = { LiveTvPreferences.setGroupOrder(order.map { it.id }) },
-                    ),
-                )
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
+            verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
+        ) {
+            itemsIndexed(order, key = { _, group -> group.id }) { index, g ->
+                ReorderableItem(reorder, key = g.id) {
+                    val isHidden = g.id in hidden
+                    ManageRow(
+                        title = g.title,
+                        subtitle = listOfNotNull(if (g.id.startsWith(ChannelGroup.CUSTOM_PREFIX)) stringResource(Res.string.livetv_manage_your_group) else null, pluralStringResource(Res.plurals.livetv_ui_channels_n, g.count, g.count)).joinToString(" · "),
+                        hidden = isHidden,
+                        onToggle = { LiveTvPreferences.setGroupHidden(g.id, !isHidden) },
+                        onClick = { renaming = g },
+                        moveToTop = if (isWindows && index > 0) ({ moveGroup(g.id, toTop = true) }) else null,
+                        moveToBottom = if (isWindows && index < order.lastIndex) ({ moveGroup(g.id, toTop = false) }) else null,
+                        handle = Modifier.draggableHandle(
+                            onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                            onDragStopped = { LiveTvPreferences.setGroupOrder(order.map { it.id }) },
+                        ),
+                    )
+                }
             }
         }
+        NuvioDesktopVerticalScrollbar(listState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
     renaming?.let { g ->
         var name by remember(g.id) { mutableStateOf(g.title) }
+        fun save() {
+            LiveTvPreferences.setGroupName(g.id, name.trim().takeIf { it.isNotBlank() && it != g.title })
+            renaming = null
+        }
         DialogSurface(onDismissRequest = { renaming = null }, title = stringResource(Res.string.livetv_action_rename)) {
-            NuvioInputField(value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.livetv_rename_hint))
+            NuvioInputField(value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.livetv_rename_hint),
+                modifier = Modifier.dialogField { save() })
             DialogButtons {
                 DialogButton(text = stringResource(Res.string.action_cancel), onClick = { renaming = null })
-                DialogButton(text = stringResource(Res.string.action_save), style = DialogButtonStyle.Primary, onClick = {
-                    LiveTvPreferences.setGroupName(g.id, name.trim().takeIf { it.isNotBlank() && it != g.title })
-                    renaming = null
-                })
+                DialogButton(text = stringResource(Res.string.action_save), style = DialogButtonStyle.Primary, onClick = ::save)
             }
         }
     }
@@ -302,7 +309,7 @@ private fun ManageChannels(
     }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s4),
+            modifier = Modifier.fillMaxWidth().wheelRow().padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s4),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
         ) {
             groups.forEach { g -> Chip(g.title, selected = selected?.group?.id == g.id, onClick = { onGroup(g.id) }) }
@@ -314,32 +321,35 @@ private fun ManageChannels(
                 }
             }
         }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
-            verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
-        ) {
-            itemsIndexed(order, key = { _, channel -> channel.key }) { index, c ->
-                ReorderableItem(reorder, key = c.key) {
-                    val isHidden = c.key in hidden
-                    ManageRow(
-                        title = c.name,
-                        subtitle = c.group + "  ·  " + c.sourceName,
-                        hidden = isHidden,
-                        leading = { ChannelLogo(c, size = 36.dp, show = true) },
-                        onToggle = { LiveTvPreferences.setChannelHidden(c.key, !isHidden) },
-                        onClick = { LiveTvPreferences.setChannelHidden(c.key, !isHidden) },
-                        reorderEnabled = canReorder,
-                        moveToTop = if (isWindows && canReorder && index > 0) ({ moveChannel(c.key, toTop = true) }) else null,
-                        moveToBottom = if (isWindows && canReorder && index < order.lastIndex) ({ moveChannel(c.key, toTop = false) }) else null,
-                        handle = Modifier.draggableHandle(
-                            onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                            onDragStopped = { saveOrder() },
-                        ),
-                    )
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
+                verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
+            ) {
+                itemsIndexed(order, key = { _, channel -> channel.key }) { index, c ->
+                    ReorderableItem(reorder, key = c.key) {
+                        val isHidden = c.key in hidden
+                        ManageRow(
+                            title = c.name,
+                            subtitle = c.group + "  ·  " + c.sourceName,
+                            hidden = isHidden,
+                            leading = { ChannelLogo(c, size = 36.dp, show = true) },
+                            onToggle = { LiveTvPreferences.setChannelHidden(c.key, !isHidden) },
+                            onClick = {},
+                            reorderEnabled = canReorder,
+                            moveToTop = if (isWindows && canReorder && index > 0) ({ moveChannel(c.key, toTop = true) }) else null,
+                            moveToBottom = if (isWindows && canReorder && index < order.lastIndex) ({ moveChannel(c.key, toTop = false) }) else null,
+                            handle = Modifier.draggableHandle(
+                                onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                onDragStopped = { saveOrder() },
+                            ),
+                        )
+                    }
                 }
             }
+            NuvioDesktopVerticalScrollbar(listState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
     }
 }

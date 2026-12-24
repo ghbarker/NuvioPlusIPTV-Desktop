@@ -1,5 +1,8 @@
 package com.nuvio.app.features.livetv.home
 
+import com.nuvio.app.core.ui.onDesktopSecondaryClick
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -196,6 +199,7 @@ private fun ChannelCard(e: HomeChannelEntry, row: HomeLiveRow, now: Long, onClic
             .clip(tokens.shapes.compactCard)
             .background(tokens.colors.surfaceElevated)
             .border(tokens.borders.thin, tokens.colors.borderDefault, tokens.shapes.compactCard)
+            .onDesktopSecondaryClick(onLongClick)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Box(
@@ -364,6 +368,7 @@ private fun GameCard(game: SportsWatchGame, portrait: Boolean, now: Long, use24h
             .clip(tokens.shapes.compactCard)
             .background(tokens.colors.surfaceElevated)
             .border(tokens.borders.thin, tokens.colors.borderDefault, tokens.shapes.compactCard)
+            .onDesktopSecondaryClick(onLongClick)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(
@@ -440,6 +445,7 @@ private fun GameHoldSheet(game: SportsWatchGame, onDismiss: () -> Unit, onPlay: 
             Text(whenLabel(event, now, use24h, hideScores), style = MaterialTheme.typography.bodySmall,
                 color = if (event.state == GameState.LIVE) SportsLiveRed else tokens.colors.textMuted)
         }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         if (showStreams) {
             channels.forEach { m ->
                 NuvioBottomSheetActionRow(m.channel.name, icon = Icons.Filled.PlayArrow, onClick = { close { onPlay(m) } })
@@ -464,6 +470,7 @@ private fun GameHoldSheet(game: SportsWatchGame, onDismiss: () -> Unit, onPlay: 
             NuvioBottomSheetActionRow(stringResource(Res.string.home_rows_hold_edit), icon = Icons.Filled.Edit, onClick = { close(onEdit) })
         }
         Spacer(Modifier.height(NuvioTokens.Space.s12))
+        }
     }
 }
 

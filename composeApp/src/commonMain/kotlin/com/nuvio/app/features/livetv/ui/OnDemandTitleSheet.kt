@@ -208,7 +208,7 @@ internal fun OnDemandTitleSheet(item: VodItem, actions: OnDemandActions, onDismi
                     else -> {
                         if (seasons.size > 1) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s6),
+                                modifier = Modifier.fillMaxWidth().wheelRow().padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s6),
                                 horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                             ) {
                                 seasons.forEach { s -> Chip(label = stringResource(Res.string.livetv_vod_season, s), selected = s == shownSeason, onClick = { season = s }) }

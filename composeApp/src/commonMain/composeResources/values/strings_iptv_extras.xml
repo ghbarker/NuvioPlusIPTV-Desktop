@@ -63,8 +63,8 @@
 <string name="iptv_sports_pick_network_or_team">Pick a network or a team, and their games from now on use %1$s too.</string>
 <string name="iptv_sports_channel_not_used">%1$s won't be used for this game</string>
 <string name="iptv_sports_region_hint">Shows that region's channels first for every game (handy for commentary in your language).</string>
-<string name="iptv_sports_catchup_from_start">%1$d can play it from the start · hold a channel for Watch from start</string>
-<string name="iptv_sports_hold_channel_for_more">Hold a channel for more</string>
+<string name="iptv_sports_catchup_from_start">%1$d can play it from the start · right-click a channel for Watch from start</string>
+<string name="iptv_sports_hold_channel_for_more">Right-click a channel for more</string>
 <plurals name="iptv_sports_shown_on_channels">
     <item quantity="one">Shown on %1$d of your channel</item>
     <item quantity="other">Shown on %1$d of your channels</item>

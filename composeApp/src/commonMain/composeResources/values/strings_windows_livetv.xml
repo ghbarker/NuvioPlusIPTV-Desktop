@@ -4,4 +4,5 @@
     <string name="livetv_windows_rewind_minutes_description">Maximum rewind time. High-bitrate channels may keep less history within the storage limit.</string>
     <string name="livetv_windows_disk_rewind">Use temporary disk space for longer rewind</string>
     <string name="livetv_windows_disk_rewind_description">This PC only. Starts on the next tune with 4 GiB free. Around 8 GiB per stream or below 2 GiB free, the channel reloads in memory and clears rewind history.</string>
+    <string name="windows_hide">Hide</string>
 </resources>

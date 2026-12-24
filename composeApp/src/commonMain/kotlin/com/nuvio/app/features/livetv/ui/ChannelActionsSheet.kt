@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -132,6 +134,8 @@ internal fun ChannelActionsSheet(
                 }
             }
             NuvioBottomSheetDivider()
+            // The rows scroll where the window is too short for all of them.
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             NuvioBottomSheetActionRow(title = stringResource(Res.string.action_play), icon = Icons.Filled.PlayArrow, onClick = { close(onPlay) })
             if (onWatchFromStart != null) {
                 NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_watch_from_start), icon = Icons.Filled.Replay, onClick = { close(onWatchFromStart) })
@@ -168,6 +172,7 @@ internal fun ChannelActionsSheet(
                 onClick = { LiveTvPreferences.setChannelHidden(channel.key, true); close() },
             )
             Spacer(Modifier.height(NuvioTokens.Space.s12))
+            }
         }
     }
 
@@ -204,17 +209,19 @@ private enum class ChannelDialog { Rename, Number, ChangeLogo, AssignEpg, MoveTo
 @Composable
 private fun RenameChannelDialog(channel: LiveChannel, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(channel.name) }
+    fun save() {
+        LiveTvPreferences.setChannelName(channel.key, name.trim().takeIf { it.isNotBlank() && it != channel.name })
+        onDismiss()
+    }
     DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.livetv_action_rename)) {
-        NuvioInputField(value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.livetv_rename_hint))
+        NuvioInputField(value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.livetv_rename_hint),
+            modifier = Modifier.dialogField { save() })
         DialogButtons {
             DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)
             DialogButton(
                 text = stringResource(Res.string.action_save),
                 style = DialogButtonStyle.Primary,
-                onClick = {
-                    LiveTvPreferences.setChannelName(channel.key, name.trim().takeIf { it.isNotBlank() && it != channel.name })
-                    onDismiss()
-                },
+                onClick = ::save,
             )
         }
     }
@@ -224,8 +231,13 @@ private fun RenameChannelDialog(channel: LiveChannel, onDismiss: () -> Unit) {
 private fun MoveToGroupDialog(channel: LiveChannel, customGroups: List<CustomGroup>, onDismiss: () -> Unit) {
     val tokens = MaterialTheme.nuvio
     var newName by remember { mutableStateOf("") }
+    fun create() {
+        if (newName.isBlank()) return
+        LiveTvPreferences.addToCustomGroup(LiveTvPreferences.createCustomGroup(newName.trim()), channel.key)
+        onDismiss()
+    }
     DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.livetv_action_move_to_group)) {
-        Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
+        Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
             customGroups.forEach { g ->
                 val inGroup = channel.key in g.channelKeys || ChannelPlacement.keyFor(channel.key, g.id) in g.channelKeys
                 DialogOption(
@@ -242,18 +254,15 @@ private fun MoveToGroupDialog(channel: LiveChannel, customGroups: List<CustomGro
                 Text(stringResource(Res.string.livetv_group_new_hint), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
             }
         }
-        NuvioInputField(value = newName, onValueChange = { newName = it }, placeholder = stringResource(Res.string.livetv_group_new))
+        NuvioInputField(value = newName, onValueChange = { newName = it }, placeholder = stringResource(Res.string.livetv_group_new),
+            modifier = Modifier.dialogField(focus = false) { create() })
         DialogButtons {
             DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)
             DialogButton(
                 text = stringResource(Res.string.livetv_group_new),
                 style = DialogButtonStyle.Primary,
                 enabled = newName.isNotBlank(),
-                onClick = {
-                    val id = LiveTvPreferences.createCustomGroup(newName.trim())
-                    LiveTvPreferences.addToCustomGroup(id, channel.key)
-                    onDismiss()
-                },
+                onClick = ::create,
             )
         }
     }
