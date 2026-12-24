@@ -111,6 +111,7 @@ internal class WindowsMultiviewPlayer(
     private var size = IntSize.Zero
     private var paused = false
     private var muted = true
+    private var fullSize = false
     private var released = false
 
     init {
@@ -128,6 +129,11 @@ internal class WindowsMultiviewPlayer(
     override fun setMuted(muted: Boolean) {
         this.muted = muted
         mutableSurface.value?.setMuted(muted)
+    }
+
+    override fun setExpanded(expanded: Boolean) {
+        fullSize = expanded
+        mutableSurface.value?.setFullSize(expanded)
     }
 
     override fun setPaused(paused: Boolean) {
@@ -258,6 +264,7 @@ internal class WindowsMultiviewPlayer(
                 },
             )
             renderer = next
+            next.setFullSize(fullSize)
             next.setSize(size.width, size.height)
             mutableSurface.value = next
             completion.await()
