@@ -732,23 +732,28 @@ internal fun TvSignInDialog(
                                     "1. Scan the QR code or visit:",
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
-                                Text(
-                                    active.verificationUrl,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    "2. Enter this code:",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Text(
-                                    active.userCode,
-                                    fontSize = 28.sp,
-                                    lineHeight = 34.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 2.sp,
-                                )
+                                // Selectable, to copy and paste into a browser.
+                                androidx.compose.foundation.text.selection.SelectionContainer {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            active.verificationUrl,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Text(
+                                            "2. Enter this code:",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                        Text(
+                                            active.userCode,
+                                            fontSize = 28.sp,
+                                            lineHeight = 34.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 2.sp,
+                                        )
+                                    }
+                                }
                                 Text(
                                     "Waiting for approval…",
                                     style = MaterialTheme.typography.bodySmall,

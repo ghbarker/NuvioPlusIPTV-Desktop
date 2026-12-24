@@ -1138,7 +1138,8 @@ private fun GuideRow(
             Box(modifier = Modifier.width(totalWidth).fillMaxHeight()) {
                 if (loaded && programs.isEmpty()) {
                     Box(
-                        modifier = Modifier.fillMaxSize().padding(end = NuvioTokens.Space.s4).clip(RoundedCornerShape(NuvioTokens.Radius.lg)).background(tokens.colors.surface.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxSize().padding(end = NuvioTokens.Space.s4).clip(RoundedCornerShape(NuvioTokens.Radius.lg)).background(tokens.colors.surface.copy(alpha = 0.6f))
+                            .onDesktopSecondaryClick(onActions).clickable(onClick = onPlay),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         Text(stringResource(Res.string.livetv_guide_no_info), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted, modifier = Modifier.padding(start = NuvioTokens.Space.s12))
