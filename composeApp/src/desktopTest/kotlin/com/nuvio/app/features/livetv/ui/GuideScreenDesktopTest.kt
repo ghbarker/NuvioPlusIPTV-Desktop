@@ -228,7 +228,7 @@ class GuideScreenDesktopTest {
             override val previewFillsWindow = true
         }
         try {
-        for (command in listOf("liveChannels", "liveGuide")) {
+        for (command in List(4) { listOf("liveChannels", "liveGuide") }.flatten()) {
             val controls = WindowsLiveControls()
             val switched = mutableListOf<String>()
             val scene = ImageComposeScene(1200, 800, Density(1f)) {
@@ -387,7 +387,7 @@ class GuideScreenDesktopTest {
             delay(500)
 
             // Picking a channel starts its player, which takes the keyboard for the window underneath.
-            for (command in listOf("liveChannels", "liveGuide")) {
+            for (command in List(4) { listOf("liveChannels", "liveGuide") }.flatten()) {
                 if (controls.open) controls.dismiss()
                 until("closed") { !controls.open && panel() == null }
                 open(command)
