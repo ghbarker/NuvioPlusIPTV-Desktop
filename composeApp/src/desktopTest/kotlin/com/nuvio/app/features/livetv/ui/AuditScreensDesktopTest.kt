@@ -73,9 +73,7 @@ class AuditScreensDesktopTest {
     @Test fun aSeriesWhoseDetailsCantBeReadStopsSpinning() {
         val item = VodItem("no-such-playlist", VodKind.SERIES, "1", "Fixture Series", null, "0", null, null, null, null, 0)
         offScreen({ OnDemandTitleSheet(item, OnDemandActions({}, { _, _, _ -> }, { _, _, _ -> }, {}, {}), onDismiss = {}) }) {
-            until("the title") { shows("Fixture Series") }
-            settle(120)
-            assertFalse(spinning(), dump())
+            until("what's there instead of the spinner") { shows("The provider lists no episodes for this series") }
         }
     }
 
