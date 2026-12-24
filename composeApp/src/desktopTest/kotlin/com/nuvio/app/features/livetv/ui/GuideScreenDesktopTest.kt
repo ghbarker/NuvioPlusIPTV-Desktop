@@ -9,6 +9,8 @@
 package com.nuvio.app.features.livetv.ui
 
 import com.nuvio.app.features.player.desktop.WithOverVideo
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.awt.ComposeWindow
@@ -292,6 +294,58 @@ class GuideScreenDesktopTest {
                 delay(500)
                 picture(name, shot())
             }
+        } finally {
+            window.dispose()
+        }
+    }
+
+    @Test fun chatAndButtonsShowOverTheVideoAndLeaveItTheKeyboard() {
+        assumeTrue("needs a Windows desktop", System.getProperty("os.name").startsWith("Windows") &&
+            !java.awt.GraphicsEnvironment.isHeadless())
+        runBlocking { withContext(Dispatchers.Main) { overABoxedVideo() } }
+    }
+
+    private suspend fun overABoxedVideo() {
+        val window = ComposeWindow().apply { setSize(900, 600); setLocation(0, 0) }
+        val video = Picture()
+        var videoClicks = 0
+        video.addMouseListener(object : java.awt.event.MouseAdapter() {
+            override fun mousePressed(e: java.awt.event.MouseEvent) { videoClicks++ }
+        })
+        window.setContent {
+            com.nuvio.app.features.player.desktop.WithOverVideo(window) {
+                // As NuTube beside the sidebar: the video doesn't start at the window's corner.
+                Box(Modifier.fillMaxSize().padding(start = 120.dp, top = 80.dp)) {
+                    SwingPanel(factory = { video }, modifier = Modifier.fillMaxSize())
+                    com.nuvio.app.features.player.OverPlayer {
+                        Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter).size(120.dp, 60.dp)
+                            .background(androidx.compose.ui.graphics.Color.Red))
+                    }
+                }
+            }
+        }
+        window.isVisible = true
+        window.toFront()
+        val robot = java.awt.Robot()
+        fun area() = java.awt.Rectangle(window.contentPane.locationOnScreen, window.contentPane.size)
+        fun at(x: Int, y: Int) = java.awt.Color(robot.createScreenCapture(area()).getRGB(x, y))
+        try {
+            val scale = window.graphicsConfiguration.defaultTransform.scaleX
+            val middle = (120 + (area().width - 120) / 2)
+            repeat(200) {
+                val c = at(middle, 100)
+                if (c.red > 200 && c.green < 60) return@repeat
+                delay(100)
+            }
+            picture("over-player", robot.createScreenCapture(area()))
+            assertTrue(at(middle, 100).let { it.red > 200 && it.green < 60 }, "drawn over the video, at its top (scale $scale)")
+            assertTrue(at(middle, 300).green > 200, "the rest of the video is untouched")
+            assertTrue(window.isFocused, "the keyboard stays with the player's window")
+            robot.mouseMove(area().x + middle, area().y + 300)
+            robot.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
+            robot.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)
+            delay(500)
+            assertEquals(1, videoClicks, "a click beside the button still reaches the video")
         } finally {
             window.dispose()
         }

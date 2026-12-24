@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.nuvio.app.features.player.OverPlayer
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.player.PlatformPlayerSurface
@@ -396,26 +397,30 @@ internal fun NativeNuTubePlayer(
                     }
                 },
             )
-            if (ask != null || notice.isNotEmpty()) {
-                androidx.compose.foundation.layout.Column(
-                    androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
-                ) {
-                    ask?.let { segment ->
-                        androidx.compose.material3.Button({
-                            skipped = skipped + segment.id
-                            controller?.seekTo(segment.endMs)
-                            ask = null
-                            if (sponsorSettings?.sponsorNotice == true) notice = "Skipped ${segment.category}"
-                        }) { androidx.compose.material3.Text("Skip ${segment.category}") }
+            // The video is a window of its own, so these go over it in another.
+            if (chatSettingsOpen) com.nuvio.app.core.ui.PlatformBackHandler(enabled = true, onBack = onCloseChatSettings)
+            if (ask != null || notice.isNotEmpty() || chatVisible || chatSettingsOpen) OverPlayer {
+                if (ask != null || notice.isNotEmpty()) {
+                    androidx.compose.foundation.layout.Column(
+                        androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
+                    ) {
+                        ask?.let { segment ->
+                            androidx.compose.material3.Button({
+                                skipped = skipped + segment.id
+                                controller?.seekTo(segment.endMs)
+                                ask = null
+                                if (sponsorSettings?.sponsorNotice == true) notice = "Skipped ${segment.category}"
+                            }) { androidx.compose.material3.Text("Skip ${segment.category}") }
+                        }
+                        if (notice.isNotEmpty()) androidx.compose.material3.Text(notice)
                     }
-                    if (notice.isNotEmpty()) androidx.compose.material3.Text(notice)
                 }
-            }
-            if (chatVisible) {
-                NuTubeChatOverlay(chatLines, chatAppearance)
-            }
-            if (chatSettingsOpen) {
-                NuTubeChatSettingsPanel(chatAppearance, onChatAppearanceChange, onCloseChatSettings)
+                if (chatVisible) {
+                    NuTubeChatOverlay(chatLines, chatAppearance)
+                }
+                if (chatSettingsOpen) {
+                    NuTubeChatSettingsPanel(chatAppearance, onChatAppearanceChange, onCloseChatSettings)
+                }
             }
             }
         } else {
