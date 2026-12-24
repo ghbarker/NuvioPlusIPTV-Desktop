@@ -162,6 +162,8 @@ internal object SportsReminders {
         if (!wanted) return
         val now = LiveTvClock.nowMs()
         val title = ev?.title ?: saved?.title ?: return
+        // Postponed, cancelled or already over: nothing to remind about, or to switch to.
+        if (ev != null && (ev.state == GameState.OFF || ev.state == GameState.POST)) return
         val start = ev?.startMs ?: saved?.startMs ?: return
         if (start + 10 * MINUTE < now) return
         if (!shown.add(eventId)) return

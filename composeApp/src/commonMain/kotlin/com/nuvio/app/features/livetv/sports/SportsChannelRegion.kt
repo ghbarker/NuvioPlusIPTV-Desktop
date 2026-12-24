@@ -88,7 +88,7 @@ internal object ChannelRegions {
         return list.sortedWith(
             compareByDescending<ChannelMatch> { if (it.score >= 150) 1 else 0 }
                 .thenByDescending { if (includes(it.channel, choice)) 1 else 0 }
-        )
+        ).doubtfulLast()
     }
 
     /** The choices a game's channels offer, with how many of its channels each one has. */

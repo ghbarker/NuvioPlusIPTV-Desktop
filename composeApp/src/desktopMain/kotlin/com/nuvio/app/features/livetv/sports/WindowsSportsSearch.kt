@@ -46,6 +46,7 @@ internal class WindowsSportsSearch(
         val program: EpgProgram?,
         val quality: String?,
         val evidence: String?,
+        val doubtful: Boolean = false,
     )
 
     @Serializable
@@ -95,7 +96,7 @@ internal class WindowsSportsSearch(
                 characters += reason.length + m.guideEvidenceTitle.orEmpty().length +
                     show?.title.orEmpty().length + show?.description.orEmpty().length
                 if (characters > LIMIT) return null
-                Hit(indices.getValue(m.channel.key), m.score, reason, show, m.quality, m.guideEvidenceTitle)
+                Hit(indices.getValue(m.channel.key), m.score, reason, show, m.quality, m.guideEvidenceTitle, m.doubtful)
             }
         }
         val body = Json.encodeToString(Snapshot(input.now, games))
@@ -119,7 +120,7 @@ internal class WindowsSportsSearch(
                 val replay = channel.catchup?.let {
                     CatchupUrlBuilder.isAvailable(it, hit.program?.startMs ?: event.startMs, input.now)
                 } == true
-                ChannelMatch(channel, hit.score, MatchReason.decode(hit.reason), hit.program, hit.quality, replay, hit.evidence)
+                ChannelMatch(channel, hit.score, MatchReason.decode(hit.reason), hit.program, hit.quality, replay, hit.evidence, hit.doubtful)
             }
         }
         return SportsMatcher.Result(games, "Sports: reused the full channel search for ${games.size} games", reusedFrom = snapshot.at)
@@ -139,7 +140,7 @@ internal class WindowsSportsSearch(
             }
         }
         val zone = ZoneId.systemDefault()
-        field("sports-v1")
+        field("sports-v2")
         field(AppVersionPolicy.displayVersionName)
         out.writeInt(AppVersionPolicy.displayVersionCode)
         out.writeInt(profile)

@@ -126,7 +126,7 @@ internal fun orderSportsMatches(
 ): List<ChannelMatch> {
     if (ranking == null || matches.size < 2) return matches
     val (pinned, automatic) = matches.partition { it.score >= 150 }
-    return pinned + ranking.sorted(automatic, channel = { it.channel }) { sportsQualityTier(heightOf(it)) }
+    return pinned + ranking.sorted(automatic, channel = { it.channel }) { sportsQualityTier(heightOf(it)) }.doubtfulLast()
 }
 
 /** The short badge for the picture size: 4K, FHD, HD or SD; null when the size is unknown. */
