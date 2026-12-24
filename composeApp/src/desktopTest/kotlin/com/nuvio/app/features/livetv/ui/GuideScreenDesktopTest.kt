@@ -56,7 +56,6 @@ import com.nuvio.app.tvExtensions
 import com.nuvio.app.tvNavigation
 import com.nuvio.app.core.ui.DesktopEscapeShortcut
 import com.nuvio.app.core.ui.NuvioTheme
-import com.nuvio.app.core.ui.composeKeyTarget
 import com.nuvio.app.features.livetv.data.EpgStore
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.data.LiveTvRepository
@@ -387,34 +386,28 @@ class GuideScreenDesktopTest {
             delay(500)
 
             // Picking a channel starts its player, which takes the keyboard for the window underneath.
-            for (command in List(4) { listOf("liveChannels", "liveGuide") }.flatten()) {
+            var takenAt = 0L
+            window.addWindowFocusListener(object : java.awt.event.WindowAdapter() {
+                override fun windowGainedFocus(event: java.awt.event.WindowEvent) { takenAt = System.currentTimeMillis() }
+            })
+            for (command in listOf("liveChannels", "liveGuide")) {
                 if (controls.open) controls.dismiss()
                 until("closed") { !controls.open && panel() == null }
                 open(command)
                 switched.clear()
                 realPlayer = true
+                takenAt = 0
                 fun tap(key: Int) { robot.keyPress(key); robot.keyRelease(key) }
                 tap(java.awt.event.KeyEvent.VK_DOWN); delay(500)
                 tap(java.awt.event.KeyEvent.VK_ENTER)
                 until("$command: a channel is picked") { switched.isNotEmpty() }
-                delay(6_000)
-                println("PICK $command: panel focused=${panel()?.isFocused}, window focused=${window.isFocused}")
+                // The player takes the keyboard when it has started, seconds later on a first start.
+                until("$command: the new player has taken the keyboard") { takenAt > 0 }
+                until("$command: and has finished") { System.currentTimeMillis() - takenAt > 5_000 }
                 realPlayer = false
-                val keys = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
-                fun name(c: Any?) = c?.let { it.javaClass.name.substringAfterLast('.') + "@" + System.identityHashCode(it) }
-                fun state(at: String) = println("KEYS $at: focused=${name(keys.focusedWindow)} owner=${name(keys.focusOwner)} " +
-                    "panel=${name(panel())} target=${name(panel()?.let { composeKeyTarget(it) })} switched=$switched")
-                val log = java.awt.KeyEventDispatcher { e ->
-                    println("KEYS event ${java.awt.event.KeyEvent.getKeyText(e.keyCode)} id=${e.id} to ${name(e.component)}")
-                    false
-                }
-                keys.addKeyEventDispatcher(log)
-                state("after pick")
+                assertEquals(true, panel()?.isFocused, "$command: the panel has the keyboard back")
                 tap(java.awt.event.KeyEvent.VK_DOWN); delay(500)
                 tap(java.awt.event.KeyEvent.VK_ENTER)
-                delay(1_500)
-                state("after Down, Enter")
-                keys.removeKeyEventDispatcher(log)
                 until("$command: arrows and Enter still work after the pick") { switched.size == 2 }
                 assertEquals(listOf(channels[1].name, channels[2].name), switched, command)
                 playing.value = null
