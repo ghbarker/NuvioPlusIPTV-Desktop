@@ -7,6 +7,7 @@
  */
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.material.icons.filled.Lock
 import nuvio.composeapp.generated.resources.livetv_group_delete_message
 import nuvio.composeapp.generated.resources.livetv_group_delete
 import nuvio.composeapp.generated.resources.livetv_group_rename
@@ -177,8 +178,8 @@ internal fun WindowsGuideGroups(
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(sections, key = { it.group.id }) {
                     val group = it.group
-                    GroupChoice(group.id, if (counts) group.title + " · " + group.count else group.title,
-                        selectedId, rowHeight, icons, select, onActions = { menuFor = it })
+                    GroupChoice(group.id, if (counts && !group.locked) group.title + " · " + group.count else group.title,
+                        selectedId, rowHeight, icons, select, onActions = { menuFor = it }, locked = group.locked)
                 }
             }
             NuvioDesktopVerticalScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
@@ -226,7 +227,7 @@ internal fun WindowsGuideGroups(
 
 @Composable
 private fun GroupChoice(id: String, label: String, current: String?, height: Dp, showIcon: Boolean, select: (String) -> Unit,
-    onActions: () -> Unit) {
+    onActions: () -> Unit, locked: Boolean = false) {
     val colors = MaterialTheme.nuvio.colors
     val active = id == current
     Row(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(14.dp))
@@ -241,7 +242,8 @@ private fun GroupChoice(id: String, label: String, current: String?, height: Dp,
             ChannelGroup.FAVORITES -> Icons.Filled.Star
             else -> Icons.Filled.Folder
         }
-        if (showIcon) Icon(icon, null, Modifier.size(19.dp), tint = if (active) colors.textPrimary else colors.textMuted)
+        if (locked) Icon(Icons.Filled.Lock, "Locked", Modifier.size(19.dp), tint = colors.textMuted)
+        else if (showIcon) Icon(icon, null, Modifier.size(19.dp), tint = if (active) colors.textPrimary else colors.textMuted)
         Text(label, color = if (active) colors.textPrimary else colors.textSecondary,
             style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
