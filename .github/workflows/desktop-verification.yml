@@ -13,10 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-24.04
-            package: packageDeb
           - runner: windows-2025
             package: packageMsi
+          - runner: ubuntu-24.04
+            package: packageDeb
+          - runner: macos-15
+            package: packageDmg
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     steps:
@@ -64,14 +66,14 @@ jobs:
           NUVIO_SUPABASE_URL: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_URL || '' }}
           NUVIO_SUPABASE_ANON_KEY: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_ANON_KEY || '' }}
         run: |
-          cat > log.gradle <<'G'
-          allprojects { tasks.withType(Test).configureEach { testLogging { events "started", "passed", "skipped", "failed"; exceptionFormat "full" } } }
-          G
-          if [ "$RUNNER_OS" = Linux ]; then
-            # No desktop on the runner: fail D-Bus calls at once instead of waiting 25 s each.
-            export DBUS_SESSION_BUS_ADDRESS=disabled: NUVIO_LIBMPV_PATH=$(ls /usr/lib/x86_64-linux-gnu/libmpv.so.* | head -1)
-          fi
-          timeout 1500 ./gradlew -I log.gradle :composeApp:desktopTest --tests '*GuideScreenDesktopTest' -Pnuvio.desktop=true --no-configuration-cache --no-daemon --max-workers=4 "-Dorg.gradle.jvmargs=-Xmx8g" -Pkotlin.compiler.execution.strategy=in-process
+          ./gradlew :composeApp:desktopTest ":composeApp:$PACKAGE_TASK" -Pnuvio.desktop=true \
+            --continue --no-configuration-cache --no-daemon --max-workers=2 \
+            "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
+      - name: Check packaged Windows sign-in configuration
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          java -cp "composeApp/build/compose/binaries/main/app/Nuvio Plus IPTV/app/*" scripts/CheckWindowsSignIn.java
       - name: Keep test results for review
         if: always()
         uses: actions/upload-artifact@v4
