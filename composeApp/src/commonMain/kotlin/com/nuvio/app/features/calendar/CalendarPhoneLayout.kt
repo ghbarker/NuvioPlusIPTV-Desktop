@@ -86,7 +86,6 @@ internal fun CalendarPhoneLayout(
     }
 
     NuvioScreen(
-        titleAddsStatusBar = true,
         listState = listState,
         topPadding = if (nativeBarTop != null) 0.dp else null,
         modifier = Modifier
