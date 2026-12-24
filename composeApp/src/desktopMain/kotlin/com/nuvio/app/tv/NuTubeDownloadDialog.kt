@@ -6,6 +6,7 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,6 +19,7 @@ import com.nuvio.app.features.streams.StreamItem
 internal fun NuTubeDownloadDialog(tile: MediaTile, dismiss: () -> Unit) {
     val id = tile.videoId ?: return
     var result by remember(tile.path) { mutableStateOf<String?>(null) }
+    PlatformBackHandler(true, dismiss)
     AlertDialog(onDismissRequest = dismiss, title = { Text("Download video") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(tile.title)

@@ -7,6 +7,7 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -680,6 +681,7 @@ internal fun TvSignInDialog(
         code?.activateLink?.let { generateQrBitmap(it, 320) }
     }
 
+    PlatformBackHandler(true, onDismiss)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sign in to YouTube") },
@@ -807,6 +809,7 @@ internal fun TvAccountPickerDialog(
         return
     }
 
+    PlatformBackHandler(true, onDismiss)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("YouTube account") },
