@@ -1023,6 +1023,12 @@ private fun RecordingSheet(
     onRename: () -> Unit,
     onFixMatch: () -> Unit,
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) DeleteRecordingDialog(rec.title, onDismiss = { confirmDelete = false }) {
+        confirmDelete = false
+        LiveTvRecorder.delete(rec.id)
+        onDismiss()
+    }
     val key = entry.source
     val tokens = MaterialTheme.nuvio
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1127,7 +1133,7 @@ private fun RecordingSheet(
                 NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_rec_stop), icon = Icons.Filled.Stop, onClick = { LiveTvRecorder.stop(rec.id); close() })
             }
             val move by RecordingMoves.state.collectAsStateWithLifecycle()
-            if (!move.active) NuvioBottomSheetActionRow(title = stringResource(Res.string.action_delete), icon = Icons.Filled.Delete, onClick = { LiveTvRecorder.delete(rec.id); close() })
+            if (!move.active) NuvioBottomSheetActionRow(title = stringResource(Res.string.action_delete), icon = Icons.Filled.Delete, onClick = { confirmDelete = true })
         }
         Spacer(Modifier.height(NuvioTokens.Space.s12))
     }
