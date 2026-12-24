@@ -100,15 +100,25 @@ internal fun SportsChannelPreview(
     embedded: Boolean = false,
     muted: Boolean = false,
     onMuteToggle: (() -> Unit)? = null,
+    /** The preview fills the window: same player, and it keeps playing while another window has focus. */
+    fullScreen: Boolean = false,
+    /** Asked before a full screen request ends the preview. True: the preview itself was enlarged. */
+    onExpand: (() -> Boolean)? = null,
+    /** Whether there's a preview player here without an error, so it can be enlarged. */
+    onPlayable: (Boolean) -> Unit = {},
 ) {
     if (!isMultiviewSupported) return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val lifecycleState by lifecycle.currentStateAsState()
     var resumedGeneration by remember(lifecycle) { mutableIntStateOf(0) }
+    val enlarged by rememberUpdatedState(fullScreen)
+    // Full screen only lets go when the window is hidden, not when it merely loses focus.
+    fun needed() = if (enlarged) Lifecycle.State.STARTED else Lifecycle.State.RESUMED
+    fun leaving() = if (enlarged) Lifecycle.Event.ON_STOP else Lifecycle.Event.ON_PAUSE
     DisposableEffect(lifecycle) {
         var wasPaused = !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) wasPaused = true
+            if (event == leaving()) wasPaused = true
             if (event == Lifecycle.Event.ON_RESUME && wasPaused) {
                 wasPaused = false
                 resumedGeneration++
@@ -118,7 +128,7 @@ internal fun SportsChannelPreview(
         onDispose { lifecycle.removeObserver(observer) }
     }
     if (!active || !LocalScreenActive.current ||
-        !lifecycleState.isAtLeast(Lifecycle.State.RESUMED) || !mayPlayChannel(channel)
+        !lifecycleState.isAtLeast(needed()) || !mayPlayChannel(channel)
     ) return
 
     key(eventId, channel, resumedGeneration) {
@@ -126,7 +136,7 @@ internal fun SportsChannelPreview(
         val profileId = remember { ProfileRepository.activeProfileId }
         val currentPermission by rememberUpdatedState(mayPlayChannel)
         fun permitted(selected: LiveChannel): Boolean = !session.exit.isCompleted &&
-            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && currentPermission(selected)
+            lifecycle.currentState.isAtLeast(needed()) && currentPermission(selected)
         val player = rememberMultiviewPlayer(
             mayPlayChannel = ::permitted,
             beforePrepare = { selected ->
@@ -139,15 +149,23 @@ internal fun SportsChannelPreview(
         )
         val state by player.state.collectAsStateWithLifecycle()
         val currentMute by rememberUpdatedState(muted)
-        if (onMuteToggle != null) LaunchedEffect(player, muted) {
+        LaunchedEffect(player, muted) {
             if (!session.exit.isCompleted && session.ownsPreview) player.setMuted(muted)
+        }
+        LaunchedEffect(player, fullScreen) { player.setExpanded(fullScreen) }
+        val playable by rememberUpdatedState(onPlayable)
+        LaunchedEffect(player, state.error == null) { playable(state.error == null) }
+        DisposableEffect(player) { onDispose { playable(false) } }
+        val expand by rememberUpdatedState(onExpand)
+        fun requestFullScreen() {
+            if (expand?.invoke() != true) session.exit.complete(PreviewExit.FULLSCREEN)
         }
         val close by rememberUpdatedState(onClose)
         val fullscreen by rememberUpdatedState(onFullscreen)
         DisposableEffect(session, lifecycle) {
             previewSessions += session
             val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_PAUSE) {
+                if (event == leaving()) {
                     session.abandon()
                     // Prevent the Multiview lifecycle observer from restarting this instance
                     // on a fast app return. The next preview acquires its own lease.
@@ -223,13 +241,13 @@ internal fun SportsChannelPreview(
         Column(modifier = modifier.fillMaxWidth()) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 Box(
-                    modifier = (if (embedded) Modifier.fillMaxSize().clickable { session.exit.complete(PreviewExit.FULLSCREEN) }
+                    modifier = (if (embedded) Modifier.fillMaxSize().clickable(enabled = !fullScreen) { requestFullScreen() }
                         else Modifier.fillMaxWidth().height((maxWidth * (9f / 16f)).coerceAtMost(maxVideoHeight)))
                         .background(Color.Black),
                     contentAlignment = Alignment.Center,
                 ) {
                     PlatformMultiviewSurface(player, Modifier.fillMaxSize())
-                    if (embedded) TextButton(modifier = Modifier.align(Alignment.TopEnd).background(Color.Black.copy(alpha = .55f)),
+                    if (embedded && !fullScreen) TextButton(modifier = Modifier.align(Alignment.TopEnd).background(Color.Black.copy(alpha = .55f)),
                         onClick = { session.exit.complete(PreviewExit.CLOSE) }) {
                         Text(stringResource(Res.string.action_close), color = Color.White)
                     }
@@ -261,7 +279,7 @@ internal fun SportsChannelPreview(
                 if (onMuteToggle != null) {
                     TextButton(onClick = onMuteToggle) { Text(if (muted) "Unmute" else "Mute") }
                 }
-                TextButton(onClick = { session.exit.complete(PreviewExit.FULLSCREEN) }) {
+                TextButton(onClick = { requestFullScreen() }) {
                     Text(stringResource(Res.string.sports_channel_preview_fullscreen))
                 }
                 TextButton(onClick = { session.exit.complete(PreviewExit.CLOSE) }) {

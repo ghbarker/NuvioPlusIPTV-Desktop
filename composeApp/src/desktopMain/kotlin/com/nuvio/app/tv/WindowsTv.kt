@@ -39,6 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -340,7 +343,21 @@ internal object WindowsTv : TvExtensions {
         MediaDesk.stop()
         return PlaybackHooks.load().takeIf { it.options.enabled }?.let(::WindowsPlaybackObserver)
     }
-    override fun stopPreview() { pinned = null }
+    override var previewFillsWindow by mutableStateOf(false)
+        private set
+    private var previewPlayable = false
+    override fun stopPreview() {
+        pinned = null
+        previewFillsWindow = false
+    }
+    override fun expandPreview(channel: LiveChannel): Boolean {
+        if (pinned?.key != channel.key || !previewPlayable || !permitted(channel)) return false
+        // As the full player does; adult channels never go in Recently watched.
+        LiveTvPreferences.recordWatched(channel.key, sourceId = channel.sourceId,
+            addToRecent = !ParentalControls.isAdultChannel(channel))
+        previewFillsWindow = true
+        return true
+    }
     private fun permitted(channel: LiveChannel): Boolean =
         ownerProfile == LiveTvPreferences.activeProfile.value && !ParentalControls.isLocked(channel) &&
             LiveTvViewState.list.value.shows(channel)
@@ -490,7 +507,7 @@ internal object WindowsTv : TvExtensions {
             fun tune(selected: LiveChannel) {
                 if (!permitted(selected)) return
                 if (selected.key == channel?.key) {
-                    scope.launch {
+                    if (!expandPreview(selected)) scope.launch {
                         stopSportsChannelPreview()
                         if (permitted(selected)) play(selected)
                     }
@@ -508,6 +525,11 @@ internal object WindowsTv : TvExtensions {
                     currentRoom.catalog.canReturn) currentRoom.goBack()
                 else leaveMedia()
             }
+            val full = previewFillsWindow && channel != null
+            var previewMuted by remember(channel?.key, full) { mutableStateOf(false) }
+            LaunchedEffect(tab, guide) { previewFillsWindow = false }
+            // Added only while full screen, so Back and Escape reach it before the page's own.
+            if (full) com.nuvio.app.core.ui.PlatformBackHandler(enabled = true) { previewFillsWindow = false }
             var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
             DisposableEffect(shell, settings) {
                 shell?.windowsOptions = { option ->
@@ -588,11 +610,12 @@ internal object WindowsTv : TvExtensions {
                     Clock()
                 }
                 if (expanded || channel != null) {
-                    BoxWithConstraints(Modifier.fillMaxSize().padding(top = if (shell == null) 48.dp else 0.dp,
-                        start = if (shell != null && expanded) 64.dp else 0.dp)) {
+                    BoxWithConstraints(Modifier.fillMaxSize().zIndex(if (full) 1f else 0f).padding(
+                        top = if (shell == null && !full) 48.dp else 0.dp,
+                        start = if (shell != null && expanded && !full) 64.dp else 0.dp)) {
                         val wide = maxWidth >= 820.dp
                         val width = if (expanded && wide) (maxWidth * 0.47f).coerceAtMost(600.dp) else 370.dp
-                        if (expanded) {
+                        if (expanded && !full) {
                             ChannelBrowser(lineup, channel, if (wide && channel != null) width else 0.dp,
                                 group = browserGroup, onGroup = { browserGroup = it },
                                 onClose = { expanded = false }, onTune = {
@@ -600,24 +623,42 @@ internal object WindowsTv : TvExtensions {
                                     if (!wide) expanded = false
                                 })
                         }
-                        if (channel != null && (!expanded || wide)) {
-                            val slot = shell?.slot?.takeIf { !expanded && it.width > 1 && it.height > 1 }
-                            val placement = if (slot == null) {
-                                Modifier.align(if (expanded) Alignment.TopEnd else Alignment.BottomEnd)
+                        if (channel != null && (!expanded || wide || full)) {
+                            val slot = shell?.slot?.takeIf { !expanded && !full && it.width > 1 && it.height > 1 }
+                            val placement = when {
+                                full -> Modifier.fillMaxSize()
+                                slot == null -> Modifier.align(if (expanded) Alignment.TopEnd else Alignment.BottomEnd)
                                     .width(width).padding(10.dp)
-                            } else with(LocalDensity.current) {
-                                Modifier.offset { IntOffset((slot.left - origin.x).toInt(), (slot.top - origin.y).toInt()) }
-                                    .size(slot.width.toDp(), slot.height.toDp())
-                            }
-                            Surface(placement, shape = RoundedCornerShape(14.dp), color = tile,
-                                contentColor = Color.White, shadowElevation = 6.dp) {
-                                Column(if (slot == null) Modifier.padding(10.dp).verticalScroll(rememberScrollState()) else Modifier.fillMaxSize()) {
-                                    SportsChannelPreview(null, channel, true, ::permitted,
-                                        onFullscreen = { if (permitted(channel)) play(channel) },
-                                        onClose = ::stopPreview, embedded = slot != null)
-                                    if (expanded) Programme(channel, lineup)
+                                else -> with(LocalDensity.current) {
+                                    Modifier.offset { IntOffset((slot.left - origin.x).toInt(), (slot.top - origin.y).toInt()) }
+                                        .size(slot.width.toDp(), slot.height.toDp())
                                 }
                             }
+                            // One Surface and one preview for every size, so the stream carries on.
+                            Surface(placement, shape = RoundedCornerShape(if (full) 0.dp else 14.dp),
+                                color = if (full) Color.Black else tile,
+                                contentColor = Color.White, shadowElevation = if (full) 0.dp else 6.dp) {
+                                Column(when {
+                                    full || slot != null -> Modifier.fillMaxSize()
+                                    else -> Modifier.padding(10.dp).verticalScroll(rememberScrollState())
+                                }) {
+                                    SportsChannelPreview(null, channel, true, ::permitted,
+                                        onFullscreen = { if (permitted(channel)) play(channel) },
+                                        onClose = ::stopPreview, embedded = full || slot != null,
+                                        muted = previewMuted, fullScreen = full,
+                                        onExpand = { expandPreview(channel) },
+                                        onPlayable = { previewPlayable = it })
+                                    if (expanded && !full) Programme(channel, lineup)
+                                }
+                            }
+                            if (full) FullScreenPreviewControls(channel, lineup, previewMuted,
+                                onMute = { previewMuted = !previewMuted },
+                                onBack = { previewFillsWindow = false },
+                                onAllControls = {
+                                    // The full player opens its own connection.
+                                    stopPreview()
+                                    play(channel)
+                                })
                         }
                     }
                 }
@@ -708,6 +749,43 @@ internal object WindowsTv : TvExtensions {
                 Panel.InlineHook -> Hooks { panel = null }
                 Panel.Music, Panel.NowPlaying, null -> Unit
             }
+        }
+    }
+}
+
+/** What lies over the enlarged preview. It takes every click, so nothing reaches the page underneath. */
+@Composable private fun FullScreenPreviewControls(
+    channel: LiveChannel, lineup: LiveTvListState, muted: Boolean,
+    onMute: () -> Unit, onBack: () -> Unit, onAllControls: () -> Unit
+) {
+    com.nuvio.app.features.player.EnterImmersivePlayerMode(keepScreenAwake = true)
+    var moved by remember { mutableIntStateOf(0) }
+    var shown by remember { mutableStateOf(true) }
+    LaunchedEffect(moved) {
+        shown = true
+        delay(3_000L)
+        shown = false
+    }
+    Box(Modifier.fillMaxSize().pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                if (event.type == PointerEventType.Move || event.type == PointerEventType.Press) moved++
+                // After the buttons have had their turn: what's left is not for the guide.
+                if (event.type == PointerEventType.Scroll) event.changes.forEach { it.consume() }
+            }
+        }
+    }) {
+        if (!shown) return@Box
+        val shade = Color.Black.copy(alpha = .6f)
+        Row(Modifier.align(Alignment.TopStart).fillMaxWidth().background(shade).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Programme(channel, lineup)
+            }
+            TextButton(onClick = onMute) { Text(if (muted) "Unmute" else "Mute", color = Color.White) }
+            TextButton(onClick = onAllControls) { Text("All player controls", color = Color.White) }
+            IconButton(onClick = onBack) { Icon(Icons.Outlined.Close, "Back to preview", tint = Color.White) }
         }
     }
 }

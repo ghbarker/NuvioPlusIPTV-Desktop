@@ -63,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.junit.Assume.assumeTrue
 import org.jetbrains.skia.EncodedImageFormat
 
 /** The guide itself, drawn off screen with a made-up playlist: hover, clicks, the wheel, keys and a guide update. */
@@ -93,11 +94,40 @@ class GuideScreenDesktopTest {
 
     @Test fun aClickPreviewsAChannelInAnyGroup() = withGuide { clickToPreview() }
 
+    /** Full screen and back with a real player: one connection to the channel throughout. */
+    @Test fun fullScreenEnlargesTheRunningPreview() {
+        assumeTrue("needs libmpv", com.nuvio.app.features.trailer.desktop.LibMpv.instance != null)
+        withGuide { enlargeThePreview() }
+    }
+
+    private val streamRequests = java.util.concurrent.atomic.AtomicInteger()
+
+    /** A plain green live channel, sent no faster than a little over real time so it doesn't end. */
+    private fun stream(exchange: com.sun.net.httpserver.HttpExchange) {
+        streamRequests.incrementAndGet()
+        val video = javaClass.getResourceAsStream("/preview-green.ts")!!.readBytes()
+        exchange.sendResponseHeaders(200, 0)
+        val perTick = video.size / 60 / 4
+        var sent = 0
+        runCatching {
+            while (sent < video.size) {
+                val count = minOf(if (sent == 0) perTick * 16 else perTick, video.size - sent)
+                exchange.responseBody.write(video, sent, count)
+                exchange.responseBody.flush()
+                sent += count
+                Thread.sleep(200)
+            }
+        }
+    }
+
     private fun withGuide(check: suspend () -> Unit) = runBlocking {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val origin = "http://127.0.0.1:${server.address.port}"
+        val threads = java.util.concurrent.Executors.newCachedThreadPool()
+        server.executor = threads
         server.createContext("/") { exchange ->
             exchange.use {
+                if (exchange.requestURI.path.endsWith(".ts")) return@use stream(exchange)
                 val body = when (exchange.requestURI.path) {
                     "/list.m3u" -> playlist(origin)
                     "/guide.xml" -> guide()
@@ -118,6 +148,7 @@ class GuideScreenDesktopTest {
         } finally {
             LiveTvRepository.removePlaylist(playlistId)
             server.stop(0)
+            threads.shutdownNow()
             resetStore()
             root.toFile().deleteRecursively()
         }
@@ -218,6 +249,113 @@ class GuideScreenDesktopTest {
         } finally {
             scene.close()
             owner.lifecycle.currentState = Lifecycle.State.DESTROYED
+        }
+    }
+
+    private suspend fun enlargeThePreview() {
+        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
+        owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        val before = tvExtensions
+        tvExtensions = WindowsTv
+        val newPlayers = mutableListOf<String>()
+        // What MainAppContent does with a channel picked to watch.
+        fun open(key: String, channel: com.nuvio.app.features.livetv.model.LiveChannel) {
+            if (!WindowsTv.expandPreview(channel)) newPlayers += key
+        }
+        val surface = TvSurface()
+        val profile = LiveTvPreferences.activeProfile.value
+        val downloads = WindowsDownloads(DeskSettings("guide-preview-test", profile), null)
+        val scene = ImageComposeScene(1400, 850, Density(1f)) {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalTvSurface provides surface,
+                LocalTvDownloads provides downloads) {
+                NuvioTheme(darkTheme = true) {
+                    Box(Modifier.fillMaxSize().tvNavigation(true)) {
+                        LiveTvGuideScreen(onBack = {}, onPlayChannel = { channel, _ ->
+                            if (!WindowsTv.preview(channel)) open(channel.key, channel)
+                        }, modifier = Modifier.padding(start = 64.dp))
+                    }
+                    WindowsTv.Toolbar("", profile, true, null, {}, {}, { open(it.key, it) })
+                }
+            }
+        }
+        fun SemanticsNode.walk(): Sequence<SemanticsNode> = sequenceOf(this) + children.asSequence().flatMap { it.walk() }
+        fun nodes() = scene.semanticsOwners.asSequence().flatMap { it.unmergedRootSemanticsNode.walk() }
+        fun boxes(text: String) = nodes()
+            .filter { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true }
+            .map { it.boundsInRoot }.filter { it.width > 0 && it.height > 0 }.toList()
+        fun picture(name: String) = scene.render(System.nanoTime()).use { image ->
+            File("build/$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            org.jetbrains.skia.Bitmap.makeFromImage(image)
+        }
+        fun green(x: Int, y: Int): Boolean {
+            val color = picture("preview-fullscreen").getColor(x, y)
+            val r = color shr 16 and 255; val g = color shr 8 and 255; val b = color and 255
+            return g > 120 && r < 90 && b < 90
+        }
+        suspend fun settle(frames: Int = 25) = repeat(frames) { scene.render(System.nanoTime()).close(); delay(16) }
+        suspend fun until(what: String, ready: () -> Boolean) {
+            repeat(60) { if (ready()) return; settle() }
+            picture("preview-fullscreen-failed")
+            error("never: $what")
+        }
+        fun click(at: Offset) {
+            scene.sendPointerEvent(PointerEventType.Move, at, type = PointerType.Mouse)
+            scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Mouse, button = PointerButton.Primary,
+                buttons = PointerButtons(isPrimaryPressed = true))
+            scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Mouse, button = PointerButton.Primary)
+        }
+        suspend fun clickChannel() {
+            click(assertNotNull(boxes("Station 12").maxByOrNull { it.top }, "Station 12 isn't on screen").center)
+            settle()
+        }
+        try {
+            until("the guide shows its channels") { boxes("Station 12").isNotEmpty() }
+            settle()
+            clickChannel()
+            until("the preview shows the picture") {
+                surface.slot?.center?.let { green(it.x.toInt(), it.y.toInt()) } == true
+            }
+            assertEquals(1, streamRequests.get())
+
+            clickChannel()
+            until("the picture fills the window") { green(200, 700) && green(1200, 700) }
+            assertTrue(WindowsTv.previewFillsWindow)
+            assertEquals(emptyList(), newPlayers, "no second player")
+
+            // Keys don't reach the guide underneath.
+            scene.sendKeyEvent(KeyEvent(Key.DirectionDown, KeyEventType.KeyDown))
+            scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyDown))
+            scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyUp))
+            settle()
+            assertEquals(emptyList(), newPlayers)
+            val channel = surface.previewChannel
+
+            // Escape and Back.
+            assertNotNull(DesktopEscapeShortcut.onBack).invoke()
+            until("back to the preview") { !WindowsTv.previewFillsWindow && !green(200, 700) }
+            assertEquals(channel, surface.previewChannel)
+
+            // A click on the preview enlarges it too, and the X returns.
+            click(assertNotNull(surface.slot).center)
+            settle()
+            assertTrue(WindowsTv.previewFillsWindow, "a click on the preview enlarges it")
+            scene.sendPointerEvent(PointerEventType.Move, Offset(700f, 400f), type = PointerType.Mouse)
+            settle()
+            val close = nodes().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Back to preview") == true }
+            click(close.boundsInRoot.center)
+            until("the X returns to the preview") { !WindowsTv.previewFillsWindow }
+            assertEquals(channel, surface.previewChannel)
+            until("the preview still shows the picture") {
+                surface.slot?.center?.let { green(it.x.toInt(), it.y.toInt()) } == true
+            }
+            assertEquals(1, streamRequests.get(), "the channel was opened once")
+            assertEquals(emptyList(), newPlayers)
+        } finally {
+            WindowsTv.stopPreview()
+            settle()
+            scene.close()
+            owner.lifecycle.currentState = Lifecycle.State.DESTROYED
+            tvExtensions = before
         }
     }
 

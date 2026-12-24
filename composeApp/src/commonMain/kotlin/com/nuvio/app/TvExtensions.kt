@@ -46,6 +46,9 @@ internal interface TvExtensions {
     fun preview(channel: LiveChannel): Boolean
     /** True when [channel] is in the preview now, opening it first if need be. False: no preview here. */
     fun holdPreview(channel: LiveChannel): Boolean = preview(channel)
+    /** True when [channel] is playing in the preview and that same picture now fills the window. */
+    fun expandPreview(channel: LiveChannel): Boolean = false
+    val previewFillsWindow: Boolean get() = false
     fun stopPreview()
 }
 
