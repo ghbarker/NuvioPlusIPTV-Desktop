@@ -112,6 +112,9 @@ internal class WindowsMultiviewPlayer(
     private var paused = false
     private var muted = true
     private var fullSize = false
+    private var volume = 100
+    private var audioTrack: Int? = null
+    private var subtitleTrack: Int? = null
     private var released = false
 
     init {
@@ -120,8 +123,28 @@ internal class WindowsMultiviewPlayer(
         }
     }
 
+    fun setVolume(percent: Int) {
+        volume = percent
+        mutableSurface.value?.setVolume(percent)
+    }
+
+    fun selectAudio(id: Int) {
+        audioTrack = id
+        mutableSurface.value?.selectAudio(id)
+    }
+
+    /** 0 turns subtitles off. */
+    fun selectSubtitle(id: Int) {
+        subtitleTrack = id
+        mutableSurface.value?.selectSubtitle(id)
+    }
+
     override fun play(channel: LiveChannel) {
         if (released) return
+        if (this.channel?.key != channel.key) {
+            audioTrack = null
+            subtitleTrack = null
+        }
         this.channel = channel
         replacePlayback()
     }
@@ -265,6 +288,9 @@ internal class WindowsMultiviewPlayer(
             )
             renderer = next
             next.setFullSize(fullSize)
+            next.setVolume(volume)
+            next.selectAudio(audioTrack)
+            next.selectSubtitle(subtitleTrack)
             next.setSize(size.width, size.height)
             mutableSurface.value = next
             completion.await()
