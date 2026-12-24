@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui
 
+import nuvio.composeapp.generated.resources.livetv_rec_delete_one_title
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nuvio.composeapp.generated.resources.livetv_rec_min_left
 import nuvio.composeapp.generated.resources.livetv_rec_watched
@@ -199,6 +200,17 @@ internal fun DeleteRecordedShowDialog(show: RecordedShow, onDismiss: () -> Unit,
         if (show.episodes.any { NetworkLibrary.isNetwork(it) }) {
             Text(stringResource(Res.string.livetv_rec_shared_delete_warning), style = MaterialTheme.typography.bodySmall, color = tokens.colors.danger)
         }
+        DialogButtons {
+            DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)
+            DialogButton(text = stringResource(Res.string.action_delete), style = DialogButtonStyle.Destructive, onClick = onConfirm)
+        }
+    }
+}
+
+/** One recording is deleted only after a yes, as on the TV. */
+@Composable
+internal fun DeleteRecordingDialog(title: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.livetv_rec_delete_one_title, title)) {
         DialogButtons {
             DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)
             DialogButton(text = stringResource(Res.string.action_delete), style = DialogButtonStyle.Destructive, onClick = onConfirm)
