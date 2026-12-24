@@ -39,7 +39,7 @@ BREAKS = [
     b(1, 'aFailedGroupListStopsTheUpdate', C + 'data/XtreamClient.kt', 'if (!categoriesOptional) throw XtreamCategoriesError(e)', ''),
     b(1, 'repeatsAreDroppedAndTheRestPutInOrder', C + 'ondemand/OnDemandRepository.kt', 'distinctBy { Triple(it.id, it.season, it.episode) }.', ''),
     # Guide group menu
-    b(1, 'theGroupMenuAndThePinPrompt', UI + 'WindowsGuideNavigation.kt', 'GroupActionsSheet(group, section.channels, manage = GroupManageActions(', 'GroupActionsSheet(group, section.channels, manage = null.takeIf { false } ?: GroupManageActions('),
+    b(1, 'theGroupMenuAndThePinPrompt', UI + 'WindowsGuideNavigation.kt', 'GroupActionsSheet(group, section.channels, manage = GroupManageActions(', 'GroupActionsSheet(group, section.channels, manage = if (true) null else GroupManageActions('),
     # Audit items
     b(1, 'anotherSeasonsListDoesntStandInForTheOneAsked', C + 'ondemand/OnDemandRepository.kt', 'val only = episodes.map { it.season }.distinct().singleOrNull() ?: return false', 'val only = episodes.map { it.season }.distinct().singleOrNull() ?: return false\n        if (only > 0) return true'),
     b(1, 'aSeriesWhoseDetailsCantBeReadStopsSpinning', UI + 'OnDemandTitleSheet.kt', 'loaded == null -> Box', 'info == null -> Box'),
@@ -56,7 +56,7 @@ BREAKS = [
     b(1, 'thePickedRecordingChannelStaysWhenTheMatchesMove', UI + 'sports/SportsGameScreen.kt', 'val chosen = channels.firstOrNull { it.channel.key == pick?.channel?.key } ?: channels.firstOrNull()', 'val chosen = channels.getOrNull(if (pick == null) 0 else 1)'),
     b(1, 'aShowPlaysTheFirstUnwatchedEpisodeAndCanBeMarkedWatched', UI + 'RecordingShows.kt', 'episodes.firstOrNull { !watched(it) } ?: episodes.first()', 'episodes.first()'),
     b(1, 'checkingStreamsIsShownWhileItRuns', C + 'sports/SportsAutoplay.kt', '_checking.value = true', '_checking.value = false'),
-    b(1, 'aTableThatDidntLoadSaysSo', UI + 'sports/SportsLeagueScreen.kt', 'stringResource(Res.string.livetv_sports_table_failed)', 'stringResource(Res.string.livetv_sports_no_table)'),
+    b(1, 'aTableThatDidntLoadSaysSo', UI + 'sports/SportsLeagueScreen.kt', 'stringResource(Res.string.livetv_sports_table_failed)', '"No table"'),
     b(1, 'aNumberThatIsntAYearKeepsTitlesApart', C + 'ondemand/VodContinueTwins.kt', '> VodTitles.latestYear()) m.value else ""', '> 9999) m.value else ""'),
     b(1, 'historyShowsWhatTheFeedFiltersHide', D + 'tv/MediaCatalog.kt', '(history || !shortsHidden || !tile.isShort)', '(!shortsHidden || !tile.isShort)'),
     b(1, 'anUprightVideosQualityIsItsShortSide', F + 'InAppYouTubeExtractor.kt', 'width < height) width else height', 'width < 0) width else height'),
