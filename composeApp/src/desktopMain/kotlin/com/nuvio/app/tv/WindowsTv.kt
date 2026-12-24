@@ -356,6 +356,7 @@ internal object WindowsTv : TvExtensions {
         previewFillsWindow = false
     }
     override fun expandPreview(channel: LiveChannel): Boolean {
+        println("DBG expand pinned=${pinned?.key == channel.key} playable=$previewPlayable permitted=${permitted(channel)}")
         if (pinned?.key != channel.key || !previewPlayable || !permitted(channel)) return false
         // As the full player does; adult channels never go in Recently watched.
         LiveTvPreferences.recordWatched(channel.key, sourceId = channel.sourceId,
