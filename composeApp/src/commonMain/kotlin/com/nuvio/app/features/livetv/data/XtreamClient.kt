@@ -98,6 +98,9 @@ internal data class XtreamVodItem(
 /** A login was refused, or the account can't be used (expired, banned). */
 internal class XtreamLoginError(message: String) : Exception(message)
 
+/** The category list couldn't be read, so the channels can't be put in their groups. */
+internal class XtreamCategoriesError(cause: Exception) : Exception(cause.message, cause)
+
 /**
  * The Xtream Codes API (player_api.php), the way the TV app calls it: account check, live
  * categories and streams (written out as an M3U so the rest of Live TV treats a login like any
@@ -244,10 +247,18 @@ internal class XtreamClient(
      * Throws [XtreamLoginError] when the login itself is the problem; anything else is a network
      * or panel failure the caller may fall back from (the TV then tries get.php).
      */
-    suspend fun livePlaylistM3u(pl: PlaylistSource, onProgress: ((Int) -> Unit)? = null): LivePlaylist {
+    suspend fun livePlaylistM3u(pl: PlaylistSource, onProgress: ((Int) -> Unit)? = null, categoriesOptional: Boolean = false): LivePlaylist {
         val info = accountInfo(pl)
         info.loginError()?.let { throw XtreamLoginError(it) }
-        val categories = runCatching { liveCategories(pl) }.getOrDefault(emptyMap())
+        // Hidden and locked groups are known by name, so a failed request must not pass for "no categories".
+        val categories = try {
+            liveCategories(pl)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!categoriesOptional) throw XtreamCategoriesError(e)
+            emptyMap()
+        }
         val streams = liveStreams(pl)
         val ext = streamExtension(pl, info.allowedFormats)
         val base = pl.xtreamBase()
@@ -374,15 +385,15 @@ internal class XtreamClient(
 
     // ---------- plumbing ----------
 
-    private suspend fun categories(pl: PlaylistSource, action: String): Map<String, String> = runCatching {
+    private suspend fun categories(pl: PlaylistSource, action: String): Map<String, String> {
         // In the provider's order (the group list follows it).
         val out = LinkedHashMap<String, String>()
         jsonArrayOf(getText("${pl.xtreamApiUrl()}&action=$action", pl.userAgent)).forEach { e ->
             val c = e as? JsonObject ?: return@forEach
             out[c.optString("category_id")] = c.optString("category_name")
         }
-        out
-    }.getOrDefault(emptyMap())
+        return out
+    }
 
     /**
      * A panel's list as flat string maps (nested values skipped), whether it sends a list or,

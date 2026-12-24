@@ -447,6 +447,11 @@ internal object OnDemandRepository {
     }
 
     /** A series read from an M3U playlist's own entries: its episodes come from the saved episode file. */
+    /** In season and episode order, an entry the provider repeats only once (lists key rows by it). */
+    internal fun List<VodEpisode>.listedOnce(): List<VodEpisode> =
+        distinctBy { Triple(it.id, it.season, it.episode) }.sortedWith(compareBy({ it.season }, { it.episode }))
+
+    /** A series read from an M3U playlist's own entries: its episodes come from the saved episode file. */
     private fun m3uInfo(item: VodItem, pl: PlaylistSource): VodInfo {
         val rows = ArrayList<VodEpisode>()
         val prefix = item.id + "\t"
@@ -468,7 +473,7 @@ internal object OnDemandRepository {
         }
         return VodInfo(
             plot = null, cover = item.icon, backdrop = null, genre = null, releaseDate = item.year?.toString(), durationText = null,
-            episodes = rows.sortedWith(compareBy({ it.season }, { it.episode })),
+            episodes = rows.listedOnce(),
         )
     }
 
@@ -878,7 +883,7 @@ internal object OnDemandRepository {
             releaseDate = (info.optString("releasedate").ifBlank { info.optString("releaseDate") }).takeIf { it.isNotBlank() },
             durationText = info.optString("duration").takeIf { it.isNotBlank() },
             tmdbId = (info.optString("tmdb_id").ifBlank { info.optString("tmdb") }).takeIf { it.isNotBlank() && it != "0" },
-            episodes = episodes.sortedWith(compareBy({ it.season }, { it.episode })),
+            episodes = episodes.listedOnce(),
             estimatedBytes = info.estimatedFileSize(),
         )
     }
@@ -913,7 +918,7 @@ internal object OnDemandRepository {
         val durationSecs = item.durationSecs
         val durationText = if (durationSecs != null) getPluralString(Res.plurals.livetv_ui_minutes_short, (durationSecs / 60).toInt(), durationSecs / 60) else null
         return VodInfo(item.plot, item.icon, null, item.genre, item.year?.toString(),
-            durationText, episodes = episodes.sortedWith(compareBy({ it.season }, { it.episode })))
+            durationText, episodes = episodes.listedOnce())
     }
 
     // ------------------------------------------------------------------ posters (TMDB)
