@@ -99,6 +99,9 @@ for number in (1, 2, 3):
     run = subprocess.run(sys.argv[1:] + filters, capture_output=True, text=True, encoding='utf-8', errors='replace')
     restore()
     lines = (run.stdout + run.stderr).splitlines()
+    if not any(l.startswith('TOTAL ') for l in lines):
+        print('\n'.join(lines[-80:]))
+        sys.exit(f'round {number}: the tests did not run (exit {run.returncode})')
     if any(l.startswith('e: ') for l in lines):
         print('\n'.join(l for l in lines if l.startswith('e: ')))
         sys.exit(f'round {number} did not compile')
