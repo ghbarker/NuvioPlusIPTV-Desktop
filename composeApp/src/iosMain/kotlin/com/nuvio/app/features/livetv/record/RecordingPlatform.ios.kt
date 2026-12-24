@@ -27,7 +27,7 @@ internal actual object RecordingPlatform {
     actual fun fileSize(path: String): Long = 0L
     actual fun usableSpace(): Long = 0L
     actual fun playUrl(path: String): String = path
-    actual suspend fun download(url: String, headers: Map<String, String>, path: String, append: Boolean, shouldStop: () -> Boolean, mediaPolicy: com.nuvio.app.features.livetv.stalker.StalkerMediaPolicy?, onProgress: (Long) -> Unit) {
+    actual suspend fun download(url: String, headers: Map<String, String>, path: String, append: Boolean, shouldStop: () -> Boolean, mediaPolicy: com.nuvio.app.features.livetv.stalker.StalkerMediaPolicy?, range: HlsByteRange?, onProgress: (Long) -> Unit) {
         error("Recording isn't available on this platform yet")
     }
     actual suspend fun fetchText(url: String, headers: Map<String, String>, mediaPolicy: com.nuvio.app.features.livetv.stalker.StalkerMediaPolicy?): String = error("Recording isn't available on this platform yet")

@@ -942,6 +942,10 @@ internal object LiveTvRecorder {
         var problemCode: RecordingProblemCode? = null
         var mapDone = false
         var shownAt = LiveTvClock.nowMs()
+        // Looked at while the pieces come in too: a catch-up show saves all of them in one pass of
+        // the loop below.
+        val space = LowSpaceWatch(began) { ensureSpace(protect = rec.id) }
+        fun outOfSpace() = space.ranOut(LiveTvClock.nowMs())
         while (scope.isActive && !stopping(rec.id) && LiveTvClock.nowMs() < currentStop(rec.id)) {
             RecordingDocumentCapturePlatform.check(rec.dir)
             if (nothingYet()) return HLS_SENT_NOTHING to null
@@ -953,6 +957,8 @@ internal object LiveTvRecorder {
             if (!finite && lastSeq < 0) lastSeq = liveStartSeq(text, seq, target)
             if (!mapDone) {
                 val m = MAP_URI.find(text)?.groupValues?.get(1)
+                val mapRange = lines.firstOrNull { it.startsWith("#EXT-X-MAP:") }
+                    ?.let { attr(it.trim(), "BYTERANGE") }?.let { HlsByteRange.parse(it, 0L) }
                 if (m == null) mapDone = true
                 else {
                     // Fragmented MP4: the init part first, then the pieces, all in one .mp4.
@@ -961,7 +967,7 @@ internal object LiveTvRecorder {
                     save(withMp4); update(withMp4)
                     for (t in 1..3) {
                         mapDone = runCatching {
-                            RecordingPlatform.download(resolve(mediaUrl, m), hdrs, path, append = false, shouldStop = { false }, mediaPolicy = mediaPolicy) {}
+                            RecordingPlatform.download(resolve(mediaUrl, m), hdrs, path, append = false, shouldStop = { false }, mediaPolicy = mediaPolicy, range = mapRange) {}
                         }.isSuccess && RecordingPlatform.fileSize(path) > 0
                         if (mapDone || stopping(rec.id)) break
                         if (t < 3) delay(1_000L * t)
@@ -971,10 +977,18 @@ internal object LiveTvRecorder {
                 }
             }
             var dur = 0.0
+            var part: String? = null
+            var before: Pair<String, HlsByteRange>? = null
             if (mapDone) for (l in lines) {
+                if (outOfSpace()) break
                 when {
+                    l.startsWith("#EXT-X-BYTERANGE:") -> part = l.substringAfter(':')
                     l.startsWith("#EXTINF:") -> dur = l.removePrefix("#EXTINF:").substringBefore(',').toDoubleOrNull() ?: target.toDouble()
                     l.isNotBlank() && !l.startsWith("#") -> {
+                        // Without an offset, a part carries on from the previous one of the same file.
+                        val range = part?.let { HlsByteRange.parse(it, before?.takeIf { (file, _) -> file == l }?.second?.end ?: 0L) }
+                        before = range?.let { l to it }
+                        part = null
                         if (seq > lastSeq) {
                             var failure: String? = null
                             var tries = 0
@@ -984,7 +998,7 @@ internal object LiveTvRecorder {
                                     // A stop (or an HLS replay that's sent nothing) cuts a piece part way
                                     // instead of waiting for it: some providers send a whole show as one
                                     // long piece, at viewing speed. What came in of it is kept.
-                                    RecordingPlatform.download(resolve(mediaUrl, l), hdrs, path, append = sizeBefore > 0, shouldStop = { stopping(rec.id) || nothingYet() }, mediaPolicy = mediaPolicy) {}
+                                    RecordingPlatform.download(resolve(mediaUrl, l), hdrs, path, append = sizeBefore > 0, shouldStop = { stopping(rec.id) || nothingYet() || outOfSpace() }, mediaPolicy = mediaPolicy, range = range) {}
                                     null
                                 } catch (e: CancellationException) {
                                     throw e
@@ -1022,7 +1036,7 @@ internal object LiveTvRecorder {
             }
             if (nothingYet()) return HLS_SENT_NOTHING to null
             onProgress(total, RecordingPlatform.dirSize(rec.dir))
-            if (!ensureSpace(protect = rec.id)) return getString(Res.string.livetv_rec_problem_storage_ran_out) to RecordingProblemCode.STORAGE
+            if (outOfSpace()) return getString(Res.string.livetv_rec_problem_storage_ran_out) to RecordingProblemCode.STORAGE
             if (finite && refresh != null && refreshNeeded)
                 return getString(Res.string.livetv_rec_problem_archive_interrupted) to null
             // A finished playlist (a catch-up show): everything's saved.

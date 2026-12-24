@@ -152,12 +152,15 @@ internal actual object RecordingPlatform {
     actual fun playUrl(path: String): String { check(!RecordingDocumentFiles.attempt(path)) { LiveTvRecorder.text("Prepare this recording before playback") { getString(Res.string.livetv_rec_prepare_before_playback) } }; return File(path).toURI().toString() }
 
     @OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
-    actual suspend fun download(url: String, headers: Map<String, String>, path: String, append: Boolean, shouldStop: () -> Boolean, mediaPolicy: com.nuvio.app.features.livetv.stalker.StalkerMediaPolicy?, onProgress: (Long) -> Unit) =
+    actual suspend fun download(url: String, headers: Map<String, String>, path: String, append: Boolean, shouldStop: () -> Boolean, mediaPolicy: com.nuvio.app.features.livetv.stalker.StalkerMediaPolicy?, range: HlsByteRange?, onProgress: (Long) -> Unit) =
         LiveChannelProbeLease.withMediaReader {
         withContext(Dispatchers.IO) {
             val document = RecordingDocumentFiles.attempt(path)
             if (document) RecordingDocumentCapturePlatform.check(path.substringBeforeLast('/'))
-            val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> if (k.isNotBlank() && v.isNotBlank()) header(k, v) } }.get().build()
+            val request = Request.Builder().url(url).apply {
+                headers.forEach { (k, v) -> if (k.isNotBlank() && v.isNotBlank()) header(k, v) }
+                range?.let { header("Range", it.header) }
+            }.get().build()
             val target = if (document) null else File(path).also { it.parentFile?.mkdirs() }
             val call = (mediaPolicy?.let(com.nuvio.app.features.livetv.stalker.StalkerMediaHttp::calls)
                 ?: com.nuvio.vpn.android.VpnHttpClient.wrap(http)).newCall(request)
@@ -201,11 +204,8 @@ internal actual object RecordingPlatform {
                             else FileOutputStream(checkNotNull(target), append)).buffered(256 * 1024).use { out ->
                             val buf = ByteArray(64 * 1024)
                             var total = if (append) fileSize(path) else 0L
-                            while (!shouldStop()) {
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                if (n == 0) continue
-                                out.write(buf, 0, n)
+                            copyRecording(range, whole = response.code != 206, buf, shouldStop, read = { b, most -> input.read(b, 0, most) }) { b, n ->
+                                out.write(b, 0, n)
                                 total += n
                                 onProgress(total)
                             }

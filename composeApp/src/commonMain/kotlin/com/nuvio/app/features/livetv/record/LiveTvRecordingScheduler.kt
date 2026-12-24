@@ -151,9 +151,9 @@ internal object LiveTvRecordingScheduler {
     }
 
     /** Extra time for an episode of series [seriesId]: its own times, else the Recordings setting. */
-    private fun paddingFor(seriesId: String?): Pair<Long, Long> {
+    private fun paddingFor(seriesId: String?, rules: List<SeriesRule> = _series.value): Pair<Long, Long> {
         val (defPre, defPost) = padding()
-        val rule = seriesId?.let { id -> _series.value.firstOrNull { it.id == id } }
+        val rule = seriesId?.let { id -> rules.firstOrNull { it.id == id } }
         val pre = rule?.preMin?.takeIf { it >= 0 }?.let { it * 60_000L } ?: defPre
         val post = rule?.postMin?.takeIf { it >= 0 }?.let { it * 60_000L } ?: defPost
         return pre to post
@@ -232,11 +232,14 @@ internal object LiveTvRecordingScheduler {
     fun removeRepeat(id: String) {
         scope.launch {
             mutex.withLock {
-                _repeats.value = _repeats.value.filterNot { it.id == id }
+                val repeats = _repeats.value.filterNot { it.id == id }
                 val gone = _schedules.value.filter { it.seriesId == id }
-                gone.forEach { RecordingPlatform.cancelAlarm(it.id) }
-                _schedules.value = _schedules.value - gone.toSet()
-                save()
+                val schedules = _schedules.value - gone.toSet()
+                val saved = persistNewRecording(schedules = schedules, repeats = repeats) {
+                    _repeats.value = repeats
+                    _schedules.value = schedules
+                }
+                if (saved) disarm(gone)
             }
         }
     }
@@ -438,10 +441,7 @@ internal object LiveTvRecordingScheduler {
         scope.launch {
             mutex.withLock {
                 val gone = _schedules.value.filter { it.channel.key == ChannelPlacement.baseKeyOf(channelKey) && it.startMs == startMs }
-                gone.forEach { markSeenLocked(it) }
-                gone.forEach { RecordingPlatform.cancelAlarm(it.id) }
-                _schedules.value = _schedules.value - gone.toSet()
-                save()
+                cancelLocked(gone)
             }
         }
     }
@@ -449,12 +449,32 @@ internal object LiveTvRecordingScheduler {
     fun cancel(id: String) {
         scope.launch {
             mutex.withLock {
-                _schedules.value.firstOrNull { it.id == id }?.let { markSeenLocked(it); RecordingPlatform.cancelAlarm(it.id) }
-                _schedules.value = _schedules.value.filterNot { it.id == id }
-                save()
+                cancelLocked(_schedules.value.filter { it.id == id })
             }
         }
     }
+
+    /** Saves the shorter list with what's remembered about the cancelled airings, and only then takes their alarms away. */
+    private fun cancelLocked(gone: List<RecordingSchedule>) {
+        if (gone.isEmpty()) return
+        var rules = _series.value
+        var repeats = _repeats.value
+        for (item in gone) {
+            val updated = markSeen(item, rules, repeats)
+            rules = updated.first
+            repeats = updated.second
+        }
+        val schedules = _schedules.value - gone.toSet()
+        val saved = persistNewRecording(schedules, rules, repeats) {
+            _series.value = rules
+            _repeats.value = repeats
+            _schedules.value = schedules
+        }
+        if (saved) disarm(gone)
+    }
+
+    /** An alarm that can't be taken away does nothing when it goes off: its recording isn't in the list any more. */
+    private fun disarm(gone: List<RecordingSchedule>) = gone.forEach { runCatching { RecordingPlatform.cancelAlarm(it.id) } }
 
     /**
      * Record series: every episode of this show's title on this channel ([newOnly]: only the
@@ -516,15 +536,17 @@ internal object LiveTvRecordingScheduler {
         scope.launch {
             mutex.withLock {
                 if (_series.value.any { it.id == seriesId && it.matchKeyword }) return@launch
-                _series.value = _series.value.map { if (it.id == seriesId) it.copy(newOnly = newOnly) else it }
-                if (newOnly) {
-                    // Repeats it already set that haven't started go.
-                    val now = LiveTvClock.nowMs()
-                    val gone = _schedules.value.filter { it.seriesId == seriesId && it.startMs > now && it.isNew == false }
-                    gone.forEach { RecordingPlatform.cancelAlarm(it.id) }
-                    _schedules.value = _schedules.value - gone.toSet()
+                val rules = _series.value.map { if (it.id == seriesId) it.copy(newOnly = newOnly) else it }
+                // Repeats it already set that haven't started go.
+                val now = LiveTvClock.nowMs()
+                val gone = if (newOnly) _schedules.value.filter { it.seriesId == seriesId && it.startMs > now && it.isNew == false } else emptyList()
+                val schedules = _schedules.value - gone.toSet()
+                val saved = persistNewRecording(schedules = schedules, series = rules) {
+                    _series.value = rules
+                    _schedules.value = schedules
                 }
-                save()
+                if (!saved) return@launch
+                disarm(gone)
             }
             if (!newOnly) expandSeries()
         }
@@ -537,16 +559,19 @@ internal object LiveTvRecordingScheduler {
     fun setPadding(seriesId: String, preMin: Int, postMin: Int) {
         scope.launch {
             val moved = mutex.withLock {
-                _series.value = _series.value.map { if (it.id == seriesId) it.copy(preMin = preMin, postMin = postMin) else it }
-                val (pre, post) = paddingFor(seriesId)
+                val rules = _series.value.map { if (it.id == seriesId) it.copy(preMin = preMin, postMin = postMin) else it }
+                val (pre, post) = paddingFor(seriesId, rules)
                 val updated = _schedules.value
                     .filter { it.seriesId == seriesId && (it.preMs != pre || it.postMs != post) }
                     .associate { it.id to it.copy(preMs = pre, postMs = post) }
-                if (updated.isNotEmpty()) _schedules.value = _schedules.value.map { updated[it.id] ?: it }
-                save()
-                updated.values.toList()
+                val schedules = _schedules.value.map { updated[it.id] ?: it }
+                val saved = persistNewRecording(schedules = schedules, series = rules) {
+                    _series.value = rules
+                    _schedules.value = schedules
+                }
+                if (saved) updated.values.toList() else emptyList()
             }
-            moved.forEach { RecordingPlatform.cancelAlarm(it.id); arm(it) }
+            moved.forEach { disarm(listOf(it)); arm(it) }
         }
     }
 
@@ -667,11 +692,14 @@ internal object LiveTvRecordingScheduler {
     fun removeSeries(id: String) {
         scope.launch {
             mutex.withLock {
-                _series.value = _series.value.filterNot { it.id == id }
+                val rules = _series.value.filterNot { it.id == id }
                 val gone = _schedules.value.filter { it.seriesId == id }
-                gone.forEach { RecordingPlatform.cancelAlarm(it.id) }
-                _schedules.value = _schedules.value - gone.toSet()
-                save()
+                val schedules = _schedules.value - gone.toSet()
+                val saved = persistNewRecording(schedules = schedules, series = rules) {
+                    _series.value = rules
+                    _schedules.value = schedules
+                }
+                if (saved) disarm(gone)
             }
         }
     }
@@ -687,14 +715,18 @@ internal object LiveTvRecordingScheduler {
         }
     }
 
-    /** Deletes a series' older recordings past its "keep the last N". */
+    /**
+     * Deletes a series' older recordings past its "keep the last N". One that failed doesn't take
+     * a good one's place, and one set to be kept forever stays.
+     */
     private fun keepOnlyNewest(seriesId: String) {
         val keep = _series.value.firstOrNull { it.id == seriesId }?.keepLast ?: return
         if (keep <= 0) return
         LiveTvRecorder.recordings.value
-            .filter { it.seriesId == seriesId && !it.isRecording }
+            .filter { it.seriesId == seriesId && it.status == RecordingStatus.DONE }
             .sortedByDescending { it.programStartMs.takeIf { s -> s > 0 } ?: it.startedAtMs }
             .drop(keep)
+            .filterNot { it.keepForever }
             .forEach { LiveTvRecorder.delete(it.id) }
     }
 
@@ -832,7 +864,7 @@ internal object LiveTvRecordingScheduler {
             if (!s.useCatchup) {
                 if (now >= s.stopMs) { drop(s, LiveTvRecorder.text("\"${s.title}\" was missed") { getString(Res.string.livetv_rec_schedule_missed, s.title) }); return@launch }
                 // Too early (the alarm came early): set it again.
-                if (now < s.startMs - s.pre - 60_000L || (matchKeyword && now < s.nextTryMs)) {
+                if (now < s.startMs - s.pre - 60_000L || now < s.nextTryMs) {
                     arm(s); LiveTvRecorder.stopServiceIfIdle(); return@launch
                 }
                 val channel = freshChannel(s.channel)
@@ -846,26 +878,23 @@ internal object LiveTvRecordingScheduler {
                             } else LiveTvRecorder.text("\"${s.title}\" was recorded") { getString(Res.string.livetv_rec_schedule_recorded, s.title) })
                         }, seriesId = s.seriesId)
                 }
-                if (matchKeyword) {
-                    val started = mutex.withLock {
-                        if (pending !in _schedules.value) return@launch
-                        val recording = startRecording()
-                        val retry = if (recording.isRecording && recording.programStartMs != s.startMs) {
-                            // Another airing's post-roll can still be using the same channel.
-                            val retryAt = minOf(s.stopMs, maxOf(recording.stopAtMs, LiveTvClock.nowMs() + QUEUE_WAIT_MS))
-                            s.copy(nextTryMs = retryAt)
-                        } else null
-                        _schedules.value = _schedules.value.mapNotNull { if (it == pending) retry else it }
-                        save()
-                        retry?.let(::arm)
-                        retry == null
-                    }
-                    if (!started) { LiveTvRecorder.stopServiceIfIdle(); return@launch }
-                } else {
-                    markSeen(s)
-                    startRecording()
-                    remove(s)
+                val started = mutex.withLock {
+                    if (pending !in _schedules.value) return@launch
+                    val recording = startRecording()
+                    val retry = if (recording.isRecording && recording.programStartMs != s.startMs) {
+                        // Another airing's post-roll can still be using the same channel.
+                        val retryAt = minOf(s.stopMs, maxOf(recording.stopAtMs, LiveTvClock.nowMs() + QUEUE_WAIT_MS))
+                        s.copy(nextTryMs = retryAt)
+                    } else null
+                    _schedules.value = _schedules.value.mapNotNull { if (it == pending) retry else it }
+                    save()
+                    retry?.let(::arm)
+                    retry == null
                 }
+                if (!started) { LiveTvRecorder.stopServiceIfIdle(); return@launch }
+                // Remembered only now that it really records: until then a repeat still counts.
+                if (!matchKeyword) markSeen(s)
+                if (com.nuvio.app.isDesktop) disarm(listOf(s))
                 RecordingNotices.show(LiveTvRecorder.text("Recording \"${s.title}\" on ${channel.name}") { getString(Res.string.livetv_rec_schedule_recording_on, s.title, channel.name) })
                 if (_repeats.value.any { it.id == s.seriesId }) expandRepeats()
                 return@launch
@@ -1010,28 +1039,26 @@ internal object LiveTvRecordingScheduler {
      * A series episode you cancelled by hand: remember it, so the next guide refresh doesn't set
      * it again. Call with the lock held.
      */
-    private fun markSeenLocked(s: RecordingSchedule) {
-        val id = s.seriesId ?: return
-        if (_repeats.value.any { it.id == id }) {
+    private fun markSeen(s: RecordingSchedule, series: List<SeriesRule>, repeats: List<RepeatRule>): Pair<List<SeriesRule>, List<RepeatRule>> {
+        val id = s.seriesId ?: return series to repeats
+        if (repeats.any { it.id == id }) {
             // A repeating recording's airing cancelled by hand: not set again.
-            _repeats.value = _repeats.value.map { r ->
+            return series to repeats.map { r ->
                 if (r.id == id && s.startMs !in r.skipped) r.copy(skipped = (r.skipped + s.startMs).takeLast(60)) else r
             }
-            return
         }
-        if (_series.value.any { it.id == id && it.matchKeyword }) {
+        if (series.any { it.id == id && it.matchKeyword }) {
             val guideStart = s.guideStartMs ?: s.startMs
             val keepSince = LiveTvClock.nowMs() - RecordingRules.KEYWORD_LOOKAHEAD_MS
             // An overlapping keyword rule must also respect cancellation of this airing.
-            _series.value = _series.value.map { rule ->
+            return series.map { rule ->
                 if (rule.matchKeyword && rule.channel.key == s.channel.key && guideStart !in rule.skippedStarts) {
                     rule.copy(skippedStarts = rule.skippedStarts.filter { it >= keepSince } + guideStart)
                 } else rule
-            }
-            return
+            } to repeats
         }
-        val ep = RecordingRules.episodeKey(s.episode) ?: return
-        _series.value = _series.value.map { r -> if (r.id == id && ep !in r.seen) r.copy(seen = (r.seen + ep).takeLast(500)) else r }
+        val ep = RecordingRules.episodeKey(s.episode) ?: return series to repeats
+        return series.map { r -> if (r.id == id && ep !in r.seen) r.copy(seen = (r.seen + ep).takeLast(500)) else r } to repeats
     }
 
     /** A series episode is being recorded: remember it, so its repeats are skipped from now on. */
@@ -1062,7 +1089,7 @@ internal object LiveTvRecordingScheduler {
 
     // ------------------------------------------------------------------ saving
 
-    /** Publish and arm a newly created recording only after its complete snapshot is durable. */
+    /** Publish a new, changed or cancelled recording (and touch its alarm) only after the complete snapshot is durable. */
     private fun persistNewRecording(
         schedules: List<RecordingSchedule> = _schedules.value,
         series: List<SeriesRule> = _series.value,

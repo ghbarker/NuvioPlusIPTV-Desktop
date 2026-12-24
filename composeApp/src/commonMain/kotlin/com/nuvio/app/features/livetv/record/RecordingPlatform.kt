@@ -56,8 +56,9 @@ internal expect object RecordingPlatform {
      * Throws [RecordingHttpError] for an HTTP error, or another exception with a plain-English
      * message when the connection fails. A discovered HLS response throws [RecordingHlsResponse]
      * before writing to the video file, so its already-read playlist can be recorded as media.
+     * With [range], only that part of the file is saved, also from a server that sends all of it.
      */
-    suspend fun download(url: String, headers: Map<String, String>, path: String, append: Boolean, shouldStop: () -> Boolean, mediaPolicy: com.nuvio.app.features.livetv.stalker.StalkerMediaPolicy? = null, onProgress: (Long) -> Unit)
+    suspend fun download(url: String, headers: Map<String, String>, path: String, append: Boolean, shouldStop: () -> Boolean, mediaPolicy: com.nuvio.app.features.livetv.stalker.StalkerMediaPolicy? = null, range: HlsByteRange? = null, onProgress: (Long) -> Unit)
 
     /** Reads a small text resource (an HLS playlist) over HTTP. */
     suspend fun fetchText(url: String, headers: Map<String, String>, mediaPolicy: com.nuvio.app.features.livetv.stalker.StalkerMediaPolicy? = null): String

@@ -80,10 +80,11 @@ internal actual object RecordingPlatform {
         append: Boolean,
         shouldStop: () -> Boolean,
         mediaPolicy: StalkerMediaPolicy?,
+        range: HlsByteRange?,
         onProgress: (Long) -> Unit,
     ) = LiveChannelProbeLease.withMediaReader {
         withContext(Dispatchers.IO) {
-            val request = mediaRequest(url, headers)
+            val request = mediaRequest(url, if (range == null) headers else headers + ("Range" to range.header))
             val target = storage.writableFile(path)
             try {
                 withWindowsPlaybackCalls(url, headers, mediaPolicy, { mediaPolicy?.let(StalkerMediaHttp::calls) ?: http }) { calls, requireCurrent ->
@@ -122,13 +123,11 @@ internal actual object RecordingPlatform {
                             FileOutputStream(target, append).buffered(256 * 1024).use { out ->
                                 val buf = ByteArray(64 * 1024)
                                 var total = if (append) fileSize(path) else 0L
-                                while (!shouldStop()) {
+                                copyRecording(range, whole = response.code != 206, buf, shouldStop, read = { b, most ->
                                     mediaPolicy?.headersFor(response.request.url.toString())
-                                    val n = input.read(buf)
-                                    requireCurrent()
-                                    if (n < 0) break
-                                    if (n == 0) continue
-                                    out.write(buf, 0, n)
+                                    input.read(b, 0, most).also { requireCurrent() }
+                                }) { b, n ->
+                                    out.write(b, 0, n)
                                     total += n
                                     onProgress(total)
                                 }
