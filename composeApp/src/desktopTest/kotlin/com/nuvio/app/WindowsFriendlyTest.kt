@@ -62,10 +62,14 @@ class WindowsFriendlyTest {
         private fun SemanticsNode.walk(): Sequence<SemanticsNode> = sequenceOf(this) + children.asSequence().flatMap { it.walk() }
         fun nodes() = scene.semanticsOwners.asSequence().flatMap { it.unmergedRootSemanticsNode.walk() }
         suspend fun settle(frames: Int = 40) = repeat(frames) { scene.render(System.nanoTime()).close(); delay(16) }
-        /** Where [text] is drawn, cut to what can be seen; null when none of it is on screen. */
+        /** Where [text] is drawn, when all of it is inside the window; null otherwise. */
         fun seen(text: String) = nodes()
             .filter { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true }
-            .map { it.boundsInRoot }.firstOrNull { it.width > 0 && it.height > 0 && it.bottom <= height && it.right <= width }
+            .firstOrNull { node ->
+                val at = node.positionInRoot
+                node.size.height > 0 && at.x >= 0 && at.y >= 0 && at.x + node.size.width <= width &&
+                    at.y + node.size.height <= height && node.boundsInRoot.height >= node.size.height - 1
+            }
         suspend fun wheelDown() {
             repeat(20) {
                 scene.sendPointerEvent(PointerEventType.Scroll, Offset(width / 2f, height * 0.6f),
@@ -111,7 +115,7 @@ class WindowsFriendlyTest {
 
     @Test fun recordingDialogReachesItsButtonOnAShortScreen() {
         val cancel = runBlocking { getString(Res.string.action_cancel) }
-        screen(1280, 600, content = { ManualRecordingDialog(channels.first(), false) {} }) {
+        screen(1280, 500, content = { ManualRecordingDialog(channels.first(), false) {} }) {
             wheelDown()
             assertNotNull(seen(cancel), "the buttons can't be reached on a short screen")
         }
