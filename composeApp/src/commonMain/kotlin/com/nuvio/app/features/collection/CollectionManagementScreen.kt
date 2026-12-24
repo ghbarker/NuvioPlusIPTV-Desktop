@@ -79,7 +79,7 @@ fun CollectionManagementScreen(
     var showDeleteConfirm by remember { mutableStateOf<String?>(null) }
     var showCopyError by remember { mutableStateOf(false) }
 
-    NuvioScreen(titleAddsStatusBar = true) {
+    NuvioScreen {
         stickyHeader {
             NuvioScreenHeader(
                 title = stringResource(Res.string.collections_header),
