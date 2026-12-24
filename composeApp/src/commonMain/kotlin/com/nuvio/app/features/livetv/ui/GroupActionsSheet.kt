@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sort
@@ -40,6 +42,10 @@ import com.nuvio.app.features.livetv.model.ChannelGroup
 import com.nuvio.app.features.livetv.model.LiveChannel
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_group_rename
+import nuvio.composeapp.generated.resources.livetv_group_manage_all
+import nuvio.composeapp.generated.resources.livetv_group_hide
+import nuvio.composeapp.generated.resources.livetv_group_delete
 import nuvio.composeapp.generated.resources.livetv_add_favorite_group
 import nuvio.composeapp.generated.resources.livetv_addon_guide_matching_off
 import nuvio.composeapp.generated.resources.livetv_addon_guide_matching_on
@@ -50,13 +56,26 @@ import nuvio.composeapp.generated.resources.livetv_remove_favorite_group
 import nuvio.composeapp.generated.resources.livetv_sort_a_z
 import org.jetbrains.compose.resources.stringResource
 
+/** What the Guide's group menu offers on top: tidying the groups themselves. A null one is left out. */
+internal class GroupManageActions(
+    val onRename: (() -> Unit)? = null,
+    val onHide: (() -> Unit)? = null,
+    val onDelete: (() -> Unit)? = null,
+    val onManage: () -> Unit,
+)
+
 /** Hold on a group card: star it as a favorite group (listed first), or take the star off. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun GroupActionsSheet(group: ChannelGroup, channels: List<LiveChannel> = emptyList(), onDismiss: () -> Unit) {
+internal fun GroupActionsSheet(
+    group: ChannelGroup,
+    channels: List<LiveChannel> = emptyList(),
+    manage: GroupManageActions? = null,
+    onDismiss: () -> Unit,
+) {
     // Recently watched: its own menu, to clear the list.
     if (group.id == ChannelGroup.RECENT) {
-        RecentActionsSheet(group, onDismiss)
+        RecentActionsSheet(group, manage, onDismiss)
         return
     }
     val tokens = MaterialTheme.nuvio
@@ -113,6 +132,22 @@ internal fun GroupActionsSheet(group: ChannelGroup, channels: List<LiveChannel> 
                 onClick = { LiveTvRepository.updatePlaylistNow(list.id); close() },
             )
         }
+        manage?.onRename?.let { rename ->
+            NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_group_rename), icon = Icons.Filled.Edit,
+                onClick = { close(rename) })
+        }
+        manage?.onHide?.let { hide ->
+            NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_group_hide), icon = Icons.Filled.VisibilityOff,
+                onClick = { close(hide) })
+        }
+        manage?.onDelete?.let { delete ->
+            NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_group_delete), icon = Icons.Filled.Delete,
+                onClick = { close(delete) })
+        }
+        manage?.let {
+            NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_group_manage_all), icon = Icons.Filled.Sort,
+                onClick = { close(it.onManage) })
+        }
         Spacer(Modifier.height(NuvioTokens.Space.s12))
     }
 }
@@ -120,7 +155,7 @@ internal fun GroupActionsSheet(group: ChannelGroup, channels: List<LiveChannel> 
 /** Long press on Recently watched: clear the whole list. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RecentActionsSheet(group: ChannelGroup, onDismiss: () -> Unit) {
+private fun RecentActionsSheet(group: ChannelGroup, manage: GroupManageActions?, onDismiss: () -> Unit) {
     val tokens = MaterialTheme.nuvio
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -144,6 +179,10 @@ private fun RecentActionsSheet(group: ChannelGroup, onDismiss: () -> Unit) {
                 scope.launch { dismissNuvioBottomSheet(sheetState) { onDismiss() } }
             },
         )
+        manage?.let {
+            NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_group_manage_all), icon = Icons.Filled.Sort,
+                onClick = { scope.launch { dismissNuvioBottomSheet(sheetState) { onDismiss(); it.onManage() } } })
+        }
         Spacer(Modifier.height(NuvioTokens.Space.s12))
     }
 }

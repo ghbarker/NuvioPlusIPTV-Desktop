@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv.ui
 
+import nuvio.composeapp.generated.resources.livetv_parental_pin
+import com.nuvio.app.features.livetv.parental.ParentalControls
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -104,6 +106,16 @@ fun LiveTvManageScreen(
     modifier: Modifier = Modifier,
     startWithChannels: Boolean = false,
 ) {
+    // This page lists everything, locked groups too, so it asks for the PIN on each visit.
+    var allowed by remember { mutableStateOf(false) }
+    if (!allowed && ParentalControls.enabled()) {
+        ParentalPinDialog(
+            title = stringResource(Res.string.livetv_parental_pin),
+            onDismiss = { if (!allowed) onBack() },
+            onPin = { pin -> ParentalControls.checkPin(pin).also { if (it) allowed = true } },
+        )
+        return
+    }
     val tokens = MaterialTheme.nuvio
     var tab by rememberSaveable { mutableStateOf(if (startWithChannels) "channels" else "groups") }
     var menu by remember { mutableStateOf(false) }

@@ -7,6 +7,23 @@
  */
 package com.nuvio.app.features.livetv.ui
 
+import nuvio.composeapp.generated.resources.livetv_group_delete_message
+import nuvio.composeapp.generated.resources.livetv_group_delete
+import nuvio.composeapp.generated.resources.livetv_group_rename
+import nuvio.composeapp.generated.resources.livetv_rename_hint
+import nuvio.composeapp.generated.resources.action_delete
+import nuvio.composeapp.generated.resources.action_save
+import nuvio.composeapp.generated.resources.action_cancel
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import com.nuvio.app.core.ui.onDesktopSecondaryClick
+import com.nuvio.app.features.livetv.data.LiveTvPreferences
+import com.nuvio.app.features.livetv.parental.ParentalControls
+import com.nuvio.app.core.ui.NuvioInputField
+import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.core.ui.DialogButtons
+import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.DialogButton
 import androidx.compose.foundation.ScrollState
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Star
@@ -119,6 +136,16 @@ internal fun WindowsGuideGroups(
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.nuvio.colors
+    // Right-click a group to tidy the list without leaving the Guide.
+    var menuFor by remember { mutableStateOf<LiveGroupSection?>(null) }
+    var renaming by remember { mutableStateOf<ChannelGroup?>(null) }
+    var deleting by remember { mutableStateOf<ChannelGroup?>(null) }
+    var managing by remember { mutableStateOf(false) }
+    val pinGate = rememberPinGate()
+    fun guarded(group: ChannelGroup, action: () -> Unit) {
+        val locked = ParentalControls.isLocked(group.id, group.title, LiveTvPreferences.currentSettings(), LiveTvPreferences.currentUserState().lockedGroups)
+        if (locked) pinGate.run(action) else action()
+    }
     val selectedIndex = remember(sections, selectedId) { sections.indexOfFirst { it.group.id == selectedId } }
     LaunchedEffect(selectedIndex, selectedId) {
         if (selectedIndex >= 0 && state.layoutInfo.visibleItemsInfo.none { it.index == selectedIndex }) {
@@ -141,7 +168,8 @@ internal fun WindowsGuideGroups(
         }
         if (allowAll) {
             Box(Modifier.guideMouse(state).padding(end = 9.dp, bottom = 6.dp)) {
-                GroupChoice(ChannelGroup.ALL, stringResource(Res.string.livetv_guide_all), selectedId, rowHeight, icons, select)
+                GroupChoice(ChannelGroup.ALL, stringResource(Res.string.livetv_guide_all), selectedId, rowHeight, icons, select,
+                    onActions = { managing = true })
             }
         }
         Box(Modifier.fillMaxSize()) {
@@ -150,21 +178,61 @@ internal fun WindowsGuideGroups(
                 items(sections, key = { it.group.id }) {
                     val group = it.group
                     GroupChoice(group.id, if (counts) group.title + " · " + group.count else group.title,
-                        selectedId, rowHeight, icons, select)
+                        selectedId, rowHeight, icons, select, onActions = { menuFor = it })
                 }
             }
             NuvioDesktopVerticalScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
     }
+    menuFor?.let { section ->
+        val group = section.group
+        val own = group.id.startsWith(ChannelGroup.CUSTOM_PREFIX)
+        GroupActionsSheet(group, section.channels, manage = GroupManageActions(
+            onRename = { guarded(group) { renaming = group } }.takeUnless { group.special },
+            onHide = { LiveTvPreferences.setGroupHidden(group.id, true); Unit }.takeUnless { group.special },
+            onDelete = { guarded(group) { deleting = group } }.takeIf { own },
+            onManage = { managing = true },
+        ), onDismiss = { menuFor = null })
+    }
+    renaming?.let { group ->
+        var name by remember(group.id) { mutableStateOf(group.title) }
+        DialogSurface(onDismissRequest = { renaming = null }, title = stringResource(Res.string.livetv_group_rename)) {
+            NuvioInputField(value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.livetv_rename_hint))
+            DialogButtons {
+                DialogButton(text = stringResource(Res.string.action_cancel), onClick = { renaming = null })
+                DialogButton(text = stringResource(Res.string.action_save), style = DialogButtonStyle.Primary, onClick = {
+                    LiveTvPreferences.setGroupName(group.id, name.trim().takeIf { it.isNotBlank() && it != group.title })
+                    renaming = null
+                })
+            }
+        }
+    }
+    deleting?.let { group ->
+        DialogSurface(onDismissRequest = { deleting = null }, title = stringResource(Res.string.livetv_group_delete),
+            message = stringResource(Res.string.livetv_group_delete_message, group.title)) {
+            DialogButtons {
+                DialogButton(text = stringResource(Res.string.action_cancel), onClick = { deleting = null })
+                DialogButton(text = stringResource(Res.string.action_delete), style = DialogButtonStyle.Primary, onClick = {
+                    LiveTvPreferences.deleteCustomGroup(group.id)
+                    deleting = null
+                })
+            }
+        }
+    }
+    if (managing) Dialog(onDismissRequest = { managing = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        LiveTvManageScreen(onBack = { managing = false }, modifier = Modifier.fillMaxSize())
+    }
 }
 
 @Composable
-private fun GroupChoice(id: String, label: String, current: String?, height: Dp, showIcon: Boolean, select: (String) -> Unit) {
+private fun GroupChoice(id: String, label: String, current: String?, height: Dp, showIcon: Boolean, select: (String) -> Unit,
+    onActions: () -> Unit) {
     val colors = MaterialTheme.nuvio.colors
     val active = id == current
     Row(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(14.dp))
         .background(if (active) tvRed.copy(alpha = .16f) else colors.surface)
         .guideTarget(id, first = true)
+        .onDesktopSecondaryClick(onActions)
         .selectable(active, role = Role.Tab) { select(id) }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val icon = when (id) {
