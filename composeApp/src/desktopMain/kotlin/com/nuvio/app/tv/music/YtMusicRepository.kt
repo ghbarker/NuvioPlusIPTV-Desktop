@@ -122,26 +122,59 @@ internal open class YtMusicRepository(
         browseId: String,
         region: String? = null,
     ): Result<DetailPage> = call("detail:$browseId") {
+        allPages(firstDetailPage(browseId, region)) { token ->
+            YtMusicParser.parseDetail(browseId = "", root = innertube.browseContinuation(token, region = region))
+        }
+    }
+
+    private suspend fun firstDetailPage(browseId: String, region: String?): DetailPage {
         val raw = innertube.browse(browseId, region = region)
         val parsed = YtMusicParser.parseDetail(browseId, raw)
-        if (!browseId.startsWith("MPREb")) return@call parsed
+        if (!browseId.startsWith("MPREb")) return parsed
 
-        val backingPlaylist = YtMusicParser.parseAlbumPlaylistId(raw) ?: return@call parsed
+        val backingPlaylist = YtMusicParser.parseAlbumPlaylistId(raw) ?: return parsed
         val playlistRaw = runCatching {
             innertube.browse("VL${backingPlaylist.removePrefix("VL")}", region = region)
-        }.getOrNull() ?: return@call parsed
+        }.getOrNull() ?: return parsed
         val playlistDetail = YtMusicParser.parseDetail(browseId, playlistRaw)
         val useBacking = playlistDetail.songs.size > parsed.songs.size ||
             (playlistDetail.songs.isNotEmpty() && playlistDetail.continuation != null)
-        if (!useBacking) return@call parsed
+        if (!useBacking) return parsed
 
-        parsed.copy(
+        return parsed.copy(
             songs = playlistDetail.songs.map { song ->
                 if (song.albumId == null) song.copy(albumId = browseId, albumName = song.albumName ?: parsed.title)
                 else song
             },
             continuation = playlistDetail.continuation,
         )
+    }
+
+    /**
+     * A long playlist comes about 100 songs at a time: the rest is added, so Play and Download all
+     * cover the whole list. A page that fails keeps what was read.
+     */
+    internal suspend fun allPages(first: DetailPage, more: suspend (String) -> DetailPage): DetailPage {
+        if (first.type == BrowseType.ARTIST) return first
+        var songs = first.songs
+        var token = first.continuation
+        val seen = HashSet<String>()
+        while (songs.isNotEmpty() && !token.isNullOrBlank() && seen.add(token) && seen.size <= MAX_PAGES) {
+            val page = try {
+                more(token)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.w { "a later page failed: ${e.message}" }
+                break
+            }
+            val known = songs.mapTo(HashSet()) { it.videoId }
+            val added = page.songs.filter { it.videoId !in known }
+            if (added.isEmpty()) break
+            songs = songs + added
+            token = page.continuation
+        }
+        return first.copy(songs = songs, continuation = null)
     }
 
     open suspend fun moreDetail(
@@ -236,9 +269,23 @@ internal open class YtMusicRepository(
             playlistId.startsWith("VL") || playlistId.startsWith("FE") -> playlistId
             else -> "VL$playlistId"
         }
-        YtMusicParser.parseTvPlaylistSongs(
-            innertube.browseTvAccount(normalizedId, auth = auth, region = region),
-        )
+        val first = innertube.browseTvAccount(normalizedId, auth = auth, region = region)
+        val songs = LinkedHashMap<String, Song>()
+        YtMusicParser.parseTvPlaylistSongs(first).forEach { songs.putIfAbsent(it.videoId, it) }
+        var token = YtMusicParser.continuationToken(first)
+        val seen = HashSet<String>()
+        while (songs.isNotEmpty() && token != null && seen.add(token) && seen.size <= MAX_PAGES) {
+            val next = try {
+                innertube.browseTvAccount(auth = auth, region = region, continuation = token)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                break
+            }
+            YtMusicParser.parseTvPlaylistSongs(next).forEach { songs.putIfAbsent(it.videoId, it) }
+            token = YtMusicParser.continuationToken(next)
+        }
+        songs.values.toList()
     }
 
     private fun searchIdentityKey(result: SearchResult): String = when (result) {
@@ -257,6 +304,7 @@ internal open class YtMusicRepository(
 
     companion object {
         private const val TAG = "YtMusicRepository"
+        private const val MAX_PAGES = 50
         private const val CHARTS_PARAMS = "sgYPRkVtdXNpY19leHBsb3Jl"
         private const val LIKED_MUSIC_BROWSE_ID = "VLLM"
         private const val ACCOUNT_PLAYLISTS_BROWSE_ID = "FEplaylist_aggregation"
