@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui.sports
 
+import com.nuvio.app.core.ui.onDesktopSecondaryClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -329,6 +330,7 @@ private fun MobileSportsGameCard(
             .background(tokens.colors.surfaceElevated)
             .border(if (selected) 2.dp else tokens.borders.thin,
                 if (selected) tokens.colors.accent else tokens.colors.borderDefault, tokens.shapes.compactCard)
+            .onDesktopSecondaryClick(onLongClick)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = NuvioTokens.Space.s8, vertical = NuvioTokens.Space.s4),

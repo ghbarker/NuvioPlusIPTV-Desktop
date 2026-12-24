@@ -1,5 +1,9 @@
 package com.nuvio.app.features.livetv.ui
 
+import nuvio.composeapp.generated.resources.windows_hide
+import com.nuvio.app.core.ui.onDesktopSecondaryClick
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -283,9 +287,16 @@ private fun TidyFolder(
     initials: String? = null,
 ) {
     val tokens = MaterialTheme.nuvio
+    // Right click asks first: hiding happens at once.
+    var menu by remember { mutableStateOf(false) }
     Column(Modifier.width(144.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        DropdownMenu(menu, onDismissRequest = { menu = false }) {
+            PlatformBackHandler(enabled = true) { menu = false }
+            DropdownMenuItem(text = { Text(stringResource(Res.string.windows_hide)) }, onClick = { menu = false; onHide() })
+        }
         Box(Modifier.fillMaxWidth().aspectRatio(1.4f).clip(RoundedCornerShape(NuvioTokens.Radius.md))
-            .background(tokens.colors.surface).combinedClickable(onClick = onClick, onLongClick = onHide), contentAlignment = Alignment.Center) {
+            .background(tokens.colors.surface).onDesktopSecondaryClick { menu = true }
+            .combinedClickable(onClick = onClick, onLongClick = onHide), contentAlignment = Alignment.Center) {
             if (image != null) AsyncImage(model = image, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else if (!initials.isNullOrBlank() && !locked) Box(Modifier.size(56.dp).clip(CircleShape).background(tokens.colors.accent.copy(alpha = 0.22f)),
                 contentAlignment = Alignment.Center) {

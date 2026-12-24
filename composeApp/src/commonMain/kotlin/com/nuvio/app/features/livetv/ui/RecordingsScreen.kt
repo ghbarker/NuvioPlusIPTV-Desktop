@@ -1163,7 +1163,7 @@ private fun padMinutes(m: Int): String =
 @Composable
 private fun PadChips(choices: List<Int>, selected: Int, default: Int, onPick: (Int) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth().wheelRow(),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)
     ) {
         Chip(label = stringResource(Res.string.livetv_rec_pad_default, padMinutes(default)), selected = selected < 0, onClick = { onPick(-1) })
@@ -1249,7 +1249,7 @@ internal fun ManualRecordingDialog(channel: LiveChannel, scheduleOnly: Boolean, 
         startNow -> now
         else -> parseTime(time, tomorrow, now)
     }
-    DialogSurface(onDismissRequest = onDismiss, title = stringResource(if (scheduleOnly) Res.string.livetv_rec_schedule else Res.string.livetv_rec_record_now)) {
+    DialogSurface(onDismissRequest = onDismiss, title = stringResource(if (scheduleOnly) Res.string.livetv_rec_schedule else Res.string.livetv_rec_record_now), scrollable = true) {
         if (scheduleOnly && RecordingPlatform.available) {
             Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
                 Chip(label = stringResource(Res.string.livetv_rec_by_time), selected = !keywordMode, onClick = { if (!savingKeyword) keywordMode = false })
@@ -1304,7 +1304,7 @@ internal fun ManualRecordingDialog(channel: LiveChannel, scheduleOnly: Boolean, 
         }
         // Repeat: the same time every week on the days picked.
         Text(stringResource(Res.string.livetv_rec_repeat), style = MaterialTheme.typography.labelMedium, color = tokens.colors.textSecondary)
-        Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8), modifier = Modifier.wheelRow()) {
             val presets = listOf(
                 Res.string.livetv_rec_repeat_once to emptySet<Int>(),
                 Res.string.livetv_rec_repeat_every_day to (1..7).toSet(),
@@ -1318,7 +1318,7 @@ internal fun ManualRecordingDialog(channel: LiveChannel, scheduleOnly: Boolean, 
             }
             Chip(label = stringResource(Res.string.livetv_rec_repeat_pick), selected = pickingDays, onClick = { pickingDays = true; startNow = false })
         }
-        if (pickingDays) Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        if (pickingDays) Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4), modifier = Modifier.wheelRow()) {
             // Monday first, Sunday last.
             listOf(2, 3, 4, 5, 6, 7, 1).forEach { d ->
                 Chip(label = RecordingRules.dayName(d), selected = d in repeatDays, onClick = {

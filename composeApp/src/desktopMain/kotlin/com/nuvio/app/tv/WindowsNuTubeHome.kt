@@ -8,6 +8,7 @@
 
 package com.nuvio.app.tv
 
+import com.nuvio.app.features.livetv.ui.DragRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -74,7 +75,7 @@ internal fun WindowsNuTubeHomeRow(
             Modifier.padding(horizontal = sectionPadding),
             style = MaterialTheme.typography.titleLarge,
         )
-        LazyRow(
+        DragRow(
             contentPadding = PaddingValues(horizontal = sectionPadding, vertical = 3.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

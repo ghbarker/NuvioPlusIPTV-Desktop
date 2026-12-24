@@ -799,7 +799,7 @@ private fun GuideGrid(
             )
         }
         if (tv == null || searching || languageActive || coverageActive) Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s6),
+            modifier = Modifier.fillMaxWidth().wheelRow().padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s6),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         ) {
             val searchingNow = searching && query.isNotBlank()
@@ -1013,7 +1013,7 @@ private fun GuideGrid(
                         onProgram = {
                             if (tv != null) cursor = channel to it
                             // Desktop: a click previews, a second click plays, a right click opens the menu.
-                            if (com.nuvio.app.isDesktop) previewThenPlay(channel, it.startMs.toString()) {
+                            if (com.nuvio.app.isDesktop && it.startMs <= now) previewThenPlay(channel, it.startMs.toString()) {
                                 if (LiveTvCatchup.isReplayable(channel, it, now) && !it.isLive(now)) onPlayCatchup(channel, it)
                                 else onPlayChannel(channel, it.title.takeIf { _ -> it.eventScheduleEstimatedEnd == null && it.isLive(now) })
                             } else detail = channel to it
@@ -1130,7 +1130,7 @@ private fun GuideRow(
             isFavorite = isFavorite,
             onPlay = onPlay,
             modifier = Modifier.width(stationWidth).fillMaxHeight().padding(horizontal = NuvioTokens.Space.s6)
-                .clip(RoundedCornerShape(14.dp)).onDesktopSecondaryClick(onActions)
+                .clip(RoundedCornerShape(14.dp)).onDesktopSecondaryClick(onActions).onMenuKey(onActions)
                 .guideTarget(channel.key, first = !groupsVisible) { onHighlight(null) },
         )
         Box(modifier = Modifier.weight(1f).fillMaxHeight().horizontalScroll(hScroll)) {
@@ -1197,6 +1197,7 @@ private fun GuideRow(
                                     .border(1.dp, if (live) tokens.colors.accent.copy(alpha = .4f) else tokens.colors.textPrimary.copy(alpha = .06f), shape))
                             .guideTarget(p.startMs) { onHighlight(p) }
                             .onDesktopSecondaryClick { onProgramMenu(p) }
+                            .onMenuKey { onProgramMenu(p) }
                             .clickable { onProgram(p) },
                     ) {
                         val content = if (LocalTvSurface.current == null) Modifier else Modifier.layout { measurable, constraints ->

@@ -550,6 +550,7 @@ private fun GroupCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(NuvioTokens.Radius.xl))
             .background(tokens.colors.surface)
+            .then(if (onLongClick != null) Modifier.onDesktopSecondaryClick(onLongClick) else Modifier)
             .combinedClickable(onClick = onToggle, onLongClick = onLongClick)
             .padding(NuvioTokens.Space.s12),
         verticalAlignment = Alignment.CenterVertically,

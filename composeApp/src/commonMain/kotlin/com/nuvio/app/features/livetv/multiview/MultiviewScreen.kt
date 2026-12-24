@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.multiview
 
+import com.nuvio.app.features.livetv.ui.wheelRow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -975,7 +976,7 @@ private fun MultiviewPickerControls(
     }
     if (singleRow) {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
+            Modifier.fillMaxWidth().wheelRow().heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -990,17 +991,17 @@ private fun MultiviewPickerControls(
         }
     } else {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
+            Modifier.fillMaxWidth().wheelRow().heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) { layouts() }
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
+            Modifier.fillMaxWidth().wheelRow().heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) { panes() }
         if (hasSources) Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
+            Modifier.fillMaxWidth().wheelRow().heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) { sources() }

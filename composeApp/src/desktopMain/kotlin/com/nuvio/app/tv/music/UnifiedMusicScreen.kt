@@ -5,6 +5,10 @@
  */
 package com.nuvio.app.tv.music
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import com.nuvio.app.features.livetv.ui.ChipRow
+import com.nuvio.app.features.livetv.ui.DragRow
 import com.nuvio.app.core.ui.NuvioToastController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -258,7 +262,7 @@ internal fun UnifiedMusicScreen(
                     Spacer(Modifier.height(10.dp))
                     MusicSectionHeading("From your PC", "Unplayed tracks in your local library")
                     Spacer(Modifier.height(10.dp))
-                    LazyRow(
+                    DragRow(
                         contentPadding = PaddingValues(horizontal = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
@@ -318,7 +322,7 @@ internal fun UnifiedMusicScreen(
                     Spacer(Modifier.height(16.dp))
                     MusicSectionHeading("Local playlists", "${shelf.playlists.size} saved")
                     Spacer(Modifier.height(8.dp))
-                    LazyRow(
+                    DragRow(
                         contentPadding = PaddingValues(horizontal = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -408,6 +412,7 @@ internal fun UnifiedMusicScreen(
     }
 
     if (showPartyDialog && library != null) {
+        PlatformBackHandler(true) { showPartyDialog = false }
         Dialog(
             onDismissRequest = { showPartyDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -434,6 +439,7 @@ internal fun UnifiedMusicScreen(
     }
 
     if (showSettingsDialog) {
+        PlatformBackHandler(true) { showSettingsDialog = false }
         Dialog(
             onDismissRequest = { showSettingsDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -661,6 +667,7 @@ private fun MusicTopNavigationBar(
         UnifiedMusicTab.Local to Icons.Outlined.Folder,
         UnifiedMusicTab.Search to Icons.Outlined.Search,
     )
+    val narrow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } < 1100.dp
     Row(
         Modifier
             .fillMaxWidth()
@@ -708,7 +715,7 @@ private fun MusicTopNavigationBar(
                     tint = if (selected) onAccent else Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.size(18.dp),
                 )
-                Text(
+                if (!narrow || selected) Text(
                     tab.label,
                     color = if (selected) onAccent else Color.White.copy(alpha = 0.88f),
                     fontSize = 13.sp,
@@ -1639,7 +1646,7 @@ private fun UnifiedSearchTab(
         }
         if (state.suggestions.isNotEmpty()) {
             item(key = "search-suggestions") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.suggestions, key = { it }) { suggestion ->
                         TvChoice(suggestion, false, Icons.Outlined.Search) {
                             onSubmit(suggestion)
@@ -1649,7 +1656,7 @@ private fun UnifiedSearchTab(
             }
         }
         item(key = "search-filters") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChipRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(SearchFilter.entries) { filter ->
                     TvChoice(filter.label, state.filter == filter) { onFilterChange(filter) }
                 }
@@ -1730,7 +1737,7 @@ private fun UnifiedSearchTab(
                     Text("Albums, Artists & Playlists", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 }
                 item(key = "search-browses-row") {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    DragRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         itemsIndexed(browses, key = { i, b -> "sr-b:${b.browseId ?: b.title}#$i" }) { _, item ->
                             if (item.type == BrowseType.ARTIST) {
                                 ArtistCircleCard(item.title, item.thumbnailUrl) { onOpenBrowse(item) }
@@ -1989,7 +1996,7 @@ private fun ScrollableMusicRow(
     Box(Modifier.fillMaxWidth()) {
         LazyRow(
             state = rowState,
-            modifier = Modifier.fillMaxWidth().browseMouse(rowState, null),
+            modifier = Modifier.fillMaxWidth().browseMouse(null, rowState, pageWheel = true),
             contentPadding = PaddingValues(horizontal = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             content = content,

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.ui.window.DialogProperties
 import nuvio.composeapp.generated.resources.sharing_f_live_open_group
 import nuvio.composeapp.generated.resources.sharing_f_live_guide_size
 import com.nuvio.app.features.livetv.model.effectiveOpenGroup
@@ -2954,8 +2955,9 @@ private fun M3uForm(existing: PlaylistSource?, onDismiss: () -> Unit) {
     var includeVod by remember { mutableStateOf(existing?.importVod ?: true) }
     var guideLink by remember { mutableStateOf("") }
     val defaultPlaylistName = stringResource(Res.string.livetv_playlist_default_name)
-    DialogSurface(onDismissRequest = onDismiss, title = stringResource(if (existing == null) Res.string.livetv_add_m3u else Res.string.action_edit)) {
-        NuvioInputField(value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.livetv_field_name))
+    DialogSurface(onDismissRequest = onDismiss, title = stringResource(if (existing == null) Res.string.livetv_add_m3u else Res.string.action_edit),
+        properties = DialogProperties(dismissOnClickOutside = false), scrollable = true) {
+        NuvioInputField(modifier = Modifier.dialogField(), value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.livetv_field_name))
         NuvioInputField(value = url, onValueChange = { url = it }, placeholder = stringResource(Res.string.livetv_field_url))
         NuvioInputField(value = ua, onValueChange = { ua = it }, placeholder = stringResource(Res.string.livetv_field_user_agent))
         if (existing == null) NuvioInputField(value = guideLink, onValueChange = { guideLink = it }, placeholder = stringResource(Res.string.livetv_field_guide_link))
@@ -2995,8 +2997,9 @@ private fun XtreamForm(existing: PlaylistSource?, onDismiss: () -> Unit) {
     var includeLive by remember { mutableStateOf(existing?.importLive ?: true) }
     var includeVod by remember { mutableStateOf(existing?.importVod ?: true) }
     var guideLink by remember { mutableStateOf("") }
-    DialogSurface(onDismissRequest = onDismiss, title = stringResource(if (existing == null) Res.string.livetv_add_xtream else Res.string.action_edit)) {
-        NuvioInputField(value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.livetv_field_name))
+    DialogSurface(onDismissRequest = onDismiss, title = stringResource(if (existing == null) Res.string.livetv_add_xtream else Res.string.action_edit),
+        properties = DialogProperties(dismissOnClickOutside = false), scrollable = true) {
+        NuvioInputField(modifier = Modifier.dialogField(), value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.livetv_field_name))
         NuvioInputField(value = server, onValueChange = { server = it }, placeholder = stringResource(Res.string.livetv_field_server))
         if (com.nuvio.app.features.livetv.data.LiveTvDns.supported) {
             NuvioInputField(value = backupServers, onValueChange = { backupServers = it },
@@ -3054,10 +3057,11 @@ private fun StalkerForm(existing: PlaylistSource?, onDismiss: () -> Unit) {
     val normalizedMac = mac.trim().replace('-', ':').uppercase()
     val validPortal = runCatching { Url(portal.trim()).let { it.protocol.name in setOf("http", "https") && it.host.isNotBlank() && it.user.isNullOrEmpty() && it.password.isNullOrEmpty() } }.getOrDefault(false)
     val validMac = Regex("(?:[0-9A-F]{2}:){5}[0-9A-F]{2}").matches(normalizedMac)
-    DialogSurface(onDismissRequest = onDismiss, title = stringResource(if (existing == null) Res.string.livetv_add_stalker else Res.string.action_edit)) {
+    DialogSurface(onDismissRequest = onDismiss, title = stringResource(if (existing == null) Res.string.livetv_add_stalker else Res.string.action_edit),
+        properties = DialogProperties(dismissOnClickOutside = false), scrollable = true) {
         Column(modifier = Modifier.weight(1f, fill = false).heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap)) {
-            NuvioInputField(name, { name = it }, stringResource(Res.string.livetv_field_name))
+            NuvioInputField(modifier = Modifier.dialogField(), name, { name = it }, stringResource(Res.string.livetv_field_name))
             NuvioInputField(portal, { portal = it }, stringResource(Res.string.livetv_stalker_portal))
             NuvioInputField(mac, { mac = it }, stringResource(Res.string.livetv_stalker_mac))
             Text(stringResource(Res.string.livetv_stalker_device_binding), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
@@ -3526,8 +3530,9 @@ private fun EpgForm(existing: EpgSource?, onDismiss: () -> Unit) {
             .onFailure { fileFailed = true; fileNote = failedText }
     }
     val isFile = com.nuvio.app.features.livetv.data.GuideFiles.isUpload(url)
-    DialogSurface(onDismissRequest = onDismiss, title = stringResource(if (existing == null) Res.string.livetv_add_epg else Res.string.action_edit)) {
-        NuvioInputField(value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.livetv_field_name))
+    DialogSurface(onDismissRequest = onDismiss, title = stringResource(if (existing == null) Res.string.livetv_add_epg else Res.string.action_edit),
+        properties = DialogProperties(dismissOnClickOutside = false), scrollable = true) {
+        NuvioInputField(modifier = Modifier.dialogField(), value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.livetv_field_name))
         if (!isFile) NuvioInputField(value = url, onValueChange = { url = it }, placeholder = stringResource(Res.string.livetv_field_xmltv_url))
         if (!isFile) NuvioInputField(value = ua, onValueChange = { ua = it }, placeholder = stringResource(Res.string.livetv_field_user_agent))
         if (existing == null || isFile) {

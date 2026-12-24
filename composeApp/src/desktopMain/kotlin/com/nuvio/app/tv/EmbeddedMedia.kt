@@ -7,6 +7,7 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -331,6 +332,7 @@ internal fun NuTubeSettingsSheet(
     hideShorts: Boolean,
     onDismiss: () -> Unit,
 ) {
+    PlatformBackHandler(true, onDismiss)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -649,7 +651,7 @@ internal fun MediaGrid(
                     page.videoHomeSignIn && cards.isEmpty() -> {
                         MediaMessage(
                             title = if (page.path == "/") "Home is picked for you" else "Sign in to see your ${page.label}",
-                            detail = "Sign in with your YouTube account using a quick TV activation code or QR code.",
+                            detail = "Sign in with your YouTube account using an activation code or QR code.",
                             action = if (onSignIn != null) "Sign in" else "Search",
                             onAction = onSignIn ?: { model.search = true },
                         )
@@ -1144,7 +1146,7 @@ private fun MediaHomeShelves(
                             Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                                 LazyRow(
                                     state = rowState,
-                                    modifier = Modifier.browseMouse(null, rowState),
+                                    modifier = Modifier.browseMouse(null, rowState, pageWheel = true),
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {
                                     itemsIndexed(row.value, key = { _, card -> card.catalogKey }) { index, card ->
