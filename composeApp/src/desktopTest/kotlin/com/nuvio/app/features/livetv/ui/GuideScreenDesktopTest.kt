@@ -200,12 +200,10 @@ class GuideScreenDesktopTest {
             open("liveChannels")
             press(java.awt.event.KeyEvent.VK_DOWN)
             delay(500)
-            press(java.awt.event.KeyEvent.VK_DOWN)
-            delay(500)
             picture("over-video-keys", shot())
             press(java.awt.event.KeyEvent.VK_ENTER)
             until("Enter on a channel switches to it") { switched.isNotEmpty() }
-            println("switched by keyboard: $switched")
+            assertEquals(listOf(channels[1].name), switched, "one press down from the channel being watched")
         } finally {
             window.dispose()
         }

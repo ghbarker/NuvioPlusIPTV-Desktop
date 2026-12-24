@@ -511,8 +511,8 @@ internal fun LiveTvPlayerOverlay(
             else -> (maxHeight / 2 + maxWidth * (9f / 32f)).coerceAtMost(maxHeight * 0.55f)
         }
         val panelWidth: Dp = when {
-            windows != null && panel == OverlayPanel.CHANNELS && !guide && liveSettings.overlayShowDetails ->
-                maxOf(maxWidth * 0.55f, 640.dp).coerceAtMost(maxWidth)
+            windows != null && panel == OverlayPanel.CHANNELS && !guide && liveSettings.overlayShowDetails && maxWidth >= 960.dp ->
+                maxOf(maxWidth * 0.55f, 640.dp)
             // Wide enough to read in a small window.
             windows != null -> maxOf(maxWidth * 0.4f, 460.dp).coerceAtMost(maxWidth)
             sideways -> minOf(maxWidth * 0.5f, 420.dp)
@@ -658,7 +658,10 @@ internal fun LiveTvPlayerOverlay(
                 } else {
                     val start = channels.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
                     val listState = rememberLazyListState(initialFirstVisibleItemIndex = start)
+                    // A small window keeps the list only, so there is still a picture to see.
                     val details = windows != null && liveSettings.overlayShowDetails && panelWidth >= 640.dp
+                    // Arrow keys start from the channel you're watching.
+                    val playingRow = remember { FocusRequester() }
                     var highlighted by remember(section?.group?.id, currentKey) { mutableStateOf(currentKey) }
                     Row(Modifier.fillMaxSize()) {
                     LazyColumn(
@@ -669,7 +672,10 @@ internal fun LiveTvPlayerOverlay(
                     ) {
                         items(channels, key = { it.key }) { c ->
                             val nn = visibleListing(c.key, now, generation)?.now
+                            val start = windows != null && !recentFirst && c.key == currentKey
+                            if (start) LaunchedEffect(section?.group?.id) { playingRow.requestFocus() }
                             PanelChannelRow(c, nn, now, playing = c.key == currentKey,
+                                modifier = if (start) Modifier.focusRequester(playingRow) else Modifier,
                                 onHighlight = if (details) ({ highlighted = c.key }) else null) { tune(c, nn?.title) }
                         }
                     }
@@ -793,7 +799,7 @@ private fun SegmentButton(label: String, selected: Boolean, modifier: Modifier, 
 @Composable
 private fun PanelChannelRow(
     channel: LiveChannel, now: EpgProgram?, nowMs: Long, playing: Boolean,
-    onHighlight: (() -> Unit)? = null, onClick: () -> Unit,
+    onHighlight: (() -> Unit)? = null, modifier: Modifier = Modifier, onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val source = remember { MutableInteractionSource() }
@@ -808,13 +814,16 @@ private fun PanelChannelRow(
     }
     val settings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(NuvioTokens.Radius.lg)
+    // Over video the built-in focus shading is too faint to steer by.
+    val steering = focused && LocalOverVideo.current != null
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(if (playing) tokens.colors.accent.copy(alpha = 0.22f)
                 else tokens.colors.surface.copy(alpha = if (LocalOverVideo.current != null) 0.65f else 1f))
-            .border(if (playing) 1.5.dp else 0.dp, if (playing) tokens.colors.accent else Color.Transparent, shape)
+            .border(if (steering) 3.dp else if (playing) 1.5.dp else 0.dp,
+                if (steering) tokens.colors.focusRing else if (playing) tokens.colors.accent else Color.Transparent, shape)
             .hoverable(source)
             .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
             .padding(horizontal = NuvioTokens.Space.s8, vertical = NuvioTokens.Space.s8),
