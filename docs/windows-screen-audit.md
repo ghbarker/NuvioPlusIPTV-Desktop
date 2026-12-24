@@ -1,5 +1,19 @@
 # Windows and TV screen review
 
+## December 24 TV match
+
+Reference [Brian’s TV dev at e056bce7a0](https://github.com/homelessbrian/NuvioPlusIPTV/tree/e056bce7a0). Every TV change since the last match was compared with the Windows code. Guide, recordings, sync, On Demand, Calendar, Sports, Live TV, Music and NuTube fixes that apply here were brought over, each group with desktop tests that failed first.
+
+Not brought over, because Windows does it another way or already behaves like this:
+
+- Speed and memory work for TV boxes, remote-control focus fixes and the soft launch.
+- Seek previews. Windows makes them with its own reader, for local files, while seeking.
+- Player fixes in the TV’s Android player. Windows plays with mpv and has its own reconnect rules.
+- NuTube retry and client switching. A retry on Windows already asks for a new link.
+- Phone setup pages, saved lyrics sources and the Music queue store.
+
+Several small changes have no test of their own, such as no reminder for a game that is off or over and closing an old network folder in the background. The Android and iOS versions of the shared code were edited but not built.
+
 ## December 22 full Windows polish verification
 
 The Windows clock now follows the shared 24-hour preference used by the Guide and Calendar. The packaged app was launched on a separate Windows desktop with fresh app-data directories. Fullscreen and restore were exercised there without switching the user's desktop.

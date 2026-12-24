@@ -69,6 +69,8 @@ fun DialogSurface(
             usePlatformDefaultWidth = false,
         ),
     ) {
+        // On desktop, Escape goes to the last Back handler: without one here it left the page behind the dialog.
+        PlatformBackHandler(enabled = properties.dismissOnBackPress, onBack = onDismissRequest)
         Surface(
             modifier = modifier
                 .fillMaxWidth()

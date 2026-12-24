@@ -104,8 +104,15 @@ private fun Modifier.tvHighlight(
     val hover by source.collectIsHoveredAsState()
     var focused by remember { mutableStateOf(false) }
     val highlight by rememberUpdatedState(onHighlight)
-    LaunchedEffect(hover, focused, identity) {
-        if (hover || focused) {
+    // Apart, so that moving the pointer off the focused item doesn't announce it again over the one now pointed at.
+    LaunchedEffect(hover, identity) {
+        if (hover) {
+            delay(120)
+            highlight()
+        }
+    }
+    LaunchedEffect(focused, identity) {
+        if (focused) {
             delay(120)
             highlight()
         }
