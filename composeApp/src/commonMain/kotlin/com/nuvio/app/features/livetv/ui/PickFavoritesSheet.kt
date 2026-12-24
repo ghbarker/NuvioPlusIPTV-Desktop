@@ -96,7 +96,7 @@ internal fun PickFavoritesSheet(
             DialogButton(text = stringResource(Res.string.livetv_ui_clear), style = DialogButtonStyle.Secondary, onClick = { picked = emptySet() })
         }
         NuvioBottomSheetDivider()
-        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
+        LazyColumn(modifier = Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 460.dp)) {
             items(channels, key = { it.key }) { c ->
                 val on = c.key in picked
                 Row(

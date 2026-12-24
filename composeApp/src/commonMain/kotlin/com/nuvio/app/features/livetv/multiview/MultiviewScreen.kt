@@ -1,5 +1,8 @@
 package com.nuvio.app.features.livetv.multiview
 
+import com.nuvio.app.core.ui.onDesktopSecondaryClick
+import androidx.compose.ui.input.pointer.PointerType
+import com.nuvio.app.features.livetv.ui.wheelRow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -428,7 +431,10 @@ fun MultiviewScreen(
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.type == PointerEventType.Press || event.type == PointerEventType.Release) overlayTick++
+                        // A moving mouse brings the controls back, as in a video player.
+                        if (event.type == PointerEventType.Press || event.type == PointerEventType.Release ||
+                            event.type == PointerEventType.Move && event.changes.any { it.type == PointerType.Mouse }
+                        ) overlayTick++
                     }
                 }
             },
@@ -716,7 +722,7 @@ private fun MultiviewPane(
         val addChannelLabel = stringResource(Res.string.livetv_ui_mv_add_channel)
         val audioSelectedLabel = stringResource(Res.string.livetv_ui_mv_audio_selected)
         Box(
-            Modifier.fillMaxSize().combinedClickable(
+            Modifier.fillMaxSize().onDesktopSecondaryClick { if (!fullscreenPlayback) onEdit() }.combinedClickable(
                 onClick = { if (channel == null) onEdit() else onFocus() },
                 onLongClick = onEdit.takeUnless { fullscreenPlayback },
             ).semantics {
@@ -975,7 +981,7 @@ private fun MultiviewPickerControls(
     }
     if (singleRow) {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
+            Modifier.fillMaxWidth().wheelRow().heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -990,17 +996,17 @@ private fun MultiviewPickerControls(
         }
     } else {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
+            Modifier.fillMaxWidth().wheelRow().heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) { layouts() }
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
+            Modifier.fillMaxWidth().wheelRow().heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) { panes() }
         if (hasSources) Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
+            Modifier.fillMaxWidth().wheelRow().heightIn(min = 40.dp).padding(horizontal = NuvioTokens.Space.s12),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) { sources() }

@@ -218,7 +218,7 @@ private fun PreferredGroupPicker(
     val groupNames = loadedGroups?.takeIf { it.first == source }?.second
     val choices = remember(groupNames, search) { groupNames.orEmpty().filter { it.contains(search.trim(), ignoreCase = true) } }
     DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.livetv_backup_order_add_group)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
+        Row(Modifier.fillMaxWidth().wheelRow(), horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
             playlists.forEach { (id, name) -> Chip(name, selected = selected == id, onClick = { selected = id }) }
         }
         OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,

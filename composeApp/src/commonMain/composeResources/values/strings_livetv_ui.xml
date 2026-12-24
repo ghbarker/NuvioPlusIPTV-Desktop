@@ -140,7 +140,7 @@
     <string name="livetv_ui_all_playlists">All playlists</string>
     <string name="livetv_ui_playlist_all_hidden">All groups hidden</string>
     <string name="livetv_ui_playlist_profile_hidden">Hidden on this profile</string>
-    <string name="livetv_ui_tap_to_manage">Tap to manage</string>
+    <string name="livetv_ui_tap_to_manage">Click to manage</string>
     <string name="livetv_ui_add_multiview">Add to Multiview</string>
     <string name="livetv_ui_backups">Backups</string>
     <string name="livetv_ui_also_showing">Also showing %1$s</string>
@@ -151,8 +151,8 @@
     <string name="livetv_ui_mv_some_missing">Some channels you added aren't available on this profile.</string>
     <string name="livetv_ui_mv_no_other_stream">No other stream for this game right now.</string>
     <string name="livetv_ui_mv_broadcast_gone">This broadcast is no longer available.</string>
-    <string name="livetv_ui_mv_tip_sports">Tap a pane, then tap a game to play it there. Hold a game for its other streams.</string>
-    <string name="livetv_ui_mv_tip">Tap a video to hear it. Hold a pane to change its channel.</string>
+    <string name="livetv_ui_mv_tip_sports">Click a pane, then click a game to play it there. Right-click a game for its other streams.</string>
+    <string name="livetv_ui_mv_tip">Click a video to hear it. Right-click a pane to change its channel.</string>
     <string name="livetv_ui_mv_show_controls">Show controls</string>
     <string name="livetv_ui_back">Back</string>
     <string name="livetv_ui_mv_edit">Edit streams and layout</string>

@@ -320,6 +320,7 @@ internal fun CalendarScreen(
                         if (compact) {
                             var expanded by remember { mutableStateOf(false) }
                             val active = options.first { it.first == filter }
+                            PlatformBackHandler(enabled = expanded) { expanded = false }
                             Box {
                                 TvChoice(active.third, true, active.second) { expanded = true }
                                 DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
@@ -776,6 +777,7 @@ private fun AiringTab(
 ) {
     val tokens = MaterialTheme.nuvio
     val today = SportsDates.dayStart(0)
+    val columns = posterColumns()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
@@ -792,10 +794,10 @@ private fun AiringTab(
         }
         if (loading && entries.isEmpty()) item { EmptyNote(stringResource(Res.string.livetv_calendar_looking)) }
         else if (entries.isEmpty()) item { EmptyNote(problem ?: stringResource(Res.string.livetv_calendar_airing_empty)) }
-        items((entries.size + 2) / 3, key = { "ar$it" }) { r ->
+        items((entries.size + columns - 1) / columns, key = { "ar$it" }) { r ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
-                for (c in 0 until 3) {
-                    val e = entries.getOrNull(r * 3 + c)
+                for (c in 0 until columns) {
+                    val e = entries.getOrNull(r * columns + c)
                     if (e == null) Spacer(Modifier.weight(1f)) else PosterTile(e, Modifier.weight(1f), open, hold)
                 }
             }
@@ -809,7 +811,7 @@ private fun PosterTile(e: CalendarEntry, modifier: Modifier, open: (CalendarEntr
     val tokens = MaterialTheme.nuvio
     val timeText = e.airMs?.let { formatClock(it) }
     val streaming = stringResource(Res.string.livetv_calendar_streaming)
-    Column(modifier = modifier.combinedClickable(onClick = { open(e) }, onLongClick = { hold(e) })) {
+    Column(modifier = modifier.onDesktopSecondaryClick { hold(e) }.combinedClickable(onClick = { open(e) }, onLongClick = { hold(e) })) {
         Box(modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(NuvioTokens.Radius.md)).background(tokens.colors.surfaceCard)) {
             (e.poster ?: e.background)?.let { AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         }
@@ -851,6 +853,7 @@ private fun FollowingTab(
     val tokens = MaterialTheme.nuvio
     val follows = following.map { it.follow }
     val whyOf = following.associate { it.follow.id to it.whyRes }
+    val columns = posterColumns()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = follows.firstOrNull { it.id == selectedId } ?: follows.firstOrNull()
     Column(modifier = Modifier.fillMaxSize()) {
@@ -863,15 +866,16 @@ private fun FollowingTab(
             contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s8),
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         ) {
-            items((follows.size + 2) / 3, key = { "fr$it" }) { r ->
+            items((follows.size + columns - 1) / columns, key = { "fr$it" }) { r ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
-                    for (c in 0 until 3) {
-                        val f = follows.getOrNull(r * 3 + c)
+                    for (c in 0 until columns) {
+                        val f = follows.getOrNull(r * columns + c)
                         if (f == null) Spacer(Modifier.weight(1f)) else {
                             Box(
                                 modifier = Modifier.weight(1f).aspectRatio(2f / 3f).clip(RoundedCornerShape(NuvioTokens.Radius.md))
                                     .background(tokens.colors.surfaceCard)
                                     .then(if (f.id == selected?.id) Modifier.border(2.dp, tokens.colors.accent, RoundedCornerShape(NuvioTokens.Radius.md)) else Modifier)
+                                    .onDesktopSecondaryClick { onHold(f) }
                                     .combinedClickable(onClick = { selectedId = f.id }, onLongClick = { onHold(f) }),
                             ) {
                                 (f.poster ?: f.background)?.let { AsyncImage(model = it, contentDescription = f.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }

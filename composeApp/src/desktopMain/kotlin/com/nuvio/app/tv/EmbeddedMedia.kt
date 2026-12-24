@@ -7,6 +7,8 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.features.livetv.ui.onMenuKey
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -334,6 +336,7 @@ internal fun NuTubeSettingsSheet(
     hideShorts: Boolean,
     onDismiss: () -> Unit,
 ) {
+    PlatformBackHandler(true, onDismiss)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -652,7 +655,7 @@ internal fun MediaGrid(
                     page.videoHomeSignIn && cards.isEmpty() -> {
                         MediaMessage(
                             title = if (page.path == "/") "Home is picked for you" else "Sign in to see your ${page.label}",
-                            detail = "Sign in with your YouTube account using a quick TV activation code or QR code.",
+                            detail = "Sign in with your YouTube account using an activation code or QR code.",
                             action = if (onSignIn != null) "Sign in" else "Search",
                             onAction = onSignIn ?: { model.search = true },
                         )
@@ -821,6 +824,8 @@ private fun MediaCard(
     val branding = rememberDeArrow(card.videoId.takeUnless { music }, settings.deArrowTitles, settings.deArrowThumbnails)
     var actions by remember(card.catalogKey) { mutableStateOf(false) }
     var download by remember(card.catalogKey) { mutableStateOf(false) }
+    // A playlist's right click says what it will do before doing it.
+    var pinMenu by remember(card.catalogKey) { mutableStateOf(false) }
     val hoverSource = remember(card.catalogKey) { MutableInteractionSource() }
     val hovered by hoverSource.collectIsHoveredAsState()
     var focused by remember(card.catalogKey) { mutableStateOf(false) }
@@ -847,7 +852,8 @@ private fun MediaCard(
         Modifier
             .fillMaxWidth()
             .focusRequester(cardFocus)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged { focused = it.hasFocus }
+            .onMenuKey { if (canOpenActions) actions = true else if (!music && card.playable) download = true }
             .hoverable(hoverSource)
             .onPreviewKeyEvent {
                 if (first && surface != null && it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) {
@@ -857,9 +863,8 @@ private fun MediaCard(
                 } else false
             }
             .onDesktopSecondaryClick {
-                if (isPlaylistCard && playlistId.isNotBlank()) {
-                    settings.togglePinnedPlaylist(PinnedPlaylist(playlistId, card.title, card.art))
-                } else if (canOpenActions) actions = true
+                if (isPlaylistCard && playlistId.isNotBlank()) pinMenu = true
+                else if (canOpenActions) actions = true
                 else if (!music && card.playable) download = true
             }
             .clickable { select() },
@@ -1027,6 +1032,14 @@ private fun MediaCard(
         if (card.playable) YouTubeVideoActions(section.profile, card, model::reload, close)
         else YouTubePlaylistActions(section.profile, card, model::reload, close)
     }
+    if (pinMenu) DropdownMenu(true, onDismissRequest = { pinMenu = false }) {
+        PlatformBackHandler(true) { pinMenu = false }
+        DropdownMenuItem(text = { Text(if (isPinned) "Unpin playlist" else "Pin playlist") }, onClick = {
+            pinMenu = false
+            settings.togglePinnedPlaylist(PinnedPlaylist(playlistId, card.title, card.art))
+        })
+        if (canOpenActions) DropdownMenuItem(text = { Text("More") }, onClick = { pinMenu = false; actions = true })
+    }
     if (download) NuTubeDownloadDialog(card) { download = false }
 }
 
@@ -1147,7 +1160,7 @@ private fun MediaHomeShelves(
                             Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                                 LazyRow(
                                     state = rowState,
-                                    modifier = Modifier.browseMouse(null, rowState),
+                                    modifier = Modifier.browseMouse(null, rowState, pageWheel = true),
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {
                                     itemsIndexed(row.value, key = { _, card -> card.catalogKey }) { index, card ->

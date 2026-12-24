@@ -7,6 +7,7 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.features.livetv.ui.DragRow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -131,7 +132,7 @@ internal fun MusicHomeShelves(
             if (songs.isEmpty()) return
             item { Text(title, style = MaterialTheme.typography.titleLarge) }
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DragRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     itemsIndexed(songs, key = { _, song -> "$title:${song.id}" }) { index, song ->
                         MusicShelfTile(song.title, song.artist, song.path?.let(::File)) { onPlay(songs, index) }
                     }
@@ -143,7 +144,7 @@ internal fun MusicHomeShelves(
         if (albums.isNotEmpty()) {
             item { Text("Albums", style = MaterialTheme.typography.titleLarge) }
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DragRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(albums, key = { it.first().albumKey }) { group ->
                         val first = group.first()
                         MusicShelfTile(first.album, first.albumArtist.ifBlank { first.artist }, first.path?.let(::File)) {

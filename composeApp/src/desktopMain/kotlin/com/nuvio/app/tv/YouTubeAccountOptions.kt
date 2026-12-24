@@ -6,6 +6,7 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -123,6 +124,7 @@ internal fun YouTubeVideoActions(profile: String, tile: MediaTile, refresh: () -
             finally { busy = false }
         }
     }
+    PlatformBackHandler(true, dismiss)
     AlertDialog(onDismissRequest = dismiss, title = { Text(tile.title, maxLines = 2) },
         text = {
             Column(Modifier.heightIn(max = 320.dp)) {
@@ -177,6 +179,7 @@ internal fun YouTubePlaylistActions(profile: String, tile: MediaTile, refresh: (
     var busy by remember(tile) { mutableStateOf(false) }
     var error by remember(tile) { mutableStateOf(false) }
     val id = tile.path.substringAfter("/playlist?list=", "")
+    PlatformBackHandler(true) { if (!busy) dismiss() }
     AlertDialog(onDismissRequest = { if (!busy) dismiss() }, title = { Text(tile.title) },
         text = { Text(if (confirm) "Delete this playlist from your YouTube account? This cannot be undone."
             else if (error) "YouTube could not delete this playlist." else "Manage this YouTube playlist.") },
