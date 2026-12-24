@@ -290,7 +290,7 @@ private fun NativePlayerSurface(
     onError: (String?) -> Unit,
 ) {
     val platformDensity = LocalNuvioPlatformDensity.current
-    val host = remember { println("DBG new host ticket=$vpnTicket size"); NativePlayerHost() }
+    val host = remember { NativePlayerHost() }
     val controller = remember(host) { NativePlayerController(host) }
     val liveStartup = remember(controller) { WindowsLiveStartupTiming() }
     val liveBufferPolicy = if (continuousLive && DesktopHostOs.current == DesktopHostOs.WINDOWS) {
