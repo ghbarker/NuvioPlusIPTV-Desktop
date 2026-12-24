@@ -2424,7 +2424,7 @@ internal fun MainAppContent(
                 }
             }
             }
-            if (showTvTools) {
+            if (showTvTools) CompositionLocalProvider(LocalOpenMultiview provides ::openMultiviewWith) {
                 tvExtensions?.Toolbar(
                     (authState as? AuthState.Authenticated)?.userId.orEmpty(),
                     activePlaybackProfileId, currentRoute is LiveTvGuideRoute,

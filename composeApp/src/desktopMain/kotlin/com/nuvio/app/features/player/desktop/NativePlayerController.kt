@@ -656,6 +656,7 @@ internal class NativePlayerController(
                 return@invokeLater
             }
             if (!isHostDisplayable()) return@invokeLater
+            if (com.nuvio.app.features.player.LivePane.compact) return@invokeLater // IPTV Guide preview
             if (controlsState.livePanelOpen) {
                 val window = SwingUtilities.getWindowAncestor(host) ?: return@invokeLater
                 if (window.isActive) com.nuvio.app.core.ui.composeKeyTarget(window)?.requestFocusInWindow()

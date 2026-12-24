@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -76,6 +77,8 @@ private val playerControlsLog = Logger.withTag("PlayerControls")
 internal fun PlayerScreenRuntime.desktopPlayerState(): PlayerControlsState {
     val runtime = this
     val isInPip = rememberIsInPictureInPicture()
+    val smallPane = LivePane.isPane(args.launchId) && !LivePane.full
+    if (LivePane.isPane(args.launchId)) SideEffect { activeVideoId?.let(LivePane.playing) }
     val displayedPositionMs = scrubbingPositionMs ?: playbackSnapshot.positionMs
     val seasonNumber = activeSeasonNumber
     val episodeNumber = activeEpisodeNumber
@@ -415,7 +418,7 @@ internal fun PlayerScreenRuntime.desktopPlayerState(): PlayerControlsState {
         isLocked = playerControlsLocked,
         lockedOverlayVisible = lockedOverlayVisible,
         // The Channels / Guide overlay brings its own close button and clock.
-        controlsVisible = controlsVisible && !playerControlsLocked &&
+        controlsVisible = controlsVisible && !playerControlsLocked && !smallPane &&
             !(!isInPip && liveGrid == null && windowsLiveControls?.open == true),
         parentalWarnings = parentalWarnings,
         showParentalGuide = showParentalGuide,
@@ -425,7 +428,7 @@ internal fun PlayerScreenRuntime.desktopPlayerState(): PlayerControlsState {
             !activeSubmitIntroImdbId().isNullOrBlank(),
         showVideoSettings = isIos,
         showSources = !isLiveTv && activeVideoId != null,
-        liveButtons = if (isLiveTv && !isInPip && !playerControlsLocked && liveGrid == null)
+        liveButtons = if (isLiveTv && !isInPip && !playerControlsLocked && liveGrid == null && !smallPane)
             windowsLiveControls?.buttons.orEmpty() else emptyList(),
         livePanelOpen = !isInPip && liveGrid == null && windowsLiveControls?.open == true,
         showEpisodes = !isLiveTv && isSeries,
@@ -548,6 +551,11 @@ private val PlayerScreenRuntime.activeAddonLogo: String?
 
 internal fun PlayerScreenRuntime.handlePlayerControlsAction(action: PlayerControlsAction): Boolean {
     playerControlsLog.d { "action=$action ${playerControlLogContext()}" }
+    if (LivePane.isPane(args.launchId)) {
+        // Small in the Guide, a click on the picture is "make it full screen".
+        if (!LivePane.full && action == PlayerControlsAction.ToggleChrome) { LivePane.expand(); return true }
+        if (action == PlayerControlsAction.Back) { if (LivePane.full) LivePane.collapse(); return true }
+    }
     when (action) {
         PlayerControlsAction.ToggleChrome -> {
             if (playerControlsLocked) {
