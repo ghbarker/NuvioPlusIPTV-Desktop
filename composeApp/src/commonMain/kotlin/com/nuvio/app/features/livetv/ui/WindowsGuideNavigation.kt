@@ -7,6 +7,7 @@
  */
 package com.nuvio.app.features.livetv.ui
 
+import com.nuvio.app.features.player.AbovePreview
 import androidx.compose.material.icons.filled.Lock
 import nuvio.composeapp.generated.resources.livetv_group_delete_message
 import nuvio.composeapp.generated.resources.livetv_group_delete
@@ -187,7 +188,8 @@ internal fun WindowsGuideGroups(
             NuvioDesktopVerticalScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
     }
-    menuFor?.let { section ->
+    // Over the running preview these need the window above the video, or it hides them.
+    menuFor?.let { section -> AbovePreview({ menuFor = null }) {
         val group = section.group
         val own = group.id.startsWith(ChannelGroup.CUSTOM_PREFIX)
         // Locking needs a PIN to be set, and taking a lock off asks for it (as on the TV).
@@ -201,8 +203,8 @@ internal fun WindowsGuideGroups(
             onDelete = { guarded(group) { deleting = group } }.takeIf { own },
             onManage = { managing = true },
         ), onDismiss = { menuFor = null })
-    }
-    renaming?.let { group ->
+    } }
+    renaming?.let { group -> AbovePreview({ renaming = null }) {
         var name by remember(group.id) { mutableStateOf(group.title) }
         DialogSurface(onDismissRequest = { renaming = null }, title = stringResource(Res.string.livetv_group_rename)) {
             NuvioInputField(value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.livetv_rename_hint))
@@ -214,8 +216,8 @@ internal fun WindowsGuideGroups(
                 })
             }
         }
-    }
-    deleting?.let { group ->
+    } }
+    deleting?.let { group -> AbovePreview({ deleting = null }) {
         DialogSurface(onDismissRequest = { deleting = null }, title = stringResource(Res.string.livetv_group_delete),
             message = stringResource(Res.string.livetv_group_delete_message, group.title)) {
             DialogButtons {
@@ -226,9 +228,11 @@ internal fun WindowsGuideGroups(
                 })
             }
         }
-    }
-    if (managing) Dialog(onDismissRequest = { managing = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        LiveTvManageScreen(onBack = { managing = false }, modifier = Modifier.fillMaxSize())
+    } }
+    if (managing) AbovePreview({ managing = false }) {
+        Dialog(onDismissRequest = { managing = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            LiveTvManageScreen(onBack = { managing = false }, modifier = Modifier.fillMaxSize())
+        }
     }
 }
 
@@ -241,6 +245,7 @@ private fun GroupChoice(id: String, label: String, current: String?, height: Dp,
         .background(if (active) tvRed.copy(alpha = .16f) else colors.surface)
         .guideTarget(id, first = true)
         .onDesktopSecondaryClick(onActions)
+        .onMenuKey(onActions)
         .selectable(active, role = Role.Tab) { select(id) }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val icon = when (id) {

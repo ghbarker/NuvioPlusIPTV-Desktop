@@ -304,9 +304,9 @@ private fun GuideGrid(
         tv?.guidePosition.takeIf { desktopGuide }
     }
     val restoredPosition = openingPosition?.takeIf { it.matches(profileGeneration, playlistId, openingGroup, currentGroup) }
-    unlockGroup?.let { g ->
+    unlockGroup?.let { g -> AbovePreview({ unlockGroup = null }) {
         UnlockGroupDialog(g.id, g.title, onDismiss = { unlockGroup = null }, onUnlocked = { selectGroup(g.id) })
-    }
+    } }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     // Back from search: closes it, back to the group you were in (not out of Live TV).
