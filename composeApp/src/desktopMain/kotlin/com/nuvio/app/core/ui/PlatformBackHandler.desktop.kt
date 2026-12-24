@@ -35,8 +35,9 @@ actual fun PlatformBackHandler(
     // A stable lambda is pushed so recompositions do not leave stale handlers from disposed
     // compositions in the stack.
     val currentOnBack by rememberUpdatedState(onBack)
-    val escapeHandler = remember { { currentOnBack() } }
+    val escapeHandler = remember { { println("DBG escape runs ${currentOnBack.javaClass.name}"); currentOnBack() } }
     DisposableEffect(enabled, escapeHandler) {
+        println("DBG backhandler $enabled ${onBack.javaClass.name}")
         if (!enabled) {
             return@DisposableEffect onDispose {}
         }
