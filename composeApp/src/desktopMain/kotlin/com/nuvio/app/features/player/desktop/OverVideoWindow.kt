@@ -55,14 +55,22 @@ internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
         DisposableEffect(window) {
             val dialog = window
             val pane = (owner as RootPaneContainer).contentPane
+            // Full screen (F11) hands the keyboard to the window underneath: take it back once it settles.
+            val refocus = javax.swing.Timer(300) {
+                if (dialog.isShowing && owner.isFocused) { dialog.toFront(); dialog.requestFocus() }
+            }.apply { isRepeats = false }
             val follow = object : ComponentAdapter() {
                 override fun componentMoved(event: ComponentEvent) = dialog.coverOwner(owner)
-                override fun componentResized(event: ComponentEvent) = dialog.coverOwner(owner)
+                override fun componentResized(event: ComponentEvent) {
+                    dialog.coverOwner(owner)
+                    refocus.restart()
+                }
             }
             owner.addComponentListener(follow)
             pane.addComponentListener(follow)
             dialog.coverOwner(owner)
             onDispose {
+                refocus.stop()
                 owner.removeComponentListener(follow)
                 pane.removeComponentListener(follow)
             }

@@ -113,6 +113,59 @@ class GuideScreenDesktopTest {
      * The player's Channels panel over a native window standing in for the video, on a real Windows
      * desktop: the picture stays whole behind it, and the mouse and keyboard work it.
      */
+    @Test fun aGroupPickedWithTheMouseTakesTheArrowKeys() = withGuide { groupByMouse() }
+
+    private suspend fun groupByMouse() {
+        val channels = run {
+            repeat(300) {
+                if (LiveTvViewState.list.value.visible.isNotEmpty()) return@run LiveTvViewState.list.value.visible
+                delay(100)
+            }
+            error("no channels")
+        }
+        // Not the channel playing, and the only one in "Recently watched".
+        val watched = channels[5]
+        LiveTvPreferences.recordWatched(watched.key, sourceId = watched.sourceId)
+        for (command in listOf("liveChannels", "liveGuide")) {
+            val controls = WindowsLiveControls()
+            val switched = mutableListOf<String>()
+            val scene = ImageComposeScene(1200, 800, Density(1f)) {
+                NuvioTheme(darkTheme = true) {
+                    LiveTvPlayerOverlay(currentKey = channels.first().key, controlsVisible = false, enabled = true,
+                        onPanelOpened = {}, onSwitch = { channel, _ -> switched += channel.name },
+                        matchCenterEnabled = true, windows = controls)
+                }
+            }
+            fun SemanticsNode.walk(): Sequence<SemanticsNode> = sequenceOf(this) + children.asSequence().flatMap { it.walk() }
+            fun texts() = scene.semanticsOwners.asSequence().flatMap { it.unmergedRootSemanticsNode.walk() }
+                .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text to node.boundsInRoot } }
+                .filter { it.second.width > 0 }.toList()
+            suspend fun settle(frames: Int = 40) = repeat(frames) { scene.render(System.nanoTime()).close(); delay(16) }
+            suspend fun until(what: String, ready: () -> Boolean) {
+                repeat(60) { if (ready()) return; settle(5) }
+                error("never: $what, on screen: ${texts().map { it.first }.take(40)}")
+            }
+            try {
+                until("$command is offered") { command in controls.buttons }
+                assertTrue(controls.press(command))
+                until("the Recently watched group") { texts().any { it.first.startsWith("Recent") } }
+                settle()
+                val pill = texts().first { it.first.startsWith("Recent") }.second.center
+                scene.sendPointerEvent(PointerEventType.Move, pill, type = PointerType.Mouse)
+                scene.sendPointerEvent(PointerEventType.Press, pill, type = PointerType.Mouse, button = PointerButton.Primary,
+                    buttons = PointerButtons(isPrimaryPressed = true))
+                scene.sendPointerEvent(PointerEventType.Release, pill, type = PointerType.Mouse, button = PointerButton.Primary)
+                settle()
+                scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyDown))
+                scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyUp))
+                until("$command: Enter switches to the channel in the group picked") { switched.isNotEmpty() }
+                assertEquals(listOf(watched.name), switched, command)
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
     @Test fun channelsLieOverTheVideoOnWindows() {
         assumeTrue("needs a Windows desktop", System.getProperty("os.name").startsWith("Windows") &&
             !java.awt.GraphicsEnvironment.isHeadless())
@@ -182,6 +235,11 @@ class GuideScreenDesktopTest {
             picture("over-video-small", shot())
             window.setSize(1000, 660)
             until("and a larger one") { panel()?.bounds == area() }
+            // As F11 does: the window underneath takes the keyboard while it changes size.
+            window.toFront(); window.requestFocus()
+            window.setSize(980, 640)
+            window.setSize(1000, 660)
+            until("the panel has the keyboard again") { panel()?.isFocused == true && panel()?.bounds == area() }
             delay(500)
 
             // A click on the picture closes the panel.
@@ -501,6 +559,14 @@ class GuideScreenDesktopTest {
             // This is what the player's page calls on a click. The page itself doesn't load on a
             // build machine, so the click is checked on a PC.
             com.nuvio.app.features.player.LivePane.expand()
+            // How long the growing picture leaves the rest of the window without video.
+            val grown = System.currentTimeMillis()
+            var bare = 0L
+            while (System.currentTimeMillis() - grown < 3_000) {
+                if (WindowsTv.previewFillsWindow && !green(area().width - 150, area().height - 100)) bare = System.currentTimeMillis() - grown
+                delay(10)
+            }
+            println("GROWTH without video until ${bare} ms")
             until("a click fills the window") { WindowsTv.previewFillsWindow && green(150, area().height / 2) && green(area().width - 150, area().height / 2) }
             robot.mouseMove(area().x + 600, area().y + 400)
             delay(1_500)
