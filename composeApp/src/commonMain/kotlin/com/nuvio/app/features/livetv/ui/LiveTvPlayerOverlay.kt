@@ -828,8 +828,9 @@ private fun PanelChannelRow(
             .background(if (playing) tokens.colors.accent.copy(alpha = if (hovered) 0.36f else 0.26f)
                 else if (hovered) tokens.colors.surfaceCard
                 else tokens.colors.surface.copy(alpha = if (LocalOverVideo.current != null) 0.65f else 1f))
-            .border(if (steering) 3.dp else if (playing) 1.5.dp else 0.dp,
-                if (steering) tokens.colors.focusRing else if (playing) tokens.colors.accent else Color.Transparent, shape)
+            .border(if (steering) 3.dp else if (playing || hovered) 1.5.dp else 0.dp,
+                if (steering) tokens.colors.focusRing else if (playing) tokens.colors.accent
+                else if (hovered) tokens.colors.textPrimary.copy(alpha = 0.5f) else Color.Transparent, shape)
             .hoverable(source)
             .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
             .padding(horizontal = NuvioTokens.Space.s8, vertical = NuvioTokens.Space.s8),
