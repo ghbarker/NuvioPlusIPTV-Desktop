@@ -68,6 +68,7 @@ import org.jetbrains.compose.resources.getString
  * [OnDemandStore], and turns them into playable links. The TV app's OnDemandRepository.
  */
 internal object OnDemandRepository {
+    private const val LONGEST_USUAL_SEASON = 30
     private val prefs = LiveTvPreferences
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
@@ -447,6 +448,17 @@ internal object OnDemandRepository {
     }
 
     /** A series read from an M3U playlist's own entries: its episodes come from the saved episode file. */
+    /**
+     * Whether a provider's single-season list can stand for [season], as on the TV. A list labelled
+     * by year can; one labelled 0 or 1 only when it runs far past a normal season, as a daily
+     * show's does, since a short one is just the first season.
+     */
+    internal fun flatListCovers(episodes: List<VodEpisode>, season: Int): Boolean {
+        val only = episodes.map { it.season }.distinct().singleOrNull() ?: return false
+        if (only >= 100) return true
+        return only <= 1 && (season == 1 || episodes.maxOf { it.episode } > LONGEST_USUAL_SEASON)
+    }
+
     /** In season and episode order, an entry the provider repeats only once (lists key rows by it). */
     internal fun List<VodEpisode>.listedOnce(): List<VodEpisode> =
         distinctBy { Triple(it.id, it.season, it.episode) }.sortedWith(compareBy({ it.season }, { it.episode }))
@@ -746,7 +758,7 @@ internal object OnDemandRepository {
                     val episodes = runCatching { info(item) }
                         .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()?.episodes.orEmpty()
                     val ep = episodes.firstOrNull { it.season == season && it.episode == episode }
-                        ?: episodes.takeIf { list -> list.map { it.season }.distinct().size == 1 }?.firstOrNull { it.episode == episode }
+                        ?: episodes.takeIf { flatListCovers(it, season) }?.firstOrNull { it.episode == episode }
                         ?: continue
                     out += OnDemandSource(
                         "${pl.name} · S${season}E${episode}" + if (ep.ext.isNotBlank()) " · ${ep.ext.uppercase()}" else "", ep.url, headers, item.displayTitle, item.year, pl.name, ep.ext,
