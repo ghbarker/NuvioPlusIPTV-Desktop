@@ -724,6 +724,7 @@ internal class NativePlayerController(
     }
 
     private fun handlePlayerEvent(type: String, value: Double) {
+        println("DBG event $type $value compact=${com.nuvio.app.features.player.LivePane.compact}")
         if (type.shouldLogNativeControlEvent()) {
             log.d { "event received handle=$handle type=$type value=$value" }
         }
