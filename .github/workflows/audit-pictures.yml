@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 jobs:
-  pictures:
+  suite:
     runs-on: windows-2025
     timeout-minutes: 90
     steps:
@@ -36,9 +36,66 @@ jobs:
         shell: bash
         run: |
           chmod +x gradlew
-          ./gradlew :composeApp:desktopTest --tests '*WindowsFriendlyTest' -Pnuvio.desktop=true \
+          cat > "$RUNNER_TEMP/log.gradle" <<'G'
+          allprojects { tasks.withType(Test).configureEach { testLogging { showStandardStreams = true } } }
+          G
+          code=0
+          ./gradlew -I "$RUNNER_TEMP/log.gradle" :composeApp:desktopTest  -Pnuvio.desktop=true --continue \
             --no-configuration-cache --no-daemon --max-workers=2 \
             "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process \
-            > gradle.log 2>&1; code=$?
-          grep -E "^e: |FAILED|AssertionError|What went wrong|tests completed|BUILD" -A2 gradle.log | head -60
+            > gradle.log 2>&1 || code=$?
+          grep -E "PICTURE|^e: |What went wrong|BUILD " gradle.log || true
+          for f in composeApp/build/test-results/desktopTest/*.xml; do cat "$f"; done > all.xml || true
+          echo "RESULT tests=$(grep -c '<testcase ' all.xml) failed=$(grep -c '<failure ' all.xml) skipped=$(grep -c '<skipped' all.xml)"
+          grep -B1 '<failure ' all.xml | cut -c1-400 || true
+          exit $code
+  base:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Prepare Windows player inputs
+        shell: pwsh
+        run: |
+          New-Item -ItemType File -Path local.properties | Out-Null
+          $sdk = "$env:RUNNER_TEMP/WebView2"
+          Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4078.44/microsoft.web.webview2.1.0.4078.44.nupkg -OutFile "$sdk.zip"
+          Expand-Archive "$sdk.zip" -DestinationPath $sdk
+          $mpv = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/mpv"
+          Invoke-WebRequest https://media.githubusercontent.com/media/NuvioMedia/NuvioDesktop/841a190fbfd9e5189fa62f574995d64dafc604b2/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll -OutFile "$mpv/libmpv-2.dll"
+          if ((Get-FileHash "$mpv/libmpv-2.dll").Hash -ne '07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906') { throw "Unexpected mpv runtime" }
+          "" >> gradle.properties
+          "nuvio.webview2.dir=$($sdk.Replace('\','/'))" >> gradle.properties
+          "nuvio.windows.libmpv.runtimeDir=$($mpv.FullName.Replace('\','/'))" >> gradle.properties
+      - name: Put back the app code from before the fixes
+        shell: bash
+        run: |
+          git checkout 08419c1877 -- composeApp/src/commonMain composeApp/src/desktopMain
+          rm composeApp/src/commonMain/kotlin/com/nuvio/app/features/livetv/ui/DesktopInput.kt
+      - name: Test
+        shell: bash
+        run: |
+          chmod +x gradlew
+          cat > "$RUNNER_TEMP/log.gradle" <<'G'
+          allprojects { tasks.withType(Test).configureEach { testLogging { showStandardStreams = true } } }
+          G
+          code=0
+          ./gradlew -I "$RUNNER_TEMP/log.gradle" :composeApp:desktopTest --tests '*WindowsFriendlyTest' -Pnuvio.desktop=true --continue \
+            --no-configuration-cache --no-daemon --max-workers=2 \
+            "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process \
+            > gradle.log 2>&1 || code=$?
+          grep -E "PICTURE|^e: |What went wrong|BUILD " gradle.log || true
+          for f in composeApp/build/test-results/desktopTest/*.xml; do cat "$f"; done > all.xml || true
+          echo "RESULT tests=$(grep -c '<testcase ' all.xml) failed=$(grep -c '<failure ' all.xml) skipped=$(grep -c '<skipped' all.xml)"
+          grep -B1 '<failure ' all.xml | cut -c1-400 || true
           exit $code
