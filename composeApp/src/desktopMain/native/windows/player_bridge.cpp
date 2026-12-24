@@ -1758,6 +1758,8 @@ private:
                             [controllerWeakSelf, controlsUrl](HRESULT controllerResult, ICoreWebView2Controller *createdController) -> HRESULT {
                                 auto controllerSelf = controllerWeakSelf.lock();
                                 if (!controllerSelf || controllerSelf->shuttingDown.load()) return S_OK;
+                                { wchar_t dbgPath[MAX_PATH]; GetTempPathW(MAX_PATH, dbgPath); std::wstring dbgFile = std::wstring(dbgPath) + L"dbg-webview.txt";
+                                  FILE *dbg = _wfopen(dbgFile.c_str(), L"a"); if (dbg) { fprintf(dbg, "controller result=0x%08lx\n", (unsigned long)controllerResult); fclose(dbg); } }
                                 if (FAILED(controllerResult) || !createdController) {
                                     return S_OK;
                                 }
@@ -2097,6 +2099,8 @@ private:
         if (type.empty()) return;
         double value = extractJsonNumber(messageJson, L"value", 0.0);
 
+        { wchar_t dbgPath[MAX_PATH]; GetTempPathW(MAX_PATH, dbgPath); std::wstring dbgFile = std::wstring(dbgPath) + L"dbg-webview.txt";
+          FILE *dbg = _wfopen(dbgFile.c_str(), L"a"); if (dbg) { fprintf(dbg, "page sent %s %.1f\n", type.c_str(), (double)value); fclose(dbg); } }
         if (type == "controlsReady") {
             controlsWebReady.store(true);
             flushPendingControlsJsonIfReady();
