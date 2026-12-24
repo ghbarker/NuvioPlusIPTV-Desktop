@@ -457,6 +457,7 @@
 <string name="livetv_rec_schedule_set_catchup">Set to record \"%1$s\" (%2$s). It's saved from catch-up after it ends.</string>
 <string name="livetv_rec_schedule_set">Set to record \"%1$s\" (%2$s)</string>
 <string name="livetv_rec_schedule_manual">Recording \"%1$s\" %2$s at %3$s</string>
+<string name="livetv_rec_schedule_already_recording">This show is already being recorded</string>
 <string name="livetv_rec_schedule_series_already">\"%1$s\" is already set to record</string>
 <string name="livetv_rec_schedule_series_new">Recording new episodes of \"%1$s\" on %2$s</string>
 <string name="livetv_rec_schedule_series_all">Recording every \"%1$s\" on %2$s</string>

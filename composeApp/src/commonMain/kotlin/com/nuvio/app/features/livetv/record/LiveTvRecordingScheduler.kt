@@ -2,6 +2,7 @@
 // https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/features/livetv/record/LiveTvRecordingScheduler.kt
 package com.nuvio.app.features.livetv.record
 
+import nuvio.composeapp.generated.resources.livetv_rec_schedule_already_recording
 import com.nuvio.app.features.livetv.data.CatchupUrlBuilder
 import com.nuvio.app.features.livetv.data.LiveTvDirs
 import com.nuvio.app.features.livetv.data.LiveTvFiles
@@ -126,6 +127,9 @@ internal object LiveTvRecordingScheduler {
         scope.launch {
             try {
                 load()
+                // Before the alarms: a show cut off part way goes on ahead of the one after it.
+                runCatching { resumeInterrupted() }
+                    .onFailure { com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("Couldn't carry on a cut off recording: ${it.message}") }
                 armAll()
             } finally {
                 if (com.nuvio.app.isDesktop) desktopAlarmsReady.complete(Unit)
@@ -135,6 +139,42 @@ internal object LiveTvRecordingScheduler {
             if (_series.value.any(SeriesRule::matchKeyword)) scope.launch { expandSeries() }
             // New guide listings: look for new airings of series.
             LiveTvRepository.guideGeneration.drop(1).debounce(10_000).collect { if (_series.value.isNotEmpty()) expandSeries() }
+        }
+    }
+
+    /**
+     * Recordings cut off by the app closing or the PC turning off, as on the TV. A live one still in
+     * its time carries on as a second recording (what was saved stays). A catch-up save is set to
+     * download again while the provider still keeps the show.
+     */
+    internal suspend fun resumeInterrupted() {
+        LiveTvRecorder.awaitLoaded()
+        for (cut in LiveTvRecorder.takeInterrupted()) {
+            val rec = cut.recording
+            val now = LiveTvClock.nowMs()
+            if (rec.fromCatchup) {
+                saveAgain(cut, now)
+            } else if (rec.stopAtMs - now > MIN_RESUME_MS) {
+                val channel = freshChannel(cut.channel)
+                LiveTvRecorder.start(channel, channel.url, rec.title, rec.episode, rec.description,
+                    rec.programStartMs, rec.programStopMs, rec.stopAtMs,
+                    onFinished = { rec.seriesId?.let { keepOnlyNewest(it) } }, seriesId = rec.seriesId)
+            }
+        }
+    }
+
+    private suspend fun saveAgain(cut: InterruptedRecording, now: Long) {
+        val s = cut.schedule?.let { runCatching { RecordingSchedule.fromJson(parseObject(it)) }.getOrNull() } ?: return
+        // Cut off counts as a try, so a download that brings the app down doesn't go round for good.
+        if (s.attempts >= RecordingRules.MAX_TRIES) return
+        val days = (s.channel.catchup?.days ?: 1).coerceAtLeast(1)
+        if (s.stopMs + days * 24 * 60 * 60_000L <= now) return
+        val again = s.copy(attempts = s.attempts + 1, nextTryMs = now)
+        mutex.withLock {
+            if (_schedules.value.any { it.channel.key == again.channel.key && it.startMs == again.startMs }) return@withLock
+            _schedules.value = (_schedules.value + again).sortedBy { it.startMs }
+            save()
+            arm(again)
         }
     }
 
@@ -410,10 +450,20 @@ internal object LiveTvRecordingScheduler {
             isNew = RecordingRules.isNewTitle(program.title),
             guideStartMs = guideStartMs ?: 0L,
         )
-        if (startImmediately && !useCatchup && now >= program.startMs) {
+        // The channel may still be recording something else (the extra time after the show before):
+        // then this one is set like any other, and starts when that recording ends.
+        val running = LiveTvRecorder.activeFor(channel.key)
+        if (startImmediately && !useCatchup && now >= program.startMs && running != null && running.programStartMs == program.startMs) {
+            return null to LiveTvRecorder.text("This show is already being recorded") { getString(Res.string.livetv_rec_schedule_already_recording) }
+        }
+        if (startImmediately && !useCatchup && now >= program.startMs && running == null) {
             scope.launch {
                 immediateStartLock.withLock {
-                    if (LiveTvRecorder.activeFor(channel.key) != null) return@withLock
+                    val active = LiveTvRecorder.activeFor(channel.key)
+                    if (active != null) {
+                        if (active.programStartMs != program.startMs) insert(s)
+                        return@withLock
+                    }
                     val full = resolveGuide(s)
                     LiveTvRecorder.start(channel, channel.url, title, full.episode, full.description,
                         program.startMs, program.stopMs, RecordingRules.recordNowStop(program.stopMs, postMs),
@@ -725,7 +775,9 @@ internal object LiveTvRecordingScheduler {
         LiveTvRecorder.recordings.value
             .filter { it.seriesId == seriesId && it.status == RecordingStatus.DONE }
             .sortedByDescending { it.programStartMs.takeIf { s -> s > 0 } ?: it.startedAtMs }
-            .drop(keep)
+            // By airing: a show cut off and carried on is two recordings of one episode.
+            .groupBy { if (it.programStartMs > 0) "${it.channelKey}@${it.programStartMs}" else it.id }
+            .values.drop(keep).flatten()
             .filterNot { it.keepForever }
             .forEach { LiveTvRecorder.delete(it.id) }
     }
@@ -746,7 +798,9 @@ internal object LiveTvRecordingScheduler {
             // Episodes set in this pass (each one is in the list before the next airing is looked at).
             val setNow = mutableSetOf<String>()
             val listings = runCatching { LiveTvRepository.channelSchedule(rule.channel.key, now, now + 7L * 24 * 3_600_000L) }.getOrDefault(emptyList())
-            listings.filter { RecordingRules.normalizeTitle(it.title) == rule.norm && it.stopMs > now }.forEach { p ->
+            val airings = listings.filter { RecordingRules.normalizeTitle(it.title) == rule.norm && it.stopMs > now }
+            dropMovedAirings(rule, listings, airings, now)
+            airings.forEach { p ->
                 // New episodes only: repeats (airings without the guide's NEW mark) are left out.
                 if (rule.newOnly && !RecordingRules.isNewTitle(p.title)) return@forEach
                 // The episode by its number from the guide: a repeat of one recorded before (even
@@ -768,6 +822,27 @@ internal object LiveTvRecordingScheduler {
             }
         }
     }
+
+    /**
+     * A series episode still waiting whose time now holds something else in the guide, while the
+     * same episode is listed at another time: it has moved, so the old time goes and the pass sets
+     * the new one. An old time with no listing at all is left alone (the guide may be incomplete).
+     */
+    private suspend fun dropMovedAirings(rule: SeriesRule, listings: List<EpgProgram>, airings: List<EpgProgram>, now: Long) =
+        mutex.withLock {
+            val moved = _schedules.value.filter { s ->
+                val ep = RecordingRules.episodeKey(s.episode)
+                s.seriesId == rule.id && ep != null && s.channel.key == rule.channel.key && s.startMs > now &&
+                    s.attempts == 0 && s.nextTryMs == 0L &&
+                    airings.none { it.startMs == s.startMs } &&
+                    listings.any { it.startMs <= s.startMs && s.startMs < it.stopMs } &&
+                    airings.any { it.startMs > now && RecordingRules.episodeKey(it.episode) == ep && (!rule.newOnly || RecordingRules.isNewTitle(it.title)) }
+            }
+            if (moved.isEmpty()) return@withLock
+            _schedules.value = _schedules.value - moved.toSet()
+            save()
+            disarm(moved)
+        }
 
     private suspend fun expandKeyword(rule: SeriesRule, channel: LiveChannel, now: Long, guideOffset: Long) {
         val from = now - guideOffset
@@ -878,9 +953,12 @@ internal object LiveTvRecordingScheduler {
                             } else LiveTvRecorder.text("\"${s.title}\" was recorded") { getString(Res.string.livetv_rec_schedule_recorded, s.title) })
                         }, seriesId = s.seriesId)
                 }
+                var startFailed = false
                 val started = mutex.withLock {
                     if (pending !in _schedules.value) return@launch
                     val recording = startRecording()
+                    // Said by onFinished already; don't announce it as recording too.
+                    startFailed = recording.status == RecordingStatus.FAILED
                     val retry = if (recording.isRecording && recording.programStartMs != s.startMs) {
                         // Another airing's post-roll can still be using the same channel.
                         val retryAt = minOf(s.stopMs, maxOf(recording.stopAtMs, LiveTvClock.nowMs() + QUEUE_WAIT_MS))
@@ -895,7 +973,7 @@ internal object LiveTvRecordingScheduler {
                 // Remembered only now that it really records: until then a repeat still counts.
                 if (!matchKeyword) markSeen(s)
                 if (com.nuvio.app.isDesktop) disarm(listOf(s))
-                RecordingNotices.show(LiveTvRecorder.text("Recording \"${s.title}\" on ${channel.name}") { getString(Res.string.livetv_rec_schedule_recording_on, s.title, channel.name) })
+                if (!startFailed) RecordingNotices.show(LiveTvRecorder.text("Recording \"${s.title}\" on ${channel.name}") { getString(Res.string.livetv_rec_schedule_recording_on, s.title, channel.name) })
                 if (_repeats.value.any { it.id == s.seriesId }) expandRepeats()
                 return@launch
             }
@@ -1018,6 +1096,8 @@ internal object LiveTvRecordingScheduler {
 
     /** A catch-up download waiting for another from the same provider checks again this often. */
     private const val QUEUE_WAIT_MS = 60_000L
+    /** Less than this left of a cut off recording isn't worth carrying on. */
+    private val MIN_RESUME_MS = 60_000L
 
     /** Failures that mean "no connection at all", not "the provider said no". */
     /** Failures a later try can't fix by itself: no room left to save to. */
