@@ -483,6 +483,12 @@ class GuideScreenDesktopTest {
             delay(3_000)
             picture("real-preview", shot())
             assertEquals(1, streamRequests.get(), "one connection for the preview")
+            println("DBG processes " + ProcessHandle.current().descendants().toList().mapNotNull { it.info().command().orElse(null)?.substringAfterLast('\\') }.groupingBy { it }.eachCount())
+            val dbgFile = java.io.File(System.getProperty("java.io.tmpdir"), "dbg-webview.txt")
+            println("DBG native before click: " + runCatching { dbgFile.readText().replace("\n", " | ") }.getOrElse { it.message })
+            click(slot().center.x.toInt(), slot().center.y.toInt())
+            delay(2_000)
+            println("DBG native after click: " + runCatching { dbgFile.readText().replace("\n", " | ") }.getOrElse { it.message } + " full=" + WindowsTv.previewFillsWindow)
 
             click(slot().center.x.toInt(), slot().center.y.toInt())
             until("a click fills the window") { WindowsTv.previewFillsWindow && green(150, area().height / 2) && green(area().width - 150, area().height / 2) }
