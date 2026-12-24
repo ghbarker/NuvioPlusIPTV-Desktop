@@ -2,6 +2,8 @@ package com.nuvio.app.features.player.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import com.nuvio.app.features.player.LocalOverVideo
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.window.DialogWindow
 import com.nuvio.app.core.ui.DesktopEscapeShortcut
@@ -14,6 +16,16 @@ import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import javax.swing.JDialog
 import javax.swing.RootPaneContainer
+
+/** The Windows video is a native window; panels over it need one of their own. */
+@Composable
+internal fun WithOverVideo(window: Window, content: @Composable () -> Unit) {
+    val overVideo: @Composable (@Composable () -> Unit) -> Unit = { layer -> OverVideoWindow(window, layer) }
+    CompositionLocalProvider(
+        LocalOverVideo provides overVideo.takeIf { DesktopHostOs.current == DesktopHostOs.WINDOWS },
+        content = content,
+    )
+}
 
 /**
  * A see-through window kept exactly over [owner]'s contents. An owned window always sits above
