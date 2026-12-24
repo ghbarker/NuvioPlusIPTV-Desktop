@@ -104,7 +104,9 @@ internal fun OnDemandTitleSheet(item: VodItem, actions: OnDemandActions, onDismi
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val match = rememberVodMatch(item)
-    val info by produceState<VodInfo?>(null, item.uid) { value = runCatching { OnDemandRepository.info(item) }.getOrNull() }
+    // Null while loading; a result without details once they couldn't be read.
+    val loaded by produceState<Result<VodInfo?>?>(null, item.uid) { value = runCatching { OnDemandRepository.info(item) } }
+    val info = loaded?.getOrNull()
     val watchedState by WatchedRepository.uiState.collectAsStateWithLifecycle()
     val profileId = ProfileRepository.activeProfileId
     var versions by remember { mutableStateOf(false) }
@@ -201,7 +203,7 @@ internal fun OnDemandTitleSheet(item: VodItem, actions: OnDemandActions, onDismi
             if (item.kind == VodKind.SERIES) {
                 NuvioBottomSheetDivider()
                 when {
-                    info == null -> Box(modifier = Modifier.fillMaxWidth().padding(NuvioTokens.Space.s16), contentAlignment = Alignment.Center) { NuvioLoadingIndicator() }
+                    loaded == null -> Box(modifier = Modifier.fillMaxWidth().padding(NuvioTokens.Space.s16), contentAlignment = Alignment.Center) { NuvioLoadingIndicator() }
                     episodes.isEmpty() -> Text(stringResource(Res.string.livetv_vod_no_episodes), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted, modifier = Modifier.padding(NuvioTokens.Space.s16))
                     else -> {
                         if (seasons.size > 1) {
