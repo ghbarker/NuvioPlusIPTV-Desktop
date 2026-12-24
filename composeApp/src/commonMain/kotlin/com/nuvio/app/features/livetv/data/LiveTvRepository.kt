@@ -1054,7 +1054,7 @@ internal object LiveTvRepository {
     /** An Xtream login: the API's channel list written as an M3U; get.php when the API won't answer. */
     private suspend fun downloadXtream(pl: PlaylistSource, file: String): Boolean {
         val reading = getString(Res.string.livetv_repository_reading_playlist_count, pl.name, PROGRESS_MARK)
-        val viaApi = runCatching { xtream.livePlaylistM3u(pl) { count -> setStatus(loading = true, message = reading.replace(PROGRESS_MARK, count.toString())) } }
+        val viaApi = runCatching { xtream.livePlaylistM3u(pl, onProgress = { count -> setStatus(loading = true, message = reading.replace(PROGRESS_MARK, count.toString())) }) }
         val playlist = viaApi.getOrNull()
         if (playlist != null) {
             playlist.account.account?.let { a ->
