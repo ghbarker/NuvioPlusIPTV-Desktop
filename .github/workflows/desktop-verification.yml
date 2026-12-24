@@ -48,9 +48,6 @@ jobs:
           $mpv = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/mpv"
           Invoke-WebRequest https://media.githubusercontent.com/media/NuvioMedia/NuvioDesktop/841a190fbfd9e5189fa62f574995d64dafc604b2/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll -OutFile "$mpv/libmpv-2.dll"
           if ((Get-FileHash "$mpv/libmpv-2.dll").Hash -ne '07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906') { throw "Unexpected mpv runtime" }
-          $media = "$env:RUNNER_TEMP/nuvio-media-tools"
-          ./scripts/prepare-windows-media-tools.ps1 -Destination $media
-          "nuvio.windows.mediaToolsDir=$($media.Replace('\','/'))" >> gradle.properties
           "" >> gradle.properties
           "nuvio.webview2.dir=$($sdk.Replace('\','/'))" >> gradle.properties
           "nuvio.windows.libmpv.runtimeDir=$($mpv.FullName.Replace('\','/'))" >> gradle.properties
