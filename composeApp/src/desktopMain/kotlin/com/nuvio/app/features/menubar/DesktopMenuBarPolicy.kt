@@ -104,7 +104,9 @@ internal data class PendingWork(
 ) {
     val activeFiles: Boolean get() = writers > 0 || movingRecordings || uploading || converting || scanning
     val scheduled: Boolean get() = upcoming.any { it.kind == UpcomingItem.Kind.RECORDING }
-    val hasWork: Boolean get() = recordings.isNotEmpty() || starting > 0 || activeFiles || upcoming.isNotEmpty() || liveGames > 0 || keepMusicTransfers
+    /** What keeps a closed app running. Reminders and score alerts do only with Close to Tray on: a followed
+     * team nearly always has a game coming up, so they would stop the app from ever closing. */
+    val hasWork: Boolean get() = recordings.isNotEmpty() || starting > 0 || activeFiles || scheduled || keepMusicTransfers
     val quitWarning: Boolean get() = recordings.isNotEmpty() || starting > 0 || activeFiles || scheduled || musicTransfers
 }
 

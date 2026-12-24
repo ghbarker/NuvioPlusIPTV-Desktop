@@ -45,9 +45,16 @@ class DesktopMenuBarPolicyTest {
     }
 
     @Test fun closeHidesForEachKindOfPendingWork() {
-        listOf(recording, finalising, PendingWork(movingRecordings = true), scheduled, reminder, gameReminder, scoreAlerts, liveGame).forEach { work ->
+        listOf(recording, finalising, PendingWork(movingRecordings = true), scheduled).forEach { work ->
             assertTrue(work.hasWork, "$work")
             assertEquals(CloseAction.HIDE, DesktopMenuBarPolicy.closeAction(work, traySupported = true, resident = false), "$work")
+        }
+    }
+
+    @Test fun remindersAndGamesDoNotKeepAClosedAppRunningUnlessCloseToTrayIsOn() {
+        listOf(reminder, gameReminder, scoreAlerts, liveGame).forEach { work ->
+            assertEquals(CloseAction.QUIT, DesktopMenuBarPolicy.closeAction(work, traySupported = true, resident = false), "$work")
+            assertEquals(CloseAction.HIDE, DesktopMenuBarPolicy.closeAction(work, traySupported = true, resident = true), "$work")
         }
     }
 
