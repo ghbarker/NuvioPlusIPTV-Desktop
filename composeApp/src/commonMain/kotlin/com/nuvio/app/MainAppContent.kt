@@ -1052,6 +1052,7 @@ internal fun MainAppContent(
         }
 
         fun openLiveChannel(channel: LiveChannel, nowTitle: String?) {
+            if (tvExtensions?.expandPreview(channel) == true) return
             tvExtensions?.stopPreview()
             pendingLiveTvLaunch.start(
                 prepare = { LiveTvPlayback.prepare(channel, activePlaybackProfileId, nowTitle) },
