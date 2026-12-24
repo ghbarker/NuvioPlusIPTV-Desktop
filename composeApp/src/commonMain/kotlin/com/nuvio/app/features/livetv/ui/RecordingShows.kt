@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +62,7 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_delete
 import nuvio.composeapp.generated.resources.action_play
+import nuvio.composeapp.generated.resources.livetv_rec_mark_all_watched
 import nuvio.composeapp.generated.resources.livetv_rec_delete_all
 import nuvio.composeapp.generated.resources.livetv_rec_delete_show_title
 import nuvio.composeapp.generated.resources.livetv_rec_delete_show_warning
@@ -129,7 +131,8 @@ internal fun RecordedShowPage(
     val tokens = MaterialTheme.nuvio
     PlatformBackHandler(enabled = true, onBack = onClose)
     val spots by com.nuvio.app.features.livetv.record.RecordingResume.spots.collectAsStateWithLifecycle(initialValue = emptyMap())
-    val first = show.episodes.first()
+    // Play goes to the first episode not watched yet, as on the TV.
+    val next = nextEpisodeToPlay(show.episodes) { spots[it.id]?.watched == true }
     val newest = show.episodes.maxBy { recordingAiredMs(it) }
     Column(modifier.fillMaxSize().background(tokens.colors.background).statusBarsPadding().liveTvSideInsets()) {
         NuvioScreenHeader(title = show.title, topPadding = MaterialTheme.nuvio.spacing.screenTop, onBack = onClose,
@@ -154,9 +157,15 @@ internal fun RecordedShowPage(
                                 RecordingRules.durationLabel(show.episodes.sumOf { it.durationSec }).takeIf { show.episodes.sumOf { it.durationSec } > 0 },
                                 RecordingRules.sizeLabel(show.episodes.sumOf { it.sizeBytes }).takeIf { show.episodes.sumOf { it.sizeBytes } > 0 },
                             ).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
-                            TextButton(onClick = { onPlay(first) }) {
+                            TextButton(onClick = { onPlay(next) }) {
                                 Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                                Text(stringResource(Res.string.action_play) + " · " + recordingEpisodeLabel(first))
+                                Text(stringResource(Res.string.action_play) + " · " + recordingEpisodeLabel(next))
+                            }
+                            if (show.episodes.any { spots[it.id]?.watched != true }) TextButton(onClick = {
+                                show.episodes.forEach { com.nuvio.app.features.livetv.record.RecordingResume.markWatched(it.id) }
+                            }) {
+                                Icon(Icons.Filled.Check, contentDescription = null)
+                                Text(stringResource(Res.string.livetv_rec_mark_all_watched))
                             }
                         }
                     }
@@ -186,6 +195,10 @@ internal fun RecordedShowPage(
         }
     }
 }
+
+/** The episode a show's Play button starts: the first one not [watched], or the first when all are. */
+internal fun nextEpisodeToPlay(episodes: List<LiveTvRecording>, watched: (LiveTvRecording) -> Boolean): LiveTvRecording =
+    episodes.firstOrNull { !watched(it) } ?: episodes.first()
 
 internal fun recordingEpisodeLabel(rec: LiveTvRecording): String =
     rec.episode?.takeIf { it.isNotBlank() } ?: recordingTitleRest(rec.title) ?: SportsDates.dayLabel(recordingAiredMs(rec))

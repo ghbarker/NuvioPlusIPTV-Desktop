@@ -3292,6 +3292,7 @@
     <string name="livetv_parental_new_pin">New PIN</string>
     <string name="livetv_parental_current_pin">Enter your PIN</string>
     <string name="livetv_parental_pin_wrong">Wrong PIN, try again</string>
+    <string name="livetv_rec_mark_all_watched">Mark all as watched</string>
     <string name="livetv_group_lock">Lock with PIN</string>
     <string name="livetv_group_remove_lock">Remove lock</string>
     <string name="livetv_parental_unlock">Unlock</string>
