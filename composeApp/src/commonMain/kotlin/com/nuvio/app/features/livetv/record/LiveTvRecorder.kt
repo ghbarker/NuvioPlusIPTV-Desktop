@@ -9,6 +9,7 @@ import com.nuvio.app.features.livetv.model.ChannelPlacement
 import com.nuvio.app.features.livetv.model.LiveChannel
 import com.nuvio.app.features.livetv.model.LiveTvClock
 import com.nuvio.app.features.livetv.model.LiveTvSettings
+import com.nuvio.app.features.livetv.model.redactReportText
 import com.nuvio.app.features.livetv.stalker.StalkerGateway
 import com.nuvio.app.features.livetv.player.LivePlayRequest
 import com.nuvio.stalker.StalkerStreamRef
@@ -876,7 +877,7 @@ internal object LiveTvRecorder {
                 status = if (hasVideo) RecordingStatus.DONE else RecordingStatus.FAILED,
                 endedAtMs = LiveTvClock.nowMs(),
                 sizeBytes = RecordingPlatform.dirSize(latest.dir),
-                problem = finalProblem,
+                problem = finalProblem?.let { redactReportText(it) },
                 // Stopped by hand isn't a failure to try again later, and a dropped problem takes
                 // its code with it; otherwise the code rides with the problem text.
                 problemCode = if (byHand || finalProblem == null) null else (problemCode ?: latest.problemCode),
@@ -916,6 +917,8 @@ internal object LiveTvRecorder {
     /** Shows what's going wrong while it's still recording (Recordings shows it under the title). */
     private fun noteProblem(rec: LiveTvRecording, problem: String?): LiveTvRecording {
         val latest = _recordings.value.firstOrNull { it.id == rec.id } ?: rec
+        // A network error can quote the stream's address, sign-in and all: keep that out of the saved text.
+        val problem = problem?.let { redactReportText(it) }
         if (problem != null && problem != latest.problem) com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("Recording \"${latest.title}\": $problem")
         val r = latest.copy(problem = problem)
         update(r)
