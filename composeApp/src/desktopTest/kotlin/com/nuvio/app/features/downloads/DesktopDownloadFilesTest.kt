@@ -16,6 +16,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import com.nuvio.app.features.trailer.desktop.LibMpv
+import org.junit.Assume.assumeTrue
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -141,7 +143,7 @@ class DesktopDownloadFilesTest {
     }
 
     @Test
-    fun deletingADownloadThatIsBeingPlayedKeepsItListed() {
+    fun deletingADownloadAnotherProgramHoldsOpenKeepsItListed() {
         if (!System.getProperty("os.name").startsWith("Windows")) return // Only Windows refuses the delete.
         val name = "playing-${System.nanoTime()}"
         val file = File(downloads, "$name.mp4").apply { writeBytes(body) }
@@ -153,6 +155,35 @@ class DesktopDownloadFilesTest {
         }
         assertTrue(DownloadsRepository.cancelDownload(name))
         assertFalse(file.exists())
+    }
+
+    /** The app's own player lets Windows delete the file it has open, so nothing is left behind, as on the TV. */
+    @Test
+    fun deletingADownloadTheAppIsPlayingRemovesTheEntryAndTheFile() {
+        val mpv = LibMpv.instance
+        assumeTrue("needs libmpv", mpv != null)
+        checkNotNull(mpv)
+        val name = "in-player-${System.nanoTime()}"
+        val file = File(downloads, "$name.mp4")
+        file.writeBytes(javaClass.getResourceAsStream("/preview-green.ts")!!.readBytes())
+        save(item(name, DownloadStatus.Completed, file.toURI().toString()))
+        val player = checkNotNull(mpv.mpv_create())
+        try {
+            // Paused and uncached, so the player still needs the file when it is deleted.
+            for ((option, value) in listOf("vo" to "null", "ao" to "null", "pause" to "yes", "cache" to "no"))
+                mpv.mpv_set_option_string(player, option, value)
+            assertEquals(0, mpv.mpv_initialize(player))
+            assertEquals(0, mpv.mpv_command(player, arrayOf("loadfile", file.absolutePath)))
+            var loaded = false
+            waitUntil { loaded = loaded || mpv.mpv_wait_event(player, 0.1)?.getInt(0) == LibMpv.EVENT_FILE_LOADED; loaded }
+            assertTrue(loaded, "the player did not open the file")
+
+            assertTrue(DownloadsRepository.cancelDownload(name))
+            assertTrue(DownloadsRepository.uiState.value.items.none { it.id == name })
+            assertTrue(downloads.list().orEmpty().none { it == file.name }, "the file was left on disk")
+        } finally {
+            mpv.mpv_terminate_destroy(player)
+        }
     }
 
     @Test
