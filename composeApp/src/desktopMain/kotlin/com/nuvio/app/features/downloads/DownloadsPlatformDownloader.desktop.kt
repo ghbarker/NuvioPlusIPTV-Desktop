@@ -29,6 +29,14 @@ private val desktopDownloadHttpClient by lazy {
         .build()
 }
 
+/** How a torrent download gets its local stream. Replaced in tests, which have no peers. */
+internal var openTorrentDownload: suspend (
+    item: DownloadItem,
+    source: DownloadTorrentSource,
+    partialBytes: () -> Long,
+    transfer: suspend (streamUrl: String) -> Long?,
+) -> Long? = { item, source, partialBytes, transfer -> transferFromTorrentStream(item, source, partialBytes, transfer) }
+
 internal actual object DownloadsPlatformDownloader {
     private val downloadsDir: File
         get() = File(DesktopStorage.rootDir.resolve("downloads").also { it.createDirectories() }.toUri())
@@ -101,7 +109,17 @@ internal actual object DownloadsPlatformDownloader {
             while (true) {
                 val bytesBeforeAttempt = tempFile.partialLength()
                 try {
-                    val totalBytes = transferToTempFile(request, tempFile, activeCall, onProgress)
+                    val source = request.item.torrentSource
+                    val totalBytes = if (source == null) {
+                        transferToTempFile(request, tempFile, activeCall, onProgress)
+                    } else {
+                        openTorrentDownload(request.item, source, tempFile::partialLength) { streamUrl ->
+                            val localRequest = DownloadPlatformRequest(
+                                request.item.copy(sourceUrl = streamUrl, sourceHeaders = emptyMap()),
+                            )
+                            transferToTempFile(localRequest, tempFile, activeCall, onProgress)
+                        }
+                    }
 
                     if (destination.exists()) {
                         destination.delete()
