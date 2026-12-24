@@ -23,7 +23,7 @@ import javax.swing.RootPaneContainer
 /** The Windows video is a native window; panels over it need one of their own. */
 @Composable
 internal fun WithOverVideo(window: Window, content: @Composable () -> Unit) {
-    val overVideo: @Composable (@Composable () -> Unit) -> Unit = { layer -> OverVideoWindow(window, layer) }
+    val overVideo: @Composable (@Composable () -> Unit) -> Unit = { layer -> OverVideoWindow(window, content = layer) }
     val overVideoNoFocus: @Composable (@Composable () -> Unit) -> Unit = { layer ->
         OverVideoWindow(window, takesKeyboard = false, content = layer)
     }
