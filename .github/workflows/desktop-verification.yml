@@ -13,8 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - runner: windows-2025
+            package: packageMsi
           - runner: ubuntu-24.04
             package: packageDeb
+          - runner: macos-15
+            package: packageDmg
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     steps:
@@ -62,17 +66,9 @@ jobs:
           NUVIO_SUPABASE_URL: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_URL || '' }}
           NUVIO_SUPABASE_ANON_KEY: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_ANON_KEY || '' }}
         run: |
-          cat > /tmp/log.gradle <<'G'
-          allprojects { tasks.withType(Test).configureEach { testLogging { events "started", "passed", "skipped", "failed"; exceptionFormat "full"; showStandardStreams = false } } }
-          G
-          (
-            for i in $(seq 1 120); do sleep 20; pgrep -f "Gradle Test Executor" >/dev/null && break; done
-            sleep 240
-            for p in $(pgrep -f "Gradle Test Executor"); do echo "=== stacks $p"; jstack -l $p; done
-            sleep 20
-            pkill -f "Gradle Test Executor" || true
-          ) &
-          timeout 2400 ./gradlew -I /tmp/log.gradle :composeApp:desktopTest --tests '*GuideScreenDesktopTest' -Pnuvio.desktop=true --no-configuration-cache --no-daemon --max-workers=4 "-Dorg.gradle.jvmargs=-Xmx8g" -Pkotlin.compiler.execution.strategy=in-process
+          ./gradlew :composeApp:desktopTest ":composeApp:$PACKAGE_TASK" -Pnuvio.desktop=true \
+            --continue --no-configuration-cache --no-daemon --max-workers=2 \
+            "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
       - name: Check packaged Windows sign-in configuration
         if: runner.os == 'Windows'
         shell: pwsh
@@ -83,9 +79,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktop-results-${{ matrix.runner }}
-          path: |
-            composeApp/build/reports/tests/desktopTest/
-            composeApp/build/test-results/desktopTest/
-            composeApp/build/*.png
+          path: composeApp/build/reports/tests/desktopTest/
           if-no-files-found: ignore
           retention-days: 7
