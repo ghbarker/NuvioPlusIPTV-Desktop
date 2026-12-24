@@ -6,7 +6,8 @@ internal fun Float.coerceDesktopPlayerVolumeLevel(): Float =
     coerceIn(0f, DESKTOP_PLAYER_MAX_VOLUME_LEVEL)
 
 internal fun desktopOutputVolume(level: Float, gainDb: Int): Float =
-    (level * Math.pow(10.0, gainDb.coerceIn(-12, 6) / 20.0).toFloat()).coerceDesktopPlayerVolumeLevel()
+    // mpv's loudness is its volume cubed, so a change of [gainDb] is a third as large a step of the volume.
+    (level * Math.pow(10.0, gainDb.coerceIn(-12, 6) / 60.0).toFloat()).coerceDesktopPlayerVolumeLevel()
 
 internal fun resolveDesktopPlayerVolumeLevel(
     requestedLevel: Float?,
