@@ -270,4 +270,51 @@ class WindowsOnlineMusicDownloadsTest {
             server.stop(0)
         }
     }
+
+    @Test
+    fun `a waiting download starts by itself once the connection is no longer metered`() = runBlocking {
+        val metered = AtomicBoolean(true)
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        val song = Song("dlMetered02", "Cloudline", "Kairo")
+
+        WindowsOnlineMusicDownloads(
+            owner = "profile1",
+            folderProvider = { temp.newFolder("watched-dir") },
+            wifiOnlyProvider = { true },
+            store = DesktopStorage.Store("dl-watched", temp.root.toPath().resolve("dl-watched.properties")),
+            extractAudio = { _, _ -> asked.incrementAndGet(); null },
+            meteredCheck = { metered.get() },
+            httpClient = OkHttpClient(),
+            meteredRecheckMillis = 50L,
+        ).use { downloader ->
+            downloader.download(song)
+            Thread.sleep(200)
+            assertEquals(0, asked.get())
+            assertEquals(OnlineMusicDownloadStatus.PAUSED, downloader.entry(song.videoId)?.status)
+
+            metered.set(false)
+
+            withTimeout(8_000) {
+                downloader.state.first { it.items[song.videoId]?.status == OnlineMusicDownloadStatus.FAILED }
+            }
+            assertEquals(1, asked.get())
+            assertFalse(downloader.state.value.waitingForUnmetered)
+        }
+    }
+
+    @Test
+    fun `only connections Windows calls costly count as metered`() {
+        assertFalse(isMeteredNetworkCost(0x0)) // unknown
+        assertFalse(isMeteredNetworkCost(0x1)) // unrestricted
+        assertTrue(isMeteredNetworkCost(0x2)) // set to metered
+        assertTrue(isMeteredNetworkCost(0x4))
+        assertTrue(isMeteredNetworkCost(0x10001)) // over the data limit
+        assertTrue(isMeteredNetworkCost(0x40001)) // roaming
+    }
+
+    @Test
+    fun `Windows answers when asked what the connection costs`() {
+        if (!System.getProperty("os.name").startsWith("Windows")) return
+        kotlin.test.assertNotNull(readWindowsNetworkCost())
+    }
 }

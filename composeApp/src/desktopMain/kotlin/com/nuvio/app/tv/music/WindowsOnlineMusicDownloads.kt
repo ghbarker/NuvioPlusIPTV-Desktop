@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,18 +72,6 @@ data class OnlineMusicDownloadsState(
 )
 
 /**
- * Safely checks whether the active Windows network connection is metered.
- * Falls back cleanly to `false` on Ethernet, non-Windows platforms, or lookup errors.
- */
-internal fun isWindowsMeteredConnection(): Boolean = runCatching {
-    val os = System.getProperty("os.name").orEmpty().lowercase(Locale.ROOT)
-    if (!os.contains("win")) return false
-    // Conservative non-blocking default for desktop Ethernet/Wi-Fi; callers can inject
-    // a custom meter probe for platform-specific or test checks without spawning shells.
-    false
-}.getOrDefault(false)
-
-/**
  * Profile-scoped online YouTube Music track downloader for Windows desktop.
  *
  * Streams audio via OkHttp + `appWebVpn`, writes into a `.part` temporary file,
@@ -103,6 +92,7 @@ internal class WindowsOnlineMusicDownloads(
     },
     private val meteredCheck: () -> Boolean = ::isWindowsMeteredConnection,
     private val httpClient: Call.Factory = defaultDownloadClient,
+    private val meteredRecheckMillis: Long = 30_000L,
 ) : Closeable {
     private val log = Logger.withTag(TAG)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -113,6 +103,7 @@ internal class WindowsOnlineMusicDownloads(
     private val activeParts = ConcurrentHashMap<String, Path>()
     private val cancelledIds = ConcurrentHashMap.newKeySet<String>()
     private val stateLock = Any()
+    private var meteredWatch: Job? = null
 
     private val _state = MutableStateFlow(OnlineMusicDownloadsState(items = loadPersisted()))
     val state: StateFlow<OnlineMusicDownloadsState> = _state.asStateFlow()
@@ -149,6 +140,7 @@ internal class WindowsOnlineMusicDownloads(
                     waitingForUnmetered = true,
                     error = null,
                 )
+                watchForUnmeteredLocked()
                 return
             }
 
@@ -264,6 +256,23 @@ internal class WindowsOnlineMusicDownloads(
     private fun isBlockedByMeteredConnection(): Boolean =
         wifiOnlyProvider() && meteredCheck()
 
+    /** Starts what is waiting once the connection stops being metered, or the setting is turned off. */
+    private fun watchForUnmeteredLocked() {
+        if (meteredWatch != null) return
+        meteredWatch = scope.launch {
+            while (true) {
+                delay(meteredRecheckMillis)
+                resumeAllIfUnmetered()
+                synchronized(stateLock) {
+                    if (_state.value.items.values.none { it.status == OnlineMusicDownloadStatus.PAUSED }) {
+                        meteredWatch = null
+                        return@launch
+                    }
+                }
+            }
+        }
+    }
+
     private fun startJobLocked(song: Song) {
         val videoId = song.videoId
         val job = scope.launch {
@@ -296,6 +305,7 @@ internal class WindowsOnlineMusicDownloads(
                             items = _state.value.items + (videoId to paused),
                             waitingForUnmetered = true,
                         )
+                        watchForUnmeteredLocked()
                     }
                 }
                 return

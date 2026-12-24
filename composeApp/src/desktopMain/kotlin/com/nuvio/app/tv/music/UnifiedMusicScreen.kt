@@ -5,6 +5,7 @@
  */
 package com.nuvio.app.tv.music
 
+import com.nuvio.app.core.ui.NuvioToastController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -129,6 +130,11 @@ internal fun UnifiedMusicScreen(
     val accountLibraryState by controller.accountLibrary.collectAsState()
     val detailState by controller.detail.collectAsState()
     val downloadState by controller.onlineDownloads.state.collectAsState()
+    LaunchedEffect(downloadState.waitingForUnmetered) {
+        if (downloadState.waitingForUnmetered) {
+            NuvioToastController.show("Music downloads will start when the connection isn't metered.")
+        }
+    }
     val likedOnline by controller.likedOnlineSongs.collectAsState()
 
     val current by MediaDesk.current.collectAsState()
