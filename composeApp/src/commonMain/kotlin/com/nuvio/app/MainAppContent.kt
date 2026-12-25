@@ -1889,10 +1889,14 @@ internal fun MainAppContent(
                     LocalLibraryMembershipLookup provides libraryMembershipLookup,
                 ) {
                 // Escape on pages with no back handler of their own. The player keeps its own keys.
-                PlatformEscapeShortcut {
+                val leavePage = {
                     if (navController.currentRoute !is PlayerRoute && !navController.popBackStack()) {
                         selectedTab = AppScreenTab.Home
                     }
+                }
+                PlatformEscapeShortcut(leavePage)
+                AppControllerNavigation(currentRoute, selectedTab, leavePage, ::activateTab) {
+                    searchFocusRequestCount++
                 }
                 NavDisplay(
                     backStack = navBackStack,
