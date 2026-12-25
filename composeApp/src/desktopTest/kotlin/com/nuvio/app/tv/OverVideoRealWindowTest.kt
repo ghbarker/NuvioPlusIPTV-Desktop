@@ -53,7 +53,7 @@ class OverVideoRealWindowTest {
                 NativeNuTubePlayer(
                     videoId = "abcdefghijk", modifier = Modifier.weight(1f).fillMaxWidth(),
                     onProgress = {}, onEnded = {}, onUnavailable = {}, onBack = {},
-                    chatLines = (1..5).map { NuTubeChatLine("Viewer $it", "Made-up message $it", false) },
+                    chatLines = (1..5).map { NuTubeChatLine("$it", "Viewer $it", "Made-up message $it") },
                     chatVisible = true, chatSettingsOpen = true,
                     resolve = { TrailerPlaybackSource(videoUrl = url) },
                 )
