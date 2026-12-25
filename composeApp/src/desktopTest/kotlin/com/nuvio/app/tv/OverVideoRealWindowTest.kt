@@ -34,8 +34,10 @@ import java.net.InetSocketAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assume.assumeTrue
 
 /**
@@ -191,23 +193,26 @@ class OverVideoRealWindowTest {
         }
         server.start()
         val url = "http://127.0.0.1:${server.address.port}/video.ts"
-        val window = ComposeWindow().apply { setSize(1000, 680); setLocation(0, 0) }
-        try {
-            window.setContent {
-                val body = @androidx.compose.runtime.Composable {
-                    NuvioTheme(darkTheme = true) {
-                        DesktopKeyboardShortcutHost()
-                        content(url)
+        // Windows are made and checked on the main thread, as in the app.
+        withContext(Dispatchers.Main) {
+            val window = ComposeWindow().apply { setSize(1000, 680); setLocation(0, 0) }
+            try {
+                window.setContent {
+                    val body = @androidx.compose.runtime.Composable {
+                        NuvioTheme(darkTheme = true) {
+                            DesktopKeyboardShortcutHost()
+                            content(url)
+                        }
                     }
+                    if (layer) WithOverVideo(window) { body() } else body()
                 }
-                if (layer) WithOverVideo(window) { body() } else body()
+                window.isVisible = true
+                window.toFront()
+                check(Desk(window))
+            } finally {
+                window.dispose()
+                server.stop(0)
             }
-            window.isVisible = true
-            window.toFront()
-            check(Desk(window))
-        } finally {
-            window.dispose()
-            server.stop(0)
         }
     }
 
