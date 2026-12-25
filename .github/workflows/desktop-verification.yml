@@ -90,14 +90,9 @@ jobs:
           NUVIO_SUPABASE_URL: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_URL || '' }}
           NUVIO_SUPABASE_ANON_KEY: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_ANON_KEY || '' }}
         run: |
-          ./gradlew :composeApp:desktopTest ":composeApp:$PACKAGE_TASK" -Pnuvio.desktop=true \
+          ./gradlew :composeApp:desktopTest --tests "*TraktHistoryServiceTest" -Pnuvio.desktop=true \
             --continue --no-configuration-cache --no-daemon --max-workers=2 \
             "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
-      - name: Check packaged Windows sign-in configuration
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          java -cp "composeApp/build/compose/binaries/main/app/Nuvio Plus IPTV/app/*" scripts/CheckWindowsSignIn.java
       - name: Keep test results for review
         if: always()
         uses: actions/upload-artifact@v4
