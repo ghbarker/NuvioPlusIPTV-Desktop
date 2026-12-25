@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.features.player.MenuOverVideo
 import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.player.desktop.toggleDesktopAppFullscreen
@@ -170,7 +171,7 @@ internal fun NativeOnlinePlayback(
                 var menu by remember(ticket) { mutableStateOf("") }
                 Box {
                     IconButton({ menu = "audio" }, enabled = player != null) { Icon(Icons.Outlined.VolumeUp, "Audio tracks") }
-                    DropdownMenu(menu == "audio", { menu = "" }) {
+                    MenuOverVideo(menu == "audio", { menu = "" }) {
                         val tracks = player?.getAudioTracks().orEmpty()
                         if (tracks.isEmpty()) DropdownMenuItem(text = { Text("No audio tracks available") }, onClick = { menu = "" })
                         tracks.forEach { track -> DropdownMenuItem(text = { Text(track.label.ifBlank { "Track ${track.index + 1}" }) }, onClick = { player?.selectAudioTrack(track.index); menu = "" }) }
@@ -178,7 +179,7 @@ internal fun NativeOnlinePlayback(
                 }
                 Box {
                     IconButton({ menu = "subtitles" }, enabled = player != null) { Icon(Icons.Outlined.ClosedCaption, "Subtitles") }
-                    DropdownMenu(menu == "subtitles", { menu = "" }) {
+                    MenuOverVideo(menu == "subtitles", { menu = "" }) {
                         DropdownMenuItem(text = { Text("Off") }, onClick = { player?.selectSubtitleTrack(-1); menu = "" })
                         player?.getSubtitleTracks().orEmpty().forEach { track ->
                             DropdownMenuItem(text = { Text(track.label.ifBlank { "Track ${track.index + 1}" }) }, onClick = { player?.selectSubtitleTrack(track.index); menu = "" })
@@ -190,7 +191,7 @@ internal fun NativeOnlinePlayback(
                     val speedLabel = if (currentSpeed == currentSpeed.toInt().toFloat()) "${currentSpeed.toInt()}x" else "${currentSpeed}x"
                     Box {
                         TextButton({ menu = "speed" }, enabled = player != null) { Text(speedLabel) }
-                        DropdownMenu(menu == "speed", { menu = "" }) {
+                        MenuOverVideo(menu == "speed", { menu = "" }) {
                             NuTubeSettings.speedChoices.forEach { choice ->
                                 val label = if (choice == choice.toInt().toFloat()) "${choice.toInt()}x" else "${choice}x"
                                 DropdownMenuItem(

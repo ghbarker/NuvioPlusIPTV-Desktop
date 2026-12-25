@@ -396,26 +396,31 @@ internal fun NativeNuTubePlayer(
                     }
                 },
             )
-            if (ask != null || notice.isNotEmpty()) {
-                androidx.compose.foundation.layout.Column(
-                    androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
-                ) {
-                    ask?.let { segment ->
-                        androidx.compose.material3.Button({
-                            skipped = skipped + segment.id
-                            controller?.seekTo(segment.endMs)
-                            ask = null
-                            if (sponsorSettings?.sponsorNotice == true) notice = "Skipped ${segment.category}"
-                        }) { androidx.compose.material3.Text("Skip ${segment.category}") }
+            // The picture is a native window: these go in one of their own, over its place.
+            if (ask != null || notice.isNotEmpty() || chatVisible || chatSettingsOpen) {
+                com.nuvio.app.features.player.OverVideoHere(Modifier.matchParentSize()) {
+                if (ask != null || notice.isNotEmpty()) {
+                    androidx.compose.foundation.layout.Column(
+                        androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
+                    ) {
+                        ask?.let { segment ->
+                            androidx.compose.material3.Button({
+                                skipped = skipped + segment.id
+                                controller?.seekTo(segment.endMs)
+                                ask = null
+                                if (sponsorSettings?.sponsorNotice == true) notice = "Skipped ${segment.category}"
+                            }) { androidx.compose.material3.Text("Skip ${segment.category}") }
+                        }
+                        if (notice.isNotEmpty()) androidx.compose.material3.Text(notice)
                     }
-                    if (notice.isNotEmpty()) androidx.compose.material3.Text(notice)
                 }
-            }
-            if (chatVisible) {
-                NuTubeChatOverlay(chatLines, chatAppearance)
-            }
-            if (chatSettingsOpen) {
-                NuTubeChatSettingsPanel(chatAppearance, onChatAppearanceChange, onCloseChatSettings)
+                if (chatVisible) {
+                    NuTubeChatOverlay(chatLines, chatAppearance)
+                }
+                if (chatSettingsOpen) {
+                    NuTubeChatSettingsPanel(chatAppearance, onChatAppearanceChange, onCloseChatSettings)
+                }
+                }
             }
             }
         } else {
