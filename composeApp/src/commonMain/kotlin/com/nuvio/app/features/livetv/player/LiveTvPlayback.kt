@@ -87,8 +87,6 @@ internal object LiveTvPlayback {
     /** Channels by their "backup name", so a failed channel's stand-ins are found quickly. */
     private var displayChannelsByKey: Map<String, LiveChannel> = emptyMap()
     private var indexedDisplayChannels: List<LiveChannel> = emptyList()
-    private var backupIndex: Map<String, List<LiveChannel>> = emptyMap()
-    private var backupIndexFor: List<LiveChannel> = emptyList()
 
     /** A catch-up replay the player was handed: the show, and the other links still to try. */
     private class CatchupContext(
@@ -695,7 +693,10 @@ internal object LiveTvPlayback {
         val tried = synchronized(lock) { backupTried.toSet() }
         val copies = copiesAmong(from, tried).filter(::isLiveChannelSource).toList()
         val playlists = LiveTvPreferences.currentPlaylists().associate { it.id to it.name }
+        val stations = stationIndex()
+        // Channel order inside each country; this channel's own country is tried first.
         val ordered = BackupOrder.organize(copies, settings, playlists) { it }.flatMap { it.channels }
+            .sortedBy { stations.automaticRank(from.key, it.key) }
         val attempted = HashSet<String>()
         for (candidate in ordered) {
             if (!eligible()) return null
@@ -746,37 +747,37 @@ internal object LiveTvPlayback {
         return backupAmong(failed, tried)
     }
 
-    private fun backupAmong(failed: LiveChannel, tried: Set<String>): LiveChannel? = copiesAmong(failed, tried).firstOrNull()
+    private fun backupAmong(failed: LiveChannel, tried: Set<String>): LiveChannel? {
+        val copies = copiesAmong(failed, tried).toList()
+        if (copies.isEmpty()) return null
+        val stations = stationIndex()
+        return copies.minByOrNull { stations.automaticRank(failed.key, it.key) }
+    }
 
     /**
      * Every other stream of [channel] (same station, other playlists first), for the
      * player's Backups list. Not tied to the "Backup channel" setting: picked by hand.
      */
     fun copiesOf(channel: LiveChannel): List<LiveChannel> {
-        val settings = LiveTvPreferences.currentSettings()
-        val copies = copiesAmong(channel, emptySet(), settings)
-        return (if (settings.groupDuplicateChannels) copies else copies.take(30)).toList()
+        val copies = copiesAmong(channel, emptySet()).toList()
+        if (copies.isEmpty()) return copies
+        val stations = stationIndex()
+        return copies.sortedBy { stations.listRank(channel.key, it.key) }
     }
 
-    private fun copiesAmong(
-        failed: LiveChannel,
-        tried: Set<String>,
-        settings: LiveTvSettings = LiveTvPreferences.currentSettings(),
-    ): Sequence<LiveChannel> {
-        val candidates = if (settings.groupDuplicateChannels) {
-            val copies = LiveStationIndex.forChannels(LiveTvRepository.channels.value).copiesFor(failed.key)
-            if (copies.isEmpty()) return emptySequence()
-            val index = displayIndex()
-            copies.asSequence().mapNotNull(index::get)
-        } else {
-            val name = backupName(failed.name)
-            if (name.length < 2) return emptySequence()
-            val note = stationNote(failed.name)
-            backupIndex().get(name).orEmpty().asSequence().filter { candidate ->
-                val other = stationNote(candidate.name)
-                note == null || other == null || note == other
-            }
-        }
+    /** The country of each of [keys], for heading a Backups list; "" when it can't be told. */
+    fun countriesOf(keys: List<String>): Map<String, String> {
+        if (keys.isEmpty()) return emptyMap()
+        val stations = stationIndex()
+        return keys.associateWith(stations::country)
+    }
+
+    private fun copiesAmong(failed: LiveChannel, tried: Set<String>): Sequence<LiveChannel> {
+        val settings = LiveTvPreferences.currentSettings()
+        val copies = stationIndex().copiesFor(failed.key)
+        if (copies.isEmpty()) return emptySequence()
+        val index = displayIndex()
+        val candidates = copies.asSequence().mapNotNull(index::get)
         val hidden = LiveTvPreferences.currentUserState()
         val failedFeed = ChannelPlacement.baseKeyOf(failed.key)
         val triedFeeds = if (tried.any(ChannelPlacement::isPlacement)) tried.mapTo(HashSet(), ChannelPlacement::baseKeyOf) else tried
@@ -813,16 +814,8 @@ internal object LiveTvPlayback {
         }
     }
 
-    private fun backupIndex(): Map<String, List<LiveChannel>> {
-        val list = LiveTvRepository.displayChannels.value
-        return synchronized(lock) {
-            if (backupIndexFor !== list) {
-                backupIndex = list.groupBy { backupName(it.name) }
-                backupIndexFor = list
-            }
-            backupIndex
-        }
-    }
+    /** Copies are told apart by the channels' own names, so renaming one keeps its backups. */
+    private fun stationIndex(): LiveStationIndex = LiveStationIndex.forChannels(LiveTvRepository.channels.value)
 
     /**
      * A plain reason for the player's error text, the TV app's wording where it fits. On screen in the phone's language; the Start-Up Report keeps English so it reads the same for everyone.
@@ -878,34 +871,4 @@ internal object LiveTvPlayback {
         if (XTREAM_BARE.containsMatchIn(base)) return base + ".ts" + url.substring(base.length)
         return null
     }
-
-    private val BACKUP_PREFIX = Regex("""^\s*[a-z]{2,4}\s*[:|]\s*""")
-    private val BACKUP_PREFIX_DASH = Regex("""^\s*[a-z]{2,3}\s+-\s+""")
-    private val BACKUP_BRACKETS = Regex("""[\[(][^\])]*[\])]""")
-    // Sound layout written in the name ("5.1", "7.1", "2.0"): left in, it would read as part of the name.
-    private val BACKUP_AUDIO = Regex("""\b[257]\.[01]\b""")
-    private val BACKUP_NOISE = Regex("""\b(hd|fhd|uhd|sd|4k|8k|hevc|h\.?26[45]|1080[pi]?|720p?|2160p?|\d{2}\s?fps|backup|bkp|bk|alt|alternate|raw|ᴴᴰ)\b""")
-
-    /**
-     * A channel's name without what differs between copies of the same channel: a country or
-     * provider prefix ("US: ", "UK | "), bracketed notes and quality or backup words. "US: ESPN
-     * HD" and "ESPN (Backup)" both give "espn".
-     */
-    internal fun backupName(name: String): String {
-        var s = name.lowercase()
-        s = s.replace(BACKUP_PREFIX, "")
-        s = s.replace(BACKUP_PREFIX_DASH, "")
-        s = s.replace(BACKUP_BRACKETS, " ")
-        s = s.replace(BACKUP_AUDIO, " ")
-        s = s.replace(BACKUP_NOISE, " ")
-        // Spaces left out, so providers that write it "itv1" and "itv 1" still count as the same channel.
-        return s.filter { it.isLetterOrDigit() }
-    }
-
-    private val STATION_NOTE = Regex("""[\[(]([^\])]*)[\])]""")
-
-    /** The call sign or region in brackets ("FOX (WNYW)" -> "wnyw"), not quality notes like "(HD)". */
-    internal fun stationNote(name: String): String? =
-        STATION_NOTE.findAll(name.lowercase()).map { it.groupValues[1].trim() }
-            .firstOrNull { it.isNotBlank() && backupName(it).isNotBlank() }
 }

@@ -17,6 +17,7 @@ import nuvio.composeapp.generated.resources.livetv_goal_title
 import nuvio.composeapp.generated.resources.livetv_score_title
 import nuvio.composeapp.generated.resources.livetv_goal_table_place
 import nuvio.composeapp.generated.resources.livetv_goal_tap
+import com.nuvio.app.features.livetv.model.stationCountryName
 import com.nuvio.app.features.livetv.model.BackupOrder
 import com.nuvio.app.features.livetv.model.panelShortcuts
 import com.nuvio.app.features.livetv.model.openingShortcut
@@ -134,6 +135,7 @@ import nuvio.composeapp.generated.resources.livetv_ui_also_showing
 import nuvio.composeapp.generated.resources.livetv_ui_backups
 import nuvio.composeapp.generated.resources.livetv_ui_multiview
 import nuvio.composeapp.generated.resources.livetv_backups_addon_tag
+import nuvio.composeapp.generated.resources.livetv_backups_country_unknown
 import nuvio.composeapp.generated.resources.livetv_backups_quality_other
 import nuvio.composeapp.generated.resources.livetv_backups_same_channel
 import nuvio.composeapp.generated.resources.livetv_ui_this_game
@@ -262,10 +264,14 @@ internal fun LiveTvPlayerOverlay(
     // Live TV › Watching › Channel Order; headings only when there are two or more.
     val otherQuality = stringResource(Res.string.livetv_backups_quality_other)
     val playlistNames = remember(playlists) { playlists.associate { it.id to it.name } }
-    val backupSections = remember(backups, liveSettings.backupGroupBy, liveSettings.backupSourceOrder, liveSettings.backupQualityOrder, liveSettings.backupGroupOrder, playlistNames, otherQuality) {
+    val unknownCountry = stringResource(Res.string.livetv_backups_country_unknown)
+    val backupSections = remember(currentKey, unknownCountry, backups, liveSettings.backupGroupBy, liveSettings.backupSourceOrder, liveSettings.backupQualityOrder, liveSettings.backupGroupOrder, playlistNames, otherQuality) {
         val all = (backups.gameChannels.map { it.first } + backups.copies).distinctBy { it.key }
-        val sections = BackupOrder.organize(all, liveSettings, playlistNames) { q -> BackupOrder.qualityHeading(q, otherQuality) }
-        if (sections.size < 2) listOf(BackupSection("all", "", false, sections.firstOrNull()?.channels ?: all)) else sections
+        val countries = LiveTvPlayback.countriesOf(listOfNotNull(currentKey) + backups.copies.map { it.key })
+        backupsByCountry(
+            all, backups.copies, countries, currentKey?.let(countries::get).orEmpty(),
+            { code -> if (code.isEmpty()) unknownCountry else stationCountryName(code) },
+        ) { list -> BackupOrder.organize(list, liveSettings, playlistNames) { q -> BackupOrder.qualityHeading(q, otherQuality) } }
     }
     // While a game plays: ask your sports addons for its streams now and then (the repository
     // limits how often), so they turn up in the list.
