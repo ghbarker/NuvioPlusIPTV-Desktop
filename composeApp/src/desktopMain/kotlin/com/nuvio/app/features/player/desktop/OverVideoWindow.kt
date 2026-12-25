@@ -3,6 +3,7 @@ package com.nuvio.app.features.player.desktop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import com.nuvio.app.features.player.LocalOverVideo
+import com.nuvio.app.features.player.LocalOverVideoTakesKeys
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.platform.LocalFocusManager
@@ -36,11 +37,14 @@ internal fun WithOverVideo(window: Window, content: @Composable () -> Unit) {
  */
 @Composable
 internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
+    // Read once: a window that has started taking keys, or not, stays that way.
+    val takesKeys = LocalOverVideoTakesKeys.current
     DialogWindow(
         create = {
             ComposeDialog(owner, Dialog.ModalityType.MODELESS).apply {
                 isUndecorated = true
                 isTransparent = true
+                focusableWindowState = takesKeys
                 // Alt+F4 here means "close what's on screen", not "hide this window and leave it open".
                 defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
                 addWindowListener(object : WindowAdapter() {
@@ -60,7 +64,7 @@ internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
             // underneath, which this one covers: take it back once that settles.
             val takeBack = java.awt.event.ActionListener {
                 // With a popup open above the panel, the keyboard is the popup's.
-                val top = owner.ownedWindows.lastOrNull { it is ComposeDialog && it.isShowing }
+                val top = owner.ownedWindows.lastOrNull { it is ComposeDialog && it.isShowing && it.focusableWindowState }
                 if (dialog.isShowing && top === dialog && (owner.isFocused || dialog.isFocused)) {
                     dialog.toFront()
                     // The surface that draws the panel, not the window round it: that takes no keys.
@@ -74,13 +78,13 @@ internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
                 override fun componentMoved(event: ComponentEvent) = dialog.coverOwner(owner)
                 override fun componentResized(event: ComponentEvent) {
                     dialog.coverOwner(owner)
-                    refocus.restart()
+                    if (takesKeys) refocus.restart()
                 }
             }
             val keepKeys = object : WindowAdapter() {
                 override fun windowGainedFocus(event: WindowEvent) = regain.restart()
             }
-            owner.addWindowFocusListener(keepKeys)
+            if (takesKeys) owner.addWindowFocusListener(keepKeys)
             owner.addComponentListener(follow)
             pane.addComponentListener(follow)
             dialog.coverOwner(owner)
@@ -95,8 +99,8 @@ internal fun OverVideoWindow(owner: Window, content: @Composable () -> Unit) {
         // The app moves focus itself on arrow keys: without this, in the window underneath.
         val focus = LocalFocusManager.current
         DisposableEffect(focus) {
-            ComposePopupFocus.push(focus)
-            onDispose { ComposePopupFocus.pop(focus) }
+            if (takesKeys) ComposePopupFocus.push(focus)
+            onDispose { if (takesKeys) ComposePopupFocus.pop(focus) }
         }
         content()
     }
