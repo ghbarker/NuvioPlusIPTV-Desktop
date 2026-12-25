@@ -80,6 +80,7 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
 
     val runtime = remember { PlayerScreenRuntime(args) }
     runtime.args = args
+    BindPlayerControllerInput(runtime) // Keyboard and gamepad commands (IPTV file).
     runtime.liveSubtitleAppearance = if (runtime.usesLiveSubtitleAppearance) {
         LiveTvPreferences.subtitleAppearance.collectAsStateWithLifecycle(
             initialValue = LiveTvPreferences.settings.value.subtitleAppearance,

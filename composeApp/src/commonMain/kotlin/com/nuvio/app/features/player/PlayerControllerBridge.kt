@@ -31,7 +31,16 @@ internal object PlayerControllerBridge {
     @Volatile
     private var handler: ((PlayerCommand) -> Boolean)? = null
 
-    fun register(scope: CoroutineScope?, handler: ((PlayerCommand) -> Boolean)?) {
+    @Volatile
+    private var accepts: (PlayerCommand) -> Boolean = { true }
+
+    /** [accepts] answers on the spot, so a refused key or button can go elsewhere. */
+    fun register(
+        scope: CoroutineScope?,
+        handler: ((PlayerCommand) -> Boolean)?,
+        accepts: (PlayerCommand) -> Boolean = { true },
+    ) {
+        this.accepts = accepts
         this.scope = scope
         this.handler = handler
     }
@@ -43,6 +52,7 @@ internal object PlayerControllerBridge {
      */
     fun dispatch(command: PlayerCommand): Boolean {
         val current = handler ?: return false
+        if (!accepts(command)) return false
         val currentScope = scope
         if (currentScope == null) {
             return runCatching { current(command) }.getOrDefault(false)

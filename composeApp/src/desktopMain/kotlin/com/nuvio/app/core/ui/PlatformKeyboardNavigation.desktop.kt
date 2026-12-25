@@ -272,6 +272,10 @@ actual fun PlatformKeyboardNavigationHost() {
 
             // Inside the player the arrows are playback controls, not focus movement.
             if (isPlayerActive) {
+                // A space typed into a box is a space, not Pause.
+                if (event.keyCode == KeyEvent.VK_SPACE && event.component?.inputMethodRequests != null) {
+                    return@KeyEventDispatcher false
+                }
                 if (event.keyCode == KeyEvent.VK_SPACE || event.keyCode == KeyEvent.VK_ENTER) {
                     if (PlayerControllerBridge.dispatch(PlayerCommand.TogglePlayback)) {
                         return@KeyEventDispatcher true
