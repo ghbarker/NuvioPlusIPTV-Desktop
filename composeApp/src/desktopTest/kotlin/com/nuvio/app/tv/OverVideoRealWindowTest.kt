@@ -54,12 +54,10 @@ class OverVideoRealWindowTest {
             Column(Modifier.fillMaxSize().background(Color.Black)) {
                 NativeNuTubePlayer(
                     videoId = "abcdefghijk", modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onProgress = { println("DIAG snapshot opening=${it.isOpening} playing=${it.isPlaying} at=${it.positionMs}") },
-                    onEnded = {}, onUnavailable = { println("DIAG unavailable") }, onBack = {},
+                    onProgress = {}, onEnded = {}, onUnavailable = {}, onBack = {},
                     chatLines = (1..5).map { NuTubeChatLine("$it", "Viewer $it", "Made-up message $it") },
                     chatVisible = true, chatSettingsOpen = true,
-                    resolve = { println("DIAG resolve"); TrailerPlaybackSource(videoUrl = url) },
-                    onController = { println("DIAG controller ${it != null}") },
+                    resolve = { TrailerPlaybackSource(videoUrl = url) },
                 )
                 Box(Modifier.height(60.dp))
             }
@@ -82,10 +80,8 @@ class OverVideoRealWindowTest {
         inWindow(true, { url ->
             Box(Modifier.fillMaxSize()) {
                 NativeNuTubePlayer(videoId = "abcdefghijk", modifier = Modifier.fillMaxSize(),
-                    onProgress = { println("DIAG snapshot opening=${it.isOpening} playing=${it.isPlaying} at=${it.positionMs}") },
-                    onEnded = {}, onUnavailable = { println("DIAG unavailable") }, onBack = {},
-                    resolve = { println("DIAG resolve"); TrailerPlaybackSource(videoUrl = url) },
-                    onController = { println("DIAG controller ${it != null}") })
+                    onProgress = {}, onEnded = {}, onUnavailable = {}, onBack = {},
+                    resolve = { TrailerPlaybackSource(videoUrl = url) })
                 // As Music's "Back to Audio" is laid out.
                 OverVideoHere(Modifier.matchParentSize()) {
                     Button({ pressed++ }, Modifier.align(Alignment.TopEnd).padding(16.dp)) { Text("Back to Audio") }
@@ -109,10 +105,8 @@ class OverVideoRealWindowTest {
             inWindow(layer, { url ->
                 Column(Modifier.fillMaxSize().background(Color.Black)) {
                     NativeNuTubePlayer(videoId = "abcdefghijk", modifier = Modifier.weight(1f).fillMaxWidth(),
-                        onProgress = { println("DIAG snapshot opening=${it.isOpening} playing=${it.isPlaying} at=${it.positionMs}") },
-                    onEnded = {}, onUnavailable = { println("DIAG unavailable") }, onBack = {},
-                        resolve = { println("DIAG resolve"); TrailerPlaybackSource(videoUrl = url) },
-                    onController = { println("DIAG controller ${it != null}") })
+                        onProgress = {}, onEnded = {}, onUnavailable = {}, onBack = {},
+                        resolve = { TrailerPlaybackSource(videoUrl = url) })
                     Row(Modifier.fillMaxWidth().height(48.dp)) {
                         Box {
                             Button({ open = true }) { Text("Subtitles") }
@@ -162,14 +156,9 @@ class OverVideoRealWindowTest {
         fun shot(): BufferedImage = robot.createScreenCapture(area())
         fun green(x: Int, y: Int) = OverVideoRealWindowTest.green(shot().getRGB(x, y))
         suspend fun until(what: String, ready: () -> Boolean) {
-            repeat(300) { if (ready()) return; kotlinx.coroutines.delay(100) }
+            repeat(300) { if (ready()) return; kotlinx.coroutines.delay(100) /* not the Robot's: that would hold the window's thread */ }
             picture("over-failed", shot())
-            tree(window, "")
             error("never: $what")
-        }
-        private fun tree(c: java.awt.Component, indent: String) {
-            println("DIAG $indent${c.javaClass.name} ${c.bounds} visible=${c.isVisible} displayable=${c.isDisplayable}")
-            (c as? java.awt.Container)?.components?.forEach { tree(it, "$indent  ") }
         }
         fun click(x: Int, y: Int) {
             robot.mouseMove(area().x + x, area().y + y)
