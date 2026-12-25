@@ -37,6 +37,7 @@ import com.nuvio.app.features.livetv.model.EpgProgram
 import com.nuvio.app.features.livetv.model.EpgSource
 import com.nuvio.app.features.livetv.model.EpgSourceChannels
 import com.nuvio.app.features.livetv.model.LiveChannel
+import com.nuvio.app.features.livetv.model.LiveStationIndex
 import com.nuvio.app.features.livetv.model.LiveTvClock
 import com.nuvio.app.features.livetv.model.LiveTvLoadReport as REPORT
 import com.nuvio.app.features.livetv.model.LiveTvSettings
@@ -52,6 +53,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -103,6 +105,20 @@ internal object LiveTvRepository {
     fun setSportsOnly(id: String, on: Boolean) {
         prefs.updatePlaylists { list ->
             list.map { if (it.id == id) it.copy(sportsOnly = on) else it }
+        }
+    }
+
+    init {
+        // Which channels are copies of one another is worked out off the main thread as soon as
+        // the list is read, so the player and Backups don't wait for it.
+        scope.launch {
+            _channels.collectLatest { list ->
+                if (list.isEmpty()) return@collectLatest
+                delay(1_000) // a playlist refresh may publish several lists in a row
+                val started = LiveTvClock.nowMs()
+                LiveStationIndex.forChannels(list)
+                REPORT.add("Backups: ${list.size} channels compared in ${LiveTvClock.nowMs() - started} ms")
+            }
         }
     }
 
