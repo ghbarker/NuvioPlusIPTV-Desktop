@@ -337,7 +337,7 @@ val desktopHost = System.getProperty("os.name").lowercase()
 val desktopEnabled = providers.gradleProperty("nuvio.windows").orNull == "true" ||
     providers.gradleProperty("nuvio.desktop").orNull == "true"
 val windowsDesktopEnabled = desktopEnabled && desktopHost.startsWith("windows")
-val windowsVersion = "1.1.24"
+val windowsVersion = "1.1.25"
 val appVersionConfigFile = rootProject.file("iosApp/Configuration/Version.xcconfig")
 val releaseAppVersionName = providers.gradleProperty("nuvio.app.versionName").orNull
     ?: readXcconfigValue(appVersionConfigFile, "MARKETING_VERSION")
