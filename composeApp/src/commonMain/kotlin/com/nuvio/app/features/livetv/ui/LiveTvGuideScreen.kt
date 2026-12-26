@@ -2,6 +2,8 @@
 // https://github.com/tacodong/NuvioPlusIPTV-Desktop/blob/a7646b2e815f5c83e6dc7c66c2ca90ce1122cec9/composeApp/src/commonMain/kotlin/com/nuvio/app/features/livetv/ui/LiveTvGuideScreen.kt
 package com.nuvio.app.features.livetv.ui
 
+import com.nuvio.app.core.i18n.tx
+import nuvio.composeapp.generated.resources.*
 import com.nuvio.app.core.ui.NuvioDesktopHorizontalScrollbar
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow

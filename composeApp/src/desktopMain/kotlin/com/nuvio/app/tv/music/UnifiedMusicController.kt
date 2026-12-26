@@ -7,6 +7,8 @@
  */
 package com.nuvio.app.tv.music
 
+import com.nuvio.app.core.i18n.tx
+import nuvio.composeapp.generated.resources.*
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.tv.DeskSettings
 import com.nuvio.app.tv.MediaDesk
