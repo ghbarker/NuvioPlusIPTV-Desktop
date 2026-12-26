@@ -1,25 +1,25 @@
 name: Verify desktop builds
 
-# Manual, read-only checks. Nothing is published, merged or synchronized.
+# Temporary release build. Not merged into Dev.
 on:
   workflow_dispatch:
+    inputs:
+      publish_run:
+        description: "Run id of a finished build to publish (empty = build and test)"
+        required: false
+        default: ''
+      target:
+        description: "Commit to tag"
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
   desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: windows-2025
-            package: packageMsi
-          - runner: ubuntu-24.04
-            package: packageDeb
-          - runner: macos-15
-            package: packageDmg
-    runs-on: ${{ matrix.runner }}
+    if: inputs.publish_run == ''
+    runs-on: windows-2025
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -31,54 +31,133 @@ jobs:
           java-version: '21'
       - uses: android-actions/setup-android@v3
         with:
-          # The default also asks for "tools", which Google no longer serves.
           packages: platform-tools
-      - name: Prepare an empty local configuration
+      - name: Faster, sturdier Gradle
         shell: bash
         run: |
-          touch local.properties
-          chmod +x gradlew
-      - name: Prepare Windows player inputs
-        if: runner.os == 'Windows'
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/speed.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { s ->
+              s.pluginManagement.repositories { maven { url = mirror } }
+              s.dependencyResolutionManagement.repositories { maven { url = mirror } }
+          }
+          allprojects {
+              tasks.configureEach { t ->
+                  if (t instanceof Test) {
+                      t.maxParallelForks = 1
+                      t.systemProperty 'robolectric.dependency.repo.url', mirror
+                  }
+              }
+          }
+          GRADLE
+      - name: Fetch the released 1.1.24 installer
         shell: pwsh
         run: |
+          $old = "$env:RUNNER_TEMP\old.msi"
+          Invoke-WebRequest https://github.com/ghbarker/NuvioPlusIPTV-Desktop/releases/download/v1.1.24/Nuvio-Plus-IPTV-1.1.24-Windows-x64.msi -OutFile $old
+          $p = Start-Process msiexec.exe -ArgumentList '/a', $old, '/qn', "TARGETDIR=$env:RUNNER_TEMP\old" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Could not unpack 1.1.24 ($($p.ExitCode))" }
+      - name: Prepare Windows player inputs
+        shell: pwsh
+        run: |
+          "" | Out-File local.properties -Encoding ascii
           $sdk = "$env:RUNNER_TEMP/WebView2"
           Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4078.44/microsoft.web.webview2.1.0.4078.44.nupkg -OutFile "$sdk.zip"
           Expand-Archive "$sdk.zip" -DestinationPath $sdk
           $mpv = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/mpv"
           Invoke-WebRequest https://media.githubusercontent.com/media/NuvioMedia/NuvioDesktop/841a190fbfd9e5189fa62f574995d64dafc604b2/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll -OutFile "$mpv/libmpv-2.dll"
           if ((Get-FileHash "$mpv/libmpv-2.dll").Hash -ne '07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906') { throw "Unexpected mpv runtime" }
+          $media = (Get-ChildItem "$env:RUNNER_TEMP\old" -Recurse -Directory -Filter recording-tools | Select-Object -First 1).FullName
+          if (-not $media) { throw "No recording tools in 1.1.24" }
           "" >> gradle.properties
+          "nuvio.windows.mediaToolsDir=$($media.Replace('\','/'))" >> gradle.properties
           "nuvio.webview2.dir=$($sdk.Replace('\','/'))" >> gradle.properties
           "nuvio.windows.libmpv.runtimeDir=$($mpv.FullName.Replace('\','/'))" >> gradle.properties
-      - name: Prepare Linux player inputs
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libmpv-dev libwebkit2gtk-4.1-dev libgtk-3-dev libx11-dev libxcomposite-dev libxext-dev fakeroot
-      - name: Prepare Mac player inputs
-        if: runner.os == 'macOS'
-        run: brew install mpv pkgconf
-      - name: Test and package for this host
+      - name: Test and package
         shell: bash
         env:
-          PACKAGE_TASK: ${{ matrix.package }}
-          NUVIO_SUPABASE_URL: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_URL || '' }}
-          NUVIO_SUPABASE_ANON_KEY: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_ANON_KEY || '' }}
+          NUVIO_SUPABASE_URL: ${{ secrets.NUVIO_SUPABASE_URL }}
+          NUVIO_SUPABASE_ANON_KEY: ${{ secrets.NUVIO_SUPABASE_ANON_KEY }}
         run: |
-          ./gradlew :composeApp:desktopTest ":composeApp:$PACKAGE_TASK" -Pnuvio.desktop=true \
+          chmod +x gradlew
+          ./gradlew :composeApp:desktopTest :composeApp:packageMsi -Pnuvio.desktop=true \
             --continue --no-configuration-cache --no-daemon --max-workers=2 \
             "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
-      - name: Check packaged Windows sign-in configuration
-        if: runner.os == 'Windows'
+      - name: Check sign-in, contents, upgrade from 1.1.24 and start-up
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          java -cp "composeApp/build/compose/binaries/main/app/Nuvio Plus IPTV/app/*" scripts/CheckWindowsSignIn.java
-      - name: Keep test results for review
-        if: always()
-        uses: actions/upload-artifact@v4
+          $app = "composeApp/build/compose/binaries/main/app/Nuvio Plus IPTV"
+          java -cp "$app/app/*" scripts/CheckWindowsSignIn.java
+          if ($LASTEXITCODE -ne 0) { throw "Sign-in check failed" }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          function Parts($root) {
+            $files = Get-ChildItem "$root/app/resources" -Recurse -File | ForEach-Object { "resources/" + $_.Name }
+            $native = Get-ChildItem "$root/app" -Filter *.jar | ForEach-Object {
+              $z = [IO.Compression.ZipFile]::OpenRead($_.FullName)
+              $z.Entries | Where-Object FullName -like 'native/windows/*' | ForEach-Object FullName
+              $z.Dispose() }
+            @($files) + @($native) | Sort-Object -Unique
+          }
+          $oldRoot = (Get-ChildItem "$env:RUNNER_TEMP\old" -Recurse -Filter 'Nuvio Plus IPTV.exe' | Select-Object -First 1).DirectoryName
+          $missing = Parts $oldRoot | Where-Object { (Parts $app) -notcontains $_ }
+          if ($missing) { throw "Parts in 1.1.24 but not in this build: $($missing -join ', ')" }
+          "Nothing that 1.1.24 shipped is missing."
+          $new = (Get-ChildItem composeApp/build/compose/binaries/main/msi -Filter *.msi).FullName
+          foreach ($msi in "$env:RUNNER_TEMP\old.msi", $new) {
+            $p = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/qn', '/l*v', "$env:RUNNER_TEMP\i.log" -Wait -PassThru
+            "Install $(Split-Path $msi -Leaf): $($p.ExitCode)"
+            if ($p.ExitCode -ne 0) { throw "Install failed" }
+          }
+          $found = @(Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'Nuvio Plus*')
+          $found | ForEach-Object { "Installed: $($_.DisplayName) $($_.DisplayVersion)" }
+          if ($found.Count -ne 1 -or $found[0].DisplayVersion -ne '1.1.25') { throw "Upgrade did not leave exactly 1.1.25" }
+          $exe = Get-ChildItem $env:ProgramFiles, $env:LOCALAPPDATA -Recurse -Filter 'Nuvio Plus IPTV.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          $run = Start-Process $exe.FullName -PassThru -RedirectStandardOutput out.log -RedirectStandardError err.log
+          Start-Sleep 60
+          $alive = @(Get-Process 'Nuvio Plus IPTV' -ErrorAction SilentlyContinue)
+          $windows = @($alive | Where-Object MainWindowHandle -ne 0)
+          "After 60s: $($alive.Count) process(es), windows: $($windows.MainWindowTitle -join ', ')"
+          Get-Content err.log -ErrorAction SilentlyContinue | Select-String 'Exception|Error' | Select-Object -First 20
+          if (-not $alive) { throw "The installed app did not stay running" }
+          $alive | Stop-Process -Force
+      - name: Name the installer and its checksum
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p out
+          cp composeApp/build/compose/binaries/main/msi/*.msi out/Nuvio-Plus-IPTV-1.1.25-Windows-x64.msi
+          (cd out && sha256sum Nuvio-Plus-IPTV-1.1.25-Windows-x64.msi | sed 's/ \*/  /' > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          cp .github/release/notes.md out/notes.md
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: desktop-results-${{ matrix.runner }}
-          path: composeApp/build/reports/tests/desktopTest/
-          if-no-files-found: ignore
-          retention-days: 7
+          name: release
+          path: out/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    if: inputs.publish_run != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: out
+          run-id: ${{ inputs.publish_run }}
+          github-token: ${{ github.token }}
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          cd out
+          sha256sum -c SHA256SUMS.txt
+          gh release create v1.1.25 -R "$GITHUB_REPOSITORY" --target "$TARGET" --latest \
+            --title "Nuvio + IPTV for Windows 1.1.25" --notes-file notes.md \
+            Nuvio-Plus-IPTV-1.1.25-Windows-x64.msi SHA256SUMS.txt
