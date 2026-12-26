@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">Verder kijken · NuTube</string>
+    <string name="windows_home_nutube_resume_at">Hervatten op %1$s</string>
+    <string name="windows_home_nutube_options">Opties voor %1$s</string>
+    <string name="windows_home_nutube_remove">Verwijderen uit Verder kijken</string>
+    <string name="windows_music_now_playing">Nu aan het afspelen</string>
+</resources>

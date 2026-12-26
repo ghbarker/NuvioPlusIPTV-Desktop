@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">Автоматически</string>
+    <string name="windows_media_card_columns">Столбцы карточек</string>
+    <string name="windows_media_nutube_clock">Показывать часы при просмотре NuTube</string>
+    <string name="windows_media_nutube_hide_shorts">Скрыть Shorts в NuTube</string>
+    <string name="windows_media_empty_filtered_cards">Нет карточек, подходящих под фильтры.</string>
+</resources>

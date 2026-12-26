@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">Automatisk</string>
+    <string name="windows_media_card_columns">Kortkolonner</string>
+    <string name="windows_media_nutube_clock">Vis klokke mens du blar i NuTube</string>
+    <string name="windows_media_nutube_hide_shorts">Skjul Shorts i NuTube</string>
+    <string name="windows_media_empty_filtered_cards">Ingen kort samsvarer med filtrene.</string>
+</resources>

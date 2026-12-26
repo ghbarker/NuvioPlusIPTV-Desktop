@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">Kalenderinnstillinger</string>
+    <string name="windows_calendar_entry_action">Når du velger et program</string>
+    <string name="windows_calendar_live_options">Direkte-TV-alternativer</string>
+</resources>

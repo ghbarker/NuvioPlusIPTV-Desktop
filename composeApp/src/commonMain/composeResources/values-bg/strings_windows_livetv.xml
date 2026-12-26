@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Натрупва до 20 секунди буфер на ТВ на живо, като за кратко забавя възпроизвеждането без промяна на гласа. Достъпно при изключени пауза и превъртане и ако аудиоизходът поддържа корекция на тона.</string>
+    <string name="livetv_windows_pause_rewind_description">Поддържай временен буфер на ТВ на живо.</string>
+    <string name="livetv_windows_rewind_minutes_description">Максимално превъртане назад. Каналите с висок битрейт може да пазят по-малко в рамките на лимита.</string>
+    <string name="livetv_windows_disk_rewind">Временно дисково пространство за по-дълго превъртане</string>
+    <string name="livetv_windows_disk_rewind_description">Само на този компютър. Започва от следващото превключване при 4 GiB свободни. Около 8 GiB на поток или под 2 GiB свободни каналът се презарежда в паметта и историята се изчиства.</string>
+    <string name="windows_hide">Скриване</string>
+</resources>

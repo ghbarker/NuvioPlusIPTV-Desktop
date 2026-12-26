@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Мултимедия на Windows</string>
+    <string name="windows_media_music">Показвай „Музика“</string>
+    <string name="windows_media_videos">Показвай NuTube</string>
+    <string name="windows_media_background">Музиката да продължава при разглеждане</string>
+    <string name="windows_media_first_click">Първо преглед в програмата и началния екран</string>
+    <string name="windows_media_sports_split">„Спорт“ в два панела</string>
+    <string name="windows_media_sports_rows">„Всички събития“ в хоризонтални редове</string>
+    <string name="windows_media_sports_hero">Водещият мач в „Моят спорт“</string>
+    <string name="windows_media_sports_clock">Часовник в „Спорт“</string>
+    <string name="windows_media_tv_details">Побиране на подробностите в прозореца на ТВ</string>
+    <string name="windows_media_modern">Модерни преки пътища за навигация</string>
+    <string name="windows_media_autoplay">Пускане на следващата локална песен</string>
+    <string name="windows_media_speed">Скорост на локалната музика</string>
+    <string name="windows_media_skip_silence">Прескачане на тишината в локалната музика</string>
+    <string name="windows_media_equalizer">Еквалайзер за локалната музика</string>
+</resources>

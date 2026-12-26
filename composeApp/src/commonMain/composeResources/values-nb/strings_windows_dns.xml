@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">Velg DNS-tjenesten for forespørsler om spillelister, guide og portaler.</string>
+    <string name="livetv_windows_dns_dialog_message">System bruker Windows-DNS for IPTV-forespørsler, med Cloudflare og Google som reserve for leverandørnavn Windows ikke finner. Velger du Cloudflare eller Google, prøves den tjenesten først. Lokale navn og direkte avspilling i libmpv bruker Windows-DNS.</string>
+</resources>

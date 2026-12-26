@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">Franjas horarias de la guía</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 min</string>
+    <string name="livetv_guide_two_line_titles">Títulos de programas en dos líneas</string>
+    <string name="livetv_guide_two_line_titles_description">Ajustar los títulos largos cuando no haya hora ni etiqueta debajo.</string>
+</resources>

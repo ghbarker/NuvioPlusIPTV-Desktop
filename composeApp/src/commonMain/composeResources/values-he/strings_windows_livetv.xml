@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">בונה עד 20 שניות של מאגר לשידור חי על ידי האטה קצרה תוך שמירה על גובה הקול. זמין כשההשהיה וההרצה לאחור כבויות ויציאת השמע תומכת בתיקון גובה צליל.</string>
+    <string name="livetv_windows_pause_rewind_description">שמירת מאגר זמני לשידור חי.</string>
+    <string name="livetv_windows_rewind_minutes_description">זמן הרצה לאחור מרבי. ערוצים בקצב סיביות גבוה עשויים לשמור פחות במסגרת המגבלה.</string>
+    <string name="livetv_windows_disk_rewind">שימוש בשטח דיסק זמני להרצה ארוכה יותר</string>
+    <string name="livetv_windows_disk_rewind_description">במחשב הזה בלבד. מתחיל בהחלפת הערוץ הבאה עם 4 GiB פנויים. בסביבות 8 GiB לזרם או מתחת ל-2 GiB פנויים, הערוץ נטען מחדש בזיכרון וההיסטוריה נמחקת.</string>
+    <string name="windows_hide">הסתרה</string>
+</resources>

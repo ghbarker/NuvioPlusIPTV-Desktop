@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">آواز کی پِچ برقرار رکھتے ہوئے پلے بیک تھوڑی دیر سست کر کے لائیو TV کا 20 سیکنڈ تک بفر بناتا ہے۔ تب دستیاب جب وقفہ اور ریوائنڈ بند ہوں اور آڈیو آؤٹ پٹ پِچ درستی سپورٹ کرے۔</string>
+    <string name="livetv_windows_pause_rewind_description">لائیو TV کا عارضی بفر رکھیں۔</string>
+    <string name="livetv_windows_rewind_minutes_description">زیادہ سے زیادہ ریوائنڈ وقت۔ زیادہ بِٹ ریٹ والے چینلز حد کے اندر کم تاریخ رکھ سکتے ہیں۔</string>
+    <string name="livetv_windows_disk_rewind">لمبے ریوائنڈ کے لیے عارضی ڈسک جگہ استعمال کریں</string>
+    <string name="livetv_windows_disk_rewind_description">صرف یہ PC۔ 4 GiB خالی جگہ کے ساتھ اگلی بار چینل لگانے سے شروع ہوتا ہے۔ فی اسٹریم تقریباً 8 GiB یا 2 GiB سے کم خالی ہو تو چینل میموری میں دوبارہ لوڈ ہوتا ہے اور ریوائنڈ تاریخ صاف ہو جاتی ہے۔</string>
+    <string name="windows_hide">چھپائیں</string>
+</resources>

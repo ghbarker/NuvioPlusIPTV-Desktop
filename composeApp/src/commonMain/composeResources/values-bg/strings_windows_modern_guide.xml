@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">Времеви интервали в програмата</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 мин</string>
+    <string name="livetv_guide_two_line_titles">Заглавия на предаванията на два реда</string>
+    <string name="livetv_guide_two_line_titles_description">Пренасяне на дългите заглавия, когато под тях няма час или етикет.</string>
+</resources>

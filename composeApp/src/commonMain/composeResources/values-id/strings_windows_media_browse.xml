@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">Otomatis</string>
+    <string name="windows_media_card_columns">Kolom kartu</string>
+    <string name="windows_media_nutube_clock">Tampilkan jam saat menjelajah NuTube</string>
+    <string name="windows_media_nutube_hide_shorts">Sembunyikan Shorts di NuTube</string>
+    <string name="windows_media_empty_filtered_cards">Tidak ada kartu yang cocok dengan filter saat ini.</string>
+</resources>

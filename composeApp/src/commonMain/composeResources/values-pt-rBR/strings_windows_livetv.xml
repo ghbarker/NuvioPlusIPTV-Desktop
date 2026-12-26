@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Cria até 20 segundos de buffer da TV ao vivo desacelerando brevemente a reprodução sem mudar o tom de voz. Disponível com pausa e retrocesso desligados e se a saída de áudio tiver correção de tom.</string>
+    <string name="livetv_windows_pause_rewind_description">Manter um buffer temporário da TV ao vivo.</string>
+    <string name="livetv_windows_rewind_minutes_description">Tempo máximo de retrocesso. Canais de alta taxa de bits podem guardar menos histórico dentro do limite de armazenamento.</string>
+    <string name="livetv_windows_disk_rewind">Usar espaço temporário em disco para retroceder mais</string>
+    <string name="livetv_windows_disk_rewind_description">Somente neste PC. Começa na próxima sintonia com 4 GiB livres. Perto de 8 GiB por transmissão ou abaixo de 2 GiB livres, o canal recarrega na memória e o histórico é apagado.</string>
+    <string name="windows_hide">Ocultar</string>
+</resources>

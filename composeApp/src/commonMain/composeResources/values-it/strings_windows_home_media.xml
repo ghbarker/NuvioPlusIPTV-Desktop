@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">Continua a guardare · NuTube</string>
+    <string name="windows_home_nutube_resume_at">Riprendi da %1$s</string>
+    <string name="windows_home_nutube_options">Opzioni per %1$s</string>
+    <string name="windows_home_nutube_remove">Rimuovi da Continua a guardare</string>
+    <string name="windows_music_now_playing">In riproduzione</string>
+</resources>

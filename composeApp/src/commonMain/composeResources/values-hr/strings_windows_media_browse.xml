@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">Automatski</string>
+    <string name="windows_media_card_columns">Stupci kartica</string>
+    <string name="windows_media_nutube_clock">Prikaži sat tijekom pregledavanja NuTubea</string>
+    <string name="windows_media_nutube_hide_shorts">Sakrij Shorts u NuTubeu</string>
+    <string name="windows_media_empty_filtered_cards">Nijedna kartica ne odgovara filtrima.</string>
+</resources>

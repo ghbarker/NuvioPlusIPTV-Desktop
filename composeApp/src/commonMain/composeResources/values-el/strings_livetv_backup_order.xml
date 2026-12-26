@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">Επαναφορά σειράς πηγών</string>
     <string name="livetv_source_move_up">Μετακίνηση %1$s πάνω</string>
     <string name="livetv_source_move_down">Μετακίνηση %1$s κάτω</string>
+    <string name="livetv_backups_country_unknown">Άγνωστη χώρα</string>
 </resources>

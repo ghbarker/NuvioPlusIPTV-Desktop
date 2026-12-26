@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">پلے لسٹ، گائیڈ اور پورٹل درخواستوں کے لیے DNS سروس چنیں۔</string>
+    <string name="livetv_windows_dns_dialog_message">سسٹم IPTV درخواستوں کے لیے Windows DNS استعمال کرتا ہے، اور Windows کو نہ ملنے والے فراہم کنندہ ناموں کے لیے Cloudflare اور Google بطور متبادل۔ Cloudflare یا Google چننے پر پہلے وہی سروس آزمائی جاتی ہے۔ مقامی نام اور libmpv میں براہِ راست پلے بیک Windows DNS استعمال کرتے ہیں۔</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">Nastavi gledati · NuTube</string>
+    <string name="windows_home_nutube_resume_at">Nastavi od %1$s</string>
+    <string name="windows_home_nutube_options">Mogućnosti za %1$s</string>
+    <string name="windows_home_nutube_remove">Ukloni iz Nastavi gledati</string>
+    <string name="windows_music_now_playing">Sada svira</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">Impostazioni calendario</string>
+    <string name="windows_calendar_entry_action">Quando selezioni un programma</string>
+    <string name="windows_calendar_live_options">Opzioni TV in diretta</string>
+</resources>

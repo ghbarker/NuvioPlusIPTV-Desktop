@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">ক্যালেন্ডার সেটিংস</string>
+    <string name="windows_calendar_entry_action">কোনো অনুষ্ঠান বেছে নিলে</string>
+    <string name="windows_calendar_live_options">লাইভ টিভি অপশন</string>
+</resources>

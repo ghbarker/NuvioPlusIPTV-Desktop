@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Médiá Windows</string>
+    <string name="windows_media_music">Zobraziť Hudbu</string>
+    <string name="windows_media_videos">Zobraziť NuTube</string>
+    <string name="windows_media_background">Hrať hudbu aj pri prechádzaní</string>
+    <string name="windows_media_first_click">Najprv náhľad v programe a na Domov</string>
+    <string name="windows_media_sports_split">Zobraziť Šport v dvoch paneloch</string>
+    <string name="windows_media_sports_rows">Zobraziť Všetky udalosti vo vodorovných radoch</string>
+    <string name="windows_media_sports_hero">Zobraziť hlavný zápas v Mojom športe</string>
+    <string name="windows_media_sports_clock">Zobraziť hodiny v Športe</string>
+    <string name="windows_media_tv_details">Prispôsobiť podrobnosti oknu TV</string>
+    <string name="windows_media_modern">Moderné navigačné skratky</string>
+    <string name="windows_media_autoplay">Prehrať ďalšiu miestnu skladbu</string>
+    <string name="windows_media_speed">Rýchlosť miestnej hudby</string>
+    <string name="windows_media_skip_silence">Preskakovať ticho v miestnej hudbe</string>
+    <string name="windows_media_equalizer">Ekvalizér miestnej hudby</string>
+</resources>

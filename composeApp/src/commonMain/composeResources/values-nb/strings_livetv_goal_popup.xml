@@ -6,4 +6,6 @@
     <string name="livetv_score_title">%1$s scorer!</string>
     <string name="livetv_goal_table_place">Live-tabell: %1$s nå #%2$d</string>
     <string name="livetv_goal_tap">Trykk for kamppanelet</string>
+    <string name="livetv_windows_other_scores">Resultatvarsler fra andre kamper</string>
+    <string name="livetv_windows_other_scores_description">Vis målvarsler fra andre kamper mens du ser direkte-TV. Sluttresultater vises selv om dette er av.</string>
 </resources>

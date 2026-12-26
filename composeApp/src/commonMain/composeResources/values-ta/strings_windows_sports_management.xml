@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">பின்தொடரும் அணிகள், லீக்குகள், பெயர்களை மேலே அல்லது கீழே நகர்த்தவும்.</string>
+    <string name="windows_sports_channel_links">உங்கள் சேனல் இணைப்புகள்</string>
+    <string name="windows_sports_channel_links_empty">சேமித்த சேனல் இணைப்புகள் இல்லை.</string>
+    <string name="windows_sports_channel_links_missing_channel">சேனல் கிடைக்கவில்லை</string>
+    <string name="windows_sports_channel_links_remove">%1$s-க்கான சேனல் இணைப்பை அகற்று</string>
+    <string name="windows_sports_league_network_links">லீக் நெட்வொர்க்குகள்</string>
+</resources>

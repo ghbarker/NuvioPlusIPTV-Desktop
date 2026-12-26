@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">İzlemeye devam et · NuTube</string>
+    <string name="windows_home_nutube_resume_at">%1$s noktasından sürdür</string>
+    <string name="windows_home_nutube_options">%1$s seçenekleri</string>
+    <string name="windows_home_nutube_remove">İzlemeye Devam Et'ten kaldır</string>
+    <string name="windows_music_now_playing">Şimdi çalıyor</string>
+</resources>

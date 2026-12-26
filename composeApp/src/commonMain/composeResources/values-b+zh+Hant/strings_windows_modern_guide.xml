@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">節目表時段</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 分鐘</string>
+    <string name="livetv_guide_two_line_titles">節目標題兩行顯示</string>
+    <string name="livetv_guide_two_line_titles_description">下方沒有時間或標籤時，長標題換行。</string>
+</resources>

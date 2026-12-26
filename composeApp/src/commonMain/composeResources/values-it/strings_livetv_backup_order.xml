@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">Reimposta ordine sorgenti</string>
     <string name="livetv_source_move_up">Sposta su %1$s</string>
     <string name="livetv_source_move_down">Sposta giù %1$s</string>
+    <string name="livetv_backups_country_unknown">Paese sconosciuto</string>
 </resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Baut bis zu 20 Sekunden Live-TV-Puffer auf, indem die Wiedergabe kurz verlangsamt wird; die Stimmhöhe bleibt. Verfügbar, wenn Pause und Zurückspulen aus sind und die Audioausgabe Tonhöhenkorrektur unterstützt.</string>
+    <string name="livetv_windows_pause_rewind_description">Einen temporären Live-TV-Puffer vorhalten.</string>
+    <string name="livetv_windows_rewind_minutes_description">Maximale Zurückspulzeit. Sender mit hoher Bitrate speichern im Speicherlimit eventuell weniger Verlauf.</string>
+    <string name="livetv_windows_disk_rewind">Temporären Speicherplatz für längeres Zurückspulen nutzen</string>
+    <string name="livetv_windows_disk_rewind_description">Nur dieser PC. Gilt ab dem nächsten Umschalten bei 4 GiB freiem Platz. Bei etwa 8 GiB pro Stream oder unter 2 GiB frei lädt der Sender im Arbeitsspeicher neu und der Verlauf wird gelöscht.</string>
+    <string name="windows_hide">Ausblenden</string>
+</resources>

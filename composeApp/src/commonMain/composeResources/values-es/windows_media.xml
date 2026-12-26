@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Multimedia de Windows</string>
+    <string name="windows_media_music">Mostrar Música</string>
+    <string name="windows_media_videos">Mostrar NuTube</string>
+    <string name="windows_media_background">Seguir reproduciendo música al navegar</string>
+    <string name="windows_media_first_click">Vista previa primero en la guía e Inicio</string>
+    <string name="windows_media_sports_split">Mostrar Deportes en dos paneles</string>
+    <string name="windows_media_sports_rows">Mostrar Todos los eventos en filas horizontales</string>
+    <string name="windows_media_sports_hero">Mostrar el partido destacado en Mis deportes</string>
+    <string name="windows_media_sports_clock">Mostrar el reloj en Deportes</string>
+    <string name="windows_media_tv_details">Ajustar Detalles a la ventana TV</string>
+    <string name="windows_media_modern">Atajos de navegación modernos</string>
+    <string name="windows_media_autoplay">Reproducir la siguiente pista local</string>
+    <string name="windows_media_speed">Velocidad de reproducción de la música local</string>
+    <string name="windows_media_skip_silence">Saltar silencios en la música local</string>
+    <string name="windows_media_equalizer">Ecualizador de la música local</string>
+</resources>

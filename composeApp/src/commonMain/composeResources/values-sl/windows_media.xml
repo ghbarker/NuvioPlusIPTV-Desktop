@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Predstavnost Windows</string>
+    <string name="windows_media_music">Pokaži Glasbo</string>
+    <string name="windows_media_videos">Pokaži NuTube</string>
+    <string name="windows_media_background">Predvajaj glasbo med brskanjem</string>
+    <string name="windows_media_first_click">Najprej predogled v sporedu in na Domov</string>
+    <string name="windows_media_sports_split">Prikaži Šport v dveh podoknih</string>
+    <string name="windows_media_sports_rows">Prikaži Vsi dogodki v vodoravnih vrsticah</string>
+    <string name="windows_media_sports_hero">Prikaži izpostavljeno tekmo v Moj šport</string>
+    <string name="windows_media_sports_clock">Prikaži uro v Športu</string>
+    <string name="windows_media_tv_details">Prilagodi Podrobnosti oknu TV</string>
+    <string name="windows_media_modern">Sodobne bližnjice za krmarjenje</string>
+    <string name="windows_media_autoplay">Predvajaj naslednjo lokalno skladbo</string>
+    <string name="windows_media_speed">Hitrost lokalne glasbe</string>
+    <string name="windows_media_skip_silence">Preskoči tišino v lokalni glasbi</string>
+    <string name="windows_media_equalizer">Izenačevalnik lokalne glasbe</string>
+</resources>

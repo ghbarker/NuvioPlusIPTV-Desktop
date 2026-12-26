@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_follow_teams_leagues">チームとリーグをフォロー</string>
+    <string name="windows_sports_follow_description">マイスポーツに表示するチーム、リーグ、イベントを選びます。</string>
+    <string name="windows_sports_arrange">マイ・スポーツを並べ替える</string>
+    <string name="windows_sports_find_channels_again">チャンネルを再検索</string>
+    <string name="windows_sports_find_channels_description">スポーツを更新して、試合を放送するチャンネルを探します。</string>
+    <string name="windows_sports_links">チャンネルリンク</string>
+    <string name="windows_sports_replays">リプレイとハイライト</string>
+    <string name="windows_sports_video_description">全画面にする前に、試合ページの動画ウィンドウでチャンネルを再生します。</string>
+    <string name="windows_sports_confirm_clear">試合、放送局、リーグ、チームの保存済みチャンネル選択と除外を削除しますか？</string>
+    <string name="windows_sports_refresh_requested">スポーツの更新をリクエストしました</string>
+    <string name="windows_sports_scores_credit">スコアと日程はESPNとTheSportsDBから取得します。チャンネル情報は番組表によります。</string>
+    <string name="windows_sports_corner_card">コーナーの試合カード</string>
+    <string name="windows_sports_corner_card_description">ライブTVの操作画面を開いているときに現在の試合を表示します。</string>
+    <string name="windows_sports_pins">固定したスコア</string>
+    <string name="windows_sports_pins_description">再生中に、試合ページから最大3つのライブ試合をピン留めできます。</string>
+    <string name="windows_sports_design_gradient">グラデーション</string>
+    <string name="windows_sports_design_split">スプリット</string>
+</resources>

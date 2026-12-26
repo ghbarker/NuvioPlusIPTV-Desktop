@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Media Windows</string>
+    <string name="windows_media_music">Tampilkan Musik</string>
+    <string name="windows_media_videos">Tampilkan NuTube</string>
+    <string name="windows_media_background">Musik tetap diputar saat menjelajah</string>
+    <string name="windows_media_first_click">Pratinjau dulu di Panduan dan Beranda</string>
+    <string name="windows_media_sports_split">Tampilkan Olahraga dalam dua panel</string>
+    <string name="windows_media_sports_rows">Tampilkan Semua Acara dalam baris horizontal</string>
+    <string name="windows_media_sports_hero">Tampilkan pertandingan unggulan di Olahraga Saya</string>
+    <string name="windows_media_sports_clock">Tampilkan jam di Olahraga</string>
+    <string name="windows_media_tv_details">Sesuaikan Detail dengan jendela TV</string>
+    <string name="windows_media_modern">Pintasan navigasi modern</string>
+    <string name="windows_media_autoplay">Putar lagu lokal berikutnya</string>
+    <string name="windows_media_speed">Kecepatan musik lokal</string>
+    <string name="windows_media_skip_silence">Lewati keheningan di musik lokal</string>
+    <string name="windows_media_equalizer">Ekualiser musik lokal</string>
+</resources>

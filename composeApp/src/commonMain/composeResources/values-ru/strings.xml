@@ -2974,4 +2974,35 @@
         <item quantity="many">%1$d эпизодов</item>
         <item quantity="other">%1$d эпизода</item>
     </plurals>
+    <string name="settings_advanced_open_at_login">Открывать в фоне при входе</string>
+    <string name="settings_advanced_open_at_login_description">Запланированные записи и напоминания продолжают работать после входа в систему. Откройте Nuvio из области уведомлений или строки меню.</string>
+    <string name="downloads_delete_in_use">Не удалось удалить файл. Если он воспроизводится, остановите и удалите снова.</string>
+    <string name="profile_update_failed">Не удалось сохранить профиль. Проверьте подключение и повторите.</string>
+    <string name="livetv_sports_follow_league">Следить за %1$s</string>
+    <string name="livetv_sports_following_league">Вы следите за %1$s</string>
+    <string name="livetv_sports_table_failed">Не удалось загрузить таблицу.</string>
+    <string name="livetv_rec_mark_all_watched">Отметить всё как просмотренное</string>
+    <string name="livetv_group_lock">Заблокировать PIN-кодом</string>
+    <string name="livetv_group_remove_lock">Снять блокировку</string>
+    <string name="livetv_manage_move_options">Параметры перемещения</string>
+    <string name="livetv_manage_move_to_top">В начало</string>
+    <string name="livetv_manage_move_to_bottom">В конец</string>
+    <string name="livetv_manage_sort_channels">Порядок каналов</string>
+    <string name="livetv_manage_sort_favorites">Порядок избранного</string>
+    <string name="livetv_manage_sort_playlist">Порядок плейлиста</string>
+    <string name="livetv_manage_sort_saved_favorites">Сохранённый порядок</string>
+    <string name="livetv_manage_sort_name">Название (А–Я)</string>
+    <string name="livetv_manage_sort_channel_number">Номер канала</string>
+    <string name="livetv_rec_min_left">Осталось %1$d мин</string>
+    <string name="livetv_rec_watched">Просмотрено</string>
+    <string name="livetv_rec_mark_watched">Отметить как просмотренное</string>
+    <string name="livetv_rec_mark_unwatched">Отметить как непросмотренное</string>
+    <string name="livetv_sports_only">Только Sports Hub</string>
+    <string name="livetv_use_for_sports_only">Только в Sports Hub (скрыть из прямого эфира)</string>
+    <string name="livetv_show_in_guide">Показывать в прямом эфире и Sports Hub</string>
+    <string name="windows_usenet_scope">Поиск через ваши индексаторы и провайдеров. Проверки настройки используют сеть ПК. Встроенный поиск и воспроизведение Usenet недоступны при включённом VPN воспроизведения.</string>
+    <string name="windows_recording_optimization">Сжимать подходящие записи в HEVC, когда нет воспроизведения и записи. Оригинал хранится, пока уменьшенная копия не проверена.</string>
+    <string name="windows_recording_retention">Только на этом ПК, после выбора лимита. Защищённые, незавершённые, частично просмотренные и общие записи сохраняются.</string>
+    <string name="windows_recording_detection">Искать рекламные паузы в новых записях, пока приложение открыто и простаивает. Исходное видео не меняется.</string>
+    <string name="windows_calendar_plans">Запланированное на этом ПК</string>
 </resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">Przedziały czasowe przewodnika</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 min</string>
+    <string name="livetv_guide_two_line_titles">Tytuły programów w dwóch wierszach</string>
+    <string name="livetv_guide_two_line_titles_description">Zawijaj długie tytuły, gdy pod nimi nie ma godziny ani etykiety.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">Slot waktu panduan</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 menit</string>
+    <string name="livetv_guide_two_line_titles">Judul acara dua baris</string>
+    <string name="livetv_guide_two_line_titles_description">Bungkus judul panjang saat tidak ada waktu atau label di bawahnya.</string>
+</resources>

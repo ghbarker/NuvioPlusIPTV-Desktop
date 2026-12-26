@@ -6,4 +6,6 @@
     <string name="livetv_score_title">%1$s 得分！</string>
     <string name="livetv_goal_table_place">即時積分榜：%1$s 目前第 %2$d 名</string>
     <string name="livetv_goal_tap">點按開啟比賽面板</string>
+    <string name="livetv_windows_other_scores">其他比賽的比分通知</string>
+    <string name="livetv_windows_other_scores_description">觀看直播電視時顯示其他比賽的進球通知。關閉後仍會顯示最終比分。</string>
 </resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Conținut media Windows</string>
+    <string name="windows_media_music">Arată Muzică</string>
+    <string name="windows_media_videos">Arată NuTube</string>
+    <string name="windows_media_background">Muzica continuă în timpul răsfoirii</string>
+    <string name="windows_media_first_click">Întâi previzualizare în ghid și Acasă</string>
+    <string name="windows_media_sports_split">Sport în două panouri</string>
+    <string name="windows_media_sports_rows">Toate evenimentele în rânduri orizontale</string>
+    <string name="windows_media_sports_hero">Arată meciul principal în Sporturile mele</string>
+    <string name="windows_media_sports_clock">Arată ceasul în Sport</string>
+    <string name="windows_media_tv_details">Potrivește detaliile la fereastra TV</string>
+    <string name="windows_media_modern">Scurtături moderne de navigare</string>
+    <string name="windows_media_autoplay">Redă următoarea piesă locală</string>
+    <string name="windows_media_speed">Viteza muzicii locale</string>
+    <string name="windows_media_skip_silence">Sari peste liniște în muzica locală</string>
+    <string name="windows_media_equalizer">Egalizatorul muzicii locale</string>
+</resources>

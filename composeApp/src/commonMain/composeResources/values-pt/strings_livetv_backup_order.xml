@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">Redefinir ordem das fontes</string>
     <string name="livetv_source_move_up">Mover %1$s para cima</string>
     <string name="livetv_source_move_down">Mover %1$s para baixo</string>
+    <string name="livetv_backups_country_unknown">País desconhecido</string>
 </resources>

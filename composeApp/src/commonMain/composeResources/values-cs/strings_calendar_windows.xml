@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">Nastavení kalendáře</string>
+    <string name="windows_calendar_entry_action">Po výběru pořadu</string>
+    <string name="windows_calendar_live_options">Možnosti Živá TV</string>
+</resources>

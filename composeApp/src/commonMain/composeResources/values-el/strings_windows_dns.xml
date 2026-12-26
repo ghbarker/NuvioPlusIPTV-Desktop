@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">Επιλέξτε υπηρεσία DNS για αιτήματα λιστών, οδηγού και πύλης.</string>
+    <string name="livetv_windows_dns_dialog_message">Το «Σύστημα» χρησιμοποιεί το DNS των Windows για αιτήματα IPTV, με Cloudflare και Google ως εφεδρικά για ονόματα παρόχων που δεν βρίσκουν τα Windows. Η επιλογή Cloudflare ή Google δοκιμάζει πρώτα εκείνη την υπηρεσία. Τα τοπικά ονόματα και η άμεση αναπαραγωγή στο libmpv χρησιμοποιούν το DNS των Windows.</string>
+</resources>

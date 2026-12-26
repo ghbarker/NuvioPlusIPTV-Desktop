@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">தொடர்ந்து பார் · NuTube</string>
+    <string name="windows_home_nutube_resume_at">%1$s-இலிருந்து தொடர்</string>
+    <string name="windows_home_nutube_options">%1$s-க்கான விருப்பங்கள்</string>
+    <string name="windows_home_nutube_remove">தொடர்ந்து பார்க்க என்பதிலிருந்து நீக்கு</string>
+    <string name="windows_music_now_playing">இப்போது ஒலிக்கிறது</string>
+</resources>

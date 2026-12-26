@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_show_episode_numbers">Številke epizod</string>
+    <string name="mobile_show_group_counts">Število kanalov</string>
+    <string name="mobile_group_icons">Ikone skupin</string>
+    <string name="mobile_music_enabled">Glasba</string>
+    <string name="mobile_auto_clean">Samodejno čiščenje imen kanalov</string>
+</resources>

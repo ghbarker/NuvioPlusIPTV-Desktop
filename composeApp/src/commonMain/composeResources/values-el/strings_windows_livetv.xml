@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Δημιουργεί έως 20 δευτερόλεπτα buffer ζωντανής TV επιβραδύνοντας λίγο την αναπαραγωγή χωρίς αλλαγή του τόνου της φωνής. Διαθέσιμο όταν η παύση και η επαναφορά είναι ανενεργές και η έξοδος ήχου υποστηρίζει διόρθωση τόνου.</string>
+    <string name="livetv_windows_pause_rewind_description">Διατήρηση προσωρινού buffer ζωντανής TV.</string>
+    <string name="livetv_windows_rewind_minutes_description">Μέγιστος χρόνος επιστροφής. Κανάλια υψηλού bitrate μπορεί να κρατούν λιγότερα εντός του ορίου.</string>
+    <string name="livetv_windows_disk_rewind">Χρήση προσωρινού χώρου δίσκου για μεγαλύτερη επιστροφή</string>
+    <string name="livetv_windows_disk_rewind_description">Μόνο αυτός ο υπολογιστής. Ισχύει από την επόμενη αλλαγή καναλιού με 4 GiB ελεύθερα. Γύρω στα 8 GiB ανά ροή ή κάτω από 2 GiB ελεύθερα, το κανάλι ξαναφορτώνει στη μνήμη και το ιστορικό διαγράφεται.</string>
+    <string name="windows_hide">Απόκρυψη</string>
+</resources>

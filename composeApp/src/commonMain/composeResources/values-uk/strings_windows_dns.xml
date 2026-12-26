@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">Виберіть DNS-службу для запитів плейлистів, телегіда й порталів.</string>
+    <string name="livetv_windows_dns_dialog_message">«Система» використовує DNS Windows для запитів IPTV, а Cloudflare і Google — запасні для імен провайдерів, яких Windows не знаходить. Якщо вибрати Cloudflare чи Google, спершу пробується ця служба. Локальні імена йдуть через DNS Windows, як і пряме відтворення в libmpv.</string>
+</resources>

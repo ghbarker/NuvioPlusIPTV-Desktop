@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stalker_portal">URL portala</string>
+    <string name="livetv_stalker_serial">Serijska številka (neobvezno)</string>
+    <string name="livetv_stalker_device_id">ID naprave (neobvezno)</string>
+    <string name="livetv_stalker_device_id2">ID naprave 2 (neobvezno)</string>
+    <string name="livetv_stalker_signature">Podpis (neobvezno)</string>
+</resources>

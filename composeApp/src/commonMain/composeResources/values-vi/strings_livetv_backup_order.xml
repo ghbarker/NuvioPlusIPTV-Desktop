@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">Đặt lại thứ tự nguồn</string>
     <string name="livetv_source_move_up">Chuyển %1$s lên</string>
     <string name="livetv_source_move_down">Chuyển %1$s xuống</string>
+    <string name="livetv_backups_country_unknown">Quốc gia không rõ</string>
 </resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">フォロー中のチーム、リーグ、名前を上下に移動します。</string>
+    <string name="windows_sports_channel_links">チャンネルリンク</string>
+    <string name="windows_sports_channel_links_empty">保存されたチャンネルの関連付けはありません。</string>
+    <string name="windows_sports_channel_links_missing_channel">チャンネルを利用できません</string>
+    <string name="windows_sports_channel_links_remove">%1$sのチャンネル関連付けを削除</string>
+    <string name="windows_sports_league_network_links">リーグの放送局</string>
+</resources>

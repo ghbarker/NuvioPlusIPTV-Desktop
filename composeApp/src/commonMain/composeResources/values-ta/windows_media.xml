@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Windows ஊடகம்</string>
+    <string name="windows_media_music">இசையைக் காட்டு</string>
+    <string name="windows_media_videos">NuTube-ஐக் காட்டு</string>
+    <string name="windows_media_background">உலாவும்போதும் இசை தொடரட்டும்</string>
+    <string name="windows_media_first_click">வழிகாட்டியிலும் முகப்பிலும் முதலில் முன்னோட்டம்</string>
+    <string name="windows_media_sports_split">விளையாட்டை இரு பலகங்களில் காட்டு</string>
+    <string name="windows_media_sports_rows">அனைத்து நிகழ்வுகளையும் கிடைவரிசைகளில் காட்டு</string>
+    <string name="windows_media_sports_hero">எனது விளையாட்டில் சிறப்புப் போட்டியைக் காட்டு</string>
+    <string name="windows_media_sports_clock">விளையாட்டில் கடிகாரம் காட்டு</string>
+    <string name="windows_media_tv_details">விவரங்களை டிவி சாளரத்தில் பொருத்து</string>
+    <string name="windows_media_modern">நவீன வழிசெலுத்தல் குறுக்குவழிகள்</string>
+    <string name="windows_media_autoplay">அடுத்த உள்ளூர்ப் பாடலை இயக்கு</string>
+    <string name="windows_media_speed">உள்ளூர் இசை வேகம்</string>
+    <string name="windows_media_skip_silence">உள்ளூர் இசையில் அமைதியைத் தவிர்</string>
+    <string name="windows_media_equalizer">உள்ளூர் இசை ஈக்வலைசர்</string>
+</resources>

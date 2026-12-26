@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Переміщуйте вище або нижче команди, ліги та назви, за якими стежите.</string>
+    <string name="windows_sports_channel_links">Ваші посилання на канали</string>
+    <string name="windows_sports_channel_links_empty">У вас немає збережених прив’язок каналів.</string>
+    <string name="windows_sports_channel_links_missing_channel">Канал недоступний</string>
+    <string name="windows_sports_channel_links_remove">Видалити прив’язку каналу для %1$s</string>
+    <string name="windows_sports_league_network_links">Мережі ліг</string>
+</resources>

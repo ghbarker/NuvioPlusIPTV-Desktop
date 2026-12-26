@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">Настройки на календара</string>
+    <string name="windows_calendar_entry_action">Когато изберете предаване</string>
+    <string name="windows_calendar_live_options">Опции за Телевизия на живо</string>
+</resources>

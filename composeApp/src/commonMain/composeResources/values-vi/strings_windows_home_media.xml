@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">Xem tiếp · NuTube</string>
+    <string name="windows_home_nutube_resume_at">Tiếp tục từ %1$s</string>
+    <string name="windows_home_nutube_options">Tùy chọn cho %1$s</string>
+    <string name="windows_home_nutube_remove">Xóa khỏi Tiếp tục xem</string>
+    <string name="windows_music_now_playing">Đang phát</string>
+</resources>

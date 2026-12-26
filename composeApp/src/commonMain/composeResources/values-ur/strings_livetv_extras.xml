@@ -664,4 +664,23 @@
     <string name="livetv_ui_cal_saved_using">%2$s کے لیے %1$s استعمال ہو رہا ہے</string>
     <string name="livetv_calendar_a_channel_gone">ایک چینل جو اب آپ کی پلے لسٹ میں نہیں ہے</string>
     <string name="livetv_sports_hub_search_hint">میچز، ٹیمیں، لیگز تلاش کریں…</string>
+    <string name="livetv_rec_schedule_save_failed">ریکارڈنگ کا شیڈول محفوظ نہ ہو سکا۔ خالی جگہ دیکھ کر دوبارہ کوشش کریں۔</string>
+    <string name="livetv_group_rename">گروپ کا نام بدلیں</string>
+    <string name="livetv_group_delete_message">”%1$s“ حذف کریں؟ اس کے چینلز دوسرے گروپس میں رہتے ہیں۔</string>
+    <string name="livetv_group_manage_all">گروپس اور چینلز کا نظم کریں</string>
+    <string name="livetv_rec_schedule_already_recording">یہ پروگرام پہلے ہی ریکارڈ ہو رہا ہے</string>
+    <string name="livetv_sort_a_z">نام سے ترتیب (A–Z)</string>
+    <string name="livetv_channel_open_options">%1$s کے اختیارات</string>
+    <string name="livetv_guide_last_tab">آخری استعمال شدہ ٹیب</string>
+    <string name="livetv_guide_channel_badges">گائیڈ میں چینل بیجز</string>
+    <string name="livetv_guide_channel_badges_description">پسندیدہ، کیچ اپ اور معیار</string>
+    <string name="livetv_guide_favorite_badge_description">گائیڈ میں آپ کے پسندیدہ چینلز کو نشان لگاتا ہے۔</string>
+    <string name="livetv_guide_catchup_badge_description">ان چینلز کو نشان لگاتا ہے جن کے پچھلے پروگرام دوبارہ دیکھے جا سکتے ہیں۔</string>
+    <string name="livetv_keep_on_home_description">فلمیں اور شوز دیکھتے وقت گائیڈ کا پیش منظر چلتا رہتا ہے۔</string>
+    <string name="livetv_simple_description">لائیو TV دیکھتے ہوئے Enter حالیہ چینلز کھولتا ہے۔ TV گائیڈ کے لیے دوبارہ Enter دبائیں۔</string>
+    <string name="livetv_simple_open_guide">ٹی وی گائیڈ</string>
+    <string name="livetv_overlay_details">چینل فہرست کے ساتھ تفصیلات</string>
+    <string name="livetv_overlay_details_description">پلیئر میں، منتخب چینل پر ابھی اور اگلا پروگرام دکھاتا ہے۔</string>
+    <string name="livetv_sports_plain_rows_description">ٹیموں کے نام اور اسکور والے سادہ کارڈز، بغیر لوگو یا تصاویر۔</string>
+    <string name="livetv_sports_jump_cards_description">نمایاں نشان ایک ہی قدم میں منتقل ہوتا ہے، کارڈز نہیں سرکتے۔</string>
 </resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">பிளேலிஸ்ட், வழிகாட்டி, போர்ட்டல் கோரிக்கைகளுக்கான DNS சேவையைத் தேர்ந்தெடுக்கவும்.</string>
+    <string name="livetv_windows_dns_dialog_message">சிஸ்டம் IPTV கோரிக்கைகளுக்கு Windows DNS-ஐப் பயன்படுத்தும்; Windows கண்டறியாத வழங்குநர் பெயர்களுக்கு Cloudflare, Google மாற்றாக இருக்கும். Cloudflare அல்லது Google தேர்ந்தால் அச்சேவை முதலில் முயலப்படும். உள்ளூர்ப் பெயர்களும் libmpv நேரடி இயக்கமும் Windows DNS-ஐப் பயன்படுத்தும்.</string>
+</resources>

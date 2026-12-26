@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_menu_title">Meni in funkcije</string>
+    <string name="phone_menu_more">Več</string>
+    <string name="phone_menu_off">Izklopljeno</string>
+    <string name="phone_menu_pages">Strani</string>
+    <string name="phone_menu_reset">Ponastavi</string>
+</resources>

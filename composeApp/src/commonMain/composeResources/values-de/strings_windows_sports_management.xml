@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Verschiebe gefolgte Teams, Ligen und Namen nach oben oder unten.</string>
+    <string name="windows_sports_channel_links">Deine Sender-Links</string>
+    <string name="windows_sports_channel_links_empty">Du hast keine gespeicherten Senderverknüpfungen.</string>
+    <string name="windows_sports_channel_links_missing_channel">Sender nicht verfügbar</string>
+    <string name="windows_sports_channel_links_remove">Senderverknüpfung für %1$s entfernen</string>
+    <string name="windows_sports_league_network_links">Liga-Sender</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Windows-media</string>
+    <string name="windows_media_music">Muziek tonen</string>
+    <string name="windows_media_videos">NuTube tonen</string>
+    <string name="windows_media_background">Muziek blijven afspelen tijdens bladeren</string>
+    <string name="windows_media_first_click">Eerst voorbeeld in gids en Home</string>
+    <string name="windows_media_sports_split">Sport in twee vensters tonen</string>
+    <string name="windows_media_sports_rows">Alle evenementen in horizontale rijen tonen</string>
+    <string name="windows_media_sports_hero">Uitgelichte wedstrijd in Mijn sport tonen</string>
+    <string name="windows_media_sports_clock">Klok tonen in Sport</string>
+    <string name="windows_media_tv_details">Details aan het tv-venster aanpassen</string>
+    <string name="windows_media_modern">Moderne navigatiesneltoetsen</string>
+    <string name="windows_media_autoplay">Volgend lokaal nummer afspelen</string>
+    <string name="windows_media_speed">Afspeelsnelheid van lokale muziek</string>
+    <string name="windows_media_skip_silence">Stiltes in lokale muziek overslaan</string>
+    <string name="windows_media_equalizer">Equalizer voor lokale muziek</string>
+</resources>

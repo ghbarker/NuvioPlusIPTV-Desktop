@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">ذریعے کی ترتیب ری سیٹ کریں</string>
     <string name="livetv_source_move_up">%1$s اوپر کریں</string>
     <string name="livetv_source_move_down">%1$s نیچے کریں</string>
+    <string name="livetv_backups_country_unknown">نامعلوم ملک</string>
 </resources>

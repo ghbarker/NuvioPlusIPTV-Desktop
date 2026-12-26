@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Bygger opptil 20 sekunder buffer for direkte-TV ved å senke farten kort og beholde toneleiet. Tilgjengelig når pause og spoling er av og lydutgangen støtter tonekorrigering.</string>
+    <string name="livetv_windows_pause_rewind_description">Behold en midlertidig buffer for direkte-TV.</string>
+    <string name="livetv_windows_rewind_minutes_description">Maksimal spoletid bakover. Kanaler med høy bithastighet kan beholde mindre innenfor lagringsgrensen.</string>
+    <string name="livetv_windows_disk_rewind">Bruk midlertidig diskplass for lengre spoling bakover</string>
+    <string name="livetv_windows_disk_rewind_description">Bare denne PC-en. Starter ved neste kanalbytte med 4 GiB ledig. Rundt 8 GiB per strøm eller under 2 GiB ledig lastes kanalen på nytt i minnet og historikken slettes.</string>
+    <string name="windows_hide">Skjul</string>
+</resources>

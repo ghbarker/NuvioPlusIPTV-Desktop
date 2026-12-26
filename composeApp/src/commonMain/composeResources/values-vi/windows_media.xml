@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Nội dung đa phương tiện Windows</string>
+    <string name="windows_media_music">Hiện Nhạc</string>
+    <string name="windows_media_videos">Hiện NuTube</string>
+    <string name="windows_media_background">Vẫn phát nhạc khi duyệt</string>
+    <string name="windows_media_first_click">Xem trước trước tiên ở lịch và Trang chủ</string>
+    <string name="windows_media_sports_split">Hiện Thể thao thành hai khung</string>
+    <string name="windows_media_sports_rows">Hiện Tất cả sự kiện thành hàng ngang</string>
+    <string name="windows_media_sports_hero">Hiện trận nổi bật trong Thể thao của tôi</string>
+    <string name="windows_media_sports_clock">Hiện đồng hồ trong Thể thao</string>
+    <string name="windows_media_tv_details">Vừa chi tiết với cửa sổ TV</string>
+    <string name="windows_media_modern">Phím tắt điều hướng hiện đại</string>
+    <string name="windows_media_autoplay">Phát bài cục bộ tiếp theo</string>
+    <string name="windows_media_speed">Tốc độ phát nhạc cục bộ</string>
+    <string name="windows_media_skip_silence">Bỏ qua khoảng lặng trong nhạc cục bộ</string>
+    <string name="windows_media_equalizer">Bộ chỉnh âm cho nhạc cục bộ</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">短暫放慢播放並保持音調，為直播電視累積最多 20 秒緩衝。需關閉暫停和倒轉，且音訊輸出支援音調校正。</string>
+    <string name="livetv_windows_pause_rewind_description">保留直播電視的暫存緩衝。</string>
+    <string name="livetv_windows_rewind_minutes_description">最長倒轉時間。高位元率頻道在儲存上限內保留的內容可能較少。</string>
+    <string name="livetv_windows_disk_rewind">使用暫存磁碟空間以倒轉更久</string>
+    <string name="livetv_windows_disk_rewind_description">僅限本電腦。有 4 GiB 可用空間時從下次轉台起生效。每路約 8 GiB 或可用空間低於 2 GiB 時，頻道會在記憶體中重新載入並清除倒轉紀錄。</string>
+    <string name="windows_hide">隱藏</string>
+</resources>

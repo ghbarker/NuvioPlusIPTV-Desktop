@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">Pokračovat ve sledování · NuTube</string>
+    <string name="windows_home_nutube_resume_at">Pokračovat od %1$s</string>
+    <string name="windows_home_nutube_options">Možnosti: %1$s</string>
+    <string name="windows_home_nutube_remove">Odebrat z Pokračovat ve sledování</string>
+    <string name="windows_music_now_playing">Právě hraje</string>
+</resources>

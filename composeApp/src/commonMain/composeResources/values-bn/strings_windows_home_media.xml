@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">দেখা চালিয়ে যান · NuTube</string>
+    <string name="windows_home_nutube_resume_at">%1$s থেকে আবার শুরু</string>
+    <string name="windows_home_nutube_options">%1$s-এর বিকল্প</string>
+    <string name="windows_home_nutube_remove">দেখা চালিয়ে যান থেকে সরান</string>
+    <string name="windows_music_now_playing">এখন চলছে</string>
+</resources>

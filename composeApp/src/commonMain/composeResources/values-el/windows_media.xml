@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Πολυμέσα Windows</string>
+    <string name="windows_media_music">Εμφάνιση Μουσικής</string>
+    <string name="windows_media_videos">Εμφάνιση NuTube</string>
+    <string name="windows_media_background">Η μουσική συνεχίζει κατά την περιήγηση</string>
+    <string name="windows_media_first_click">Πρώτα προεπισκόπηση σε οδηγό και Αρχική</string>
+    <string name="windows_media_sports_split">Αθλητικά σε δύο τμήματα</string>
+    <string name="windows_media_sports_rows">Όλα τα γεγονότα σε οριζόντιες σειρές</string>
+    <string name="windows_media_sports_hero">Εμφάνιση κορυφαίου αγώνα στα Αθλήματά μου</string>
+    <string name="windows_media_sports_clock">Εμφάνιση ρολογιού στα Αθλητικά</string>
+    <string name="windows_media_tv_details">Προσαρμογή λεπτομερειών στο παράθυρο TV</string>
+    <string name="windows_media_modern">Σύγχρονες συντομεύσεις πλοήγησης</string>
+    <string name="windows_media_autoplay">Αναπαραγωγή επόμενου τοπικού κομματιού</string>
+    <string name="windows_media_speed">Ταχύτητα τοπικής μουσικής</string>
+    <string name="windows_media_skip_silence">Παράλειψη σιωπής στην τοπική μουσική</string>
+    <string name="windows_media_equalizer">Ισοσταθμιστής τοπικής μουσικής</string>
+</resources>

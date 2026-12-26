@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">Tilbakestill kilderekkefølge</string>
     <string name="livetv_source_move_up">Flytt %1$s opp</string>
     <string name="livetv_source_move_down">Flytt %1$s ned</string>
+    <string name="livetv_backups_country_unknown">Ukjent land</string>
 </resources>

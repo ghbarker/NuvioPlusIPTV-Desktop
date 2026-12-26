@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_backups_same_channel">Isti kanal</string>
+    <string name="livetv_backups_addon_tag">Dodatek</string>
+    <string name="livetv_backups_playlist_tag">Seznam predvajanja</string>
+    <string name="livetv_backups_quality_other">Druga kakovost</string>
+    <string name="livetv_backups_country_unknown">Neznana država</string>
+    <string name="livetv_backup_order_title">Vrstni red kanalov</string>
+    <string name="livetv_backup_order_group_by">Združi po</string>
+    <string name="livetv_backup_order_by_source">Seznam / dodatek</string>
+    <string name="livetv_backup_order_by_quality">Kakovost</string>
+    <string name="livetv_backup_order_no_headings">Brez naslovov</string>
+    <string name="livetv_backup_order_sources">Vrstni red seznamov in dodatkov</string>
+    <string name="livetv_backup_order_sources_hint">puščici premakneta enega; novi gredo na dno</string>
+    <string name="livetv_backup_order_qualities">Vrstni red kakovosti</string>
+    <string name="livetv_backup_order_quality_unknown">Kakovost ni v imenu</string>
+    <string name="livetv_backup_order_reset">Nazaj na privzeti vrstni red</string>
+    <string name="livetv_backup_order_no_sources">Še ni seznamov ali dodatkov</string>
+    <string name="livetv_game_sort_sources">Razvrsti vire</string>
+</resources>

@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">Сбросить порядок источников</string>
     <string name="livetv_source_move_up">Переместить %1$s вверх</string>
     <string name="livetv_source_move_down">Переместить %1$s вниз</string>
+    <string name="livetv_backups_country_unknown">Неизвестная страна</string>
 </resources>

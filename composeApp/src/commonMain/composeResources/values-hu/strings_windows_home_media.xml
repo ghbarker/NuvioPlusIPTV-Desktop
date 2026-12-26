@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">Megtekintés folytatása · NuTube</string>
+    <string name="windows_home_nutube_resume_at">Folytatás innen: %1$s</string>
+    <string name="windows_home_nutube_options">%1$s beállításai</string>
+    <string name="windows_home_nutube_remove">Eltávolítás a Nézés folytatásából</string>
+    <string name="windows_music_now_playing">Most szól</string>
+</resources>

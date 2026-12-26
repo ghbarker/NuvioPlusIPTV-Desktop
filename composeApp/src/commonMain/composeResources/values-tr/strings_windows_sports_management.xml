@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Takip ettiğiniz takımları, ligleri ve adları yukarı veya aşağı taşıyın.</string>
+    <string name="windows_sports_channel_links">Kanal bağlantıların</string>
+    <string name="windows_sports_channel_links_empty">Kayıtlı kanal bağlantınız yok.</string>
+    <string name="windows_sports_channel_links_missing_channel">Kanal kullanılamıyor</string>
+    <string name="windows_sports_channel_links_remove">%1$s için kanal bağlantısını kaldır</string>
+    <string name="windows_sports_league_network_links">Lig Kanalları</string>
+</resources>

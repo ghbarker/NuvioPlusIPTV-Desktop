@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">தானியங்கி</string>
+    <string name="windows_media_card_columns">அட்டை நெடுவரிசைகள்</string>
+    <string name="windows_media_nutube_clock">NuTube உலாவும்போது கடிகாரம் காட்டு</string>
+    <string name="windows_media_nutube_hide_shorts">NuTube-இல் Shorts-ஐ மறை</string>
+    <string name="windows_media_empty_filtered_cards">தற்போதைய வடிகட்டிகளுக்கு எந்த அட்டையும் பொருந்தவில்லை.</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">Kies de DNS-dienst voor afspeellijst-, gids- en portaalverzoeken.</string>
+    <string name="livetv_windows_dns_dialog_message">Systeem gebruikt de Windows-DNS voor IPTV-verzoeken, met Cloudflare en Google als reserve voor providernamen die Windows niet vindt. Kies je Cloudflare of Google, dan wordt die dienst eerst geprobeerd. Lokale namen gebruiken de Windows-DNS, net als direct afspelen in libmpv.</string>
+</resources>

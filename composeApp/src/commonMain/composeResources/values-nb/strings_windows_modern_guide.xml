@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">Tidsluker i guiden</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 min</string>
+    <string name="livetv_guide_two_line_titles">Programtitler på to linjer</string>
+    <string name="livetv_guide_two_line_titles_description">Bryt lange titler når det ikke er klokkeslett eller etikett under.</string>
+</resources>

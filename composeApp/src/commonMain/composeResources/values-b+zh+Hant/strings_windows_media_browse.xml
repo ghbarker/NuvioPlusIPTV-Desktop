@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">自動</string>
+    <string name="windows_media_card_columns">卡片欄數</string>
+    <string name="windows_media_nutube_clock">瀏覽 NuTube 時顯示時鐘</string>
+    <string name="windows_media_nutube_hide_shorts">在 NuTube 中隱藏 Shorts</string>
+    <string name="windows_media_empty_filtered_cards">沒有符合目前篩選條件的卡片。</string>
+</resources>

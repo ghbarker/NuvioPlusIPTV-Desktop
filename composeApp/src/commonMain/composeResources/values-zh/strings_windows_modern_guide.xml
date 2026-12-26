@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">节目表时间段</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 分钟</string>
+    <string name="livetv_guide_two_line_titles">节目标题两行显示</string>
+    <string name="livetv_guide_two_line_titles_description">当下方没有时间或标签时，长标题换行。</string>
+</resources>

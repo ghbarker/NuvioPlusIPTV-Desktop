@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">Automatisch</string>
+    <string name="windows_media_card_columns">Kartenspalten</string>
+    <string name="windows_media_nutube_clock">Uhr beim Stöbern in NuTube anzeigen</string>
+    <string name="windows_media_nutube_hide_shorts">Shorts in NuTube ausblenden</string>
+    <string name="windows_media_empty_filtered_cards">Keine Karten passen zu den aktuellen Filtern.</string>
+</resources>

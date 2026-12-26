@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_sources_hint">將你想排第一的訊號源移到頂部。儲存此順序將按播放清單或擴充套件對比賽頻道和播放器備份進行分組。</string>
     <string name="livetv_game_sort_apply">使用此順序</string>
     <string name="livetv_game_sort_reset">重置訊號源順序</string>
+    <string name="livetv_backups_country_unknown">不明國家/地區</string>
 </resources>

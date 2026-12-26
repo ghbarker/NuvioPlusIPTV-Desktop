@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">行事曆設定</string>
+    <string name="windows_calendar_entry_action">選擇節目時</string>
+    <string name="windows_calendar_live_options">電視直播 選項</string>
+</resources>

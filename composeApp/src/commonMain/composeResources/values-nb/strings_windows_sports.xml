@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_follow_teams_leagues">Følg lag og ligaer</string>
+    <string name="windows_sports_follow_description">Velg hvilke lag, ligaer og arrangementer som vises i Min sport.</string>
+    <string name="windows_sports_arrange">Ordne Min sports</string>
+    <string name="windows_sports_find_channels_again">Finn kanaler på nytt</string>
+    <string name="windows_sports_find_channels_description">Oppdater Sport og se etter kanaler som viser kampene dine.</string>
+    <string name="windows_sports_links">Dine kanallinker</string>
+    <string name="windows_sports_replays">Repriser og høydepunkter</string>
+    <string name="windows_sports_video_description">Spill av en kanal i videovinduet på kampsiden før fullskjerm.</string>
+    <string name="windows_sports_confirm_clear">Fjerne lagrede kanalvalg og utelukkelser for kamper, nettverk, ligaer og lag?</string>
+    <string name="windows_sports_refresh_requested">Oppdatering av sport er bestilt</string>
+    <string name="windows_sports_scores_credit">Resultater og kampoppsett fra ESPN og TheSportsDB. Kanallisten kommer fra programguiden din.</string>
+    <string name="windows_sports_corner_card">Kampkort i hjørnet</string>
+    <string name="windows_sports_corner_card_description">Vis pågående kamp når kontrollene for direkte-TV er åpne.</string>
+    <string name="windows_sports_pins">Festede resultater</string>
+    <string name="windows_sports_pins_description">Fest opptil tre direktekamper fra kampsidene mens du spiller av.</string>
+    <string name="windows_sports_design_split">Delt</string>
+</resources>

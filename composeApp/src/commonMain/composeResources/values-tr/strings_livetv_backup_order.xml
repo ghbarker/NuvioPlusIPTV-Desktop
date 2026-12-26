@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">Kaynak sırasını sıfırla</string>
     <string name="livetv_source_move_up">%1$s öğesini yukarı taşı</string>
     <string name="livetv_source_move_down">%1$s öğesini aşağı taşı</string>
+    <string name="livetv_backups_country_unknown">Bilinmeyen ülke</string>
 </resources>

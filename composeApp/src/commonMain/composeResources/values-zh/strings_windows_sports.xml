@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_follow_teams_leagues">关注球队和联赛</string>
+    <string name="windows_sports_follow_description">选择在“我的体育”中显示哪些球队、联赛和赛事。</string>
+    <string name="windows_sports_arrange">整理我的体育</string>
+    <string name="windows_sports_find_channels_again">重新查找频道</string>
+    <string name="windows_sports_find_channels_description">刷新体育内容并查找播出你的比赛的频道。</string>
+    <string name="windows_sports_links">你的频道关联</string>
+    <string name="windows_sports_replays">重播和集锦</string>
+    <string name="windows_sports_video_description">全屏前先在比赛页面的视频窗口中播放频道。</string>
+    <string name="windows_sports_confirm_clear">要移除为比赛、电视网、联赛和球队保存的频道选择和排除项吗？</string>
+    <string name="windows_sports_refresh_requested">已请求刷新体育内容</string>
+    <string name="windows_sports_scores_credit">比分和赛程来自 ESPN 和 TheSportsDB。频道信息来自你的节目表。</string>
+    <string name="windows_sports_corner_card">角落比赛卡片</string>
+    <string name="windows_sports_corner_card_description">打开直播电视控制栏时显示当前比赛。</string>
+    <string name="windows_sports_pins">置顶比分</string>
+    <string name="windows_sports_pins_description">播放时可从比赛页面固定最多三场直播比赛。</string>
+    <string name="windows_sports_design_gradient">渐变</string>
+    <string name="windows_sports_design_split">分屏</string>
+</resources>

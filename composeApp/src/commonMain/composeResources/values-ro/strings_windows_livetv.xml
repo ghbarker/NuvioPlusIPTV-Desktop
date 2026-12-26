@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Acumulează până la 20 de secunde de buffer TV live încetinind scurt redarea fără a schimba tonul vocii. Disponibil când pauza și derularea sunt oprite și ieșirea audio acceptă corecția tonului.</string>
+    <string name="livetv_windows_pause_rewind_description">Păstrează un buffer TV live temporar.</string>
+    <string name="livetv_windows_rewind_minutes_description">Timp maxim de derulare înapoi. Canalele cu rată de biți mare pot păstra mai puțin în limita de stocare.</string>
+    <string name="livetv_windows_disk_rewind">Folosește spațiu temporar pe disc pentru derulare mai lungă</string>
+    <string name="livetv_windows_disk_rewind_description">Doar acest PC. Se aplică de la următoarea schimbare de canal cu 4 GiB liberi. La circa 8 GiB pe flux sau sub 2 GiB liberi, canalul se reîncarcă în memorie și istoricul se șterge.</string>
+    <string name="windows_hide">Ascunde</string>
+</resources>

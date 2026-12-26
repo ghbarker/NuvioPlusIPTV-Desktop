@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">Setările calendarului</string>
+    <string name="windows_calendar_entry_action">Când selectați o emisiune</string>
+    <string name="windows_calendar_live_options">Opțiuni TV live</string>
+</resources>

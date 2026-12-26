@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">فترات الدليل الزمنية</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 دقيقة</string>
+    <string name="livetv_guide_two_line_titles">عناوين البرامج على سطرين</string>
+    <string name="livetv_guide_two_line_titles_description">لفّ العناوين الطويلة عندما لا يوجد وقت أو وسم تحتها.</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Membangun buffer TV Langsung hingga 20 detik dengan memperlambat pemutaran sebentar tanpa mengubah nada suara. Tersedia saat jeda dan mundur nonaktif dan keluaran audio mendukung koreksi nada.</string>
+    <string name="livetv_windows_pause_rewind_description">Simpan buffer TV Langsung sementara.</string>
+    <string name="livetv_windows_rewind_minutes_description">Waktu mundur maksimum. Saluran berbitrate tinggi mungkin menyimpan lebih sedikit dalam batas penyimpanan.</string>
+    <string name="livetv_windows_disk_rewind">Gunakan ruang disk sementara untuk mundur lebih lama</string>
+    <string name="livetv_windows_disk_rewind_description">Hanya PC ini. Berlaku mulai pindah saluran berikutnya dengan 4 GiB kosong. Sekitar 8 GiB per aliran atau di bawah 2 GiB kosong, saluran dimuat ulang di memori dan riwayat mundur dihapus.</string>
+    <string name="windows_hide">Sembunyikan</string>
+</resources>

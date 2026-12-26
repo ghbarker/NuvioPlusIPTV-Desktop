@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Legfeljebb 20 másodperces élőTV-puffert épít a lejátszás rövid lassításával, a hangmagasság megőrzésével. Akkor érhető el, ha a szüneteltetés és visszatekerés ki van kapcsolva, és a hangkimenet támogatja a hangmagasság-korrekciót.</string>
+    <string name="livetv_windows_pause_rewind_description">Ideiglenes élőTV-puffer megtartása.</string>
+    <string name="livetv_windows_rewind_minutes_description">Legnagyobb visszatekerési idő. A nagy bitrátájú csatornák a korláton belül kevesebbet őrizhetnek meg.</string>
+    <string name="livetv_windows_disk_rewind">Ideiglenes lemezterület használata hosszabb visszatekeréshez</string>
+    <string name="livetv_windows_disk_rewind_description">Csak ez a számítógép. A következő csatornaváltástól érvényes 4 GiB szabad hellyel. Körülbelül 8 GiB/adatfolyam felett vagy 2 GiB alatti szabad helynél a csatorna újratölt a memóriában, és az előzmény törlődik.</string>
+    <string name="windows_hide">Elrejtés</string>
+</resources>

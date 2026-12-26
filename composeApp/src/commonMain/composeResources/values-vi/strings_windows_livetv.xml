@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Tạo bộ đệm TV trực tiếp tới 20 giây bằng cách phát chậm trong chốc lát và giữ nguyên cao độ giọng. Dùng được khi tạm dừng và tua lại đang tắt và đầu ra âm thanh hỗ trợ chỉnh cao độ.</string>
+    <string name="livetv_windows_pause_rewind_description">Giữ bộ đệm TV trực tiếp tạm thời.</string>
+    <string name="livetv_windows_rewind_minutes_description">Thời gian tua lại tối đa. Kênh bitrate cao có thể giữ ít hơn trong giới hạn lưu trữ.</string>
+    <string name="livetv_windows_disk_rewind">Dùng dung lượng đĩa tạm để tua lại lâu hơn</string>
+    <string name="livetv_windows_disk_rewind_description">Chỉ máy này. Bắt đầu từ lần chuyển kênh sau khi còn trống 4 GiB. Khoảng 8 GiB mỗi luồng hoặc trống dưới 2 GiB, kênh tải lại trong bộ nhớ và xóa lịch sử tua.</string>
+    <string name="windows_hide">Ẩn</string>
+</resources>

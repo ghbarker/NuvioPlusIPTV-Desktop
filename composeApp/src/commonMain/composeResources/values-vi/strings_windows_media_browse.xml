@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">Tự động</string>
+    <string name="windows_media_card_columns">Số cột thẻ</string>
+    <string name="windows_media_nutube_clock">Hiện đồng hồ khi duyệt NuTube</string>
+    <string name="windows_media_nutube_hide_shorts">Ẩn Shorts trong NuTube</string>
+    <string name="windows_media_empty_filtered_cards">Không thẻ nào khớp bộ lọc hiện tại.</string>
+</resources>

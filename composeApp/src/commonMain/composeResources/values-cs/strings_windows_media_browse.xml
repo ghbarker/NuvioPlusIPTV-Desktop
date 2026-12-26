@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">Automaticky</string>
+    <string name="windows_media_card_columns">Sloupce karet</string>
+    <string name="windows_media_nutube_clock">Zobrazit hodiny při procházení NuTube</string>
+    <string name="windows_media_nutube_hide_shorts">Skrýt Shorts v NuTube</string>
+    <string name="windows_media_empty_filtered_cards">Filtrům neodpovídá žádná karta.</string>
+</resources>

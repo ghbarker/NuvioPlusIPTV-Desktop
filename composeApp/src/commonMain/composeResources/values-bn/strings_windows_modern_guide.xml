@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">গাইডের সময় ঘর</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 মিনিট</string>
+    <string name="livetv_guide_two_line_titles">দুই লাইনে অনুষ্ঠানের নাম</string>
+    <string name="livetv_guide_two_line_titles_description">নিচে সময় বা লেবেল না থাকলে লম্বা নাম পরের লাইনে নিন।</string>
+</resources>

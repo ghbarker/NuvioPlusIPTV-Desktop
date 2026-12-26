@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">Válassza ki a DNS-szolgáltatást a lejátszási listák, műsorújság és portálok kéréseihez.</string>
+    <string name="livetv_windows_dns_dialog_message">A Rendszer a Windows DNS-t használja az IPTV-kérésekhez, a Cloudflare és a Google tartalék a Windows által nem talált szolgáltatónevekhez. Cloudflare vagy Google választásakor először azt próbálja. A helyi nevek és a libmpv közvetlen lejátszása is a Windows DNS-t használja.</string>
+</resources>

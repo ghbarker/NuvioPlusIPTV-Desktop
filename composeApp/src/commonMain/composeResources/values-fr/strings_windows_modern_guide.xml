@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">Créneaux du guide</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 min</string>
+    <string name="livetv_guide_two_line_titles">Titres de programme sur deux lignes</string>
+    <string name="livetv_guide_two_line_titles_description">Afficher les titres longs sur deux lignes quand aucune heure ni mention ne figure dessous.</string>
+</resources>

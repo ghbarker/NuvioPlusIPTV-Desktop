@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">Інтервали телегіда</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 хв</string>
+    <string name="livetv_guide_two_line_titles">Назви передач у два рядки</string>
+    <string name="livetv_guide_two_line_titles_description">Переносити довгі назви, коли під ними немає часу чи позначки.</string>
+</resources>

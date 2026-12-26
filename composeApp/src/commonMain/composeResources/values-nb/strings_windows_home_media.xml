@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">Fortsett å se · NuTube</string>
+    <string name="windows_home_nutube_resume_at">Fortsett fra %1$s</string>
+    <string name="windows_home_nutube_options">Valg for %1$s</string>
+    <string name="windows_home_nutube_remove">Fjern fra Fortsett å se</string>
+    <string name="windows_music_now_playing">Spilles nå</string>
+</resources>

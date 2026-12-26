@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_follow_teams_leagues">Prati momčadi i lige</string>
+    <string name="windows_sports_follow_description">Odaberite momčadi, lige i događaje u Mom sportu.</string>
+    <string name="windows_sports_arrange">Rasporedi Moj sport</string>
+    <string name="windows_sports_find_channels_again">Ponovno pronađi kanale</string>
+    <string name="windows_sports_find_channels_description">Osvježi Sport i potraži kanale koji prikazuju vaše utakmice.</string>
+    <string name="windows_sports_links">Tvoje poveznice kanala</string>
+    <string name="windows_sports_replays">Ponavljanja i najbolji trenuci</string>
+    <string name="windows_sports_video_description">Reproduciraj kanal u video prozoru stranice utakmice prije cijelog zaslona.</string>
+    <string name="windows_sports_confirm_clear">Ukloniti spremljene odabire i izuzimanja kanala za utakmice, mreže, lige i momčadi?</string>
+    <string name="windows_sports_refresh_requested">Zatraženo je osvježavanje sporta</string>
+    <string name="windows_sports_scores_credit">Rezultati i rasporedi s ESPN-a i TheSportsDB-a. Popis kanala dolazi iz vašeg TV vodiča.</string>
+    <string name="windows_sports_corner_card">Kartica utakmice u kutu</string>
+    <string name="windows_sports_corner_card_description">Prikaži trenutačnu utakmicu kad su otvorene kontrole TV-a uživo.</string>
+    <string name="windows_sports_pins">Pričvršćeni bodovi</string>
+    <string name="windows_sports_pins_description">Tijekom reprodukcije prikvačite do tri utakmice uživo s njihovih stranica.</string>
+    <string name="windows_sports_design_gradient">Gradijent</string>
+    <string name="windows_sports_design_split">Podijeljena</string>
+</resources>

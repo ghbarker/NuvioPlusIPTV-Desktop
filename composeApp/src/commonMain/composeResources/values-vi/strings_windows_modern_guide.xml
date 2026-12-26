@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">Khung giờ trong lịch</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 phút</string>
+    <string name="livetv_guide_two_line_titles">Tên chương trình hai dòng</string>
+    <string name="livetv_guide_two_line_titles_description">Xuống dòng tên dài khi bên dưới không có giờ hay nhãn.</string>
+</resources>

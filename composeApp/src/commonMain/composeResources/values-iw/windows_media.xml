@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">מדיה של Windows</string>
+    <string name="windows_media_music">הצגת מוזיקה</string>
+    <string name="windows_media_videos">הצגת NuTube</string>
+    <string name="windows_media_background">המשך מוזיקה בזמן גלישה</string>
+    <string name="windows_media_first_click">קודם תצוגה מקדימה במדריך ובבית</string>
+    <string name="windows_media_sports_split">הצגת ספורט בשתי חלוניות</string>
+    <string name="windows_media_sports_rows">הצגת כל האירועים בשורות אופקיות</string>
+    <string name="windows_media_sports_hero">הצגת המשחק המרכזי ב"הספורט שלי"</string>
+    <string name="windows_media_sports_clock">הצגת שעון בספורט</string>
+    <string name="windows_media_tv_details">התאמת הפרטים לחלון הטלוויזיה</string>
+    <string name="windows_media_modern">קיצורי ניווט מודרניים</string>
+    <string name="windows_media_autoplay">ניגון הרצועה המקומית הבאה</string>
+    <string name="windows_media_speed">מהירות ניגון מוזיקה מקומית</string>
+    <string name="windows_media_skip_silence">דילוג על שקט במוזיקה מקומית</string>
+    <string name="windows_media_equalizer">אקולייזר למוזיקה מקומית</string>
+</resources>

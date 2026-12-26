@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Crea fino a 20 secondi di buffer della TV in diretta rallentando brevemente la riproduzione senza alterare le voci. Disponibile con pausa e riavvolgimento disattivati e se l’uscita audio supporta la correzione dell’intonazione.</string>
+    <string name="livetv_windows_pause_rewind_description">Mantieni un buffer temporaneo della TV in diretta.</string>
+    <string name="livetv_windows_rewind_minutes_description">Tempo massimo di riavvolgimento. I canali ad alto bitrate possono conservare meno cronologia entro il limite di spazio.</string>
+    <string name="livetv_windows_disk_rewind">Usa spazio su disco temporaneo per riavvolgere di più</string>
+    <string name="livetv_windows_disk_rewind_description">Solo su questo PC. Si applica dal prossimo cambio canale con 4 GiB liberi. Intorno a 8 GiB per flusso o sotto 2 GiB liberi, il canale si ricarica in memoria e la cronologia viene cancellata.</string>
+    <string name="windows_hide">Nascondi</string>
+</resources>

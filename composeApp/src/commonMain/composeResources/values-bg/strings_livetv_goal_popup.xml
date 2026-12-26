@@ -6,4 +6,6 @@
     <string name="livetv_score_title">%1$s отбелязва!</string>
     <string name="livetv_goal_table_place">Класиране на живо: %1$s сега №%2$d</string>
     <string name="livetv_goal_tap">Докоснете за панела на мача</string>
+    <string name="livetv_windows_other_scores">Известия за резултати от други мачове</string>
+    <string name="livetv_windows_other_scores_description">При гледане на ТВ на живо показвай известия за голове от други мачове. Крайните резултати се появяват и когато е изключено.</string>
 </resources>

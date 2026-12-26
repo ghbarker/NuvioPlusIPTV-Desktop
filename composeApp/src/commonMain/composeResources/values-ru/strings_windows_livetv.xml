@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Набирает до 20 секунд буфера прямого эфира, ненадолго замедляя воспроизведение с сохранением высоты голоса. Доступно, когда пауза и перемотка выключены, а аудиовыход поддерживает коррекцию тона.</string>
+    <string name="livetv_windows_pause_rewind_description">Держать временный буфер прямого эфира.</string>
+    <string name="livetv_windows_rewind_minutes_description">Максимальная перемотка назад. Каналы с высоким битрейтом могут хранить меньше в пределах лимита.</string>
+    <string name="livetv_windows_disk_rewind">Использовать временное место на диске для более долгой перемотки</string>
+    <string name="livetv_windows_disk_rewind_description">Только этот ПК. Действует со следующего переключения при 4 ГиБ свободного места. Около 8 ГиБ на поток или менее 2 ГиБ свободно — канал перезагружается в памяти, история перемотки очищается.</string>
+    <string name="windows_hide">Скрывать</string>
+</resources>

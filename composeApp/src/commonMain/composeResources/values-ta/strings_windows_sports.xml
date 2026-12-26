@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_follow_teams_leagues">அணிகள், லீக்குகளைப் பின்தொடர்</string>
+    <string name="windows_sports_follow_description">எனது விளையாட்டில் எந்த அணிகள், லீக்குகள், நிகழ்வுகள் தோன்ற வேண்டும் எனத் தேர்ந்தெடுக்கவும்.</string>
+    <string name="windows_sports_arrange">என் விளையாட்டை ஒழுங்கமைக்கவும்</string>
+    <string name="windows_sports_find_channels_again">சேனல்களை மீண்டும் தேடு</string>
+    <string name="windows_sports_find_channels_description">விளையாட்டைப் புதுப்பித்து உங்கள் போட்டிகளைக் காட்டும் சேனல்களைத் தேடு.</string>
+    <string name="windows_sports_links">உங்கள் சேனல் இணைப்புகள்</string>
+    <string name="windows_sports_replays">மறு ஒளிபரப்புகள் &amp; சிறப்புக் காட்சிகள்</string>
+    <string name="windows_sports_video_description">முழுத்திரைக்கு முன் போட்டிப் பக்கத்தின் வீடியோ சாளரத்தில் சேனலை இயக்கு.</string>
+    <string name="windows_sports_confirm_clear">போட்டிகள், நெட்வொர்க்குகள், லீக்குகள், அணிகளுக்கான சேமித்த சேனல் தேர்வுகளையும் விலக்குகளையும் அகற்றவா?</string>
+    <string name="windows_sports_refresh_requested">விளையாட்டுப் புதுப்பிப்பு கோரப்பட்டது</string>
+    <string name="windows_sports_scores_credit">ஸ்கோர்களும் அட்டவணைகளும் ESPN, TheSportsDB-இலிருந்து. சேனல் பட்டியல் உங்கள் டிவி வழிகாட்டியிலிருந்து.</string>
+    <string name="windows_sports_corner_card">மூலையில் போட்டி அட்டை</string>
+    <string name="windows_sports_corner_card_description">நேரலை டிவி கட்டுப்பாடுகள் திறந்திருக்கும்போது தற்போதைய போட்டியைக் காட்டு.</string>
+    <string name="windows_sports_pins">பின் செய்யப்பட்ட மதிப்பெண்கள்</string>
+    <string name="windows_sports_pins_description">இயக்கத்தின்போது போட்டிப் பக்கங்களிலிருந்து மூன்று நேரலைப் போட்டிகள் வரை பின் செய்யலாம்.</string>
+    <string name="windows_sports_design_gradient">நிறச் சாய்வு</string>
+    <string name="windows_sports_design_split">பிளவு</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Naik atau turunkan tim, liga, dan nama yang Anda ikuti.</string>
+    <string name="windows_sports_channel_links">Tautan channel-mu</string>
+    <string name="windows_sports_channel_links_empty">Anda belum memiliki tautan saluran tersimpan.</string>
+    <string name="windows_sports_channel_links_missing_channel">Saluran tidak tersedia</string>
+    <string name="windows_sports_channel_links_remove">Hapus tautan saluran untuk %1$s</string>
+    <string name="windows_sports_league_network_links">Jaringan Liga</string>
+</resources>

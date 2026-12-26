@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">Συνέχεια παρακολούθησης · NuTube</string>
+    <string name="windows_home_nutube_resume_at">Συνέχεια από %1$s</string>
+    <string name="windows_home_nutube_options">Επιλογές για %1$s</string>
+    <string name="windows_home_nutube_remove">Αφαίρεση από τη Συνέχεια παρακολούθησης</string>
+    <string name="windows_music_now_playing">Παίζει τώρα</string>
+</resources>

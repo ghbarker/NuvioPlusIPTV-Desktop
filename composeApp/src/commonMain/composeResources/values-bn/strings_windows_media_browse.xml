@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">স্বয়ংক্রিয়</string>
+    <string name="windows_media_card_columns">কার্ডের কলাম</string>
+    <string name="windows_media_nutube_clock">NuTube ব্রাউজ করার সময় ঘড়ি দেখান</string>
+    <string name="windows_media_nutube_hide_shorts">NuTube-এ Shorts লুকান</string>
+    <string name="windows_media_empty_filtered_cards">বর্তমান ফিল্টারে কোনো কার্ড মেলেনি।</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">আপনার অনুসরণ করা দল, লিগ ও নাম ওপরে বা নিচে সরান।</string>
+    <string name="windows_sports_channel_links">আপনার চ্যানেল লিংক</string>
+    <string name="windows_sports_channel_links_empty">আপনার কোনো সেভ করা চ্যানেল লিংক নেই।</string>
+    <string name="windows_sports_channel_links_missing_channel">চ্যানেল পাওয়া যাচ্ছে না</string>
+    <string name="windows_sports_channel_links_remove">%1$s-এর চ্যানেল লিংক সরান</string>
+    <string name="windows_sports_league_network_links">লিগ নেটওয়ার্ক</string>
+</resources>
