@@ -4,10 +4,6 @@ name: Verify desktop builds
 on:
   workflow_dispatch:
     inputs:
-      probe_run:
-        description: "Run id whose installer to open and photograph"
-        required: false
-        default: ''
       publish_run:
         description: "Run id of a finished build to publish (empty = build and test)"
         required: false
@@ -22,7 +18,7 @@ permissions:
 
 jobs:
   desktop:
-    if: inputs.publish_run == '' && inputs.probe_run == ''
+    if: inputs.publish_run == ''
     runs-on: windows-2025
     timeout-minutes: 75
     steps:
@@ -32,7 +28,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25.0.1'
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -109,23 +105,28 @@ jobs:
           if ($missing) { throw "Parts in 1.1.24 but not in this build: $($missing -join ', ')" }
           "Nothing that 1.1.24 shipped is missing."
           $new = (Get-ChildItem composeApp/build/compose/binaries/main/msi -Filter *.msi).FullName
-          foreach ($msi in "$env:RUNNER_TEMP\old.msi", $new) {
-            $p = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/qn', '/l*v', "$env:RUNNER_TEMP\i.log" -Wait -PassThru
-            "Install $(Split-Path $msi -Leaf): $($p.ExitCode)"
-            if ($p.ExitCode -ne 0) { throw "Install failed" }
+          function Install($how, $msi) {
+            $p = Start-Process msiexec.exe -ArgumentList $how, "`"$msi`"", '/qn', '/l*v', "$env:RUNNER_TEMP\i.log" -Wait -PassThru
+            "msiexec $how $(Split-Path $msi -Leaf): $($p.ExitCode)"
+            if ($p.ExitCode -ne 0) { throw "msiexec failed" }
           }
-          $found = @(Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'Nuvio Plus*')
-          $found | ForEach-Object { "Installed: $($_.DisplayName) $($_.DisplayVersion)" }
-          if ($found.Count -ne 1 -or $found[0].DisplayVersion -ne '1.1.25') { throw "Upgrade did not leave exactly 1.1.25" }
-          $exe = Get-ChildItem $env:ProgramFiles, $env:LOCALAPPDATA -Recurse -Filter 'Nuvio Plus IPTV.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-          $run = Start-Process $exe.FullName -PassThru -RedirectStandardOutput out.log -RedirectStandardError err.log
-          Start-Sleep 60
-          $alive = @(Get-Process 'Nuvio Plus IPTV' -ErrorAction SilentlyContinue)
-          $windows = @($alive | Where-Object MainWindowHandle -ne 0)
-          "After 60s: $($alive.Count) process(es), windows: $($windows.MainWindowTitle -join ', ')"
-          Get-Content err.log -ErrorAction SilentlyContinue | Select-String 'Exception|Error' | Select-Object -First 20
-          if (-not $alive) { throw "The installed app did not stay running" }
-          $alive | Stop-Process -Force
+          function Check-Opens($label) {
+            $found = @(Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'Nuvio Plus*')
+            if ($found.Count -ne 1 -or $found[0].DisplayVersion -ne '1.1.25') { throw "$label did not leave exactly 1.1.25" }
+            Start-Process "$env:ProgramFiles\Nuvio Plus IPTV\Nuvio Plus IPTV.exe"
+            Start-Sleep 60
+            $titles = @(Get-Process 'Nuvio Plus IPTV' -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | ForEach-Object MainWindowTitle)
+            "$label, after 60s, windows: $($titles -join ', ')"
+            if ($titles -notcontains 'Nuvio + IPTV') { throw "$label: the app window did not open" }
+            Get-Process 'Nuvio Plus IPTV' | Stop-Process -Force
+            Start-Sleep 5
+          }
+          Install '/i' $new
+          Check-Opens "Fresh install"
+          Install '/x' $new
+          Install '/i' "$env:RUNNER_TEMP\old.msi"
+          Install '/i' $new
+          Check-Opens "Upgrade from 1.1.24"
       - name: Name the installer and its checksum
         if: ${{ !cancelled() }}
         shell: bash
@@ -166,57 +167,23 @@ jobs:
             --title "Nuvio + IPTV for Windows 1.1.25" --notes-file notes.md \
             Nuvio-Plus-IPTV-1.1.25-Windows-x64.msi SHA256SUMS.txt
 
-  probe:
-    if: inputs.probe_run != ''
+  guard:
+    needs: desktop
+    if: ${{ !cancelled() && inputs.publish_run == '' }}
     runs-on: windows-2025
-    timeout-minutes: 20
-    permissions:
-      actions: read
+    timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25.0.1'
       - uses: actions/download-artifact@v4
         with:
           name: release
-          path: new
-          run-id: ${{ inputs.probe_run }}
-          github-token: ${{ github.token }}
-      - name: Open 1.1.24, then the upgrade, and look at the windows
+          path: out
+      - name: Upgrade keeps unrelated files (the project's own installer test)
         shell: pwsh
-        run: |
-          Invoke-WebRequest https://github.com/ghbarker/NuvioPlusIPTV-Desktop/releases/download/v1.1.24/Nuvio-Plus-IPTV-1.1.24-Windows-x64.msi -OutFile old.msi
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          Add-Type @'
-          using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
-          public static class W {
-            delegate bool P(IntPtr h, IntPtr l);
-            [DllImport("user32.dll")] static extern bool EnumWindows(P p, IntPtr l);
-            [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, P p, IntPtr l);
-            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-            [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
-            [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-            [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-            static string D(IntPtr h) { var t=new StringBuilder(600); var c=new StringBuilder(200); GetWindowText(h,t,600); GetClassName(h,c,200); return c+" '"+t+"'"; }
-            public static List<string> Of(uint id) {
-              var r=new List<string>();
-              EnumWindows((h,l)=>{ uint p; GetWindowThreadProcessId(h,out p); if(p==id && IsWindowVisible(h)) { r.Add("window "+D(h)); EnumChildWindows(h,(c,x)=>{ r.Add("  child "+D(c)); return true; },IntPtr.Zero); } return true; },IntPtr.Zero);
-              return r;
-            }
-          }
-          '@
-          foreach ($msi in 'old.msi', (Get-ChildItem new -Filter *.msi).FullName) {
-            $p = Start-Process msiexec.exe -ArgumentList '/i', "`"$((Resolve-Path $msi).Path)`"", '/qn' -Wait -PassThru
-            "=== $(Split-Path $msi -Leaf) install $($p.ExitCode)"
-            $exe = Get-ChildItem $env:ProgramFiles, $env:LOCALAPPDATA -Recurse -Filter 'Nuvio Plus IPTV.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-            "Path: $($exe.FullName)"
-            Start-Process $exe.FullName
-            Start-Sleep 75
-            Get-CimInstance Win32_Process | Where-Object Name -match 'Nuvio|java' | ForEach-Object { "process $($_.ProcessId) $($_.Name)"; [W]::Of($_.ProcessId) }
-            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-            $ms = New-Object IO.MemoryStream
-            $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
-            $s = [Convert]::ToBase64String($ms.ToArray())
-            for ($i=0; $i -lt $s.Length; $i += 4000) { "SHOT$([IO.Path]::GetFileNameWithoutExtension($msi).Substring(0,3)) " + $s.Substring($i, [Math]::Min(4000, $s.Length-$i)) }
-            Get-Process 'Nuvio Plus IPTV' -ErrorAction SilentlyContinue | Stop-Process -Force
-            Start-Sleep 5
-          }
+        run: ./composeApp/src/desktopMain/native/windows/installer/test-upgrade.ps1 -Msi (Resolve-Path out/*.msi).Path
