@@ -149,7 +149,7 @@
     <string name="livetv_ui_tap_to_manage">יש להקיש לניהול</string>
     <string name="livetv_ui_add_multiview">הוספה ל-Multiview</string>
     <string name="livetv_ui_backups">גיבויים</string>
-    <string name="livetv_ui_also_showing">"משדרים גם את %1$s"</string>
+    <string name="livetv_ui_also_showing">משדרים גם את %1$s</string>
     <string name="livetv_ui_this_game">משחק זה</string>
     <string name="livetv_ui_addon_stream">זרם תוסף · %1$s</string>
     <string name="livetv_ui_same_channel_other">אותו ערוץ, זרמים אחרים</string>
@@ -192,7 +192,7 @@
     <string name="livetv_country_de">גרמניה</string>
     <string name="livetv_country_in">הודו</string>
     <string name="livetv_country_jp">יפן</string>
-    <string name="livetv_stream_format_auto">"אוטומטי"</string>
+    <string name="livetv_stream_format_auto">אוטומטי</string>
     <string name="livetv_playlist_default_name">פלייליסט</string>
     <string name="livetv_country_ie">אירלנד</string>
     <string name="livetv_country_nz">ניו זילנד</string>

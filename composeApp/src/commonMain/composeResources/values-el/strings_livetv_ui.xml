@@ -143,7 +143,7 @@
     <string name="livetv_ui_tap_to_manage">Πατήστε για διαχείριση</string>
     <string name="livetv_ui_add_multiview">Προσθήκη στο Multiview</string>
     <string name="livetv_ui_backups">Εφεδρικά αντίγραφα</string>
-    <string name="livetv_ui_also_showing">"Δείχνουν επίσης %1$s"</string>
+    <string name="livetv_ui_also_showing">Δείχνουν επίσης %1$s</string>
     <string name="livetv_ui_this_game">αυτός ο αγώνας</string>
     <string name="livetv_ui_addon_stream">Ροή πρόσθετου · %1$s</string>
     <string name="livetv_ui_same_channel_other">Ίδιο κανάλι, άλλες ροές</string>

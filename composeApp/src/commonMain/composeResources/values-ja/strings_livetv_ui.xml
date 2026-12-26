@@ -137,7 +137,7 @@
     <string name="livetv_ui_tap_to_manage">タップして管理</string>
     <string name="livetv_ui_add_multiview">Multiviewに追加</string>
     <string name="livetv_ui_backups">バックアップ</string>
-    <string name="livetv_ui_also_showing">"%1$sを放送中の他のチャンネル"</string>
+    <string name="livetv_ui_also_showing">%1$sを放送中の他のチャンネル</string>
     <string name="livetv_ui_this_game">この試合</string>
     <string name="livetv_ui_addon_stream">アドオンストリーム · %1$s</string>
     <string name="livetv_ui_same_channel_other">同じチャンネル、その他のストリーム</string>
@@ -180,7 +180,7 @@
     <string name="livetv_country_de">ドイツ</string>
     <string name="livetv_country_in">インド</string>
     <string name="livetv_country_jp">日本</string>
-    <string name="livetv_stream_format_auto">"自動"</string>
+    <string name="livetv_stream_format_auto">自動</string>
     <string name="livetv_playlist_default_name">プレイリスト</string>
     <string name="livetv_country_ie">アイルランド</string>
     <string name="livetv_country_nz">ニュージーランド</string>

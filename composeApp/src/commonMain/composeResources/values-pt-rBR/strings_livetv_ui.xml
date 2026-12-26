@@ -149,7 +149,7 @@
     <string name="livetv_ui_tap_to_manage">Toque para gerenciar</string>
     <string name="livetv_ui_add_multiview">Adicionar ao Multiview</string>
     <string name="livetv_ui_backups">Backups</string>
-    <string name="livetv_ui_also_showing">"Também transmitem %1$s"</string>
+    <string name="livetv_ui_also_showing">Também transmitem %1$s</string>
     <string name="livetv_ui_this_game">este jogo</string>
     <string name="livetv_ui_addon_stream">Stream de complemento · %1$s</string>
     <string name="livetv_ui_same_channel_other">Mesmo canal, outros streams</string>
@@ -211,7 +211,7 @@
     <string name="livetv_offset_hours">%1$s%2$d h</string>
     <string name="livetv_offset_hours_minutes">%1$s%2$d h %3$d min</string>
     <string name="livetv_delete_source_title">%1$s "%2$s"?</string>
-    <string name="livetv_stream_format_auto">"Auto"</string>
+    <string name="livetv_stream_format_auto">Auto</string>
     <string name="livetv_playlist_default_name">Playlist</string>
     <string name="livetv_ui_mv_audio_selected">Áudio selecionado</string>
     <string name="livetv_ui_mv_change_pane">Alterar painel %1$d</string>

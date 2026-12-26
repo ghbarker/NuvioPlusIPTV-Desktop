@@ -155,7 +155,7 @@
     <string name="livetv_ui_tap_to_manage">Dotknij, aby zarządzać</string>
     <string name="livetv_ui_add_multiview">Dodaj do Multiview</string>
     <string name="livetv_ui_backups">Kanały zapasowe</string>
-    <string name="livetv_ui_also_showing">"Transmitują też: %1$s"</string>
+    <string name="livetv_ui_also_showing">Transmitują też: %1$s</string>
     <string name="livetv_ui_this_game">ten mecz</string>
     <string name="livetv_ui_addon_stream">Strumień dodatku · %1$s</string>
     <string name="livetv_ui_same_channel_other">Ten sam kanał, inne strumienie</string>
@@ -198,7 +198,7 @@
     <string name="livetv_country_de">Niemcy</string>
     <string name="livetv_country_in">Indie</string>
     <string name="livetv_country_jp">Japonia</string>
-    <string name="livetv_stream_format_auto">"Auto"</string>
+    <string name="livetv_stream_format_auto">Auto</string>
     <string name="livetv_playlist_default_name">Playlista</string>
     <string name="livetv_country_ie">Irlandia</string>
     <string name="livetv_country_nz">Nowa Zelandia</string>

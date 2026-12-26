@@ -8,7 +8,7 @@
     <string name="iptv_sports_guide_listing_ended">அதன் பட்டியல் முடிந்துவிட்டது</string>
     <string name="iptv_sports_guide_not_in_guide">இந்தச் சேனலின் வழிகாட்டியில் இல்லை</string>
     <string name="iptv_sports_network_no_guide_info">வழிகாட்டி தகவல் இல்லை</string>
-    <string name="iptv_sports_nuvio_sports_tip">" குறிப்பு: %1$s (%2$s)-இல் பெரும்பாலான போட்டிகளின் மறு ஒளிபரப்புகள் உள்ளன: ஆடான்களில் சேர்க்கவும்."</string>
+    <string name="iptv_sports_nuvio_sports_tip"> குறிப்பு: %1$s (%2$s)-இல் பெரும்பாலான போட்டிகளின் மறு ஒளிபரப்புகள் உள்ளன: ஆடான்களில் சேர்க்கவும்.</string>
     <string name="iptv_sports_opening_video">வீடியோவைத் திறக்கிறது…</string>
     <string name="iptv_sports_video_cant_play">அந்த வீடியோவை இப்போது இயக்க முடியாது. வேறு ஒன்றை முயற்சிக்கவும்.</string>
     <string name="iptv_sports_looking_for_replays">மறு ஒளிபரப்புகள் மற்றும் சிறப்புக் காட்சிகளைத் தேடுகிறது…</string>
