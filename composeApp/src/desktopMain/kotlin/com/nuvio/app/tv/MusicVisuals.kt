@@ -7,6 +7,8 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.i18n.tx
+import nuvio.composeapp.generated.resources.*
 import com.nuvio.app.features.livetv.ui.DragRow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier

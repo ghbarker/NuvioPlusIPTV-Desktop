@@ -7,6 +7,8 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.i18n.tx
+import nuvio.composeapp.generated.resources.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*

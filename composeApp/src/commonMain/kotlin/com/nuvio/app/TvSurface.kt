@@ -8,6 +8,8 @@
 
 package com.nuvio.app
 
+import com.nuvio.app.core.i18n.tx
+import nuvio.composeapp.generated.resources.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*

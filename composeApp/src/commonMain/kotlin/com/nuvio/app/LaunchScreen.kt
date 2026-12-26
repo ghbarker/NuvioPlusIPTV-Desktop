@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.i18n.tx
+import nuvio.composeapp.generated.resources.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState

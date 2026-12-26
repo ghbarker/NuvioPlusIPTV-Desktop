@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv.ui
 
+import com.nuvio.app.core.i18n.tx
+import nuvio.composeapp.generated.resources.*
 import androidx.compose.ui.window.DialogProperties
 import nuvio.composeapp.generated.resources.sharing_f_live_open_group
 import nuvio.composeapp.generated.resources.sharing_f_live_guide_size

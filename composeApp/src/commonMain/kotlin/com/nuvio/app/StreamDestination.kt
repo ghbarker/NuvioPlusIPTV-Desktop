@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize

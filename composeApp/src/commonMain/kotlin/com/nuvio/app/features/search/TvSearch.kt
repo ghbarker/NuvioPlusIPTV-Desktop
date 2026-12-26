@@ -8,6 +8,7 @@
 
 package com.nuvio.app.features.search
 
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*

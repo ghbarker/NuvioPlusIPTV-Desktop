@@ -7,6 +7,8 @@
  */
 package com.nuvio.app.features.livetv.record.documents
 
+import com.nuvio.app.core.i18n.tx
+import nuvio.composeapp.generated.resources.*
 import androidx.compose.runtime.*
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.livetv.data.LiveTvPreferences

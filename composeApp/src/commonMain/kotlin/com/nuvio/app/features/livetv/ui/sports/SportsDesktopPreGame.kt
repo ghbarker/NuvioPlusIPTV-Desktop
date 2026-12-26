@@ -9,6 +9,8 @@
 //    beside each other here instead of leaving the page empty. Their tabs stay as they are.
 package com.nuvio.app.features.livetv.ui.sports
 
+import com.nuvio.app.core.i18n.tx
+import nuvio.composeapp.generated.resources.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
