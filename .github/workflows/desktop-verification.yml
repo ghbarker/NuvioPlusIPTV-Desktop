@@ -15,6 +15,10 @@ jobs:
         include:
           - runner: windows-2025
             package: packageMsi
+          - runner: ubuntu-24.04
+            package: packageDeb
+          - runner: macos-15
+            package: packageDmg
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     steps:
@@ -29,34 +33,6 @@ jobs:
         with:
           # The default also asks for "tools", which Google no longer serves.
           packages: platform-tools
-      - name: Faster, sturdier Gradle
-        shell: bash
-        run: |
-          mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/speed.gradle <<'GRADLE'
-          // Google's copy of Maven Central is asked first: Maven Central itself refuses busy runners (429).
-          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
-          beforeSettings { s ->
-              s.pluginManagement.repositories { maven { url = mirror } }
-              s.dependencyResolutionManagement.repositories { maven { url = mirror } }
-          }
-          def starts = new java.util.concurrent.ConcurrentHashMap()
-          gradle.addListener(new TaskExecutionListener() {
-              void beforeExecute(Task t) { starts[t.path] = System.currentTimeMillis() }
-              void afterExecute(Task t, TaskState s) {
-                  def secs = (System.currentTimeMillis() - starts[t.path]).intdiv(1000)
-                  if (secs >= 20) println "TIMING ${secs}s ${t.path}"
-              }
-          })
-          allprojects {
-              tasks.configureEach { t ->
-                  if (t instanceof Test) {
-                      t.maxParallelForks = 1
-                      t.systemProperty 'robolectric.dependency.repo.url', mirror
-                  }
-              }
-          }
-          GRADLE
       - name: Prepare an empty local configuration
         shell: bash
         run: |
@@ -90,7 +66,7 @@ jobs:
           NUVIO_SUPABASE_URL: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_URL || '' }}
           NUVIO_SUPABASE_ANON_KEY: ${{ runner.os == 'Windows' && secrets.NUVIO_SUPABASE_ANON_KEY || '' }}
         run: |
-          ./gradlew :composeApp:desktopTest --tests '*SharedSignInDownloadsTest' -Pnuvio.desktop=true \
+          ./gradlew :composeApp:desktopTest ":composeApp:$PACKAGE_TASK" -Pnuvio.desktop=true \
             --continue --no-configuration-cache --no-daemon --max-workers=2 \
             "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
       - name: Check packaged Windows sign-in configuration
