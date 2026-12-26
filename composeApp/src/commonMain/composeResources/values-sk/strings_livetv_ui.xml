@@ -155,7 +155,7 @@
     <string name="livetv_ui_tap_to_manage">Ťuknutím spravovať</string>
     <string name="livetv_ui_add_multiview">Pridať do Multiview</string>
     <string name="livetv_ui_backups">Zálohy</string>
-    <string name="livetv_ui_also_showing">"Vysielajú aj %1$s"</string>
+    <string name="livetv_ui_also_showing">Vysielajú aj %1$s</string>
     <string name="livetv_ui_this_game">tento zápas</string>
     <string name="livetv_ui_addon_stream">Stream doplnku · %1$s</string>
     <string name="livetv_ui_same_channel_other">Ten istý kanál, iné streamy</string>

@@ -204,7 +204,7 @@
     <string name="livetv_status_network_error">error de red</string>
     <string name="livetv_status_backup_empty">No se hizo copia: añade primero una lista o una guía. Tu copia guardada en Google Drive quedó como estaba.</string>
     <string name="livetv_status_drive_backed_up">Copia hecha en Google Drive.</string>
-    <string name="livetv_status_restoring">"Restaurando…"</string>
+    <string name="livetv_status_restoring">Restaurando…</string>
     <string name="livetv_status_restore_failed">La restauración falló: %1$s</string>
     <string name="livetv_status_drive_no_backup">Aún no hay copia de seguridad en Google Drive.</string>
     <string name="livetv_status_drive_restored">Restaurado desde Google Drive.</string>
@@ -307,7 +307,7 @@
     <string name="livetv_rec_optimization_not_enough_space">No hay suficiente espacio temporal; la grabación original se conservó</string>
     <string name="livetv_rec_optimization_saved">Convertido a HEVC · %1$d MB ahorrados</string>
     <string name="livetv_parental_group_is_locked">«%1$s» está bloqueado. Introduce tu PIN</string>
-    <string name="livetv_reminder_starting_now">"Empieza ahora"</string>
+    <string name="livetv_reminder_starting_now">Empieza ahora</string>
     <string name="livetv_reminder_starting_in_minute">Empieza en un minuto</string>
     <string name="livetv_reminder_starting_in_minutes">Empieza en %1$d minutos</string>
     <string name="livetv_sports_reminder_on_channel">En %1$s</string>

@@ -155,7 +155,7 @@
     <string name="livetv_ui_tap_to_manage">Нажмите, чтобы управлять</string>
     <string name="livetv_ui_add_multiview">Добавить в мультипросмотр</string>
     <string name="livetv_ui_backups">Резервные копии</string>
-    <string name="livetv_ui_also_showing">"Также показывают: %1$s"</string>
+    <string name="livetv_ui_also_showing">Также показывают: %1$s</string>
     <string name="livetv_ui_this_game">эта игра</string>
     <string name="livetv_ui_addon_stream">Поток дополнения · %1$s</string>
     <string name="livetv_ui_same_channel_other">Тот же канал, другие потоки</string>
@@ -217,7 +217,7 @@
     <string name="livetv_offset_hours">%1$s%2$d ч</string>
     <string name="livetv_offset_hours_minutes">%1$s%2$d ч %3$d мин</string>
     <string name="livetv_delete_source_title">%1$s «%2$s»?</string>
-    <string name="livetv_stream_format_auto">"Авто"</string>
+    <string name="livetv_stream_format_auto">Авто</string>
     <string name="livetv_playlist_default_name">Плейлист</string>
     <string name="livetv_ui_mv_audio_selected">Аудио выбрано</string>
     <string name="livetv_ui_mv_change_pane">Сменить панель %1$d</string>

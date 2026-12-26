@@ -143,7 +143,7 @@
     <string name="livetv_ui_tap_to_manage">Koppints a kezeléshez</string>
     <string name="livetv_ui_add_multiview">Hozzáadás a Multiview-hoz</string>
     <string name="livetv_ui_backups">Biztonsági mentések</string>
-    <string name="livetv_ui_also_showing">"Ezek is adják: %1$s"</string>
+    <string name="livetv_ui_also_showing">Ezek is adják: %1$s</string>
     <string name="livetv_ui_this_game">ezt a mérkőzést</string>
     <string name="livetv_ui_addon_stream">Kiegészítő stream · %1$s</string>
     <string name="livetv_ui_same_channel_other">Ugyanaz a csatorna, más streamek</string>

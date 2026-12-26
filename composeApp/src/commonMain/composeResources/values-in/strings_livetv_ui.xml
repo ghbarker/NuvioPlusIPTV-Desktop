@@ -137,7 +137,7 @@
     <string name="livetv_ui_tap_to_manage">Ketuk untuk mengelola</string>
     <string name="livetv_ui_add_multiview">Tambahkan ke Multiview</string>
     <string name="livetv_ui_backups">Cadangan</string>
-    <string name="livetv_ui_also_showing">"Juga menayangkan %1$s"</string>
+    <string name="livetv_ui_also_showing">Juga menayangkan %1$s</string>
     <string name="livetv_ui_this_game">pertandingan ini</string>
     <string name="livetv_ui_addon_stream">Stream addon · %1$s</string>
     <string name="livetv_ui_same_channel_other">Saluran yang sama, stream lain</string>
@@ -199,7 +199,7 @@
     <string name="livetv_offset_hours">%1$s%2$d j</string>
     <string name="livetv_offset_hours_minutes">%1$s%2$d j %3$d mnt</string>
     <string name="livetv_delete_source_title">%1$s "%2$s"?</string>
-    <string name="livetv_stream_format_auto">"Otomatis"</string>
+    <string name="livetv_stream_format_auto">Otomatis</string>
     <string name="livetv_playlist_default_name">Playlist</string>
     <string name="livetv_ui_mv_audio_selected">Audio dipilih</string>
     <string name="livetv_ui_mv_change_pane">Ubah panel %1$d</string>

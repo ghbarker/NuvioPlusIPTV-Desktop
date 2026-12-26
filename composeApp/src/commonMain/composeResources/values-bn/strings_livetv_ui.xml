@@ -143,7 +143,7 @@
     <string name="livetv_ui_tap_to_manage">পরিচালনা করতে ট্যাপ করুন</string>
     <string name="livetv_ui_add_multiview">মাল্টিভিউতে যোগ করুন</string>
     <string name="livetv_ui_backups">ব্যাকআপ</string>
-    <string name="livetv_ui_also_showing">"আরও যেখানে চলছে: %1$s"</string>
+    <string name="livetv_ui_also_showing">আরও যেখানে চলছে: %1$s</string>
     <string name="livetv_ui_this_game">এই খেলা</string>
     <string name="livetv_ui_addon_stream">অ্যাডন স্ট্রিম · %1$s</string>
     <string name="livetv_ui_same_channel_other">একই চ্যানেল, অন্য স্ট্রিম</string>

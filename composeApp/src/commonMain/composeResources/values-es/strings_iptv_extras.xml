@@ -8,7 +8,7 @@
     <string name="iptv_sports_guide_listing_ended">Su programación terminó</string>
     <string name="iptv_sports_guide_not_in_guide">No está en la guía de este canal</string>
     <string name="iptv_sports_network_no_guide_info">Sin información de guía</string>
-    <string name="iptv_sports_nuvio_sports_tip">" Consejo: %1$s (%2$s) tiene repeticiones de la mayoría de los partidos: añádelo en Complementos."</string>
+    <string name="iptv_sports_nuvio_sports_tip"> Consejo: %1$s (%2$s) tiene repeticiones de la mayoría de los partidos: añádelo en Complementos.</string>
     <string name="iptv_sports_opening_video">Abriendo el vídeo…</string>
     <string name="iptv_sports_video_cant_play">Ese vídeo no se puede reproducir ahora. Prueba con otro.</string>
     <string name="iptv_sports_looking_for_replays">Buscando repeticiones y momentos destacados…</string>
@@ -55,7 +55,7 @@
     <string name="iptv_sports_tab_fight_card">Cartelera</string>
     <string name="iptv_sports_tab_leaderboard">Clasificación</string>
     <string name="iptv_sports_tab_results">Resultados</string>
-    <string name="iptv_sports_live">"EN VIVO"</string>
+    <string name="iptv_sports_live">EN VIVO</string>
     <string name="iptv_sports_open">Abierto</string>
     <string name="iptv_sports_play_full_replay">Ver repetición completa</string>
     <string name="iptv_sports_no_games_known">Aún no se conocen partidos.</string>

@@ -143,7 +143,7 @@
     <string name="livetv_ui_tap_to_manage">Докоснете, за да управлявате</string>
     <string name="livetv_ui_add_multiview">Добави към Multiview</string>
     <string name="livetv_ui_backups">Резервни копия</string>
-    <string name="livetv_ui_also_showing">"Предават също %1$s"</string>
+    <string name="livetv_ui_also_showing">Предават също %1$s</string>
     <string name="livetv_ui_this_game">тази игра</string>
     <string name="livetv_ui_addon_stream">Поток от добавка · %1$s</string>
     <string name="livetv_ui_same_channel_other">Същият канал, други потоци</string>

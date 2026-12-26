@@ -8,7 +8,7 @@
     <string name="iptv_sports_guide_listing_ended">A listázása véget ért</string>
     <string name="iptv_sports_guide_not_in_guide">Nem szerepel ennek a csatornának a műsorújságjában</string>
     <string name="iptv_sports_network_no_guide_info">Nincs műsorinformáció</string>
-    <string name="iptv_sports_nuvio_sports_tip">" Tipp: a(z) %1$s (%2$s) a legtöbb mérkőzésről kínál visszajátszást: add hozzá a Kiegészítőkben."</string>
+    <string name="iptv_sports_nuvio_sports_tip"> Tipp: a(z) %1$s (%2$s) a legtöbb mérkőzésről kínál visszajátszást: add hozzá a Kiegészítőkben.</string>
     <string name="iptv_sports_opening_video">A videó megnyitása…</string>
     <string name="iptv_sports_video_cant_play">Ez a videó most nem játszható le. Próbálj egy másikat.</string>
     <string name="iptv_sports_looking_for_replays">Visszajátszások és összefoglalók keresése…</string>
