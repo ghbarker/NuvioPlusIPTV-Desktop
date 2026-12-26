@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.runtime.key
 import com.nuvio.app.TvOption
 import com.nuvio.app.features.livetv.ui.musicSettingsContent
@@ -1015,7 +1018,7 @@ private fun TabletSettingsScreen(
             key(option) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    com.nuvio.app.TvSectionTitle(option.title)
+                    com.nuvio.app.TvSectionTitle(com.nuvio.app.core.i18n.shown(option.title))
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.surface,

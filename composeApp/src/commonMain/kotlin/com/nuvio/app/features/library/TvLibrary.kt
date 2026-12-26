@@ -28,7 +28,7 @@ internal fun TvLibraryHeader(title: String, query: String?, change: (String) -> 
         if (query != null) OutlinedTextField(query, change, Modifier.fillMaxWidth(.32f),
             singleLine = true, shape = RoundedCornerShape(24.dp),
             leadingIcon = { Icon(Icons.Outlined.Search, null) },
-            placeholder = { Text("Find in library", maxLines = 1) },
+            placeholder = { Text(tx(Res.string.wct_find_in_library), maxLines = 1) },
             trailingIcon = if (query.isEmpty()) null else ({
                 IconButton({ change("") }) { Icon(Icons.Outlined.Close, stringResource(Res.string.compose_search_clear)) }
             }))

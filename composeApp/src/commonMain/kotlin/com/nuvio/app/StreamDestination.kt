@@ -961,7 +961,7 @@ internal fun StreamDestination(
         }
         val sourceUrl = stream.playableDirectUrl ?: return
         if (com.nuvio.app.features.livetv.stalker.StalkerGateway.isLocator(sourceUrl)) {
-            NuvioToastController.show("This Stalker stream needs to be refreshed from its provider.")
+            NuvioToastController.show(tx(Res.string.wct_this_stalker_stream_needs_to_be_refreshe))
             return
         }
         if (saveForReuse && playerSettings.streamReuseLastLinkEnabled && stream.serverTarget == null) {

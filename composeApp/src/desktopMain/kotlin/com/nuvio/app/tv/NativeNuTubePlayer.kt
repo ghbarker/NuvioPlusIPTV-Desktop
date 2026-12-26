@@ -7,6 +7,9 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
@@ -242,7 +245,7 @@ internal fun NativeNuTubePlayer(
             val language = track.language?.takeIf { it.isNotBlank() } ?: "__unknown__"
             PlayerControlSubtitleOptionItem(
                 id = "builtin:${track.index}", languageKey = language, kind = "builtIn",
-                index = track.index, title = track.label.ifBlank { "Track ${track.index + 1}" },
+                index = track.index, title = track.label.ifBlank { tx(Res.string.wct_track_x, track.index + 1) },
                 metadata = track.language.orEmpty(), formatBadge = track.formatBadge?.label.orEmpty(),
                 isSelected = track.isSelected && activeCaption == null,
             )
@@ -250,14 +253,14 @@ internal fun NativeNuTubePlayer(
             PlayerControlSubtitleOptionItem(
                 id = "separate:$index", languageKey = track.language, kind = "builtIn",
                 index = 100_000 + index, title = track.label,
-                metadata = if (track.generated) "Auto-generated" else "",
+                metadata = if (track.generated) tx(Res.string.wct_auto_generated) else "",
                 isSelected = activeCaption == index,
             )
         }
         val selectedSubtitle = subtitleOptions.firstOrNull { it.isSelected }
-        val languages = listOf(PlayerControlSubtitleLanguageItem("__off__", "Off", isSelected = selectedSubtitle == null)) +
+        val languages = listOf(PlayerControlSubtitleLanguageItem("__off__", tx(Res.string.wct_off), isSelected = selectedSubtitle == null)) +
             subtitleOptions.groupBy { it.languageKey }.map { (language, options) ->
-                PlayerControlSubtitleLanguageItem(language, if (language == "__unknown__") "Unknown" else language,
+                PlayerControlSubtitleLanguageItem(language, if (language == "__unknown__") tx(Res.string.wct_unknown) else language,
                     options.size, options.any { it.isSelected })
             }
         val controls = PlayerControlsState(
@@ -296,7 +299,7 @@ internal fun NativeNuTubePlayer(
             } else {
                 skipped = skipped + segment.id
                 player.seekTo(segment.endMs)
-                if (sponsorSettings?.sponsorNotice == true) notice = "Skipped ${segment.category}"
+                if (sponsorSettings?.sponsorNotice == true) notice = tx(Res.string.wct_skipped_x, shown(segment.category))
             }
         }
         LaunchedEffect(notice) {
@@ -408,8 +411,8 @@ internal fun NativeNuTubePlayer(
                                 skipped = skipped + segment.id
                                 controller?.seekTo(segment.endMs)
                                 ask = null
-                                if (sponsorSettings?.sponsorNotice == true) notice = "Skipped ${segment.category}"
-                            }) { androidx.compose.material3.Text("Skip ${segment.category}") }
+                                if (sponsorSettings?.sponsorNotice == true) notice = tx(Res.string.wct_skipped_x, shown(segment.category))
+                            }) { androidx.compose.material3.Text(tx(Res.string.wct_skip_x, shown(segment.category))) }
                         }
                         if (notice.isNotEmpty()) androidx.compose.material3.Text(notice)
                     }

@@ -55,11 +55,11 @@ internal fun TvSearchInput(
         }
         if (text.isNotBlank() && sources.size > 1) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TvChoice("All", selected == null, first = true) { choose(null) }
+                TvChoice(tx(Res.string.wct_all), selected == null, first = true) { choose(null) }
                 sources.forEach { source ->
                     val label = when (source) {
-                        LiveTvSearchSource.LIVE -> "Live TV"
-                        LiveTvSearchSource.CATALOG -> "Catalogs"
+                        LiveTvSearchSource.LIVE -> tx(Res.string.wct_live_tv)
+                        LiveTvSearchSource.CATALOG -> tx(Res.string.wct_catalogs)
                         LiveTvSearchSource.ON_DEMAND -> stringResource(Res.string.livetv_section_on_demand)
                     }
                     TvChoice(label, selected == source, last = source == sources.last()) { choose(source) }
@@ -76,7 +76,7 @@ internal fun TvRecentSearches(
     Row(Modifier.padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(Res.string.compose_search_recent_searches), Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-        TextButton(onClick = clear) { Text("Clear all") }
+        TextButton(onClick = clear) { Text(tx(Res.string.wct_clear_all)) }
     }
     LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         itemsIndexed(recent, key = { _, value -> value }) { index, value ->

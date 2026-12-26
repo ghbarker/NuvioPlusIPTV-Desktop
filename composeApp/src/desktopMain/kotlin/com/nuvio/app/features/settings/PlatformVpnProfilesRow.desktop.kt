@@ -50,8 +50,8 @@ internal actual fun PlatformVpnProfilesRow(isTablet: Boolean) {
     var open by remember { mutableStateOf(false) }
     SettingsGroupDivider(isTablet = isTablet)
     SettingsNavigationRow(
-        title = "VPN profiles",
-        description = "Import and back up WireGuard and OpenVPN profiles",
+        title = tx(Res.string.wct_vpn_profiles),
+        description = tx(Res.string.wct_import_and_back_up_wireguard_and_openvpn),
         icon = Icons.Default.VpnKey,
         isTablet = isTablet,
         onClick = { open = true },
@@ -112,38 +112,38 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
             }
         },
         title = when {
-            choosingScope -> "Playback protection"
-            editingLogin -> "OpenVPN service credentials"
-            else -> editing?.name ?: "VPN profiles"
+            choosingScope -> tx(Res.string.wct_playback_protection)
+            editingLogin -> tx(Res.string.wct_openvpn_service_credentials)
+            else -> editing?.name ?: tx(Res.string.wct_vpn_profiles)
         },
         message = when {
-            choosingScope -> "The selected VPN profile starts automatically for supported streams in the built-in player."
-            editing == null -> "OpenVPN 2 is selected automatically for supported UDP fragment profiles. Protection is set on this device."
+            choosingScope -> tx(Res.string.wct_the_selected_vpn_profile_starts_automati)
+            editing == null -> tx(Res.string.wct_openvpn_2_is_selected_automatically_for)
             else -> null
         },
     ) {
-        if (list.failed) Text("Windows could not read the saved VPN profiles. Restore a valid setup backup to recover them.")
+        if (list.failed) Text(tx(Res.string.wct_windows_could_not_read_the_saved_vpn_pro))
         message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         diagnostic?.let { Text(it) }
         if (choosingScope) {
             val selected = list.profiles.firstOrNull { it.id == list.selected }
             val canEnable = selected?.protocol in supportedProtocols && !list.failed
             if (!canEnable) {
-                Text("Select a VPN profile with an available Windows engine.")
+                Text(tx(Res.string.wct_select_a_vpn_profile_with_an_available_w))
             }
             val choices = listOf(ProtectionMode.OFF, ProtectionMode.HTTP_ONLY, ProtectionMode.HTTP_HTTPS)
             choices.forEach { target ->
                 SettingsNavigationRow(
                     title = scopeLabel(target),
-                    description = if (target == routing.mode && !routing.includeProviderData) "Selected" else when (target) {
-                        ProtectionMode.HTTP_ONLY -> "Protect HTTP media requests. HTTPS uses your regular connection."
-                        ProtectionMode.HTTP_HTTPS -> "Protect HTTP and HTTPS media requests."
-                        else -> "Use your regular connection."
+                    description = if (target == routing.mode && !routing.includeProviderData) tx(Res.string.wct_selected) else when (target) {
+                        ProtectionMode.HTTP_ONLY -> tx(Res.string.wct_protect_http_media_requests_https_uses_y)
+                        ProtectionMode.HTTP_HTTPS -> tx(Res.string.wct_protect_http_and_https_media_requests)
+                        else -> tx(Res.string.wct_use_your_regular_connection)
                     },
                     isTablet = isTablet,
                     enabled = !busy && (target == ProtectionMode.OFF || canEnable),
                     onClick = {
-                        run("Could not save playback protection.") {
+                        run(tx(Res.string.wct_could_not_save_playback_protection)) {
                             withContext(Dispatchers.IO) { WindowsPlaybackVpn.setMode(target) }
                             choosingScope = false
                         }
@@ -151,28 +151,28 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
                 )
             }
             SettingsNavigationRow(
-                title = "Playback, playlists and guides",
-                description = (if (routing.includeProviderData && !routing.includeAppWeb) "Selected. " else "") +
-                    "Protect both HTTP and HTTPS for playback, playlist and guide updates, Xtream and Stalker. " +
-                    "Background updates can start the VPN. Other apps and account traffic are unaffected.",
+                title = tx(Res.string.wct_playback_playlists_and_guides),
+                description = (if (routing.includeProviderData && !routing.includeAppWeb) tx(Res.string.wct_selected_2) + " " else "") +
+                    tx(Res.string.wct_protect_both_http_and_https_for_playback) + " " +
+                    tx(Res.string.wct_background_updates_can_start_the_vpn_oth),
                 isTablet = isTablet,
                 enabled = !busy && canEnable,
                 onClick = {
-                    run("Could not save VPN protection.") {
+                    run(tx(Res.string.wct_could_not_save_vpn_protection)) {
                         withContext(Dispatchers.IO) { WindowsPlaybackVpn.setMode(ProtectionMode.HTTP_HTTPS, providerData = true) }
                         choosingScope = false
                     }
                 },
             )
             SettingsNavigationRow(
-                title = "Playback and app web requests",
-                description = (if (routing.includeAppWeb) "Selected. " else "") +
-                    "Adds catalog, artwork, add-ons, account, sync and downloads to playlist and playback protection. " +
-                    "External apps, network shares, local automations and embedded browsers are outside this scope.",
+                title = tx(Res.string.wct_playback_and_app_web_requests),
+                description = (if (routing.includeAppWeb) tx(Res.string.wct_selected_2) + " " else "") +
+                    tx(Res.string.wct_adds_catalog_artwork_add_ons_account_syn) + " " +
+                    tx(Res.string.wct_external_apps_network_shares_local_autom),
                 isTablet = isTablet,
                 enabled = !busy && canEnable,
                 onClick = {
-                    run("Could not save VPN protection.") {
+                    run(tx(Res.string.wct_could_not_save_vpn_protection)) {
                         withContext(Dispatchers.IO) {
                             WindowsPlaybackVpn.setMode(ProtectionMode.HTTP_HTTPS, providerData = true, appWeb = true)
                         }
@@ -180,22 +180,22 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
                     }
                 },
             )
-            DialogButtons { DialogButton("Back", { choosingScope = false }, enabled = !busy) }
+            DialogButtons { DialogButton(tx(Res.string.wct_back), { choosingScope = false }, enabled = !busy) }
         } else if (editingLogin && editing != null) {
             var username by remember(editing.id) { mutableStateOf("") }
             var password by remember(editing.id) { mutableStateOf("") }
             OutlinedTextField(
-                username, { username = it.take(1024) }, label = { Text("Service username") },
+                username, { username = it.take(1024) }, label = { Text(tx(Res.string.wct_service_username)) },
                 singleLine = true, enabled = !busy,
             )
             OutlinedTextField(
-                password, { password = it.take(1024) }, label = { Text("Service password") },
+                password, { password = it.take(1024) }, label = { Text(tx(Res.string.wct_service_password)) },
                 singleLine = true, visualTransformation = PasswordVisualTransformation(), enabled = !busy,
             )
             DialogButtons {
-                DialogButton("Back", { username = ""; password = ""; editingLogin = false }, enabled = !busy)
-                DialogButton("Save credentials", onClick = {
-                    run("Could not save the OpenVPN service credentials.") {
+                DialogButton(tx(Res.string.wct_back), { username = ""; password = ""; editingLogin = false }, enabled = !busy)
+                DialogButton(tx(Res.string.wct_save_credentials), onClick = {
+                    run(tx(Res.string.wct_could_not_save_the_openvpn_service_crede)) {
                         withContext(Dispatchers.IO) {
                             check(profile == ProfileRepository.activeProfileId)
                             WindowsVpnProfiles.saveOpenVpnCredentials(editing.id, username, password)
@@ -208,8 +208,8 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
             }
         } else if (editing == null) {
             SettingsNavigationRow(
-                title = "Playback protection",
-                description = if (routing.includeAppWeb) "Playback and app web requests" else if (routing.includeProviderData) "Playback, playlists and guides" else scopeLabel(routing.mode),
+                title = tx(Res.string.wct_playback_protection),
+                description = if (routing.includeAppWeb) tx(Res.string.wct_playback_and_app_web_requests) else if (routing.includeProviderData) tx(Res.string.wct_playback_playlists_and_guides) else scopeLabel(routing.mode),
                 isTablet = isTablet,
                 enabled = !busy,
                 onClick = { choosingScope = true; message = null; diagnostic = null },
@@ -219,7 +219,7 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
                     val protocol = if (item.protocol == ProfileImport.Protocol.WIREGUARD) "WireGuard" else "OpenVPN"
                     SettingsNavigationRow(
                         title = item.name,
-                        description = if (item.id == list.selected) "$protocol · Selected for this profile" else protocol,
+                        description = if (item.id == list.selected) tx(Res.string.wct_x_selected_for_this_profile, protocol) else protocol,
                         isTablet = isTablet,
                         enabled = !busy,
                         onClick = { chosen = item; message = null; diagnostic = null },
@@ -227,9 +227,9 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
                 }
             }
             DialogButtons {
-                DialogButton("Close", dismiss, enabled = !busy)
-                DialogButton("Import profile", onClick = {
-                    run("Could not import this VPN configuration. Choose a valid .conf or .ovpn file.") {
+                DialogButton(tx(Res.string.wct_close), dismiss, enabled = !busy)
+                DialogButton(tx(Res.string.wct_import_profile), onClick = {
+                    run(tx(Res.string.wct_could_not_import_this_vpn_configuration)) {
                         val path = chooseWindowsVpnFile() ?: return@run
                         val type = if (path.fileName.toString().endsWith(".ovpn", ignoreCase = true))
                             ProfileImport.Protocol.OPENVPN else ProfileImport.Protocol.WIREGUARD
@@ -246,19 +246,19 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
             var all by remember(editing.id) { mutableStateOf(true) }
             var deleting by remember(editing.id) { mutableStateOf(false) }
             if (deleting) {
-                Text("Remove this VPN profile from your saved setup? Profiles that use it will have no VPN selected.")
+                Text(tx(Res.string.wct_remove_this_vpn_profile_from_your_saved))
                 DialogButtons {
-                    DialogButton("Keep profile", { deleting = false }, enabled = !busy)
-                    DialogButton("Remove", onClick = {
-                        run("Could not remove the VPN profile.") {
+                    DialogButton(tx(Res.string.wct_keep_profile), { deleting = false }, enabled = !busy)
+                    DialogButton(tx(Res.string.wct_remove), onClick = {
+                        run(tx(Res.string.wct_could_not_remove_the_vpn_profile)) {
                             withContext(Dispatchers.IO) { WindowsVpnProfiles.remove(editing.id) }
                             chosen = null
                         }
                     }, style = DialogButtonStyle.Destructive, enabled = !busy)
                 }
             } else {
-                OutlinedTextField(name, { name = it.take(256) }, label = { Text("Profile name") }, singleLine = true, enabled = !busy)
-                SettingsSwitchRow("Use for every profile", checked = all, enabled = !busy, isTablet = isTablet) { all = it }
+                OutlinedTextField(name, { name = it.take(256) }, label = { Text(tx(Res.string.wct_profile_name)) }, singleLine = true, enabled = !busy)
+                SettingsSwitchRow(tx(Res.string.wct_use_for_every_profile), checked = all, enabled = !busy, isTablet = isTablet) { all = it }
                 if (editing.protocol == ProfileImport.Protocol.OPENVPN) {
                     val serviceLogin by produceState(false, editing.id, revision) {
                         value = withContext(Dispatchers.IO) {
@@ -269,8 +269,8 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
                     }
                     if (serviceLogin) {
                         SettingsNavigationRow(
-                            title = "OpenVPN service credentials",
-                            description = "Use the manual connection credentials from your VPN provider.",
+                            title = tx(Res.string.wct_openvpn_service_credentials),
+                            description = tx(Res.string.wct_use_the_manual_connection_credentials_fr),
                             isTablet = isTablet,
                             enabled = !busy,
                             onClick = { editingLogin = true; message = null; diagnostic = null },
@@ -279,27 +279,27 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
                 }
                 if (editing.protocol in supportedProtocols) {
                     SettingsNavigationRow(
-                        title = "Verify VPN profile",
-                        description = "Run a brief connection check without routing playback.",
+                        title = tx(Res.string.wct_verify_vpn_profile),
+                        description = tx(Res.string.wct_run_a_brief_connection_check_without_rou),
                         isTablet = isTablet,
                         enabled = !busy,
                         onClick = {
-                            run("VPN verification could not start. Check the profile and service credentials.") {
+                            run(tx(Res.string.wct_vpn_verification_could_not_start_check_t)) {
                                 val verified = withContext(Dispatchers.IO) {
                                     val config = WindowsVpnProfiles.configuration(editing.id)
                                     WindowsVpnRuntime.start(config, ProtectionMode.HTTP_HTTPS).use { it.probe() }
                                 }
-                                diagnostic = if (verified) "VPN handshake and tunneled connection verified."
-                                    else "The profile could not verify a tunneled connection."
+                                diagnostic = if (verified) tx(Res.string.wct_vpn_handshake_and_tunneled_connection_ve)
+                                    else tx(Res.string.wct_the_profile_could_not_verify_a_tunneled)
                             }
                         },
                     )
                 }
                 DialogButtons {
-                    DialogButton("Back", { chosen = null }, enabled = !busy)
-                    DialogButton("Remove", { deleting = true }, style = DialogButtonStyle.Destructive, enabled = !busy)
-                    DialogButton("Save selection", onClick = {
-                        run("Could not save the VPN selection.") {
+                    DialogButton(tx(Res.string.wct_back), { chosen = null }, enabled = !busy)
+                    DialogButton(tx(Res.string.wct_remove), { deleting = true }, style = DialogButtonStyle.Destructive, enabled = !busy)
+                    DialogButton(tx(Res.string.wct_save_selection), onClick = {
+                        run(tx(Res.string.wct_could_not_save_the_vpn_selection)) {
                             withContext(Dispatchers.IO) {
                                 check(profile == ProfileRepository.activeProfileId)
                                 WindowsVpnProfiles.saveSelection(editing.id, name, profile, all)
@@ -314,10 +314,10 @@ private fun WindowsVpnProfilesDialog(isTablet: Boolean, dismiss: () -> Unit) {
 }
 
 private fun scopeLabel(mode: ProtectionMode): String = when (mode) {
-    ProtectionMode.OFF -> "Off"
-    ProtectionMode.HTTP_ONLY -> "HTTP only"
-    ProtectionMode.HTTP_HTTPS -> "HTTP and HTTPS"
-    ProtectionMode.APP_WIDE -> "Full app"
+    ProtectionMode.OFF -> tx(Res.string.wct_off)
+    ProtectionMode.HTTP_ONLY -> tx(Res.string.wct_http_only)
+    ProtectionMode.HTTP_HTTPS -> tx(Res.string.wct_http_and_https)
+    ProtectionMode.APP_WIDE -> tx(Res.string.wct_full_app)
 }
 
 private suspend fun chooseWindowsVpnFile(): Path? = suspendCancellableCoroutine { result ->
@@ -326,7 +326,7 @@ private suspend fun chooseWindowsVpnFile(): Path? = suspendCancellableCoroutine 
         val choice = runCatching {
             val picker = JFileChooser().apply {
                 isAcceptAllFileFilterUsed = false
-                fileFilter = FileNameExtensionFilter("VPN profiles (*.conf, *.ovpn)", "conf", "ovpn")
+                fileFilter = FileNameExtensionFilter(tx(Res.string.wct_vpn_profiles_conf_ovpn), "conf", "ovpn")
             }
             val owner = Frame.getFrames().firstOrNull { it.isActive }
             if (picker.showOpenDialog(owner) != JFileChooser.APPROVE_OPTION) return@runCatching null

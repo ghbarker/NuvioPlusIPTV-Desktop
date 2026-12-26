@@ -71,7 +71,7 @@ private fun PreGameBox(ev: SportsEvent, use24h: Boolean) {
             style = MaterialTheme.typography.titleSmall, color = tokens.colors.textPrimary, fontWeight = FontWeight.Bold,
         )
         if (ev.broadcasts.isNotEmpty()) {
-            Text("On TV: " + ev.broadcasts.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary,
+            Text(tx(Res.string.wct_on_tv) + " " + ev.broadcasts.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         ev.about?.let {

@@ -31,7 +31,7 @@ import org.jetbrains.compose.resources.getString
 private fun PlayerScreenRuntime.resolveStalkerForPlayer(stream: StreamItem, videoId: String?, onResolved: (StreamItem) -> Unit): Boolean {
     if (stream.stalkerStream == null) {
         if (stream.url?.let(com.nuvio.app.features.livetv.stalker.StalkerGateway::isLocator) != true) return false
-        NuvioToastController.show("This Stalker stream needs to be refreshed from its provider.")
+        NuvioToastController.show(tx(Res.string.wct_this_stalker_stream_needs_to_be_refreshe))
         return true
     }
     if (stream.stalkerMediaPolicy != null) return false

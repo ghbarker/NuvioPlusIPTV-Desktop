@@ -8,6 +8,8 @@
 
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.i18n.shown
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -60,7 +62,7 @@ internal fun TvSettingsTabs(
                 }
             ) {
                 Icon(if (forward) Icons.Outlined.ChevronRight else Icons.Outlined.ChevronLeft,
-                    if (forward) "More settings" else "Previous settings",
+                    if (forward) tx(Res.string.wct_more_settings) else tx(Res.string.wct_previous_settings),
                     tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (available) 1f else .35f))
             }
         }
@@ -80,11 +82,11 @@ internal fun TvSettingsTabs(
                 entry(SettingsPage.Layout, label = value.title, glyph = value.glyph,
                     selected = option == value, action = { choose(value) })
             }
-            entry(SettingsPage.Root, label = "Search settings", glyph = Icons.Outlined.Search)
+            entry(SettingsPage.Root, label = tx(Res.string.wct_search_settings), glyph = Icons.Outlined.Search)
             entry(SettingsPage.Account)
             entry(SettingsPage.Sharing)
-            if (profile != null) TvChoice("Profiles", false, Icons.Outlined.Person, click = profile)
-            if (party != null) TvChoice("Watch Party", false, Icons.Outlined.Groups, click = party)
+            if (profile != null) TvChoice(tx(Res.string.wct_profiles), false, Icons.Outlined.Person, click = profile)
+            if (party != null) TvChoice(tx(Res.string.wct_watch_party), false, Icons.Outlined.Groups, click = party)
             entry(SettingsPage.Appearance)
             entry(SettingsPage.Layout)
             extra(TvOption.Menu)
@@ -123,13 +125,13 @@ internal val TvOption.glyph: ImageVector get() = when (this) {
 internal fun tvSearchEntries(): List<SettingsSearchEntry> = TvOption.entries.mapNotNull { option ->
     if (option == TvOption.Downloads && !com.nuvio.app.core.build.AppFeaturePolicy.downloadsEnabled) return@mapNotNull null
     val description = when (option) {
-        TvOption.Menu -> "Open on, startup page, sidebar order, fit side menu, divider line, show or hide pages, preview and layout"
-        TvOption.Downloads -> "Movie and music folders, online music download quality, Wi-Fi unmetered downloads only, Navidrome download quality, export music"
-        TvOption.Music -> "YouTube Music, Quick Picks, Daily Mixes, Discover, Explore, Library, background play, play while browsing, audio quality, streaming quality, gapless crossfade, autoplay, equalizer off flat bass vocals treble rock, playback speed, skip silence, sleep timer, Wi-Fi downloads, add-ons, integrations, Navidrome, WebDAV, radio, Last.fm"
-        TvOption.NuTube -> "Show NuTube, YouTube, TV sign-in activation code, columns 3 4 5, clock, hide Shorts, Continue Watching on Home, resume, autoplay, video quality, codec, device compatibility mode, playback speed, volume offset, live chat overlay appearance, pinned playlists, subtitles, DeArrow, SponsorBlock, content filters, content region, choose and reorder tabs, remember last tab"
-        TvOption.Controls -> "Shortcuts, keys, navigation, mouse wheel and guide scrolling"
-        TvOption.Vpn -> "VPN profiles, WireGuard, OpenVPN, protection and routing"
+        TvOption.Menu -> tx(Res.string.wct_open_on_startup_page_sidebar_order_fit_s)
+        TvOption.Downloads -> tx(Res.string.wct_movie_and_music_folders_online_music_dow)
+        TvOption.Music -> tx(Res.string.wct_youtube_music_quick_picks_daily_mixes_di)
+        TvOption.NuTube -> tx(Res.string.wct_show_nutube_youtube_tv_sign_in_activatio)
+        TvOption.Controls -> tx(Res.string.wct_shortcuts_keys_navigation_mouse_wheel_an)
+        TvOption.Vpn -> tx(Res.string.wct_vpn_profiles_wireguard_openvpn_protectio)
     }
-    SettingsSearchEntry("windows-" + option.name, option.title, description, option.title,
+    SettingsSearchEntry("windows-" + option.name, shown(option.title), description, shown(option.title),
         "", "Windows", option.glyph, SettingsSearchTarget.Desktop(option))
 }

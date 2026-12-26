@@ -8,6 +8,9 @@
 
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -33,12 +36,12 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
     @Composable override fun Options() {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val picker = rememberPlaylistDownloadFolderPicker(settings.profile) {}
-            Text("Movies & shows", style = MaterialTheme.typography.titleLarge)
-            Text("Choose where to save new direct downloads and On Demand titles. Existing files stay where they are.")
+            Text(tx(Res.string.wct_movies_shows), style = MaterialTheme.typography.titleLarge)
+            Text(tx(Res.string.wct_choose_where_to_save_new_direct_download))
             if (picker != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TvChoice(picker.folder?.label ?: "Choose folder", false, Icons.Outlined.Folder, click = picker.choose)
-                    if (picker.folder != null) TvChoice("Reset folder", false) {
+                    TvChoice(picker.folder?.label ?: tx(Res.string.wct_choose_folder), false, Icons.Outlined.Folder, click = picker.choose)
+                    if (picker.folder != null) TvChoice(tx(Res.string.wct_reset_folder), false) {
                         resetPlaylistDownloadFolder(settings.profile)
                     }
                 }
@@ -50,7 +53,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
     fun chooseMusic() {
         val picker = JFileChooser().apply {
             isMultiSelectionEnabled = true
-            fileFilter = FileNameExtensionFilter("Music", "mp3", "wav", "flac", "aac", "ogg", "opus", "m4a", "wma", "aiff")
+            fileFilter = FileNameExtensionFilter(tx(Res.string.wct_music), "mp3", "wav", "flac", "aac", "ogg", "opus", "m4a", "wma", "aiff")
         }
         if (picker.showOpenDialog(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow) == JFileChooser.APPROVE_OPTION) {
             val files = picker.selectedFiles.filter(::supportedAudio)
@@ -142,7 +145,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
 
     @Composable fun Integrations() {
         val lib = library ?: return
-        TvChoice("Add local files", selected = false, Icons.Outlined.LibraryMusic, click = ::chooseMusic)
+        TvChoice(tx(Res.string.wct_add_local_files), selected = false, Icons.Outlined.LibraryMusic, click = ::chooseMusic)
         WindowsMusicIntegrations(settings.id, lib, ::playTracks, ::playStream)
     }
 
@@ -168,12 +171,12 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
                     Column {
                         Row {
                             if (ownedQueue.entries.size > 1 || ownedQueue.shuffled) {
-                                TvChoice("Shuffle", ownedQueue.shuffled, Icons.Outlined.Shuffle) {
+                                TvChoice(tx(Res.string.wct_shuffle), ownedQueue.shuffled, Icons.Outlined.Shuffle) {
                                     MediaDesk.toggleShuffle(settings.id)
                                 }
                             }
                             if (ownedQueue.entries.size > 1) {
-                                TextButton(::clearUpcoming) { Text("Clear upcoming") }
+                                TextButton(::clearUpcoming) { Text(tx(Res.string.wct_clear_upcoming)) }
                             }
                         }
                         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -181,7 +184,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
                                 val playing = current === row
                                 MusicLine(titles[row.path] ?: row.title, row.remote?.song?.byline.orEmpty(), playing, { playQueued(row) }) {
                                     if (!playing) {
-                                        TextButton({ removeQueueItem(row) }) { Text("Remove") }
+                                        TextButton({ removeQueueItem(row) }) { Text(tx(Res.string.wct_remove)) }
                                     }
                                 }
                             }
@@ -201,7 +204,7 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
     message?.let { text ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(text, Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-            TextButton({ lib.problem.value = null }) { Text("Dismiss") }
+            TextButton({ lib.problem.value = null }) { Text(tx(Res.string.wct_dismiss)) }
         }
     }
 }
@@ -210,39 +213,39 @@ internal class WindowsDownloads(val settings: DeskSettings, val library: MusicLi
     val shelf by lib.shelf.collectAsState()
     val scope = rememberCoroutineScope()
     HorizontalDivider()
-    Text("Music", style = MaterialTheme.typography.titleLarge)
-    Text(shelf.folder ?: "Default music folder on this PC", style = MaterialTheme.typography.bodyMedium)
+    Text(tx(Res.string.wct_music), style = MaterialTheme.typography.titleLarge)
+    Text(shelf.folder ?: tx(Res.string.wct_default_music_folder_on_this_pc), style = MaterialTheme.typography.bodyMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TvChoice("Choose folder", false, Icons.Outlined.Folder) {
+        TvChoice(tx(Res.string.wct_choose_folder), false, Icons.Outlined.Folder) {
             scope.launch {
                 val current = shelf.folder?.let { DownloadFolder(File(it).toURI().toString(), it) }
-                pickDesktopDownloadFolder(current, "Folder picker unavailable").onSuccess {
+                pickDesktopDownloadFolder(current, tx(Res.string.wct_folder_picker_unavailable)).onSuccess {
                     if (it != null) lib.destination(it)
-                }.onFailure { lib.problem.value = "Could not open the folder picker." }
+                }.onFailure { lib.problem.value = tx(Res.string.wct_could_not_open_the_folder_picker) }
             }
         }
-        if (shelf.folder != null) TvChoice("Use default", false) { lib.destination(null) }
+        if (shelf.folder != null) TvChoice(tx(Res.string.wct_use_default), false) { lib.destination(null) }
     }
     if (settings != null) {
-        Text("Online music download quality", style = MaterialTheme.typography.titleMedium)
-        Text("Audio bitrate used when saving tracks from YouTube Music for offline playback.")
+        Text(tx(Res.string.wct_online_music_download_quality), style = MaterialTheme.typography.titleMedium)
+        Text(tx(Res.string.wct_audio_bitrate_used_when_saving_tracks_fr))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MusicAudioQuality.entries.forEach { quality ->
-                TvChoice(quality.label, settings.musicDownloadQuality == quality) {
+                TvChoice(shown(quality.label), settings.musicDownloadQuality == quality) {
                     settings.changeMusicDownloadQuality(quality)
                 }
             }
         }
-        Toggle("Wi-Fi / unmetered downloads only", settings.musicWifiOnlyDownloads) {
+        Toggle(tx(Res.string.wct_wi_fi_unmetered_downloads_only), settings.musicWifiOnlyDownloads) {
             settings.changeMusicWifiOnlyDownloads(it)
         }
     }
     MusicCopyOptions(lib)
-    Text("Navidrome download quality", style = MaterialTheme.typography.titleMedium)
-    Text("New Navidrome downloads use the selected quality if the server supports conversion. Local copies keep the original format.")
+    Text(tx(Res.string.wct_navidrome_download_quality), style = MaterialTheme.typography.titleMedium)
+    Text(tx(Res.string.wct_new_navidrome_downloads_use_the_selected))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MusicQuality.entries.forEach { entry ->
-            TvChoice(entry.label, entry == shelf.quality) { lib.quality(entry) }
+            TvChoice(shown(entry.label), entry == shelf.quality) { lib.quality(entry) }
         }
     }
     LibraryMessage(lib)

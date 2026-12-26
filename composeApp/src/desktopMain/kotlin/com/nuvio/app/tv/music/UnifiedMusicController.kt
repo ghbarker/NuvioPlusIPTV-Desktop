@@ -221,7 +221,7 @@ internal class UnifiedMusicController(
                         loading = false,
                         accountShelves = acctShelves,
                         error = if (it.shelves.isEmpty() && acctShelves.isEmpty()) {
-                            failure.message ?: "Could not load YouTube Music home."
+                            failure.message ?: tx(Res.string.wct_could_not_load_youtube_music_home)
                         } else null,
                     )
                 }
@@ -303,7 +303,7 @@ internal class UnifiedMusicController(
                 _explore.update {
                     it.copy(
                         loading = false,
-                        error = failure.message ?: "Could not load moods and genres.",
+                        error = failure.message ?: tx(Res.string.wct_could_not_load_moods_and_genres),
                     )
                 }
             }
@@ -345,7 +345,7 @@ internal class UnifiedMusicController(
                         if (it.selectedMood != mood) it
                         else it.copy(
                             moodLoading = false,
-                            moodError = failure.message ?: "Could not load ${mood.title}.",
+                            moodError = failure.message ?: tx(Res.string.wct_could_not_load_x, mood.title),
                         )
                     }
                 }
@@ -373,7 +373,7 @@ internal class UnifiedMusicController(
             val header = authHeader()
             if (header == null) {
                 _accountLibrary.update {
-                    it.copy(signedIn = auth.signedIn, loading = false, error = "Sign in to load your YouTube Music library.")
+                    it.copy(signedIn = auth.signedIn, loading = false, error = tx(Res.string.wct_sign_in_to_load_your_youtube_music_libra))
                 }
                 return@launch
             }
@@ -398,7 +398,7 @@ internal class UnifiedMusicController(
                     it.copy(
                         signedIn = true,
                         loading = false,
-                        error = failure.message ?: "Could not load YouTube Music library.",
+                        error = failure.message ?: tx(Res.string.wct_could_not_load_youtube_music_library),
                     )
                 }
             }
@@ -458,7 +458,7 @@ internal class UnifiedMusicController(
                 _search.update {
                     it.copy(
                         loading = false,
-                        error = failure.message ?: "Search failed.",
+                        error = failure.message ?: tx(Res.string.wct_search_failed),
                     )
                 }
             }
@@ -508,7 +508,7 @@ internal class UnifiedMusicController(
         _detail.value = UnifiedDetailState(
             page = DetailPage(
                 browseId = cleanId,
-                title = title.ifBlank { "Loading…" },
+                title = title.ifBlank { tx(Res.string.wct_loading) },
                 subtitle = subtitle,
                 thumbnailUrl = art,
                 type = type,
@@ -524,13 +524,13 @@ internal class UnifiedMusicController(
                     val playlistId = cleanId.removePrefix("account:playlist:")
                     val header = authHeader()
                     if (header == null) {
-                        Result.failure(IllegalStateException("Sign in to open this playlist."))
+                        Result.failure(IllegalStateException(tx(Res.string.wct_sign_in_to_open_this_playlist)))
                     } else {
                         repository.accountPlaylistSongs(playlistId, header, region).map { songs ->
                             DetailPage(
                                 browseId = cleanId,
-                                title = title.ifBlank { "Playlist" },
-                                subtitle = subtitle.ifBlank { "${songs.size} songs" },
+                                title = title.ifBlank { tx(Res.string.wct_playlist) },
+                                subtitle = subtitle.ifBlank { tx(Res.string.wct_x_songs, songs.size) },
                                 thumbnailUrl = art ?: songs.firstOrNull()?.thumbnailUrl,
                                 type = BrowseType.PLAYLIST,
                                 songs = songs,
@@ -571,7 +571,7 @@ internal class UnifiedMusicController(
                 _detail.update {
                     it.copy(
                         loading = false,
-                        error = failure.message ?: "Could not load details.",
+                        error = failure.message ?: tx(Res.string.wct_could_not_load_details),
                     )
                 }
             }
@@ -612,7 +612,7 @@ internal class UnifiedMusicController(
             if (browseId != null) {
                 openDetail(browseId, song.artist, "Artist", song.thumbnailUrl, BrowseType.ARTIST)
             } else {
-                _detail.update { it.copy(loading = false, error = "Could not find artist page for ${song.artist}.") }
+                _detail.update { it.copy(loading = false, error = tx(Res.string.wct_could_not_find_artist_page_for_x, song.artist)) }
             }
         }
     }
@@ -647,7 +647,7 @@ internal class UnifiedMusicController(
                     BrowseType.ALBUM,
                 )
             } else {
-                _detail.update { it.copy(loading = false, error = "Could not find album page for this track.") }
+                _detail.update { it.copy(loading = false, error = tx(Res.string.wct_could_not_find_album_page_for_this_track)) }
             }
         }
     }

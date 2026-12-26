@@ -8,6 +8,8 @@
 
 package com.nuvio.app.tv
 
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.io.Closeable
@@ -134,7 +136,7 @@ internal class MusicParty(
             (origin != null && origin != "http://$host") || !uri.rawPath.startsWith(prefix) ||
             uri.rawQuery.orEmpty().length > 600) return send(403, "{}")
         val action = uri.rawPath.removePrefix(prefix)
-        if (x.requestMethod == "GET" && action.isEmpty()) return send(200, guestPage, true)
+        if (x.requestMethod == "GET" && action.isEmpty()) return send(200, guestPage(), true)
         val param = URLDecoder.decode(uri.rawQuery.orEmpty().substringAfter("=", ""), Charsets.UTF_8)
         val guest = mediaProfile(prefix + ip.hostAddress, 0)
         if (x.requestMethod == "POST" && x.requestHeaders.getFirst("X-Party") == "1") {
@@ -177,23 +179,23 @@ internal class MusicParty(
     }
 }
 
-private const val guestPage = """
-<!doctype html><html lang=en><meta name=viewport content="width=device-width, initial-scale=1">
-<title>Music party</title>
+private const val guestPageTemplate = """
+<!doctype html><html><meta name=viewport content="width=device-width, initial-scale=1">
+<title>@@wct_music_party:h@@</title>
 <style>body{color:white;background:#12151d;max-width:34rem;margin:auto;padding:1rem;font:17px system-ui}
 button,input{font:inherit;padding:.7rem;border:0;border-radius:1rem}
 button{background:#9ddaff;color:#10202c}input{width:90%}
 section{display:flex;gap:.5rem;justify-content:space-between;align-items:center;padding:.7rem 0;border-bottom:1px solid #303540}</style>
-<h1>Music party</h1><div id=now></div><p role=status id=msg></p>
-<h2>Requests</h2><div id=queue></div><h2>Find a song</h2>
-<input type=search id=search placeholder="Title or artist" maxlength=80 aria-label="Title or artist"><div id=list></div>
+<h1>@@wct_music_party:h@@</h1><div id=now></div><p role=status id=msg></p>
+<h2>@@wct_requests:h@@</h2><div id=queue></div><h2>@@wct_find_a_song:h@@</h2>
+<input type=search id=search placeholder="@@wct_title_or_artist:h@@" maxlength=80 aria-label="@@wct_title_or_artist:h@@"><div id=list></div>
 <script>
 const el=id=>document.getElementById(id)
 let timer,serial=0
 async function change(action,id){
  try{const r=await fetch(action+'?id='+encodeURIComponent(id),{method:'POST',headers:{'X-Party':'1'}})
- el('msg').textContent=r.ok?'Updated':'Unable to update. Check the queue or try again later.'; refresh()}
- catch{el('msg').textContent='Unable to reach the host.'}
+ el('msg').textContent=r.ok?'@@wct_updated:j@@':'@@wct_unable_to_update_check_the_queue_or_try:j@@'; refresh()}
+ catch{el('msg').textContent='@@wct_unable_to_reach_the_host:j@@'}
 }
 function row(where,text,action,label,id){
  const item=document.createElement('section');item.textContent=text
@@ -207,13 +209,37 @@ async function refresh(){
  if(!r.ok)throw Error()
  const s=await r.json();if(n!==serial)return
  for(const k of ['now','list','queue'])el(k).replaceChildren()
- if(s.locked)row('now','Requests are paused')
- if(s.playing)row('now',s.playing,!s.locked&&!s.voted&&'vote','Skip '+s.votes+'/2',s.active)
- for(const x of s.requests)row('queue',x.title+(x.approved?'':' · Pending'),x.id&&!s.locked&&'withdraw','Withdraw',x.id)
- for(const x of s.songs)row('list',x.title+(x.artist?' · '+x.artist:''),'request','Request',x.id)
- }catch{el('msg').textContent='Party ended or host unreachable.'}
+ if(s.locked)row('now','@@wct_requests_are_paused:j@@')
+ if(s.playing)row('now',s.playing,!s.locked&&!s.voted&&'vote','@@wct_skip:j@@ '+s.votes+'/2',s.active)
+ for(const x of s.requests)row('queue',x.title+(x.approved?'':' · @@wct_pending:j@@'),x.id&&!s.locked&&'withdraw','@@wct_withdraw:j@@',x.id)
+ for(const x of s.songs)row('list',x.title+(x.artist?' · '+x.artist:''),'request','@@wct_request:j@@',x.id)
+ }catch{el('msg').textContent='@@wct_party_ended_or_host_unreachable:j@@'}
 }
 el('search').oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,250)}
 refresh();setInterval(refresh,5000)
 </script></html>
 """
+
+/** The guest page in the host's language. Each @@key:h@@ is HTML text, each @@key:j@@ sits inside a JavaScript string. */
+private fun guestPage(): String = Regex("@@(\\w+):([hj])@@").replace(guestPageTemplate) { match ->
+    val text = guestTexts.getValue(match.groupValues[1])
+    val value = tx(text)
+    if (match.groupValues[2] == "h") value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    else value.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("<", "\\x3c")
+}
+
+private val guestTexts = mapOf(
+    "wct_music_party" to Res.string.wct_music_party,
+    "wct_requests" to Res.string.wct_requests,
+    "wct_find_a_song" to Res.string.wct_find_a_song,
+    "wct_title_or_artist" to Res.string.wct_title_or_artist,
+    "wct_updated" to Res.string.wct_updated,
+    "wct_unable_to_update_check_the_queue_or_try" to Res.string.wct_unable_to_update_check_the_queue_or_try,
+    "wct_unable_to_reach_the_host" to Res.string.wct_unable_to_reach_the_host,
+    "wct_requests_are_paused" to Res.string.wct_requests_are_paused,
+    "wct_skip" to Res.string.wct_skip,
+    "wct_pending" to Res.string.wct_pending,
+    "wct_withdraw" to Res.string.wct_withdraw,
+    "wct_request" to Res.string.wct_request,
+    "wct_party_ended_or_host_unreachable" to Res.string.wct_party_ended_or_host_unreachable,
+)

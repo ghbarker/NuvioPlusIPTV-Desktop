@@ -7,6 +7,9 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import com.nuvio.app.features.livetv.ui.onMenuKey
 import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.*
@@ -354,9 +357,9 @@ internal fun NuTubeSettingsSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("NuTube settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(tx(Res.string.wct_nutube_settings), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Outlined.Close, "Close settings", tint = Color.White)
+                        Icon(Icons.Outlined.Close, tx(Res.string.wct_close_settings), tint = Color.White)
                     }
                 }
                 Column(
@@ -391,10 +394,10 @@ internal fun MediaToolbar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (catalog.canReturn) IconButton(section::goBack, Modifier.tvTarget("mediaBack", first = true)) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White)
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, tx(Res.string.wct_back), tint = Color.White)
         }
         if (section.music) {
-            TvSectionTitle("Music")
+            TvSectionTitle(tx(Res.string.wct_music))
         } else {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -434,14 +437,14 @@ internal fun MediaToolbar(
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(24.dp),
-                placeholder = { Text(if (section.music) "Songs, artists and albums" else "Search NuTube") },
+                placeholder = { Text(if (section.music) tx(Res.string.wct_songs_artists_and_albums) else tx(Res.string.wct_search_nutube)) },
             )
             LaunchedEffect(input) { input.requestFocus() }
             Button({ catalog.submit() }, enabled = catalog.term.isNotBlank(), shape = RoundedCornerShape(20.dp)) {
-                Text("Search")
+                Text(tx(Res.string.wct_search))
             }
             IconButton({ catalog.search = false }) {
-                Icon(Icons.Outlined.Close, "Close search", tint = Color.White)
+                Icon(Icons.Outlined.Close, tx(Res.string.wct_close_search), tint = Color.White)
             }
         } else {
             val scroll = rememberScrollState()
@@ -477,13 +480,13 @@ internal fun MediaToolbar(
                         else -> null
                     }
                     TvChoice(
-                        label,
+                        shown(label),
                         catalog.current.path == path,
                         icon,
                         first = !catalog.canReturn && index == 0,
                     ) { catalog.tab(label) }
                 }
-                if (section.music) TvChoice("My music", false, Icons.Outlined.LibraryMusic, click = localTracks)
+                if (section.music) TvChoice(tx(Res.string.wct_my_music), false, Icons.Outlined.LibraryMusic, click = localTracks)
             }
             IconButton(
                 { catalog.search = true },
@@ -491,7 +494,7 @@ internal fun MediaToolbar(
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.09f)),
             ) {
-                Icon(Icons.Outlined.Search, "Search", tint = Color.White)
+                Icon(Icons.Outlined.Search, tx(Res.string.wct_search), tint = Color.White)
             }
             if (!section.music && tvAuth != null) {
                 val accountAction = onAccountClick ?: {
@@ -516,7 +519,7 @@ internal fun MediaToolbar(
                     } else {
                         Icon(
                             Icons.Outlined.AccountCircle,
-                            selectedAccount?.name ?: "Sign in",
+                            selectedAccount?.name ?: tx(Res.string.wct_sign_in),
                             tint = if (selectedAccount != null) nuTubeAccentColor() else Color.White,
                         )
                     }
@@ -527,7 +530,7 @@ internal fun MediaToolbar(
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.09f)),
                 ) {
-                    Icon(Icons.Outlined.Settings, "NuTube settings", tint = Color.White)
+                    Icon(Icons.Outlined.Settings, tx(Res.string.wct_nutube_settings), tint = Color.White)
                 }
             }
         }
@@ -595,7 +598,7 @@ internal fun MediaGrid(
             Column(Modifier.fillMaxSize()) {
                 if (isSubPage) {
                     Text(
-                        page.label,
+                        shown(page.label),
                         Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
                         color = Color.White,
                         fontSize = 20.sp,
@@ -610,7 +613,7 @@ internal fun MediaGrid(
                     Row(Modifier.fillMaxWidth().browseMouse(null, scroll).horizontalScroll(scroll).padding(bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         model.searchFilters.forEach { filter ->
-                            TvChoice(filter.label, filter == page.searchFilter) {
+                            TvChoice(shown(filter.label), filter == page.searchFilter) {
                                 if (filter != page.searchFilter) {
                                     model.setSearchFilter(filter)
                                     scope.launch { grid.scrollToItem(0) }
@@ -654,31 +657,31 @@ internal fun MediaGrid(
                     }
                     page.videoHomeSignIn && cards.isEmpty() -> {
                         MediaMessage(
-                            title = if (page.path == "/") "Home is picked for you" else "Sign in to see your ${page.label}",
-                            detail = "Sign in with your YouTube account using an activation code or QR code.",
-                            action = if (onSignIn != null) "Sign in" else "Search",
+                            title = if (page.path == "/") tx(Res.string.wct_home_is_picked_for_you) else tx(Res.string.wct_sign_in_to_see_your_x, shown(page.label)),
+                            detail = tx(Res.string.wct_sign_in_with_your_youtube_account_using),
+                            action = if (onSignIn != null) tx(Res.string.wct_sign_in) else tx(Res.string.wct_search),
                             onAction = onSignIn ?: { model.search = true },
                         )
                     }
                     model.apiProblem && cards.isEmpty() -> {
                         MediaMessage(
-                            title = "Couldn't load this page",
-                            detail = "Check your connection and try again.",
-                            action = "Try again",
+                            title = tx(Res.string.wct_couldn_t_load_this_page),
+                            detail = tx(Res.string.wct_check_your_connection_and_try_again),
+                            action = tx(Res.string.wct_try_again),
                             onAction = { model.retryApi() },
                         )
                     }
                     !model.loading && cards.isEmpty() && page.cards.isNotEmpty() -> {
                         MediaMessage(
-                            title = "Nothing matches your filters",
+                            title = tx(Res.string.wct_nothing_matches_your_filters),
                             detail = stringResource(Res.string.windows_media_empty_filtered_cards),
                         )
                     }
                     !model.loading && cards.isEmpty() -> {
                         MediaMessage(
-                            title = "Nothing here yet",
-                            detail = "Try another tab or search for videos.",
-                            action = "Try again",
+                            title = tx(Res.string.wct_nothing_here_yet),
+                            detail = tx(Res.string.wct_try_another_tab_or_search_for_videos),
+                            action = tx(Res.string.wct_try_again),
                             onAction = { model.reload() },
                         )
                     }
@@ -701,12 +704,12 @@ internal fun MediaGrid(
                             }
                             if (model.apiProblem) item(span = { GridItemSpan(maxLineSpan) }) {
                                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center) {
-                                    TextButton({ model.retryApi() }) { Text("Couldn't load more · Try again") }
+                                    TextButton({ model.retryApi() }) { Text(tx(Res.string.wct_couldn_t_load_more_try_again)) }
                                 }
                             }
                             if (music && !model.end && !model.loading) item(span = { GridItemSpan(maxLineSpan) }) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                                    TextButton({ model.more() }) { Text("Show more") }
+                                    TextButton({ model.more() }) { Text(tx(Res.string.wct_show_more)) }
                                 }
                             }
                         }
@@ -903,7 +906,7 @@ private fun MediaCard(
             }
             if (showResume) {
                 Text(
-                    "Resume",
+                    tx(Res.string.wct_resume),
                     color = Color.White,
                     fontSize = 11.sp,
                     lineHeight = 14.sp,
@@ -933,7 +936,7 @@ private fun MediaCard(
                         ) {
                             Icon(
                                 Icons.Outlined.PushPin,
-                                if (isPinned) "Unpin playlist" else "Pin playlist",
+                                if (isPinned) tx(Res.string.wct_unpin_playlist) else tx(Res.string.wct_pin_playlist),
                                 tint = if (isPinned) accent else Color.White,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -948,7 +951,7 @@ private fun MediaCard(
                                 .clickable { download = true },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Outlined.Download, "Download video", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.Download, tx(Res.string.wct_download_video), tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
                     if (canOpenActions) {
@@ -960,7 +963,7 @@ private fun MediaCard(
                                 .clickable { actions = true },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Outlined.MoreVert, "YouTube video actions", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.MoreVert, tx(Res.string.wct_youtube_video_actions), tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -1034,11 +1037,11 @@ private fun MediaCard(
     }
     if (pinMenu) DropdownMenu(true, onDismissRequest = { pinMenu = false }) {
         PlatformBackHandler(true) { pinMenu = false }
-        DropdownMenuItem(text = { Text(if (isPinned) "Unpin playlist" else "Pin playlist") }, onClick = {
+        DropdownMenuItem(text = { Text(if (isPinned) tx(Res.string.wct_unpin_playlist) else tx(Res.string.wct_pin_playlist)) }, onClick = {
             pinMenu = false
             settings.togglePinnedPlaylist(PinnedPlaylist(playlistId, card.title, card.art))
         })
-        if (canOpenActions) DropdownMenuItem(text = { Text("More") }, onClick = { pinMenu = false; actions = true })
+        if (canOpenActions) DropdownMenuItem(text = { Text(tx(Res.string.wct_more)) }, onClick = { pinMenu = false; actions = true })
     }
     if (download) NuTubeDownloadDialog(card) { download = false }
 }
@@ -1051,12 +1054,12 @@ private fun BoxScope.RowScrollCues(state: LazyListState, cardWidth: Dp, music: B
     val topOffset = ((thumbHeight - 32.dp) / 2).coerceAtLeast(4.dp)
     val stepPx = with(density) { (cardWidth + 16.dp).toPx() * 2f }
     if (state.canScrollBackward) {
-        RowScrollCue(Alignment.TopStart, topOffset, Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Scroll row left") {
+        RowScrollCue(Alignment.TopStart, topOffset, Icons.AutoMirrored.Filled.KeyboardArrowLeft, tx(Res.string.wct_scroll_row_left)) {
             scope.launch { state.animateScrollBy(-stepPx) }
         }
     }
     if (state.canScrollForward) {
-        RowScrollCue(Alignment.TopEnd, topOffset, Icons.AutoMirrored.Filled.KeyboardArrowRight, "Scroll row right") {
+        RowScrollCue(Alignment.TopEnd, topOffset, Icons.AutoMirrored.Filled.KeyboardArrowRight, tx(Res.string.wct_scroll_row_right)) {
             scope.launch { state.animateScrollBy(stepPx) }
         }
     }
@@ -1133,7 +1136,7 @@ private fun MediaHomeShelves(
                         Column {
                             val title = row.value.first().shelf.ifBlank { defaultTitle }
                             Text(
-                                title,
+                                shown(title),
                                 color = Color.White,
                                 fontSize = 18.sp,
                                 lineHeight = 22.sp,
@@ -1179,13 +1182,13 @@ private fun MediaHomeShelves(
                     }
                     if (model.apiProblem) item {
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center) {
-                            TextButton({ model.retryApi() }) { Text("Couldn't load more · Try again") }
+                            TextButton({ model.retryApi() }) { Text(tx(Res.string.wct_couldn_t_load_more_try_again)) }
                         }
                     } else if (!model.end && !model.loading) item {
                         // Video pages carry on by themselves once this comes into view.
                         if (!section.music) LaunchedEffect(model.request) { model.more() }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                            TextButton(model::more) { Text("Show more") }
+                            TextButton(model::more) { Text(tx(Res.string.wct_show_more)) }
                         }
                     }
                 }

@@ -7,6 +7,9 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -125,9 +128,9 @@ internal fun NativeOnlinePlayback(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (failed) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Unable to play in the native player. Check your connection or VPN.", color = Color.White)
+                    Text(tx(Res.string.wct_unable_to_play_in_the_native_player_chec), color = Color.White)
                     Row {
-                        TextButton({ failed = false; muted = false; snapshot = null; controller = null; attempt++ }) { Text("Retry") }
+                        TextButton({ failed = false; muted = false; snapshot = null; controller = null; attempt++ }) { Text(tx(Res.string.wct_retry)) }
                     }
                 }
             } else key(ticket, attempt) {
@@ -158,31 +161,31 @@ internal fun NativeOnlinePlayback(
         }
         if (!failed) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                IconButton({ model.move(-1) }, enabled = model.neighbour(-1) != null) { Icon(Icons.Outlined.SkipPrevious, "Previous") }
-                IconButton({ model.move(1) }, enabled = model.neighbour(1) != null) { Icon(Icons.Outlined.SkipNext, "Next") }
+                IconButton({ model.move(-1) }, enabled = model.neighbour(-1) != null) { Icon(Icons.Outlined.SkipPrevious, tx(Res.string.wct_previous)) }
+                IconButton({ model.move(1) }, enabled = model.neighbour(1) != null) { Icon(Icons.Outlined.SkipNext, tx(Res.string.wct_next)) }
                 val player = controller
                 IconButton({
                     muted = !muted
                     player?.setMuted(muted)
                 }, enabled = player != null) {
                     Icon(if (muted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
-                        if (muted) "Unmute" else "Mute")
+                        if (muted) tx(Res.string.wct_unmute) else tx(Res.string.wct_mute))
                 }
                 var menu by remember(ticket) { mutableStateOf("") }
                 Box {
-                    IconButton({ menu = "audio" }, enabled = player != null) { Icon(Icons.Outlined.VolumeUp, "Audio tracks") }
+                    IconButton({ menu = "audio" }, enabled = player != null) { Icon(Icons.Outlined.VolumeUp, tx(Res.string.wct_audio_tracks)) }
                     MenuOverVideo(menu == "audio", { menu = "" }) {
                         val tracks = player?.getAudioTracks().orEmpty()
-                        if (tracks.isEmpty()) DropdownMenuItem(text = { Text("No audio tracks available") }, onClick = { menu = "" })
-                        tracks.forEach { track -> DropdownMenuItem(text = { Text(track.label.ifBlank { "Track ${track.index + 1}" }) }, onClick = { player?.selectAudioTrack(track.index); menu = "" }) }
+                        if (tracks.isEmpty()) DropdownMenuItem(text = { Text(tx(Res.string.wct_no_audio_tracks_available)) }, onClick = { menu = "" })
+                        tracks.forEach { track -> DropdownMenuItem(text = { Text(track.label.ifBlank { tx(Res.string.wct_track_x, track.index + 1) }) }, onClick = { player?.selectAudioTrack(track.index); menu = "" }) }
                     }
                 }
                 Box {
-                    IconButton({ menu = "subtitles" }, enabled = player != null) { Icon(Icons.Outlined.ClosedCaption, "Subtitles") }
+                    IconButton({ menu = "subtitles" }, enabled = player != null) { Icon(Icons.Outlined.ClosedCaption, tx(Res.string.wct_subtitles)) }
                     MenuOverVideo(menu == "subtitles", { menu = "" }) {
-                        DropdownMenuItem(text = { Text("Off") }, onClick = { player?.selectSubtitleTrack(-1); menu = "" })
+                        DropdownMenuItem(text = { Text(tx(Res.string.wct_off)) }, onClick = { player?.selectSubtitleTrack(-1); menu = "" })
                         player?.getSubtitleTracks().orEmpty().forEach { track ->
-                            DropdownMenuItem(text = { Text(track.label.ifBlank { "Track ${track.index + 1}" }) }, onClick = { player?.selectSubtitleTrack(track.index); menu = "" })
+                            DropdownMenuItem(text = { Text(track.label.ifBlank { tx(Res.string.wct_track_x, track.index + 1) }) }, onClick = { player?.selectSubtitleTrack(track.index); menu = "" })
                         }
                     }
                 }
@@ -216,17 +219,17 @@ internal fun NativeOnlinePlayback(
                     ) {
                         Icon(
                             if (chatVisible) Icons.Outlined.Chat else Icons.Outlined.SpeakerNotesOff,
-                            if (chatVisible) "Hide live chat" else "Show live chat",
+                            if (chatVisible) tx(Res.string.wct_hide_live_chat) else tx(Res.string.wct_show_live_chat),
                         )
                     }
                     if (chatVisible) {
                         IconButton(onClick = { chatSettingsOpen = !chatSettingsOpen }) {
-                            Icon(Icons.Outlined.Tune, "Live chat appearance")
+                            Icon(Icons.Outlined.Tune, tx(Res.string.wct_live_chat_appearance))
                         }
                     }
                 }
-                IconButton({ toggleDesktopAppFullscreen() }) { Icon(Icons.Outlined.Fullscreen, "Fullscreen") }
-                if (room.music) TextButton(model::cycleMusicRepeat) { Text("Repeat: ${model.musicRepeat.label}") }
+                IconButton({ toggleDesktopAppFullscreen() }) { Icon(Icons.Outlined.Fullscreen, tx(Res.string.wct_fullscreen)) }
+                if (room.music) TextButton(model::cycleMusicRepeat) { Text(tx(Res.string.wct_repeat_x_2, shown(model.musicRepeat.label))) }
             }
             if (room.music) MusicOnlineQueue(model) { room.goBack() }
         }

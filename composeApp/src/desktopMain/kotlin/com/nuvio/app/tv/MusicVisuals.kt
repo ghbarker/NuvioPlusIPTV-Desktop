@@ -107,10 +107,10 @@ internal fun MusicHomeShelves(
         contentPadding = PaddingValues(vertical = 16.dp)) {
         if (hero == null) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Music", style = MaterialTheme.typography.headlineLarge)
-                Text("Your recently played songs, albums and favorites will appear here.",
+                Text(tx(Res.string.wct_music), style = MaterialTheme.typography.headlineLarge)
+                Text(tx(Res.string.wct_your_recently_played_songs_albums_and_fa),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TvChoice("Open library", false, Icons.Outlined.LibraryMusic, click = onLibrary)
+                TvChoice(tx(Res.string.wct_open_library), false, Icons.Outlined.LibraryMusic, click = onLibrary)
             }
         } else item {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large) {
@@ -118,12 +118,12 @@ internal fun MusicHomeShelves(
                     horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     MusicCover(null, null, hero.path?.let(::File), Modifier.size(112.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (recent.isNotEmpty()) "Recently played" else "Recently added",
+                        Text(if (recent.isNotEmpty()) tx(Res.string.wct_recently_played) else tx(Res.string.wct_recently_added),
                             style = MaterialTheme.typography.labelLarge)
                         Text(hero.title, style = MaterialTheme.typography.headlineSmall,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (hero.artist.isNotBlank()) Text(hero.artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        TvChoice("Play", true, Icons.Outlined.PlayArrow) { onPlay(listOf(hero), 0) }
+                        TvChoice(tx(Res.string.wct_play), true, Icons.Outlined.PlayArrow) { onPlay(listOf(hero), 0) }
                     }
                 }
             }
@@ -139,10 +139,10 @@ internal fun MusicHomeShelves(
                 }
             }
         }
-        tracks("Continue listening", recent)
-        tracks("On repeat", onRepeat)
+        tracks(tx(Res.string.wct_continue_listening), recent)
+        tracks(tx(Res.string.wct_on_repeat), onRepeat)
         if (albums.isNotEmpty()) {
-            item { Text("Albums", style = MaterialTheme.typography.titleLarge) }
+            item { Text(tx(Res.string.wct_albums), style = MaterialTheme.typography.titleLarge) }
             item {
                 DragRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(albums, key = { it.first().albumKey }) { group ->
@@ -154,9 +154,9 @@ internal fun MusicHomeShelves(
                 }
             }
         }
-        tracks("Liked songs", liked)
-        if (recent.isEmpty() && liked.isEmpty()) tracks("Recently added", recentlyAdded)
-        item { TvChoice("Open library", false, Icons.Outlined.LibraryMusic, click = onLibrary) }
+        tracks(tx(Res.string.wct_liked_songs), liked)
+        if (recent.isEmpty() && liked.isEmpty()) tracks(tx(Res.string.wct_recently_added), recentlyAdded)
+        item { TvChoice(tx(Res.string.wct_open_library), false, Icons.Outlined.LibraryMusic, click = onLibrary) }
     }
 }
 

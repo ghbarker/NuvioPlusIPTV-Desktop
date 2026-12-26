@@ -8,6 +8,9 @@
 
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -80,7 +83,7 @@ internal fun MusicBrowser(
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LibraryPage.entries.forEach { tab ->
                 val label = if (tab == LibraryPage.Downloads && pending.isNotEmpty())
-                    tab.label + " (" + pending.size + ")" else tab.label
+                    shown(tab.label) + " (" + pending.size + ")" else shown(tab.label)
                 TvChoice(label, tab == page, tab.icon) { page = tab; detail = null }
             }
         }
@@ -120,7 +123,7 @@ internal fun MusicBrowser(
     val groups = remember(page, items, shelf) {
         when (page) {
             LibraryPage.Albums, LibraryPage.Downloads -> shelf.grouped(items).associateBy { it.first().albumKey }
-            LibraryPage.Artists -> items.groupBy { it.artist.ifBlank { "Unknown artist" } }
+            LibraryPage.Artists -> items.groupBy { it.artist.ifBlank { tx(Res.string.wct_unknown_artist) } }
             LibraryPage.Playlists -> shelf.playlists.keys.associateWith { shelf.list(it) }
             LibraryPage.Discover -> musicDiscover(shelf)
             else -> null
@@ -144,49 +147,49 @@ internal fun MusicBrowser(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (selected != null) {
-            TvChoice(page.label, false) { detail = null }
-            Text(selected.substringAfterLast('\n').ifBlank { "Singles" }, Modifier.weight(1f), maxLines = 1,
+            TvChoice(shown(page.label), false) { detail = null }
+            Text(selected.substringAfterLast('\n').ifBlank { tx(Res.string.wct_singles) }, Modifier.weight(1f), maxLines = 1,
                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         }
         OutlinedTextField(search, { search = it }, Modifier.weight(1f), singleLine = true,
-            placeholder = { Text("Search " + page.label.lowercase()) }, leadingIcon = { Icon(Icons.Outlined.Search, null) })
+            placeholder = { Text(tx(Res.string.wct_search_x, shown(page.label).lowercase())) }, leadingIcon = { Icon(Icons.Outlined.Search, null) })
         if (selected == null && !inList && page != LibraryPage.History && page != LibraryPage.Discover) {
-            TvChoice(order.label, false, Icons.AutoMirrored.Outlined.Sort) {
+            TvChoice(shown(order.label), false, Icons.AutoMirrored.Outlined.Sort) {
                 order = SongOrder.entries[(order.ordinal + 1) % SongOrder.entries.size]
             }
         }
         if (tracksToPlay.isNotEmpty() && !(folders && inList)) {
-            TvChoice("Play all", false, Icons.Outlined.PlayArrow) { play(tracksToPlay, 0) }
-            TvChoice("Shuffle", false, Icons.Outlined.Shuffle) { play(tracksToPlay.shuffled(), 0) }
+            TvChoice(tx(Res.string.wct_play_all), false, Icons.Outlined.PlayArrow) { play(tracksToPlay, 0) }
+            TvChoice(tx(Res.string.wct_shuffle), false, Icons.Outlined.Shuffle) { play(tracksToPlay.shuffled(), 0) }
         }
     }
     key(page, detail, search) {
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(bottom = 20.dp)) {
             if (saved && selected == null && pending.isNotEmpty()) {
-                item { Text("Transfers", style = MaterialTheme.typography.titleMedium) }
+                item { Text(tx(Res.string.wct_transfers), style = MaterialTheme.typography.titleMedium) }
                 items(pending.values.toList(), key = { "job-" + it.track.id }) { TransferRow(it, library) }
                 item { HorizontalDivider() }
             }
             if (selected != null) item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!saved && visible.any { it.copy == null && it.source != null })
-                        TvChoice("Save offline", false, Icons.Outlined.Download) { library.save(visible) }
+                        TvChoice(tx(Res.string.wct_save_offline), false, Icons.Outlined.Download) { library.save(visible) }
                     if (saved && visible.isNotEmpty())
-                        TvChoice("Remove downloads", false, Icons.Outlined.Delete) { removeSongs = visible }
-                    if (inList) TvChoice("Delete playlist", false) { deleteList = selected }
+                        TvChoice(tx(Res.string.wct_remove_downloads), false, Icons.Outlined.Delete) { removeSongs = visible }
+                    if (inList) TvChoice(tx(Res.string.wct_delete_playlist), false) { deleteList = selected }
                 }
             }
             if (folders) {
                 items(results.entries.toList(), key = { "folder-" + it.key }) { (name, songs) ->
                     val first = songs.firstOrNull()
                     val artist = if (page == LibraryPage.Discover) null else first?.albumArtist?.ifBlank { first.artist }
-                    MusicLine(name.substringAfterLast('\n').ifBlank { "Singles" },
+                    MusicLine(name.substringAfterLast('\n').ifBlank { tx(Res.string.wct_singles) },
                         listOfNotNull(artist?.takeIf { it.isNotBlank() && !inList && page != LibraryPage.Artists && name.isNotEmpty() },
-                            songs.size.toString() + " tracks").joinToString("   ·   "),
+                            tx(Res.string.wct_x_tracks, songs.size)).joinToString("   ·   "),
                         open = { detail = name }) {
-                        if (songs.isNotEmpty()) TvChoice("Play", false) { play(songs, 0) }
-                        if (saved) TvChoice("Remove", false) { removeSongs = songs }
+                        if (songs.isNotEmpty()) TvChoice(tx(Res.string.wct_play), false) { play(songs, 0) }
+                        if (saved) TvChoice(tx(Res.string.wct_remove), false) { removeSongs = songs }
                     }
                 }
             } else {
@@ -195,33 +198,33 @@ internal fun MusicBrowser(
                         leading = { MusicCover(null, null, song.path?.let { java.io.File(it) }, Modifier.size(48.dp)) }) {
                         IconButton(onClick = { library.like(song.id) }) {
                             Icon(if (song.liked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
-                                if (song.liked) "Unlike" else "Like")
+                                if (song.liked) tx(Res.string.wct_unlike) else tx(Res.string.wct_like))
                         }
                         IconButton(onClick = { addToList = song }) {
-                            Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist")
+                            Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, tx(Res.string.wct_add_to_playlist))
                         }
                         if (current?.file?.path != song.path && song.path != null) {
                             var menu by remember { mutableStateOf(false) }
                             Box {
-                                IconButton(onClick = { menu = true }, modifier = Modifier.tvTarget("Queue options for ${song.title}")) {
-                                    Icon(Icons.Outlined.MoreVert, "Queue options")
+                                IconButton(onClick = { menu = true }, modifier = Modifier.tvTarget(tx(Res.string.wct_queue_options_for_x, song.title))) {
+                                    Icon(Icons.Outlined.MoreVert, tx(Res.string.wct_queue_options))
                                 }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                     PlatformBackHandler(true) { menu = false }
-                                    DropdownMenuItem(text = { Text("Play next") }, onClick = { menu = false; enqueue(song, true) })
-                                    DropdownMenuItem(text = { Text("Add to queue") }, onClick = { menu = false; enqueue(song, false) })
+                                    DropdownMenuItem(text = { Text(tx(Res.string.wct_play_next)) }, onClick = { menu = false; enqueue(song, true) })
+                                    DropdownMenuItem(text = { Text(tx(Res.string.wct_add_to_queue)) }, onClick = { menu = false; enqueue(song, false) })
                                 }
                             }
                         }
                         when {
-                            inList && selected != null -> TvChoice("Remove", false) {
+                            inList && selected != null -> TvChoice(tx(Res.string.wct_remove), false) {
                                 library.playlist(selected, shelf.playlists[selected].orEmpty() - song.id)
                             }
-                            saved -> TvChoice("Remove", false) { removeSongs = listOf(song) }
-                            song.copy != null -> Icon(Icons.Outlined.DownloadDone, "Downloaded")
-                            pending.containsKey(song.id) -> Text("Queued")
+                            saved -> TvChoice(tx(Res.string.wct_remove), false) { removeSongs = listOf(song) }
+                            song.copy != null -> Icon(Icons.Outlined.DownloadDone, tx(Res.string.wct_downloaded))
+                            pending.containsKey(song.id) -> Text(tx(Res.string.wct_queued))
                             else -> IconButton(onClick = { library.save(listOf(song)) }) {
-                                Icon(Icons.Outlined.Download, "Save offline")
+                                Icon(Icons.Outlined.Download, tx(Res.string.wct_save_offline))
                             }
                         }
                     }
@@ -229,19 +232,19 @@ internal fun MusicBrowser(
             }
             if (if (folders) results.isEmpty() else visible.isEmpty()) item {
                 Text(when {
-                    search.isNotEmpty() -> "No matching music."
-                    saved -> "Save songs or albums from My music to play them offline."
-                    inList && selected == null -> "Use Add to playlist beside a song to create your first playlist."
-                    page == LibraryPage.Discover -> "Unplayed music from your library will appear here."
-                    page == LibraryPage.Songs -> "Add local files or connect to Navidrome to download albums and playlists."
-                    else -> "No tracks here yet."
+                    search.isNotEmpty() -> tx(Res.string.wct_no_matching_music)
+                    saved -> tx(Res.string.wct_save_songs_or_albums_from_my_music_to_pl)
+                    inList && selected == null -> tx(Res.string.wct_use_add_to_playlist_beside_a_song_to_cre)
+                    page == LibraryPage.Discover -> tx(Res.string.wct_unplayed_music_from_your_library_will_ap)
+                    page == LibraryPage.Songs -> tx(Res.string.wct_add_local_files_or_connect_to_navidrome)
+                    else -> tx(Res.string.wct_no_tracks_here_yet)
                 }, Modifier.padding(vertical = 20.dp))
             }
         }
     }
     if (removeSongs.isNotEmpty()) {
-        ConfirmRemoval("Remove " + removeSongs.size + " downloaded track(s)?",
-            "Only downloaded copies will be removed. Original files stay on your device or server.",
+        ConfirmRemoval(tx(Res.string.wct_remove_x_downloaded_track_s, removeSongs.size),
+            tx(Res.string.wct_only_downloaded_copies_will_be_removed_o),
             { removeSongs = emptyList() }) {
             remove(removeSongs)
             removeSongs = emptyList()
@@ -249,7 +252,7 @@ internal fun MusicBrowser(
         }
     }
     deleteList?.let { name ->
-        ConfirmRemoval("Delete playlist?", "Your songs will stay in My music.", { deleteList = null }) {
+        ConfirmRemoval(tx(Res.string.wct_delete_playlist_2), tx(Res.string.wct_your_songs_will_stay_in_my_music), { deleteList = null }) {
             library.playlist(name, null)
             detail = null
             deleteList = null
@@ -267,17 +270,17 @@ internal fun MusicBrowser(
 internal fun MusicPlaylistPicker(song: LibraryTrack, shelf: MusicShelf, dismiss: () -> Unit, add: (String) -> Unit) {
     var name by remember(song) { mutableStateOf("") }
     PlatformBackHandler(true, dismiss)
-    AlertDialog(onDismissRequest = dismiss, title = { Text("Add to playlist") }, text = {
+    AlertDialog(onDismissRequest = dismiss, title = { Text(tx(Res.string.wct_add_to_playlist)) }, text = {
         Column {
-            OutlinedTextField(name, { name = it.take(80) }, singleLine = true, label = { Text("New playlist") })
+            OutlinedTextField(name, { name = it.take(80) }, singleLine = true, label = { Text(tx(Res.string.wct_new_playlist)) })
             LazyColumn(Modifier.heightIn(max = 210.dp)) {
                 items(shelf.playlists.keys.toList()) { key ->
                     TextButton(onClick = { add(key) }) { Text(key) }
                 }
             }
         }
-    }, confirmButton = { TextButton({ add(name.trim()) }, enabled = name.isNotBlank()) { Text("Add") } },
-        dismissButton = { TextButton(dismiss) { Text("Cancel") } })
+    }, confirmButton = { TextButton({ add(name.trim()) }, enabled = name.isNotBlank()) { Text(tx(Res.string.wct_add)) } },
+        dismissButton = { TextButton(dismiss) { Text(tx(Res.string.wct_cancel)) } })
 }
 
 @Composable
@@ -285,9 +288,9 @@ private fun ConfirmRemoval(title: String, message: String, cancel: () -> Unit, c
     val safe = remember { FocusRequester() }
     PlatformBackHandler(true, cancel)
     AlertDialog(onDismissRequest = cancel, title = { Text(title) }, text = { Text(message) },
-        confirmButton = { TextButton(confirm) { Text("Remove") } },
+        confirmButton = { TextButton(confirm) { Text(tx(Res.string.wct_remove)) } },
         dismissButton = {
-            TextButton(cancel, Modifier.focusRequester(safe)) { Text("Cancel") }
+            TextButton(cancel, Modifier.focusRequester(safe)) { Text(tx(Res.string.wct_cancel)) }
             LaunchedEffect(safe) { safe.requestFocus() }
         })
 }
@@ -309,7 +312,7 @@ internal fun MusicLine(title: String, subtitle: String, playing: Boolean = false
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (leading != null) leading()
             else Icon(if (playing) Icons.AutoMirrored.Outlined.VolumeUp else Icons.Outlined.MusicNote,
-                if (playing) "Now playing" else null, tint = MaterialTheme.colorScheme.primary)
+                if (playing) tx(Res.string.wct_now_playing_3) else null, tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)) {
                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
                     color = if (playing) MaterialTheme.colorScheme.primary else LocalContentColor.current)
@@ -325,16 +328,16 @@ internal fun MusicLine(title: String, subtitle: String, playing: Boolean = false
 internal fun TransferRow(job: MusicTransfer, lib: MusicLibrary) {
     val id = job.track.id
     MusicLine(job.track.title, when (job.state) {
-        MusicTransferState.Saving -> job.percent?.let { "Saving   ·   $it%" } ?: "Saving"
-        MusicTransferState.Failed -> "Failed. Check the format, connection and folder."
-        MusicTransferState.Paused -> "Paused   ·   Resume restarts this track"
-        MusicTransferState.Queued -> "Queued"
+        MusicTransferState.Saving -> job.percent?.let { tx(Res.string.wct_saving_x, it) } ?: tx(Res.string.wct_saving)
+        MusicTransferState.Failed -> tx(Res.string.wct_failed_check_the_format_connection_and_f)
+        MusicTransferState.Paused -> tx(Res.string.wct_paused_resume_restarts_this_track)
+        MusicTransferState.Queued -> tx(Res.string.wct_queued)
     }) {
         when (job.state) {
-            MusicTransferState.Paused -> TvChoice("Resume", false) { lib.resume(id) }
-            MusicTransferState.Failed -> TvChoice("Retry", false) { lib.resume(id) }
-            else -> TvChoice("Pause", false) { lib.cancel(id, pause = true) }
+            MusicTransferState.Paused -> TvChoice(tx(Res.string.wct_resume), false) { lib.resume(id) }
+            MusicTransferState.Failed -> TvChoice(tx(Res.string.wct_retry), false) { lib.resume(id) }
+            else -> TvChoice(tx(Res.string.wct_pause), false) { lib.cancel(id, pause = true) }
         }
-        TvChoice("Cancel", false) { lib.cancel(id) }
+        TvChoice(tx(Res.string.wct_cancel), false) { lib.cancel(id) }
     }
 }

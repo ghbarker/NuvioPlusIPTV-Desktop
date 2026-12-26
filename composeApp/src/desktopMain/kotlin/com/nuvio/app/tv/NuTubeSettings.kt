@@ -7,6 +7,9 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
@@ -328,13 +331,13 @@ internal class NuTubeSettings(private val store: DesktopStorage.Store) {
 
 internal fun nuTubeRegionLabel(code: String): String {
     val normalized = code.trim().uppercase(Locale.ROOT)
-    if (normalized.isEmpty()) return "Automatic"
+    if (normalized.isEmpty()) return tx(Res.string.wct_automatic)
     val display = Locale.Builder().setRegion(normalized).build().getDisplayCountry(Locale.getDefault())
     return if (display.isNotBlank() && !display.equals(normalized, ignoreCase = true)) "$display ($normalized)" else normalized
 }
 
 private val nuTubeCountryOptions: List<Pair<String, String>> by lazy {
-    listOf("" to "Automatic") + Locale.getISOCountries()
+    listOf("" to tx(Res.string.wct_automatic)) + Locale.getISOCountries()
         .map { code -> code to nuTubeRegionLabel(code) }
         .sortedBy { it.second.lowercase(Locale.ROOT) }
 }
@@ -344,26 +347,26 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
     val settings = remember(profile) { NuTubeSettings.forProfile(profile) }
     var editing by remember(profile) { mutableStateOf(false) }
     HorizontalDivider()
-    Text("Playback", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-    Toggle("Continue Watching on Home", settings.continueWatchingOnHome, settings::setContinueWatchingOnHome)
-    Toggle("Autoplay next video", settings.autoplay, settings::setAutoplay)
-    Toggle("Remember last tab", settings.rememberLastTab, settings::setRememberLastTab)
-    Toggle("Silent video previews on focus", settings.videoPreviews, settings::updateVideoPreviews)
-    if (settings.videoPreviews) Text("Previews require bundled FFmpeg tools and load after focus settles.", style = MaterialTheme.typography.bodySmall)
-    Text("Preferred video quality", style = MaterialTheme.typography.titleMedium)
-    Text("Used when the source offers a matching format. Available quality can vary by video.",
+    Text(tx(Res.string.wct_playback), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Toggle(tx(Res.string.wct_continue_watching_on_home), settings.continueWatchingOnHome, settings::setContinueWatchingOnHome)
+    Toggle(tx(Res.string.wct_autoplay_next_video), settings.autoplay, settings::setAutoplay)
+    Toggle(tx(Res.string.wct_remember_last_tab), settings.rememberLastTab, settings::setRememberLastTab)
+    Toggle(tx(Res.string.wct_silent_video_previews_on_focus), settings.videoPreviews, settings::updateVideoPreviews)
+    if (settings.videoPreviews) Text(tx(Res.string.wct_previews_require_bundled_ffmpeg_tools_an), style = MaterialTheme.typography.bodySmall)
+    Text(tx(Res.string.wct_preferred_video_quality), style = MaterialTheme.typography.titleMedium)
+    Text(tx(Res.string.wct_used_when_the_source_offers_a_matching_f),
         style = MaterialTheme.typography.bodySmall)
     NuTubeSettings.qualityChoices.chunked(3).forEach { choices ->
         Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             choices.forEach { height ->
-                TvChoice(if (height == 0) "Auto" else "${height}p", settings.preferredHeight == height) {
+                TvChoice(if (height == 0) tx(Res.string.wct_auto) else "${height}p", settings.preferredHeight == height) {
                     settings.updatePreferredHeight(height)
                 }
             }
         }
     }
-    Text("Preferred video codec", style = MaterialTheme.typography.titleMedium)
-    Text("Uses another codec when the preferred format is unavailable.", style = MaterialTheme.typography.bodySmall)
+    Text(tx(Res.string.wct_preferred_video_codec), style = MaterialTheme.typography.titleMedium)
+    Text(tx(Res.string.wct_uses_another_codec_when_the_preferred_fo), style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         NuTubeSettings.codecChoices.forEach { codec ->
             TvChoice(if (codec == "avc") "H.264" else codec.uppercase(), settings.preferredCodec == codec) {
@@ -371,13 +374,13 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
             }
         }
     }
-    Text("Player volume offset · ${settings.volumeOffsetDb} dB", style = MaterialTheme.typography.titleMedium)
+    Text(tx(Res.string.wct_player_volume_offset_x_db, settings.volumeOffsetDb), style = MaterialTheme.typography.titleMedium)
     androidx.compose.material3.Slider(
         value = settings.volumeOffsetDb.toFloat(),
         onValueChange = { settings.updateVolumeOffset(kotlin.math.round(it).toInt()) },
         valueRange = -12f..6f, steps = 17,
     )
-    Text("Default playback speed", style = MaterialTheme.typography.titleMedium)
+    Text(tx(Res.string.wct_default_playback_speed), style = MaterialTheme.typography.titleMedium)
     NuTubeSettings.speedChoices.chunked(4).forEach { speeds ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             speeds.forEach { speed ->
@@ -388,21 +391,21 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
             }
         }
     }
-    Text("Device compatibility mode", style = MaterialTheme.typography.titleMedium)
+    Text(tx(Res.string.wct_device_compatibility_mode), style = MaterialTheme.typography.titleMedium)
     Text(
         when (settings.compatibilityMode) {
-            "on" -> "Always prefer H.264 and cap starting quality at 1080p for smoother playback."
-            "off" -> "Full codec and resolution selection without compatibility caps."
-            else -> "Follow your preferred quality and codec settings."
+            "on" -> tx(Res.string.wct_always_prefer_h_264_and_cap_starting_qua)
+            "off" -> tx(Res.string.wct_full_codec_and_resolution_selection_with)
+            else -> tx(Res.string.wct_follow_your_preferred_quality_and_codec)
         },
         style = MaterialTheme.typography.bodySmall,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         NuTubeSettings.compatibilityChoices.forEach { mode ->
             val label = when (mode) {
-                "on" -> "On"
-                "off" -> "Off"
-                else -> "Auto"
+                "on" -> tx(Res.string.wct_on)
+                "off" -> tx(Res.string.wct_off)
+                else -> tx(Res.string.wct_auto)
             }
             TvChoice(label, settings.compatibilityMode == mode) {
                 settings.updateCompatibilityMode(mode)
@@ -410,31 +413,31 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
         }
     }
     HorizontalDivider()
-    Text("Live chat overlay", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text(tx(Res.string.wct_live_chat_overlay), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     val chat = settings.chatAppearance
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TvChoice("Position: ${chatPositionLabel(chat.position)}", false) {
+        TvChoice(tx(Res.string.wct_position_x, chatPositionLabel(chat.position)), false) {
             settings.updateChatAppearance(chat.copy(position = nextChatPosition(chat.position)))
         }
-        TvChoice("Size: ${chatSizeLabel(chat.size)}", false) {
+        TvChoice(tx(Res.string.wct_size_x, chatSizeLabel(chat.size)), false) {
             settings.updateChatAppearance(chat.copy(size = nextChatSize(chat.size)))
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TvChoice("Text: ${chatColorLabel(chat.textColor)}", false) {
+        TvChoice(tx(Res.string.wct_text_x, chatColorLabel(chat.textColor)), false) {
             settings.updateChatAppearance(chat.copy(textColor = nextChatColor(chat.textColor)))
         }
-        TvChoice("Names: ${chatColorLabel(chat.nameColor)}", false) {
+        TvChoice(tx(Res.string.wct_names_x, chatColorLabel(chat.nameColor)), false) {
             settings.updateChatAppearance(chat.copy(nameColor = nextChatColor(chat.nameColor)))
         }
-        TvChoice("Bg: ${chat.backgroundOpacity}%", false) {
+        TvChoice(tx(Res.string.wct_bg_x, chat.backgroundOpacity), false) {
             settings.updateChatAppearance(chat.copy(backgroundOpacity = nextChatOpacity(chat.backgroundOpacity)))
         }
     }
     HorizontalDivider()
-    Text("Pinned playlists", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text(tx(Res.string.wct_pinned_playlists), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     if (settings.pinnedPlaylists.isEmpty()) {
-        Text("Pin any playlist from its card menu to keep it at the top of your Playlists tab.",
+        Text(tx(Res.string.wct_pin_any_playlist_from_its_card_menu_to_k),
             style = MaterialTheme.typography.bodySmall)
     } else {
         settings.pinnedPlaylists.forEach { pinned ->
@@ -444,38 +447,38 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(pinned.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                TextButton({ settings.removePinnedPlaylist(pinned.id) }) { Text("Remove") }
+                TextButton({ settings.removePinnedPlaylist(pinned.id) }) { Text(tx(Res.string.wct_remove)) }
             }
         }
     }
     HorizontalDivider()
-    Text("Subtitles", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text(tx(Res.string.wct_subtitles), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     NuTubeCaptionOptions(settings)
     HorizontalDivider()
-    Text("Community enhancements", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-    Toggle("DeArrow community titles", settings.deArrowTitles, settings::updateDeArrowTitles)
-    Toggle("DeArrow community thumbnails", settings.deArrowThumbnails, settings::updateDeArrowThumbnails)
+    Text(tx(Res.string.wct_community_enhancements), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Toggle(tx(Res.string.wct_dearrow_community_titles), settings.deArrowTitles, settings::updateDeArrowTitles)
+    Toggle(tx(Res.string.wct_dearrow_community_thumbnails), settings.deArrowThumbnails, settings::updateDeArrowThumbnails)
     if (settings.deArrowTitles || settings.deArrowThumbnails) {
-        Text("Visible video IDs are sent to DeArrow through your playback route to request community artwork and titles.",
+        Text(tx(Res.string.wct_visible_video_ids_are_sent_to_dearrow_th),
             style = MaterialTheme.typography.bodySmall)
     }
-    Toggle("SponsorBlock", settings.sponsorEnabled, settings::updateSponsorEnabled)
+    Toggle(tx(Res.string.wct_sponsorblock), settings.sponsorEnabled, settings::updateSponsorEnabled)
     if (settings.sponsorEnabled) {
-        Text("Fetch community segment times from SponsorBlock when playing a video. A hash prefix is sent through your playback route.",
+        Text(tx(Res.string.wct_fetch_community_segment_times_from_spons),
             style = MaterialTheme.typography.bodySmall)
-        Toggle("Ask before skipping", settings.sponsorAsk, settings::updateSponsorAsk)
-        Toggle("Show skip notice", settings.sponsorNotice, settings::updateSponsorNotice)
+        Toggle(tx(Res.string.wct_ask_before_skipping), settings.sponsorAsk, settings::updateSponsorAsk)
+        Toggle(tx(Res.string.wct_show_skip_notice), settings.sponsorNotice, settings::updateSponsorNotice)
         nuTubeSponsorCategories.forEach { (id, label) ->
             Toggle(label, id in settings.sponsorCategories) { settings.setSponsorCategory(id, it) }
         }
     }
     HorizontalDivider()
-    Text("Feeds & filters", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text(tx(Res.string.wct_feeds_filters), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     NuTubeFilterOptions(settings)
     var region by remember(settings.region) { mutableStateOf(settings.region) }
     var invalidRegion by remember(settings) { mutableStateOf(false) }
     var pickingRegion by remember(settings) { mutableStateOf(false) }
-    Text("Content region", style = MaterialTheme.typography.titleMedium)
+    Text(tx(Res.string.wct_content_region), style = MaterialTheme.typography.titleMedium)
     Box {
         TvChoice(nuTubeRegionLabel(settings.region), false, Icons.Outlined.ArrowDropDown) { pickingRegion = true }
         DropdownMenu(
@@ -487,7 +490,7 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
                 DropdownMenuItem(
                     text = { Text(label) },
                     trailingIcon = {
-                        if (code == settings.region) Icon(Icons.Outlined.Check, "Selected")
+                        if (code == settings.region) Icon(Icons.Outlined.Check, tx(Res.string.wct_selected))
                     },
                     onClick = {
                         pickingRegion = false
@@ -500,16 +503,16 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
         }
     }
     OutlinedTextField(region, { region = it.take(2); invalidRegion = false }, Modifier.fillMaxWidth(),
-        label = { Text("Or enter two-letter country code") }, placeholder = { Text("Automatic") }, singleLine = true,
-        supportingText = { Text(if (invalidRegion) "Use a two-letter country code" else "For example US or GB") },
+        label = { Text(tx(Res.string.wct_or_enter_two_letter_country_code)) }, placeholder = { Text(tx(Res.string.wct_automatic)) }, singleLine = true,
+        supportingText = { Text(if (invalidRegion) tx(Res.string.wct_use_a_two_letter_country_code) else tx(Res.string.wct_for_example_us_or_gb)) },
         isError = invalidRegion)
-    OutlinedButton({ invalidRegion = !settings.setRegion(region) }, enabled = region != settings.region) { Text("Save region") }
+    OutlinedButton({ invalidRegion = !settings.setRegion(region) }, enabled = region != settings.region) { Text(tx(Res.string.wct_save_region)) }
     HorizontalDivider()
     YouTubeAccountOptions(profile)
     HorizontalDivider()
-    Text("Tabs", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text(tx(Res.string.wct_tabs), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     OutlinedButton({ editing = !editing }, Modifier.tvTarget("nutube-tab-editor")) {
-        Text(if (editing) "Done customizing tabs" else "Customize tabs")
+        Text(if (editing) tx(Res.string.wct_done_customizing_tabs) else tx(Res.string.wct_customize_tabs))
     }
     if (!editing) return
     val visibleTabs = settings.visibleTabs(hideShorts)
@@ -519,17 +522,17 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val filtered = hideShorts && tab == "Shorts"
-                Text(tab, Modifier.weight(1f))
+                Text(shown(tab), Modifier.weight(1f))
                 Switch(tab in visibleTabs,
                     { settings.setTabVisible(tab, it, hideShorts) },
-                    Modifier.tvTarget("nutube-tab-visible:$tab").semantics { contentDescription = "Show $tab tab" },
+                    Modifier.tvTarget("nutube-tab-visible:$tab").semantics { contentDescription = tx(Res.string.wct_show_x_tab, shown(tab)) },
                     enabled = !filtered && lastVisible != tab)
                 IconButton({ settings.moveTab(tab, -1) }, Modifier.tvTarget("nutube-tab-up:$tab"), enabled = index > 0) {
-                    Icon(Icons.Outlined.KeyboardArrowUp, "Move $tab up")
+                    Icon(Icons.Outlined.KeyboardArrowUp, tx(Res.string.wct_move_x_up, shown(tab)))
                 }
                 IconButton({ settings.moveTab(tab, 1) }, Modifier.tvTarget("nutube-tab-down:$tab"),
                     enabled = index < settings.order.lastIndex) {
-                    Icon(Icons.Outlined.KeyboardArrowDown, "Move $tab down")
+                    Icon(Icons.Outlined.KeyboardArrowDown, tx(Res.string.wct_move_x_down, shown(tab)))
                 }
             }
         }
@@ -540,18 +543,18 @@ internal fun NuTubeParityOptions(profile: String, hideShorts: Boolean) {
 private fun NuTubeFilterOptions(settings: NuTubeSettings) {
     var editing by remember(settings) { mutableStateOf(false) }
     OutlinedButton({ editing = !editing }, Modifier.tvTarget("nutube-filter-editor")) {
-        Text(if (editing) "Close content filters" else "Content filters")
+        Text(if (editing) tx(Res.string.wct_close_content_filters) else tx(Res.string.wct_content_filters))
     }
     if (!editing) return
-    Toggle("Hide watched videos", settings.hideWatched, settings::setHideWatched)
-    Toggle("Hide upcoming videos", settings.hideUpcoming, settings::setHideUpcoming)
-    Toggle("Hide live videos", settings.hideLive, settings::setHideLive)
+    Toggle(tx(Res.string.wct_hide_watched_videos), settings.hideWatched, settings::setHideWatched)
+    Toggle(tx(Res.string.wct_hide_upcoming_videos), settings.hideUpcoming, settings::setHideUpcoming)
+    Toggle(tx(Res.string.wct_hide_live_videos), settings.hideLive, settings::setHideLive)
     var words by remember(settings.hiddenWordsText) { mutableStateOf(settings.hiddenWordsText) }
     var channels by remember(settings.hiddenChannelsText) { mutableStateOf(settings.hiddenChannelsText) }
     OutlinedTextField(words, { words = it.take(FILTER_TEXT_LIMIT) }, Modifier.fillMaxWidth(),
-        label = { Text("Hidden words or phrases") }, supportingText = { Text("One per line") }, maxLines = 4)
+        label = { Text(tx(Res.string.wct_hidden_words_or_phrases)) }, supportingText = { Text(tx(Res.string.wct_one_per_line)) }, maxLines = 4)
     OutlinedTextField(channels, { channels = it.take(FILTER_TEXT_LIMIT) }, Modifier.fillMaxWidth(),
-        label = { Text("Hidden channels") }, supportingText = { Text("Enter one channel name, @handle, or ID per line") },
+        label = { Text(tx(Res.string.wct_hidden_channels)) }, supportingText = { Text(tx(Res.string.wct_enter_one_channel_name_handle_or_id_per)) },
         maxLines = 4)
     OutlinedButton({
         settings.setHiddenWords(words)
@@ -560,7 +563,7 @@ private fun NuTubeFilterOptions(settings: NuTubeSettings) {
         channels = settings.hiddenChannelsText
     }, Modifier.tvTarget("nutube-save-filters"),
         enabled = words != settings.hiddenWordsText || channels != settings.hiddenChannelsText) {
-        Text("Save filters")
+        Text(tx(Res.string.wct_save_filters))
     }
 }
 
@@ -568,16 +571,16 @@ private fun NuTubeFilterOptions(settings: NuTubeSettings) {
 private fun NuTubeCaptionOptions(settings: NuTubeSettings) {
     var language by remember(settings.captionLanguage) { mutableStateOf(settings.captionLanguage) }
     var invalid by remember(settings) { mutableStateOf(false) }
-    Toggle("Turn on subtitles when opening the player", settings.captionsOn, settings::setCaptionsOn)
+    Toggle(tx(Res.string.wct_turn_on_subtitles_when_opening_the_playe), settings.captionsOn, settings::setCaptionsOn)
     OutlinedTextField(language, { language = it.take(35); invalid = false }, Modifier.fillMaxWidth(),
-        label = { Text("Preferred subtitle language") }, placeholder = { Text("Automatic") }, singleLine = true,
+        label = { Text(tx(Res.string.wct_preferred_subtitle_language)) }, placeholder = { Text(tx(Res.string.wct_automatic)) }, singleLine = true,
         supportingText = {
-            Text(if (invalid) "Enter a language code such as en or pt-BR" else "Use a language code or leave blank for automatic")
+            Text(if (invalid) tx(Res.string.wct_enter_a_language_code_such_as_en_or_pt_b) else tx(Res.string.wct_use_a_language_code_or_leave_blank_for_a))
         }, isError = invalid)
     OutlinedButton({
         invalid = !settings.setCaptionLanguage(language)
         if (!invalid) language = settings.captionLanguage
     }, Modifier.tvTarget("nutube-save-caption-language"), enabled = language != settings.captionLanguage) {
-        Text("Save subtitle language")
+        Text(tx(Res.string.wct_save_subtitle_language))
     }
 }

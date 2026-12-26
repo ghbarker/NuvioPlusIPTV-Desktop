@@ -23,9 +23,9 @@ internal fun WindowsMusicAddonOptions(profile: String) {
     var address by remember(profile) { mutableStateOf("") }
     var message by remember(profile) { mutableStateOf("") }
     var busy by remember(profile) { mutableStateOf(false) }
-    Text("Music add-ons", style = MaterialTheme.typography.titleMedium)
-    Toggle("Prefer matching add-on recordings", enabled) { addons.setEnabled(it); enabled = it }
-    Text("When enabled, matching title and artist searches are tried briefly before the normal source.",
+    Text(tx(Res.string.wct_music_add_ons), style = MaterialTheme.typography.titleMedium)
+    Toggle(tx(Res.string.wct_prefer_matching_add_on_recordings), enabled) { addons.setEnabled(it); enabled = it }
+    Text(tx(Res.string.wct_when_enabled_matching_title_and_artist_s),
         style = MaterialTheme.typography.bodySmall)
     sources.forEachIndexed { index, source ->
         var qualityMenu by remember(source.base) { mutableStateOf(false) }
@@ -35,12 +35,12 @@ internal fun WindowsMusicAddonOptions(profile: String) {
                 sources = sources.toMutableList().apply { this[index] = source.copy(enabled = value) }
                 addons.save(sources)
             })
-            TextButton({ sources = sources.filterIndexed { i, _ -> i != index }; addons.save(sources) }) { Text("Remove") }
+            TextButton({ sources = sources.filterIndexed { i, _ -> i != index }; addons.save(sources) }) { Text(tx(Res.string.wct_remove)) }
         }
         if (source.qualities.isNotEmpty()) {
             Box {
                 TextButton({ qualityMenu = true }) {
-                    Text("Quality · " + (source.qualities.firstOrNull { it.value == source.quality }?.label
+                    Text(tx(Res.string.wct_quality) + " " + (source.qualities.firstOrNull { it.value == source.quality }?.label
                         ?: source.qualities.first().label))
                 }
                 DropdownMenu(qualityMenu, { qualityMenu = false }) {
@@ -60,34 +60,34 @@ internal fun WindowsMusicAddonOptions(profile: String) {
                 scope.launch {
                     try {
                         val refreshed = addons.inspect(source.base, WindowsPlaybackVpn.current())
-                        if (refreshed == null) message = "Could not refresh add-on options."
+                        if (refreshed == null) message = tx(Res.string.wct_could_not_refresh_add_on_options)
                         else {
                             sources = sources.map { if (it.base == source.base) refreshed.copy(enabled = it.enabled) else it }
                             addons.save(sources)
-                            message = "Add-on options refreshed."
+                            message = tx(Res.string.wct_add_on_options_refreshed)
                         }
                     } finally { busy = false }
                 }
-            }) { Text("Refresh options") }
+            }) { Text(tx(Res.string.wct_refresh_options)) }
         }
     }
     OutlinedTextField(address, { address = it.take(1500) }, Modifier.fillMaxWidth(),
-        label = { Text("Music add-on URL") }, singleLine = true)
+        label = { Text(tx(Res.string.wct_music_add_on_url)) }, singleLine = true)
     OutlinedButton({
         busy = true
         scope.launch {
             try {
                 val source = addons.inspect(address, WindowsPlaybackVpn.current())
-                if (source == null) message = "Could not verify this music add-on."
-                else if (sources.any { it.base == source.base }) message = "This add-on is already listed."
+                if (source == null) message = tx(Res.string.wct_could_not_verify_this_music_add_on)
+                else if (sources.any { it.base == source.base }) message = tx(Res.string.wct_this_add_on_is_already_listed)
                 else {
                     sources = sources + source
                     addons.save(sources)
                     address = ""
-                    message = "Add-on added."
+                    message = tx(Res.string.wct_add_on_added)
                 }
             } finally { busy = false }
         }
-    }, enabled = !busy && address.isNotBlank() && sources.size < 12) { Text(if (busy) "Checking…" else "Add music add-on") }
+    }, enabled = !busy && address.isNotBlank() && sources.size < 12) { Text(if (busy) tx(Res.string.wct_checking) else tx(Res.string.wct_add_music_add_on)) }
     if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
 }

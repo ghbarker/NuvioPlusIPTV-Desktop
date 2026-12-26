@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,17 +70,17 @@ internal fun PlaybackSeekThumbnailSettings(isTablet: Boolean) {
     SettingsSection(title = stringResource(Res.string.livetv_thumbs_title), isTablet = isTablet) {
         SettingsGroup(isTablet = isTablet) {
             SettingsSwitchRow(
-                title = "Seek Thumbnails",
-                description = if (isDesktop) "Shows a preview picture while seeking in a downloaded video or local recording"
-                else "Shows a preview picture above the seek bar while you drag it. Pictures are made on this phone from the video itself",
+                title = tx(Res.string.wct_seek_thumbnails),
+                description = if (isDesktop) tx(Res.string.wct_shows_a_preview_picture_while_seeking_in)
+                else tx(Res.string.wct_shows_a_preview_picture_above_the_seek_b),
                 checked = s.enabled,
                 isTablet = isTablet,
                 onCheckedChange = { on -> SeekThumbsPlatform.updateSettings { it.copy(enabled = on) } },
             )
             Text(
-                if (isDesktop) "Pictures are made as you seek and saved on this device. Network locations and streamed videos are excluded."
-                else "Works on: movies and shows (including streamed HLS links), recordings, sports replays and highlights, and streamed (HLS) catch-up.\n" +
-                    "Doesn't work on: live channels, torrents, DASH links, protected streams, or catch-up that plays straight from the provider as one file (it would need a second connection on your provider account).",
+                if (isDesktop) tx(Res.string.wct_pictures_are_made_as_you_seek_and_saved)
+                else tx(Res.string.wct_works_on_movies_and_shows_including_stre) +
+                    tx(Res.string.wct_doesn_t_work_on_live_channels_torrents_d),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = padding,
@@ -92,9 +95,9 @@ internal fun PlaybackSeekThumbnailSettings(isTablet: Boolean) {
             }
             SettingsGroupDivider(isTablet = isTablet)
             SettingsSwitchRow(
-                title = "Include 4K and HDR",
-                description = if (isDesktop) "Also makes thumbnails for local 4K and HDR videos"
-                else "Also makes thumbnails for 4K and HDR videos. Starts on for devices with plenty of memory and off for lower-end ones, but you can turn it on anywhere and try it. 4K thumbnails may stutter or not work on lower-end devices, and use more data. Pictures of HDR videos can look washed out. Streamed links use their smallest version, so this rarely matters for them",
+                title = tx(Res.string.wct_include_4k_and_hdr),
+                description = if (isDesktop) tx(Res.string.wct_also_makes_thumbnails_for_local_4k_and_h)
+                else tx(Res.string.wct_also_makes_thumbnails_for_4k_and_hdr_vid),
                 checked = s.include4k,
                 enabled = s.enabled,
                 isTablet = isTablet,
@@ -103,8 +106,8 @@ internal fun PlaybackSeekThumbnailSettings(isTablet: Boolean) {
             if (!isDesktop) {
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
-                    title = "When to Make Thumbnails: " + s.whenToMake.label,
-                    description = s.whenToMake.detail + ". Tap to change",
+                    title = tx(Res.string.wct_when_to_make_thumbnails) + " " + shown(s.whenToMake.label),
+                    description = shown(s.whenToMake.detail) + tx(Res.string.wct_tap_to_change),
                     enabled = s.enabled,
                     isTablet = isTablet,
                     onClick = {

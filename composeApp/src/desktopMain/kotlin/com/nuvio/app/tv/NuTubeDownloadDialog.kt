@@ -20,11 +20,11 @@ internal fun NuTubeDownloadDialog(tile: MediaTile, dismiss: () -> Unit) {
     val id = tile.videoId ?: return
     var result by remember(tile.path) { mutableStateOf<String?>(null) }
     PlatformBackHandler(true, dismiss)
-    AlertDialog(onDismissRequest = dismiss, title = { Text("Download video") }, text = {
+    AlertDialog(onDismissRequest = dismiss, title = { Text(tx(Res.string.wct_download_video)) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(tile.title)
             if (result == null) {
-                Text("Choose a preferred quality. Separate MP4 tracks are merged when supported.")
+                Text(tx(Res.string.wct_choose_a_preferred_quality_separate_mp4))
                 (listOf(0) + NuTubeSettings.qualityChoices.filter { it != 0 }.reversed()).forEach { height ->
                     TextButton(onClick = {
                         val url = "https://www.youtube.com/watch?v=$id"
@@ -39,9 +39,9 @@ internal fun NuTubeDownloadDialog(tile: MediaTile, dismiss: () -> Unit) {
                             folder = com.nuvio.app.tvExtensions?.movieFolder(), nuTubeDownloadHeight = height,
                         )
                         result = outcome.toastMessage()
-                    }, modifier = Modifier.fillMaxWidth()) { Text(if (height == 0) "Best available" else "${height}p") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(if (height == 0) tx(Res.string.wct_best_available) else "${height}p") }
                 }
             } else Text(result.orEmpty())
         }
-    }, confirmButton = { TextButton(dismiss) { Text("Close") } })
+    }, confirmButton = { TextButton(dismiss) { Text(tx(Res.string.wct_close)) } })
 }

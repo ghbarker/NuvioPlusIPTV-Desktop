@@ -8,6 +8,9 @@
 
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import com.nuvio.app.features.player.LocalOverVideo
 import com.nuvio.app.features.player.LivePane
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -822,24 +825,24 @@ internal object WindowsTv : TvExtensions {
             Column(Modifier.weight(1f)) {
                 Programme(channel, lineup)
             }
-            TextButton(onClick = onMute) { Text(if (muted) "Unmute" else "Mute", color = Color.White) }
-            TextButton(onClick = onAllControls) { Text("All player controls", color = Color.White) }
-            IconButton(onClick = onBack) { Icon(Icons.Outlined.Close, "Back to preview", tint = Color.White) }
+            TextButton(onClick = onMute) { Text(if (muted) tx(Res.string.wct_unmute) else tx(Res.string.wct_mute), color = Color.White) }
+            TextButton(onClick = onAllControls) { Text(tx(Res.string.wct_all_player_controls), color = Color.White) }
+            IconButton(onClick = onBack) { Icon(Icons.Outlined.Close, tx(Res.string.wct_back_to_preview), tint = Color.White) }
         }
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(shade).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { onChannel(1) }) { Text("Channel up", color = Color.White) }
-            TextButton(onClick = { onChannel(-1) }) { Text("Channel down", color = Color.White) }
+            TextButton(onClick = { onChannel(1) }) { Text(tx(Res.string.wct_channel_up), color = Color.White) }
+            TextButton(onClick = { onChannel(-1) }) { Text(tx(Res.string.wct_channel_down), color = Color.White) }
             Spacer(Modifier.weight(1f))
             val audio = tracks.filter { it.audio }
-            if (audio.size > 1) TrackMenu("Audio", audio.map { Triple(it.id, it.label, it.selected) },
+            if (audio.size > 1) TrackMenu(tx(Res.string.wct_audio), audio.map { Triple(it.id, it.label, it.selected) },
                 onOpen = { menuOpen = it }) { player?.selectAudio(it) }
             val subtitles = tracks.filter { !it.audio }
-            if (subtitles.isNotEmpty()) TrackMenu("Subtitles",
-                listOf(Triple(0, "Off", subtitles.none { it.selected })) +
+            if (subtitles.isNotEmpty()) TrackMenu(tx(Res.string.wct_subtitles),
+                listOf(Triple(0, tx(Res.string.wct_off), subtitles.none { it.selected })) +
                     subtitles.map { Triple(it.id, it.label, it.selected) },
                 onOpen = { menuOpen = it }) { player?.selectSubtitle(it) }
-            Text("Volume", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Text(tx(Res.string.wct_volume), color = Color.White, style = MaterialTheme.typography.labelLarge)
             Slider(value = if (muted) 0f else volume.toFloat(), onValueChange = { onVolume(it.toInt()) },
                 valueRange = 0f..100f, modifier = Modifier.width(160.dp))
         }
@@ -859,7 +862,7 @@ internal object WindowsTv : TvExtensions {
     // Escape closes the list first, not full screen.
     if (open) com.nuvio.app.core.ui.PlatformBackHandler(enabled = true) { show(false) }
     Box {
-        TextButton(onClick = { show(true) }) { Text(title, color = Color.White) }
+        TextButton(onClick = { show(true) }) { Text(shown(title), color = Color.White) }
         DropdownMenu(expanded = open, onDismissRequest = { show(false) }) {
             tracks.forEach { (id, label, chosen) ->
                 DropdownMenuItem(text = { Text(if (chosen) "$label  ✓" else label) },
@@ -900,11 +903,11 @@ private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int):
     if (channels.isNotEmpty()) {
         var open by remember { mutableStateOf(false) }
         Box {
-            Action(config.homeRowTitle.ifBlank { "Live TV" } + "  ▾") { open = true }
+            Action(config.homeRowTitle.ifBlank { tx(Res.string.wct_live_tv) } + "  ▾") { open = true }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 channels.take(50).forEach { item ->
                     DropdownMenuItem(text = {
-                        Text(if (item.key == current?.key) item.name + "  ·  Full screen" else item.name)
+                        Text(if (item.key == current?.key) item.name + "  " + tx(Res.string.wct_full_screen) else item.name)
                     }, onClick = { open = false; tune(item) })
                 }
             }
@@ -944,7 +947,7 @@ private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int):
             Icon(icon, null, Modifier.size(19.dp), tint = accent)
             Spacer(Modifier.width(7.dp))
         }
-        Text(label, color = accent, maxLines = 1)
+        Text(shown(label), color = accent, maxLines = 1)
     }
 }
 
@@ -964,8 +967,8 @@ private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int):
         }
     }
     now?.description?.let { Text(it, maxLines = 5, overflow = TextOverflow.Ellipsis) }
-    listings?.next?.let { Text("Up next   ·   " + it.title, color = accent) }
-    Action(if (channel.key in lineup.favoriteKeys) "Remove favorite" else "Add favorite") {
+    listings?.next?.let { Text(tx(Res.string.wct_up_next) + "   " + it.title, color = accent) }
+    Action(if (channel.key in lineup.favoriteKeys) tx(Res.string.wct_remove_favorite) else tx(Res.string.wct_add_favorite)) {
         LiveTvPreferences.toggleFavorite(channel.key)
     }
 }
@@ -1000,18 +1003,18 @@ private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int):
         .onPreviewKeyEvent {
             if (it.key == Key.Escape && it.type == KeyEventType.KeyDown) { onClose(); true } else false
         }.padding(start = 20.dp, end = inset + 20.dp, bottom = 12.dp)) {
-        Text("Live TV", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        Text(tx(Res.string.wct_live_tv), color = Color.White, style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(query, { query = it }, singleLine = true,
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            label = { Text("Find a channel") })
+            label = { Text(tx(Res.string.wct_find_a_channel)) })
         val sideGroups = inset.value == 0f
         if (!sideGroups) {
             var open by remember { mutableStateOf(false) }
             Box {
-                com.nuvio.app.TvChoice(lineup.sections.firstOrNull { it.group.id == group }?.group?.title ?: "All",
+                com.nuvio.app.TvChoice(lineup.sections.firstOrNull { it.group.id == group }?.group?.title ?: tx(Res.string.wct_all),
                     false, Icons.Outlined.ArrowDropDown) { open = true }
                 DropdownMenu(open, { open = false }) {
-                    DropdownMenuItem(text = { Text("All") }, onClick = { selectGroup(null); open = false })
+                    DropdownMenuItem(text = { Text(tx(Res.string.wct_all)) }, onClick = { selectGroup(null); open = false })
                     lineup.sections.forEach { section ->
                         DropdownMenuItem(text = { Text(section.group.title) }, onClick = { selectGroup(section.group.id); open = false })
                     }
@@ -1021,7 +1024,7 @@ private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int):
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         if (sideGroups) LazyColumn(Modifier.width(190.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(vertical = 8.dp)) {
-            item { com.nuvio.app.TvChoice("All", group == null, Icons.Outlined.ViewList) { selectGroup(null) } }
+            item { com.nuvio.app.TvChoice(tx(Res.string.wct_all), group == null, Icons.Outlined.ViewList) { selectGroup(null) } }
             items(lineup.sections, key = { it.group.id }) { section ->
                 com.nuvio.app.TvChoice(section.group.title, group == section.group.id,
                     if (section.group.locked) Icons.Outlined.Lock else Icons.Outlined.Folder) {
@@ -1036,8 +1039,8 @@ private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int):
                 value = LiveTvClock.nowMs()
             }
         }
-        if (rows.isEmpty()) Text(if (!lineup.hasSources) "Add a playlist in Live TV to get started."
-            else "No matching channels", color = Color.White)
+        if (rows.isEmpty()) Text(if (!lineup.hasSources) tx(Res.string.wct_add_a_playlist_in_live_tv_to_get_started)
+            else tx(Res.string.wct_no_matching_channels), color = Color.White)
         val list = rememberLazyListState()
         LaunchedEffect(group, query) { list.scrollToItem(0) }
         var schedule by remember(rows) { mutableStateOf<Map<String, List<EpgProgram>>>(emptyMap()) }
@@ -1053,9 +1056,9 @@ private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int):
         }
         val full = inset.value == 0f
         if (rows.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp)) {
-            Text("Channel", Modifier.weight(1f), color = accent)
-            Text("On now", Modifier.weight(1.35f), color = accent)
-            if (full) Text("Up next", Modifier.weight(1.2f), color = accent)
+            Text(tx(Res.string.wct_channel), Modifier.weight(1f), color = accent)
+            Text(tx(Res.string.wct_on_now), Modifier.weight(1.35f), color = accent)
+            if (full) Text(tx(Res.string.wct_up_next_2), Modifier.weight(1.2f), color = accent)
             Spacer(Modifier.width(90.dp))
         }
         LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1078,7 +1081,7 @@ private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int):
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Column(Modifier.weight(1.35f).padding(end = 10.dp)) {
-                        Text(now?.title ?: "No listing", color = if (now != null) Color.White else Color.LightGray,
+                        Text(now?.title ?: tx(Res.string.wct_no_listing), color = if (now != null) Color.White else Color.LightGray,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (now != null) {
                             Spacer(Modifier.height(6.dp))
@@ -1089,7 +1092,7 @@ private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int):
                     }
                     if (full) Text(next?.title ?: "—", Modifier.weight(1.2f).padding(end = 6.dp),
                         color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (active) "Full screen" else "Preview", Modifier.width(90.dp),
+                    Text(if (active) tx(Res.string.wct_full_screen_2) else tx(Res.string.wct_preview), Modifier.width(90.dp),
                         color = accent, textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 }
             }
@@ -1106,7 +1109,7 @@ private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int):
             Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    Text(shown(title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     Action("Done", dismiss)
                 }
                 body()
@@ -1133,41 +1136,41 @@ private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int):
 @Composable private fun MenuContent(s: DeskSettings, host: WindowsDownloads, hook: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (LocalTvSurface.current != null) TvMenuEditor(s)
-        Text("This profile", color = accent)
-        Toggle("TV layout in wide windows", WindowsTv.useTvMode) { WindowsTv.setLayout(it) }
-        Toggle("Modern navigation shortcuts", s.modern) { s.change("modern", it) }
-        Toggle("Preview first in Guide and Home", s.firstClick) { s.change("first_click", it) }
-        Text("Select a channel twice to open full screen. A pinned preview stays with you in collections.")
+        Text(tx(Res.string.wct_this_profile), color = accent)
+        Toggle(tx(Res.string.wct_tv_layout_in_wide_windows), WindowsTv.useTvMode) { WindowsTv.setLayout(it) }
+        Toggle(tx(Res.string.wct_modern_navigation_shortcuts), s.modern) { s.change("modern", it) }
+        Toggle(tx(Res.string.wct_preview_first_in_guide_and_home), s.firstClick) { s.change("first_click", it) }
+        Text(tx(Res.string.wct_select_a_channel_twice_to_open_full_scre))
         if (WindowsTv.useTvMode) {
             val guide by LiveTvPreferences.settings.collectAsState()
-            Text("Sports and Details in wide windows", color = accent)
-            Toggle("Show Sports in two panes", s.sportsSplit) { s.change("sports_split", it) }
-            Toggle("Show All Events in horizontal rows", s.sportsRows) { s.change("sports_rows", it) }
-            Toggle("Show featured game in My Sports", s.sportsHero) { s.change("sports_hero", it) }
-            Toggle("Show clock in Sports", s.sportsClock) { s.change("sports_clock", it) }
-            Toggle("Fit Details to the TV window", s.tvDetails) { s.change("tv_details", it) }
-            Text("TV Guide in wide windows", color = accent)
-            Toggle("Show preview window", guide.showPreview) { on ->
+            Text(tx(Res.string.wct_sports_and_details_in_wide_windows), color = accent)
+            Toggle(tx(Res.string.wct_show_sports_in_two_panes), s.sportsSplit) { s.change("sports_split", it) }
+            Toggle(tx(Res.string.wct_show_all_events_in_horizontal_rows), s.sportsRows) { s.change("sports_rows", it) }
+            Toggle(tx(Res.string.wct_show_featured_game_in_my_sports), s.sportsHero) { s.change("sports_hero", it) }
+            Toggle(tx(Res.string.wct_show_clock_in_sports), s.sportsClock) { s.change("sports_clock", it) }
+            Toggle(tx(Res.string.wct_fit_details_to_the_tv_window), s.tvDetails) { s.change("tv_details", it) }
+            Text(tx(Res.string.wct_tv_guide_in_wide_windows), color = accent)
+            Toggle(tx(Res.string.wct_show_preview_window), guide.showPreview) { on ->
                 LiveTvPreferences.updateSettings { it.copy(showPreview = on) }
             }
-            Toggle("Full screen when a channel is picked", guide.openFullscreenOnSelect) { on ->
+            Toggle(tx(Res.string.wct_full_screen_when_a_channel_is_picked), guide.openFullscreenOnSelect) { on ->
                 LiveTvPreferences.updateSettings { it.copy(openFullscreenOnSelect = on) }
             }
-            Toggle("Show info panel", guide.showProgramDetails) { on ->
+            Toggle(tx(Res.string.wct_show_info_panel), guide.showProgramDetails) { on ->
                 LiveTvPreferences.updateSettings { it.copy(showProgramDetails = on) }
             }
             if (guide.showProgramDetails) {
-                Toggle("Show channel logo in info panel", guide.showChannelLogos) { on ->
+                Toggle(tx(Res.string.wct_show_channel_logo_in_info_panel), guide.showChannelLogos) { on ->
                     LiveTvPreferences.updateSettings { it.copy(showChannelLogos = on) }
                 }
-                Toggle("Show playlist name in info panel", guide.showPlaylistInInfo) { on ->
+                Toggle(tx(Res.string.wct_show_playlist_name_in_info_panel), guide.showPlaylistInInfo) { on ->
                     LiveTvPreferences.updateSettings { it.copy(showPlaylistInInfo = on) }
                 }
             }
-            Toggle("Show times under program titles", guide.showProgramTimes) { on ->
+            Toggle(tx(Res.string.wct_show_times_under_program_titles), guide.showProgramTimes) { on ->
                 LiveTvPreferences.updateSettings { it.copy(showProgramTimes = on) }
             }
-            Toggle("Outline the playing channel", guide.markPlayingChannel) { on ->
+            Toggle(tx(Res.string.wct_outline_the_playing_channel), guide.markPlayingChannel) { on ->
                 LiveTvPreferences.updateSettings { it.copy(markPlayingChannel = on) }
             }
         }
@@ -1176,7 +1179,7 @@ private fun neighbour(lineup: LiveTvListState, channel: LiveChannel, step: Int):
             WindowsMediaOptions(s, TvOption.NuTube)
         }
         HorizontalDivider()
-        Text("This PC   ·   All profiles", color = accent)
+        Text(tx(Res.string.wct_this_pc_all_profiles), color = accent)
         Action("Home Assistant playback webhooks", hook)
     }
 }
@@ -1187,12 +1190,12 @@ internal val musicSleepTimerChoices = listOf(0, 15, 30, 45, 60, 90)
     val current by MediaDesk.current.collectAsState()
     val sleep by MediaDesk.sleepMinutes.collectAsState()
     Text(
-        if (sleep > 0) "Sleep timer · $sleep min left" else "Sleep timer",
+        if (sleep > 0) tx(Res.string.wct_sleep_timer_x_min_left, sleep) else tx(Res.string.wct_sleep_timer),
         style = MaterialTheme.typography.titleMedium,
     )
     if (current == null) {
         Text(
-            "Start playing music to arm the sleep timer.",
+            tx(Res.string.wct_start_playing_music_to_arm_the_sleep_tim),
             style = MaterialTheme.typography.bodySmall,
         )
     } else {
@@ -1201,7 +1204,7 @@ internal val musicSleepTimerChoices = listOf(0, 15, 30, 45, 60, 90)
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             musicSleepTimerChoices.forEach { minutes ->
-                val label = if (minutes == 0) "Off" else "${minutes}m"
+                val label = if (minutes == 0) tx(Res.string.wct_off) else "${minutes}m"
                 val selected = (minutes == 0 && sleep == 0) || (minutes > 0 && sleep == minutes)
                 TvChoice(label, selected) { MediaDesk.setSleep(minutes) }
             }
@@ -1211,24 +1214,24 @@ internal val musicSleepTimerChoices = listOf(0, 15, 30, 45, 60, 90)
 
 @Composable internal fun MusicPreferences(s: DeskSettings) {
     HorizontalDivider()
-    Text("Playback", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-    Text("Audio quality", style = MaterialTheme.typography.titleMedium)
-    Text("Preferred stream bitrate for online YouTube Music playback.", style = MaterialTheme.typography.bodySmall)
+    Text(tx(Res.string.wct_playback), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text(tx(Res.string.wct_audio_quality), style = MaterialTheme.typography.titleMedium)
+    Text(tx(Res.string.wct_preferred_stream_bitrate_for_online_yout), style = MaterialTheme.typography.bodySmall)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MusicAudioQuality.entries.forEach { quality ->
             TvChoice(quality.label, s.musicAudioQuality == quality) { s.changeMusicAudioQuality(quality) }
         }
     }
-    Text("Track transitions", style = MaterialTheme.typography.titleMedium)
+    Text(tx(Res.string.wct_track_transitions), style = MaterialTheme.typography.titleMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(0, 2, 4).forEach { seconds ->
-            TvChoice(if (seconds == 0) "Gapless" else "Fade ${seconds}s", s.fadeSeconds == seconds) {
+            TvChoice(if (seconds == 0) tx(Res.string.wct_gapless) else tx(Res.string.wct_fade_x_s, seconds), s.fadeSeconds == seconds) {
                 s.changeFadeSeconds(seconds)
             }
         }
     }
-    Text("Server streaming quality", style = MaterialTheme.typography.titleMedium)
-    Text("Applies to the next track on Navidrome/Subsonic servers that support conversion. Other sources keep their original quality.",
+    Text(tx(Res.string.wct_server_streaming_quality), style = MaterialTheme.typography.titleMedium)
+    Text(tx(Res.string.wct_applies_to_the_next_track_on_navidrome_s),
         style = MaterialTheme.typography.bodySmall)
     MusicStreamQuality.entries.chunked(2).forEach { choices ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1237,10 +1240,10 @@ internal val musicSleepTimerChoices = listOf(0, 15, 30, 45, 60, 90)
             }
         }
     }
-    Toggle("Play the next local track", s.autoplay) { s.change("autoplay", it) }
+    Toggle(tx(Res.string.wct_play_the_next_local_track), s.autoplay) { s.change("autoplay", it) }
     HorizontalDivider()
-    Text("Sound & timer", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-    Text("Equalizer", style = MaterialTheme.typography.titleMedium)
+    Text(tx(Res.string.wct_sound_timer), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text(tx(Res.string.wct_equalizer), style = MaterialTheme.typography.titleMedium)
     MusicTone.entries.chunked(3).forEach { tones ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             tones.forEach { tone ->
@@ -1248,9 +1251,9 @@ internal val musicSleepTimerChoices = listOf(0, 15, 30, 45, 60, 90)
             }
         }
     }
-    Toggle("Skip silence", s.skipSilence) { s.change("skip_silence", it) }
+    Toggle(tx(Res.string.wct_skip_silence), s.skipSilence) { s.change("skip_silence", it) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Speed   ·   ${s.speed}×", Modifier.weight(1f))
+        Text(tx(Res.string.wct_speed_x, s.speed), Modifier.weight(1f))
         Action("Slower") { s.changeSpeed((s.speed - 0.25f).coerceAtLeast(0.5f)) }
         Action("Faster") { s.changeSpeed((s.speed + 0.25f).coerceAtMost(2f)) }
     }
@@ -1277,13 +1280,13 @@ internal val musicSleepTimerChoices = listOf(0, 15, 30, 45, 60, 90)
             }
             if (queue?.skipTarget(shown, -1, repeat) != null) {
                 IconButton({ skip(-1, shown) }, Modifier.tvTarget("localPrevious")) {
-                    Icon(Icons.Outlined.SkipPrevious, "Previous track")
+                    Icon(Icons.Outlined.SkipPrevious, tx(Res.string.wct_previous_track))
                 }
             }
             Action(if (paused) "Resume" else "Pause") { MediaDesk.paused.value = !paused }
             if (queue?.skipTarget(shown, 1, repeat) != null) {
                 IconButton({ skip(1, shown) }, Modifier.tvTarget("localNext")) {
-                    Icon(Icons.Outlined.SkipNext, "Next track")
+                    Icon(Icons.Outlined.SkipNext, tx(Res.string.wct_next_track))
                 }
             }
             Action("Stop") { MediaDesk.stop() }
@@ -1313,7 +1316,7 @@ internal val musicSleepTimerChoices = listOf(0, 15, 30, 45, 60, 90)
                 }
             }
         }
-        Text("Local queue   ·   ${s.queue.size} tracks", color = accent)
+        Text(tx(Res.string.wct_local_queue_x_tracks, s.queue.size), color = accent)
         LazyColumn(Modifier.fillMaxSize()) {
             itemsIndexed(s.queue, key = { _, file -> file.path }) { index, file ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1340,18 +1343,18 @@ internal val musicSleepTimerChoices = listOf(0, 15, 30, 45, 60, 90)
             PlaybackHooks.save(value)
             config = PlaybackHooks.load()
             url = config.url
-            if (url.isBlank()) "Disconnected." else "Saved on this PC."
-        } catch (_: Exception) { "Could not save. Check the URL and file permissions." }
+            if (url.isBlank()) tx(Res.string.wct_disconnected) else tx(Res.string.wct_saved_on_this_pc)
+        } catch (_: Exception) { tx(Res.string.wct_could_not_save_check_the_url_and_file_pe) }
     }
     fun update(value: WebhookOptions) = save(HookConfig(config.url, value))
-    PanelWindow("Playback webhooks", close) {
-        Text("Shares titles, channels, chapters and viewing progress with your receiver over the Windows network. Use HTTPS or a trusted local address.")
+    PanelWindow(tx(Res.string.wct_playback_webhooks), close) {
+        Text(tx(Res.string.wct_shares_titles_channels_chapters_and_view))
         OutlinedTextField(url, { url = it; message = "" }, modifier = Modifier.fillMaxWidth(),
-            visualTransformation = PasswordVisualTransformation(), singleLine = true, label = { Text("Webhook URL") })
+            visualTransformation = PasswordVisualTransformation(), singleLine = true, label = { Text(tx(Res.string.wct_webhook_url)) })
         Row {
             Action("Save URL") {
                 if (validWebhook(url.trim())) save(HookConfig(url.trim(), o))
-                else message = "Enter HTTPS or a private LAN URL."
+                else message = tx(Res.string.wct_enter_https_or_a_private_lan_url)
             }
             if (config.url.isNotEmpty()) Action("Disconnect") { save(HookConfig("", WebhookOptions())) }
         }
@@ -1362,17 +1365,17 @@ internal val musicSleepTimerChoices = listOf(0, 15, 30, 45, 60, 90)
                 busy = true
                 scope.launch {
                     val ok = PlaybackHooks.test(target)
-                    if (target.url == config.url) message = if (ok) "Test accepted." else "Test failed. Check the receiver."
+                    if (target.url == config.url) message = if (ok) tx(Res.string.wct_test_accepted) else tx(Res.string.wct_test_failed_check_the_receiver)
                     busy = false
                 }
-            }) { Text("Test webhook") }
-            Toggle("Send playback events", o.enabled) { update(o.copy(enabled = it)) }
-            Toggle("Movies", o.movies) { update(o.copy(movies = it)) }
-            Toggle("Episodes", o.episodes) { update(o.copy(episodes = it)) }
-            Toggle("Live TV", o.live) { update(o.copy(live = it)) }
-            Toggle("Chapters", o.chapters) { update(o.copy(chapters = it)) }
-            Toggle("Credits", o.credits) { update(o.copy(credits = it)) }
-            Toggle("Continuous episodes", o.continuous) { update(o.copy(continuous = it)) }
+            }) { Text(tx(Res.string.wct_test_webhook)) }
+            Toggle(tx(Res.string.wct_send_playback_events), o.enabled) { update(o.copy(enabled = it)) }
+            Toggle(tx(Res.string.wct_movies), o.movies) { update(o.copy(movies = it)) }
+            Toggle(tx(Res.string.wct_episodes), o.episodes) { update(o.copy(episodes = it)) }
+            Toggle(tx(Res.string.wct_live_tv), o.live) { update(o.copy(live = it)) }
+            Toggle(tx(Res.string.wct_chapters), o.chapters) { update(o.copy(chapters = it)) }
+            Toggle(tx(Res.string.wct_credits), o.credits) { update(o.copy(credits = it)) }
+            Toggle(tx(Res.string.wct_continuous_episodes), o.continuous) { update(o.copy(continuous = it)) }
         }
     }
 }

@@ -57,7 +57,7 @@ internal fun WebDavBrowser(lib: MusicLibrary, play: (List<LibraryTrack>, Int) ->
     }
     val active = server
     LaunchedEffect(active) { if (active != null && contents == null) open(emptyList()) }
-    if (failure) Text("Could not read this folder. Check the HTTPS address, login and permissions.",
+    if (failure) Text(tx(Res.string.wct_could_not_read_this_folder_check_the_htt),
         color = MaterialTheme.colorScheme.error)
     if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (active == null) {
@@ -66,21 +66,21 @@ internal fun WebDavBrowser(lib: MusicLibrary, play: (List<LibraryTrack>, Int) ->
         var password by remember { mutableStateOf("") }
         var keep by remember { mutableStateOf(false) }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Connect a WebDAV folder", style = MaterialTheme.typography.titleLarge)
-            Text("Browse your own music, play directly from the server or save original files for offline playback.")
+            Text(tx(Res.string.wct_connect_a_webdav_folder), style = MaterialTheme.typography.titleLarge)
+            Text(tx(Res.string.wct_browse_your_own_music_play_directly_from))
             OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Folder address") }, placeholder = { Text("https://example.org/music/") })
+                label = { Text(tx(Res.string.wct_folder_address)) }, placeholder = { Text("https://example.org/music/") })
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(user, { user = it }, Modifier.weight(1f), singleLine = true, label = { Text("Username") })
+                OutlinedTextField(user, { user = it }, Modifier.weight(1f), singleLine = true, label = { Text(tx(Res.string.wct_username)) })
                 OutlinedTextField(password, { password = it }, Modifier.weight(1f), singleLine = true,
-                    label = { Text("Password") }, visualTransformation = PasswordVisualTransformation())
+                    label = { Text(tx(Res.string.wct_password)) }, visualTransformation = PasswordVisualTransformation())
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(keep, { keep = it })
-                Text("Remember on this PC")
+                Text(tx(Res.string.wct_remember_on_this_pc))
                 Spacer(Modifier.weight(1f))
                 Button({ open(emptyList(), url, user.trim(), password, keep) }, enabled = !loading && url.isNotBlank()) {
-                    Text("Connect")
+                    Text(tx(Res.string.wct_connect))
                 }
             }
         }
@@ -90,24 +90,24 @@ internal fun WebDavBrowser(lib: MusicLibrary, play: (List<LibraryTrack>, Int) ->
     PlatformBackHandler(enabled = path.size > 1) { parent() }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(path.joinToString("   /   ") { it.name }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        TextButton({ open(path) }, enabled = !loading) { Text("Refresh") }
+        TextButton({ open(path) }, enabled = !loading) { Text(tx(Res.string.wct_refresh)) }
         TextButton({
             lib.connectDav(null)
             path = emptyList()
             contents = null
             failure = false
-        }, enabled = !loading) { Text("Disconnect") }
+        }, enabled = !loading) { Text(tx(Res.string.wct_disconnect)) }
     }
     contents?.let { listing ->
         key(path) {
             RemoteSongs(lib, active, path.last().name, listing.tracks, play, stream,
-                if (path.size > 1) "Up a folder" else null, ::parent) {
+                if (path.size > 1) tx(Res.string.wct_up_a_folder) else null, ::parent) {
                 items(listing.folders) { folder ->
                     TvChoice(folder.name, false, Icons.Outlined.Folder, modifier = Modifier.fillMaxWidth()) {
                         open(path + folder)
                     }
                 }
-                if (listing.folders.isEmpty() && listing.tracks.isEmpty()) item { Text("No music in this folder.") }
+                if (listing.folders.isEmpty() && listing.tracks.isEmpty()) item { Text(tx(Res.string.wct_no_music_in_this_folder)) }
             }
         }
     }

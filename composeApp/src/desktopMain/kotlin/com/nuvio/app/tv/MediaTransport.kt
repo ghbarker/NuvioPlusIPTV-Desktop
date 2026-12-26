@@ -7,6 +7,9 @@
  */
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -84,7 +87,7 @@ internal fun NowPlayingHeader(room: MediaDesk.Room, tile: MediaTile) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         IconButton(room::goBack, Modifier.tvTarget("mediaBack", first = true)) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to results", tint = Color.White)
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, tx(Res.string.wct_back_to_results), tint = Color.White)
         }
         Column(Modifier.weight(1f)) {
             Text(tile.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -94,11 +97,11 @@ internal fun NowPlayingHeader(room: MediaDesk.Room, tile: MediaTile) {
         }
         if (!room.music && !tile.live && !tile.upcoming) {
             IconButton(room.catalog::restart, Modifier.tvTarget("mediaRestart")) {
-                Icon(Icons.Outlined.Replay, "Start from beginning", tint = Color.White)
+                Icon(Icons.Outlined.Replay, tx(Res.string.wct_start_from_beginning), tint = Color.White)
             }
         }
         IconButton({ toggleDesktopAppFullscreen() }, Modifier.tvTarget("mediaFullscreen")) {
-            Icon(Icons.Outlined.Fullscreen, "Toggle window fullscreen", tint = Color.White)
+            Icon(Icons.Outlined.Fullscreen, tx(Res.string.wct_toggle_window_fullscreen), tint = Color.White)
         }
     }
 }
@@ -190,12 +193,12 @@ internal fun MusicOnlineQueue(model: MediaCatalog, watch: () -> Unit) {
     val current = model.playing
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (queue.isNotEmpty()) TvChoice("Queue", model.showMusicQueue, Icons.Outlined.QueueMusic) {
+        if (queue.isNotEmpty()) TvChoice(tx(Res.string.wct_queue), model.showMusicQueue, Icons.Outlined.QueueMusic) {
             model.showMusicQueue = !model.showMusicQueue
         }
-        if (model.musicMixTracks().isNotEmpty()) TvChoice("Start mix", false, Icons.Outlined.Radio, click = model::startMusicMix)
-        if (model.hasRadio) TvChoice("Start radio", false, Icons.Outlined.Radio) { model.startRadio() }
-        TvChoice("Watch on YouTube", false, Icons.Outlined.Videocam, click = watch)
+        if (model.musicMixTracks().isNotEmpty()) TvChoice(tx(Res.string.wct_start_mix), false, Icons.Outlined.Radio, click = model::startMusicMix)
+        if (model.hasRadio) TvChoice(tx(Res.string.wct_start_radio), false, Icons.Outlined.Radio) { model.startRadio() }
+        TvChoice(tx(Res.string.wct_watch_on_youtube), false, Icons.Outlined.Videocam, click = watch)
     }
     if (model.showMusicQueue) {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 174.dp).padding(horizontal = 12.dp, vertical = 4.dp),
@@ -205,13 +208,13 @@ internal fun MusicOnlineQueue(model: MediaCatalog, watch: () -> Unit) {
                 MusicLine(song.title, song.author, playing, open = { model.playMusicFromQueue(song) }) {
                     if (!playing) {
                         if (index > 0) IconButton({ model.moveMusicQueueItem(song, -1) }, Modifier.tvTarget("Move ${song.title} up")) {
-                            Icon(Icons.Outlined.KeyboardArrowUp, "Move up")
+                            Icon(Icons.Outlined.KeyboardArrowUp, tx(Res.string.wct_move_up))
                         }
                         if (index < queue.lastIndex) IconButton({ model.moveMusicQueueItem(song, 1) }, Modifier.tvTarget("Move ${song.title} down")) {
-                            Icon(Icons.Outlined.KeyboardArrowDown, "Move down")
+                            Icon(Icons.Outlined.KeyboardArrowDown, tx(Res.string.wct_move_down))
                         }
                         IconButton({ model.removeFromMusicQueue(song) }, Modifier.tvTarget("Remove ${song.title}")) {
-                            Icon(Icons.Outlined.Close, "Remove from queue")
+                            Icon(Icons.Outlined.Close, tx(Res.string.wct_remove_from_queue))
                         }
                     }
                 }
@@ -238,25 +241,25 @@ internal fun PlaybackBar(
                 Icon(icon, label, tint = if (enabled) Color.White else Color.DarkGray)
             }
         }
-        action(Icons.Outlined.SkipPrevious, "Previous", previous) { move(-1) }
-        action(Icons.Outlined.Replay10, "Back 10 seconds", seek) { command(122) }
+        action(Icons.Outlined.SkipPrevious, tx(Res.string.wct_previous), previous) { move(-1) }
+        action(Icons.Outlined.Replay10, tx(Res.string.wct_back_10_seconds), seek) { command(122) }
         action(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-            if (playing) "Pause" else "Play", active) { command(if (playing) 121 else 120) }
-        action(Icons.Outlined.Forward30, "Forward 30 seconds", seek) { command(123) }
-        action(Icons.Outlined.SkipNext, "Next", next) { move(1) }
+            if (playing) tx(Res.string.wct_pause) else tx(Res.string.wct_play), active) { command(if (playing) 121 else 120) }
+        action(Icons.Outlined.Forward30, tx(Res.string.wct_forward_30_seconds), seek) { command(123) }
+        action(Icons.Outlined.SkipNext, tx(Res.string.wct_next), next) { move(1) }
         Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             if (!active) {
                 val problem = (state?.error ?: 0) != 0 || waiting
-                Text(if (problem) "Unable to play here. Open the original page above." else "Opening playerâ€¦",
+                Text(if (problem) tx(Res.string.wct_unable_to_play_here_open_the_original_pa) else tx(Res.string.wct_opening_player),
                     color = Color.LightGray, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            } else if (!seek) Text("Live", color = Color.White)
+            } else if (!seek) Text(tx(Res.string.wct_live), color = Color.White)
             else MediaSeek(state?.position ?: 0, duration) { command(130000 + (it * 10000).toInt()) }
         }
         action(if (muted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
-            if (muted) "Unmute" else "Mute", active) { command(if (muted) 125 else 124) }
+            if (muted) tx(Res.string.wct_unmute) else tx(Res.string.wct_mute), active) { command(if (muted) 125 else 124) }
         if (musicRepeat != null) {
             action(if (musicRepeat == MusicRepeatMode.One) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat,
-                "Repeat ${musicRepeat.label.lowercase()}", active, cycleRepeat)
+                tx(Res.string.wct_repeat_x, shown(musicRepeat.label).lowercase()), active, cycleRepeat)
         }
     }
 }

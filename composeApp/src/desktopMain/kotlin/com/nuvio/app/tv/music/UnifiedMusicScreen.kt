@@ -5,6 +5,10 @@
  */
 package com.nuvio.app.tv.music
 
+import com.nuvio.app.core.i18n.shownMix
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import com.nuvio.app.features.livetv.ui.ChipRow
@@ -136,7 +140,7 @@ internal fun UnifiedMusicScreen(
     val downloadState by controller.onlineDownloads.state.collectAsState()
     LaunchedEffect(downloadState.waitingForUnmetered) {
         if (downloadState.waitingForUnmetered) {
-            NuvioToastController.show("Music downloads will start when the connection isn't metered.")
+            NuvioToastController.show(tx(Res.string.wct_music_downloads_will_start_when_the_conn))
         }
     }
     val likedOnline by controller.likedOnlineSongs.collectAsState()
@@ -260,7 +264,7 @@ internal fun UnifiedMusicScreen(
                 val localGroups = remember(shelf) { musicDiscover(shelf) }
                 if (localGroups.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
-                    MusicSectionHeading("From your PC", "Unplayed tracks in your local library")
+                    MusicSectionHeading(tx(Res.string.wct_from_your_pc), tx(Res.string.wct_unplayed_tracks_in_your_local_library))
                     Spacer(Modifier.height(10.dp))
                     DragRow(
                         contentPadding = PaddingValues(horizontal = 24.dp),
@@ -283,14 +287,14 @@ internal fun UnifiedMusicScreen(
                                         cornerRadius = 10.dp,
                                     )
                                     Text(
-                                        name.substringAfterLast('\n').ifBlank { "Singles" },
+                                        name.substringAfterLast('\n').ifBlank { tx(Res.string.wct_singles) },
                                         color = Color.White,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        "${tracks.size} tracks",
+                                        tx(Res.string.wct_x_tracks, tracks.size),
                                         color = MusicTextSecondary,
                                         fontSize = 12.sp,
                                     )
@@ -310,17 +314,17 @@ internal fun UnifiedMusicScreen(
                 }
                 if (localLiked.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
-                    MusicSectionHeading("Local liked songs", "${localLiked.size} on this PC")
+                    MusicSectionHeading(tx(Res.string.wct_local_liked_songs), tx(Res.string.wct_x_on_this_pc, localLiked.size))
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.padding(horizontal = 24.dp)) {
                         OutlinedButton(onClick = { controller.selectTab(UnifiedMusicTab.Local) }) {
-                            Text("Open in Local tab")
+                            Text(tx(Res.string.wct_open_in_local_tab))
                         }
                     }
                 }
                 if (shelf.playlists.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
-                    MusicSectionHeading("Local playlists", "${shelf.playlists.size} saved")
+                    MusicSectionHeading(tx(Res.string.wct_local_playlists), tx(Res.string.wct_x_saved, shelf.playlists.size))
                     Spacer(Modifier.height(8.dp))
                     DragRow(
                         contentPadding = PaddingValues(horizontal = 24.dp),
@@ -343,7 +347,7 @@ internal fun UnifiedMusicScreen(
                                         cornerRadius = 8.dp,
                                     )
                                     Text(name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${ids.size} songs", color = MusicTextSecondary, fontSize = 12.sp)
+                                    Text(tx(Res.string.wct_x_songs, ids.size), color = MusicTextSecondary, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -351,7 +355,7 @@ internal fun UnifiedMusicScreen(
                 }
                 if (localRecent.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
-                    MusicSectionHeading("Recently played on this PC")
+                    MusicSectionHeading(tx(Res.string.wct_recently_played_on_this_pc))
                     Spacer(Modifier.height(8.dp))
                     Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         localRecent.take(5).forEach { track ->
@@ -386,8 +390,8 @@ internal fun UnifiedMusicScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Local & Servers", style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.weight(1f))
-                    TvChoice("Add local files", false, Icons.Outlined.LibraryMusic) { controller.host.chooseMusic() }
+                    Text(tx(Res.string.wct_local_servers), style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.weight(1f))
+                    TvChoice(tx(Res.string.wct_add_local_files), false, Icons.Outlined.LibraryMusic) { controller.host.chooseMusic() }
                 }
                 controller.host.Library(downloadsOnly = false, onNowPlaying = onOpenNowPlaying)
             }
@@ -425,9 +429,9 @@ internal fun UnifiedMusicScreen(
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Music Party", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        Text(tx(Res.string.wct_music_party_2), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         IconButton(onClick = { showPartyDialog = false }) {
-                            Icon(Icons.Outlined.Close, "Close")
+                            Icon(Icons.Outlined.Close, tx(Res.string.wct_close))
                         }
                     }
                     Box(Modifier.weight(1f, fill = false)) {
@@ -453,17 +457,17 @@ internal fun UnifiedMusicScreen(
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "Music Settings & Integrations",
+                            tx(Res.string.wct_music_settings_integrations),
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.weight(1f),
                         )
                         IconButton(onClick = { showSettingsDialog = false }) {
-                            Icon(Icons.Outlined.Close, "Close")
+                            Icon(Icons.Outlined.Close, tx(Res.string.wct_close))
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TvChoice("Playback & Sound", !settingsTabIntegrations) { settingsTabIntegrations = false }
-                        TvChoice("Integrations & Downloads", settingsTabIntegrations) { settingsTabIntegrations = true }
+                        TvChoice(tx(Res.string.wct_playback_sound), !settingsTabIntegrations) { settingsTabIntegrations = false }
+                        TvChoice(tx(Res.string.wct_integrations_downloads), settingsTabIntegrations) { settingsTabIntegrations = true }
                     }
                     HorizontalDivider()
                     Column(
@@ -711,12 +715,12 @@ private fun MusicTopNavigationBar(
             ) {
                 Icon(
                     icon,
-                    contentDescription = tab.label,
+                    contentDescription = shown(tab.label),
                     tint = if (selected) onAccent else Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.size(18.dp),
                 )
                 if (!narrow || selected) Text(
-                    tab.label,
+                    shown(tab.label),
                     color = if (selected) onAccent else Color.White.copy(alpha = 0.88f),
                     fontSize = 13.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -740,7 +744,7 @@ private fun MusicTopNavigationBar(
 
         TopRoundIconButton(
             icon = Icons.Outlined.Groups,
-            label = "Music Party",
+            label = tx(Res.string.wct_music_party_2),
             selected = partyRunning,
             onClick = onOpenParty,
         )
@@ -753,7 +757,7 @@ private fun MusicTopNavigationBar(
 
         TopRoundIconButton(
             icon = Icons.Outlined.Settings,
-            label = "Music Settings",
+            label = tx(Res.string.wct_music_settings),
             selected = false,
             onClick = onOpenSettings,
         )
@@ -811,7 +815,7 @@ private fun MusicAccountTopButton(
     avatar: String?,
     onClick: () -> Unit,
 ) {
-    val label = name ?: "Sign in to YouTube Music"
+    val label = name ?: tx(Res.string.wct_sign_in_to_youtube_music)
     if (avatar.isNullOrBlank()) {
         TopRoundIconButton(Icons.Outlined.AccountCircle, label, selected = name != null, onClick = onClick)
         return
@@ -900,21 +904,21 @@ private fun UnifiedHomeTab(
         }
         state.error != null && state.shelves.isEmpty() && !hasPersonal -> {
             MusicCenteredMessage(
-                title = "Couldn't load YouTube Music",
+                title = tx(Res.string.wct_couldn_t_load_youtube_music),
                 message = state.error,
-                primaryLabel = "Try again",
+                primaryLabel = tx(Res.string.wct_try_again),
                 onPrimary = onRetry,
-                secondaryLabel = "Open Local music",
+                secondaryLabel = tx(Res.string.wct_open_local_music),
                 onSecondary = onOpenLocal,
             )
         }
         state.shelves.isEmpty() && !hasPersonal -> {
             MusicCenteredMessage(
-                title = "No music shelves yet",
-                message = "Play a song or open Local music to get started.",
-                primaryLabel = "Refresh",
+                title = tx(Res.string.wct_no_music_shelves_yet),
+                message = tx(Res.string.wct_play_a_song_or_open_local_music_to_get_s),
+                primaryLabel = tx(Res.string.wct_refresh),
                 onPrimary = onRetry,
-                secondaryLabel = "Local music",
+                secondaryLabel = tx(Res.string.wct_local_music),
                 onSecondary = onOpenLocal,
             )
         }
@@ -963,8 +967,8 @@ private fun UnifiedHomeTab(
                 if (curation.quickPicks.isNotEmpty()) {
                     item(key = "curated-quick-picks") {
                         CuratedSongsShelfRow(
-                            title = "Quick Picks",
-                            subtitle = "Picked from your listening and fresh radio tracks",
+                            title = tx(Res.string.wct_quick_picks),
+                            subtitle = tx(Res.string.wct_picked_from_your_listening_and_fresh_rad),
                             songs = curation.quickPicks,
                             onPlay = onPlaySongs,
                         )
@@ -978,8 +982,8 @@ private fun UnifiedHomeTab(
                 if (curation.jumpBackIn.isNotEmpty()) {
                     item(key = "curated-jump-back") {
                         CuratedSongsShelfRow(
-                            title = "Jump Back In",
-                            subtitle = "Your recent listens",
+                            title = tx(Res.string.wct_jump_back_in),
+                            subtitle = tx(Res.string.wct_your_recent_listens),
                             songs = curation.jumpBackIn,
                             onPlay = onPlaySongs,
                         )
@@ -988,8 +992,8 @@ private fun UnifiedHomeTab(
                 if (curation.onRepeat.isNotEmpty()) {
                     item(key = "curated-on-repeat") {
                         CuratedSongsShelfRow(
-                            title = "On Repeat",
-                            subtitle = "Songs you can't stop playing",
+                            title = tx(Res.string.wct_on_repeat_2),
+                            subtitle = tx(Res.string.wct_songs_you_can_t_stop_playing),
                             songs = curation.onRepeat,
                             onPlay = onPlaySongs,
                         )
@@ -1007,8 +1011,8 @@ private fun UnifiedHomeTab(
                 if (curation.forgotten.isNotEmpty()) {
                     item(key = "curated-forgotten") {
                         CuratedSongsShelfRow(
-                            title = "Forgotten favorites",
-                            subtitle = "Tracks you loved a while back",
+                            title = tx(Res.string.wct_forgotten_favorites),
+                            subtitle = tx(Res.string.wct_tracks_you_loved_a_while_back),
                             songs = curation.forgotten,
                             onPlay = onPlaySongs,
                         )
@@ -1018,7 +1022,7 @@ private fun UnifiedHomeTab(
                 if (state.accountShelves.isNotEmpty()) {
                     item(key = "account-shelves-header") {
                         Text(
-                            "FROM YOUR ACCOUNT",
+                            tx(Res.string.wct_from_your_account),
                             color = MusicTextMuted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -1034,7 +1038,7 @@ private fun UnifiedHomeTab(
                 if (state.shelves.isNotEmpty()) {
                     item(key = "ytm-shelves-header") {
                         Text(
-                            "YOUTUBE MUSIC",
+                            tx(Res.string.wct_youtube_music),
                             color = MusicTextMuted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -1113,7 +1117,7 @@ private fun MusicHeroBanner(
                     }
                 }
                 Text(
-                    text = item.title,
+                    text = shownMix(item.title),
                     color = Color.White,
                     fontSize = 36.sp,
                     lineHeight = 40.sp,
@@ -1123,7 +1127,7 @@ private fun MusicHeroBanner(
                 )
                 if (item.subtitle.isNotBlank()) {
                     Text(
-                        text = item.subtitle,
+                        text = shownMix(item.subtitle),
                         color = MusicTextSecondary,
                         fontSize = 14.sp,
                         maxLines = 2,
@@ -1134,7 +1138,7 @@ private fun MusicHeroBanner(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     HeroPillButton(
                         icon = Icons.Outlined.PlayArrow,
-                        label = if (item.videoId != null) "Play" else "Open",
+                        label = if (item.videoId != null) tx(Res.string.wct_play) else tx(Res.string.wct_open),
                         primary = true,
                         accent = accent,
                         onAccent = onAccent,
@@ -1143,7 +1147,7 @@ private fun MusicHeroBanner(
                     if (!item.browseId.isNullOrBlank()) {
                         HeroPillButton(
                             icon = Icons.Outlined.ChevronRight,
-                            label = "Details",
+                            label = tx(Res.string.wct_details),
                             primary = false,
                             accent = accent,
                             onAccent = onAccent,
@@ -1239,8 +1243,8 @@ private fun UnifiedDiscoverTab(
     ) {
         item(key = "discover-header") {
             Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Discover", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                Text("Fresh releases, weekly mixes, and artists matched to your taste", color = MusicTextSecondary, fontSize = 14.sp)
+                Text(tx(Res.string.wct_discover), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                Text(tx(Res.string.wct_fresh_releases_weekly_mixes_and_artists), color = MusicTextSecondary, fontSize = 14.sp)
             }
         }
         if (loading && !hasDiscover) {
@@ -1252,9 +1256,9 @@ private fun UnifiedDiscoverTab(
         } else if (!hasDiscover) {
             item(key = "discover-empty") {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Learning your taste", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tx(Res.string.wct_learning_your_taste), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Play a few songs from Home or Search and Discover Weekly, Release Radar, and Fans also like will build automatically.",
+                        tx(Res.string.wct_play_a_few_songs_from_home_or_search_and),
                         color = MusicTextSecondary,
                         fontSize = 14.sp,
                     )
@@ -1264,8 +1268,8 @@ private fun UnifiedDiscoverTab(
             curation.discoverWeekly?.let { weekly ->
                 item(key = "discover-weekly") {
                     CuratedSongsShelfRow(
-                        title = "Discover Weekly",
-                        subtitle = "Fresh picks built from your listening",
+                        title = tx(Res.string.wct_discover_weekly),
+                        subtitle = tx(Res.string.wct_fresh_picks_built_from_your_listening),
                         songs = weekly.tracks,
                         onPlay = onPlaySongs,
                     )
@@ -1274,7 +1278,7 @@ private fun UnifiedDiscoverTab(
             if (curation.releaseRadar.isNotEmpty()) {
                 item(key = "release-radar") {
                     Column(Modifier.fillMaxWidth()) {
-                        MusicSectionHeading("Release Radar", "New albums and singles from your artists")
+                        MusicSectionHeading(tx(Res.string.wct_release_radar), tx(Res.string.wct_new_albums_and_singles_from_your_artists))
                         Spacer(Modifier.height(10.dp))
                         ScrollableMusicRow {
                             itemsIndexed(curation.releaseRadar, key = { idx, r -> "${r.browseId}#$idx" }) { _, release ->
@@ -1297,7 +1301,7 @@ private fun UnifiedDiscoverTab(
             if (curation.fansAlsoLike.isNotEmpty()) {
                 item(key = "fans-also-like") {
                     Column(Modifier.fillMaxWidth()) {
-                        MusicSectionHeading("Fans also like", "Artists in your neighborhood")
+                        MusicSectionHeading(tx(Res.string.wct_fans_also_like), tx(Res.string.wct_artists_in_your_neighborhood))
                         Spacer(Modifier.height(10.dp))
                         ScrollableMusicRow {
                             items(curation.fansAlsoLike, key = { it.browseId }) { artist ->
@@ -1340,7 +1344,7 @@ private fun UnifiedExploreTab(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     IconButton(onClick = onMoodBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, tx(Res.string.wct_back), tint = Color.White)
                     }
                     Text(selected.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
@@ -1353,9 +1357,9 @@ private fun UnifiedExploreTab(
                 }
                 state.moodError != null -> item(key = "mood-error") {
                     MusicCenteredMessage(
-                        title = "Couldn't load ${selected.title}",
+                        title = tx(Res.string.wct_couldn_t_load_x, selected.title),
                         message = state.moodError,
-                        primaryLabel = "Try again",
+                        primaryLabel = tx(Res.string.wct_try_again),
                         onPrimary = { onMoodClick(selected) },
                     )
                 }
@@ -1373,9 +1377,9 @@ private fun UnifiedExploreTab(
             CircularProgressIndicator()
         }
         state.error != null && !hasAnything -> MusicCenteredMessage(
-            title = "Couldn't load Explore",
+            title = tx(Res.string.wct_couldn_t_load_explore),
             message = state.error,
-            primaryLabel = "Try again",
+            primaryLabel = tx(Res.string.wct_try_again),
             onPrimary = onRetry,
         )
         else -> LazyColumn(
@@ -1385,8 +1389,8 @@ private fun UnifiedExploreTab(
         ) {
             item(key = "explore-header") {
                 Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Explore", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                    Text("Moods, moments, genres, new releases and charts", color = MusicTextSecondary, fontSize = 14.sp)
+                    Text(tx(Res.string.wct_explore), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                    Text(tx(Res.string.wct_moods_moments_genres_new_releases_and_ch), color = MusicTextSecondary, fontSize = 14.sp)
                 }
             }
             itemsIndexed(state.sections, key = { i, s -> "sec:${s.title}#$i" }) { _, section ->
@@ -1412,13 +1416,13 @@ private fun UnifiedExploreTab(
                 }
             }
             if (state.releases.isNotEmpty()) {
-                item(key = "explore-new-releases-hdr") { MusicSectionHeading("New Releases") }
+                item(key = "explore-new-releases-hdr") { MusicSectionHeading(tx(Res.string.wct_new_releases)) }
                 itemsIndexed(state.releases, key = { i, s -> "rel:${s.title}#$i" }) { _, shelf ->
                     MusicShelfHorizontalRow(shelf = shelf, onItemClick = { idx -> onShelfItemClick(shelf, idx) })
                 }
             }
             if (state.charts.isNotEmpty()) {
-                item(key = "explore-charts-hdr") { MusicSectionHeading("Charts") }
+                item(key = "explore-charts-hdr") { MusicSectionHeading(tx(Res.string.wct_charts)) }
                 itemsIndexed(state.charts, key = { i, s -> "cht:${s.title}#$i" }) { _, shelf ->
                     MusicShelfHorizontalRow(shelf = shelf, onItemClick = { idx -> onShelfItemClick(shelf, idx) })
                 }
@@ -1498,7 +1502,7 @@ private fun UnifiedLibraryTab(
     ) {
         item(key = "lib-header") {
             Text(
-                "Library",
+                tx(Res.string.wct_library),
                 color = Color.White,
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
@@ -1518,14 +1522,14 @@ private fun UnifiedLibraryTab(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(Icons.Outlined.AccountCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
-                        Text("Sign in to YouTube Music", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(tx(Res.string.wct_sign_in_to_youtube_music), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "Access your Liked Music and playlists from YouTube Music with a quick TV activation code.",
+                            tx(Res.string.wct_access_your_liked_music_and_playlists_fr),
                             color = MusicTextSecondary,
                             fontSize = 14.sp,
                         )
                         Spacer(Modifier.height(4.dp))
-                        Button(onClick = onSignIn) { Text("Sign in with TV code") }
+                        Button(onClick = onSignIn) { Text(tx(Res.string.wct_sign_in_with_tv_code)) }
                     }
                 }
             }
@@ -1543,7 +1547,7 @@ private fun UnifiedLibraryTab(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(state.error, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-                    OutlinedButton(onClick = onRetry) { Text("Retry") }
+                    OutlinedButton(onClick = onRetry) { Text(tx(Res.string.wct_retry)) }
                 }
             }
         }
@@ -1551,8 +1555,8 @@ private fun UnifiedLibraryTab(
         if (allLiked.isNotEmpty()) {
             item(key = "lib-liked") {
                 CuratedSongsShelfRow(
-                    title = "Liked Music",
-                    subtitle = "${allLiked.size} songs",
+                    title = tx(Res.string.wct_liked_music),
+                    subtitle = tx(Res.string.wct_x_songs, allLiked.size),
                     songs = allLiked,
                     onPlay = onPlaySongs,
                 )
@@ -1561,7 +1565,7 @@ private fun UnifiedLibraryTab(
         if (state.playlists.isNotEmpty()) {
             item(key = "lib-playlists") {
                 Column(Modifier.fillMaxWidth()) {
-                    MusicSectionHeading("Your Playlists", "${state.playlists.size} playlists")
+                    MusicSectionHeading(tx(Res.string.wct_your_playlists), tx(Res.string.wct_x_playlists, state.playlists.size))
                     Spacer(Modifier.height(10.dp))
                     ScrollableMusicRow {
                         itemsIndexed(state.playlists, key = { i, p -> "pl:${p.browseId ?: p.title}#$i" }) { _, playlist ->
@@ -1574,7 +1578,7 @@ private fun UnifiedLibraryTab(
         if (downloadedOnline.isNotEmpty()) {
             item(key = "lib-offline-online") {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MusicSectionHeading("Downloaded Tracks", "${downloadedOnline.size} saved offline")
+                    MusicSectionHeading(tx(Res.string.wct_downloaded_tracks), tx(Res.string.wct_x_saved_offline, downloadedOnline.size))
                     Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         downloadedOnline.forEachIndexed { idx, song ->
                             OnlineTrackRow(
@@ -1627,12 +1631,12 @@ private fun UnifiedSearchTab(
                     onValueChange = onQueryChange,
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    placeholder = { Text("Search songs, artists, albums, playlists…") },
+                    placeholder = { Text(tx(Res.string.wct_search_songs_artists_albums_playlists)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     trailingIcon = {
                         if (state.query.isNotEmpty()) {
                             IconButton(onClick = { onQueryChange(""); onSubmit("") }) {
-                                Icon(Icons.Outlined.Close, "Clear search")
+                                Icon(Icons.Outlined.Close, tx(Res.string.wct_clear_search))
                             }
                         }
                     },
@@ -1640,7 +1644,7 @@ private fun UnifiedSearchTab(
                     keyboardActions = KeyboardActions(onSearch = { onSubmit(state.query) }),
                 )
                 Button(onClick = { onSubmit(state.query) }, enabled = state.query.isNotBlank()) {
-                    Text("Search")
+                    Text(tx(Res.string.wct_search))
                 }
             }
         }
@@ -1658,7 +1662,7 @@ private fun UnifiedSearchTab(
         item(key = "search-filters") {
             ChipRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(SearchFilter.entries) { filter ->
-                    TvChoice(filter.label, state.filter == filter) { onFilterChange(filter) }
+                    TvChoice(shown(filter.label), state.filter == filter) { onFilterChange(filter) }
                 }
             }
         }
@@ -1674,7 +1678,7 @@ private fun UnifiedSearchTab(
             }
         } else if (state.rows.isEmpty() && state.query.isNotBlank()) {
             item(key = "search-empty") {
-                Text("No results for \"${state.query}\".", color = MusicTextSecondary)
+                Text(tx(Res.string.wct_no_results_for_x, state.query), color = MusicTextSecondary)
             }
         } else {
             topTracks.firstOrNull()?.let { top ->
@@ -1691,7 +1695,7 @@ private fun UnifiedSearchTab(
                         ) {
                             MusicArtworkBox(top.thumbnailUrl, modifier = Modifier.size(84.dp), cornerRadius = 12.dp)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                MusicBadge("TOP RESULT", MaterialTheme.colorScheme.primary)
+                                MusicBadge(tx(Res.string.wct_top_result), MaterialTheme.colorScheme.primary)
                                 Text(top.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(top.artist, color = MusicTextSecondary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -1705,7 +1709,7 @@ private fun UnifiedSearchTab(
                             Button(onClick = { onPlaySongs(listOf(top) + tracks, 0) }) {
                                 Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Play")
+                                Text(tx(Res.string.wct_play))
                             }
                         }
                     }
@@ -1715,7 +1719,7 @@ private fun UnifiedSearchTab(
             if (tracks.isNotEmpty()) {
                 item(key = "search-tracks-hdr") {
                     Text(
-                        if (state.filter == SearchFilter.VIDEOS) "Videos" else "Songs & Videos",
+                        if (state.filter == SearchFilter.VIDEOS) tx(Res.string.wct_videos) else tx(Res.string.wct_songs_videos),
                         color = Color.White,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
@@ -1734,7 +1738,7 @@ private fun UnifiedSearchTab(
 
             if (browses.isNotEmpty()) {
                 item(key = "search-browses-hdr") {
-                    Text("Albums, Artists & Playlists", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text(tx(Res.string.wct_albums_artists_playlists), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 }
                 item(key = "search-browses-row") {
                     DragRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1755,7 +1759,7 @@ private fun UnifiedSearchTab(
                         if (state.loadingMore) {
                             CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
                         } else {
-                            OutlinedButton(onClick = onLoadMore) { Text("Show more") }
+                            OutlinedButton(onClick = onLoadMore) { Text(tx(Res.string.wct_show_more)) }
                         }
                     }
                 }
@@ -1788,7 +1792,7 @@ private fun MusicDetailOverlay(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White)
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, tx(Res.string.wct_back), tint = Color.White)
                 }
                 if (page != null) {
                     MusicArtworkBox(
@@ -1798,9 +1802,9 @@ private fun MusicDetailOverlay(
                         circular = isArtist,
                     )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(page.title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(shownMix(page.title), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (page.subtitle.isNotBlank()) {
-                            Text(page.subtitle, color = MusicTextSecondary, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(shownMix(page.subtitle), color = MusicTextSecondary, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         if (!page.description.isNullOrBlank()) {
                             Text(page.description, color = MusicTextMuted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -1811,17 +1815,17 @@ private fun MusicDetailOverlay(
                                 Button(onClick = { onPlaySongs(page.songs, 0) }) {
                                     Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Play all")
+                                    Text(tx(Res.string.wct_play_all))
                                 }
                                 OutlinedButton(onClick = { onPlaySongs(page.songs.shuffled(), 0) }) {
                                     Icon(Icons.Outlined.Shuffle, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Shuffle")
+                                    Text(tx(Res.string.wct_shuffle))
                                 }
                                 OutlinedButton(onClick = { onDownloadAll(page.songs) }) {
                                     Icon(Icons.Outlined.Download, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Download all")
+                                    Text(tx(Res.string.wct_download_all))
                                 }
                             }
                         }
@@ -1844,7 +1848,7 @@ private fun MusicDetailOverlay(
 
         if (page != null && page.songs.isNotEmpty()) {
             item(key = "detail-songs-hdr") {
-                MusicSectionHeading(if (isArtist) "Top Songs" else "Tracks", "${page.songs.size} tracks")
+                MusicSectionHeading(if (isArtist) tx(Res.string.wct_top_songs) else tx(Res.string.wct_tracks), tx(Res.string.wct_x_tracks, page.songs.size))
             }
             itemsIndexed(page.songs, key = { i, s -> "dt:${s.videoId}#$i" }) { idx, song ->
                 Box(Modifier.padding(horizontal = 24.dp)) {
@@ -1943,14 +1947,14 @@ private fun CuratedMixesShelfRow(
 ) {
     if (mixes.isEmpty()) return
     Column(Modifier.fillMaxWidth()) {
-        MusicSectionHeading("Daily Mixes", "Tailored playlists refreshed every day")
+        MusicSectionHeading(tx(Res.string.wct_daily_mixes), tx(Res.string.wct_tailored_playlists_refreshed_every_day))
         Spacer(Modifier.height(10.dp))
         ScrollableMusicRow {
             items(mixes, key = { it.id }) { mix ->
                 val cover = mix.tracks.firstOrNull()
                 MusicShelfCard(
                     item = ShelfItem(
-                        title = mix.name,
+                        title = shownMix(mix.name),
                         subtitle = mix.artists.joinToString(" · "),
                         thumbnailUrl = cover?.thumbnailUrl,
                         videoId = cover?.videoId,
@@ -2016,7 +2020,7 @@ private fun ScrollableMusicRow(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Scroll left", tint = Color.White)
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, tx(Res.string.wct_scroll_left), tint = Color.White)
             }
         }
         if (canForward) {
@@ -2037,7 +2041,7 @@ private fun ScrollableMusicRow(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Scroll right", tint = Color.White)
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, tx(Res.string.wct_scroll_right), tint = Color.White)
             }
         }
     }
@@ -2125,17 +2129,17 @@ private fun ArtistCircleCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text("Artist", color = MusicTextMuted, fontSize = 11.sp)
+        Text(tx(Res.string.wct_artist), color = MusicTextMuted, fontSize = 11.sp)
     }
 }
 
 @Composable
 private fun MusicSectionHeading(title: String, subtitle: String? = null) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-        Text(title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(shownMix(title), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (!subtitle.isNullOrBlank()) {
             Spacer(Modifier.height(2.dp))
-            Text(subtitle, color = MusicTextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(shownMix(subtitle), color = MusicTextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

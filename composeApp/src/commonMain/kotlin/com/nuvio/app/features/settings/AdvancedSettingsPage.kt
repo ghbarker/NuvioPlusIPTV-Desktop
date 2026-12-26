@@ -137,7 +137,7 @@ internal fun LazyListScope.advancedSettingsContent(
                                     saving = true
                                     try {
                                         if (withContext(Dispatchers.IO) { toggle.setEnabled(next) }) enabled = next
-                                        else com.nuvio.app.core.ui.NuvioToastController.show("Could not change the startup setting.")
+                                        else com.nuvio.app.core.ui.NuvioToastController.show(tx(Res.string.wct_could_not_change_the_startup_setting))
                                     } finally { saving = false }
                                 }
                             },
