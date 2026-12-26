@@ -151,13 +151,15 @@ internal class TvYouTubeAuth(
 
     /** This sign-in applies to all profiles. */
     val shared: Boolean get() = sharedStore != null && active === sharedStore
-    val canShare: Boolean get() = sharedStore != null && signedIn
+    /** Only one sign-in is shared at a time, so a profile with its own can't take that place from another. */
+    val canShare: Boolean
+        get() = sharedStore != null && signedIn && (shared || sharedStore.rawGet(VAULT_KEY) == null)
 
     /** "Applies to": all profiles, or this one only. */
     @Synchronized
     fun setShared(on: Boolean) {
         val everyone = sharedStore ?: return
-        if (on == shared || accounts.isEmpty()) return
+        if (on == shared || !canShare) return
         val from = active
         active = if (on) everyone else store
         // Saved in the new place before the old copy goes, so a failure in between loses nothing.
