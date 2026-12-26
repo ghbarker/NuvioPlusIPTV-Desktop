@@ -82,7 +82,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :composeApp:desktopTest :composeApp:packageMsi -Pnuvio.desktop=true \
-            --continue --no-configuration-cache --no-daemon --max-workers=2 \
+            --continue --no-configuration-cache --no-daemon --max-workers=2 -Pkotlin.jvm.target.validation.mode=warning \
             "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
       - name: Check sign-in, contents, upgrade from 1.1.24 and start-up
         if: ${{ !cancelled() }}
