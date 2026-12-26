@@ -121,8 +121,13 @@ internal class TvYouTubeAuth(
     private val tokenUrl: String = "https://www.youtube.com/o/oauth2/token",
     private val accountsListUrl: String = "https://www.youtube.com/youtubei/v1/account/accounts_list",
     private val minPollIntervalMs: Long = 5_000L,
+    /** Where a sign-in that applies to all profiles is kept (null: this one can't be shared). */
+    private val sharedStore: DesktopStorage.Store? = null,
 ) {
-    private var vault = readVault()
+    /** The profile's own store, or the shared one: a profile with a sign-in of its own keeps it. */
+    private var active: DesktopStorage.Store =
+        sharedStore?.takeIf { readVault(store).accounts.isEmpty() && readVault(it).accounts.isNotEmpty() } ?: store
+    private var vault = readVault(active)
     var revision by mutableIntStateOf(0)
         private set
 
@@ -144,8 +149,25 @@ internal class TvYouTubeAuth(
     val signedIn: Boolean get() = selectedAccount != null
     val selectedPageId: String? get() = selectedAccount?.pageId
 
-    private fun readVault(): TvAuthVault = runCatching {
-        val data = store.rawGet(VAULT_KEY) ?: return TvAuthVault()
+    /** This sign-in applies to all profiles. */
+    val shared: Boolean get() = sharedStore != null && active === sharedStore
+    val canShare: Boolean get() = sharedStore != null && signedIn
+
+    /** "Applies to": all profiles, or this one only. */
+    @Synchronized
+    fun setShared(on: Boolean) {
+        val everyone = sharedStore ?: return
+        if (on == shared || accounts.isEmpty()) return
+        val from = active
+        active = if (on) everyone else store
+        // Saved in the new place before the old copy goes, so a failure in between loses nothing.
+        saveVault(vault)
+        from.updateRaw { it.remove(VAULT_KEY) }
+        forgetOthers(this)
+    }
+
+    private fun readVault(from: DesktopStorage.Store): TvAuthVault = runCatching {
+        val data = from.rawGet(VAULT_KEY) ?: return TvAuthVault()
         val bytes = Crypt32Util.cryptUnprotectData(Base64.getDecoder().decode(data))
         try {
             jsonParser.decodeFromString<TvAuthVault>(bytes.decodeToString())
@@ -162,7 +184,14 @@ internal class TvYouTubeAuth(
         } finally {
             bytes.fill(0)
         }
-        store.updateRaw { it[VAULT_KEY] = encrypted }
+        val everyone = sharedStore?.takeIf { it === active }
+        // Signed out of the shared sign-in: the next one here is this profile's own again.
+        if (everyone != null && next.accounts.isEmpty() && vault.accounts.isNotEmpty()) active = store
+        active.updateRaw { it[VAULT_KEY] = encrypted }
+        if (everyone != null) {
+            if (active !== everyone) everyone.updateRaw { it.remove(VAULT_KEY) }
+            forgetOthers(this)
+        }
         vault = next
         if (bumpRevision) revision++
     }
@@ -509,8 +538,15 @@ internal class TvYouTubeAuth(
 
         @Synchronized
         fun forProfile(profile: String): TvYouTubeAuth = profiles.getOrPut(profile) {
-            TvYouTubeAuth(DesktopStorage.store("youtube-tv-auth-$profile"))
+            TvYouTubeAuth(
+                DesktopStorage.store("youtube-tv-auth-$profile"),
+                sharedStore = DesktopStorage.store("youtube-tv-auth-shared"),
+            )
         }
+
+        /** Other profiles read the shared sign-in again the next time they open. */
+        @Synchronized
+        private fun forgetOthers(keep: TvYouTubeAuth) { profiles.values.removeAll { it !== keep } }
 
         internal fun parseBaseJsUrl(html: String, baseOrigin: String = "https://www.youtube.com"): String? {
             val raw = baseJsPatterns.firstNotNullOfOrNull { pattern ->

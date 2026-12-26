@@ -531,4 +531,5 @@
     <string name="live_sync_shortcut_on">Synchronizácia je zapnutá</string>
     <string name="live_sync_shortcut_off">Synchronizácia je vypnutá</string>
     <string name="live_sync_shortcut_opens">Otvorí Nastavenia › Profily a synchronizácia</string>
+    <string name="account_applies_to">Platí pre</string>
 </resources>

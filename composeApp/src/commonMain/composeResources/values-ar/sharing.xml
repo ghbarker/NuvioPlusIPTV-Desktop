@@ -533,4 +533,5 @@
     <string name="live_sync_shortcut_on">المزامنة تعمل</string>
     <string name="live_sync_shortcut_off">المزامنة متوقفة</string>
     <string name="live_sync_shortcut_opens">يفتح الإعدادات › الملفات الشخصية والمزامنة</string>
+    <string name="account_applies_to">ينطبق على</string>
 </resources>

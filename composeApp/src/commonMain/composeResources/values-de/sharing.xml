@@ -529,4 +529,5 @@
     <string name="live_sync_shortcut_on">Sync ist an</string>
     <string name="live_sync_shortcut_off">Sync ist aus</string>
     <string name="live_sync_shortcut_opens">Öffnet Einstellungen › Profile &amp; Sync</string>
+    <string name="account_applies_to">Gilt für</string>
 </resources>

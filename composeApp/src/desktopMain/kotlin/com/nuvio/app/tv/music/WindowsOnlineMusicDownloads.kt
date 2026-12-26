@@ -72,7 +72,7 @@ data class OnlineMusicDownloadsState(
 )
 
 /**
- * Profile-scoped online YouTube Music track downloader for Windows desktop.
+ * Online YouTube Music track downloader for Windows desktop. Every profile sees one list of downloads.
  *
  * Streams audio via OkHttp + `appWebVpn`, writes into a `.part` temporary file,
  * atomically promotes it to the final destination on completion, deletes `.part` on
@@ -86,7 +86,7 @@ internal class WindowsOnlineMusicDownloads(
     },
     private val qualityProvider: () -> MusicAudioQuality = { MusicAudioQuality.HIGH },
     private val wifiOnlyProvider: () -> Boolean = { false },
-    private val store: DesktopStorage.Store = DesktopStorage.store("music-online-downloads-$owner"),
+    private val store: DesktopStorage.Store = sharedList(),
     private val extractAudio: suspend (String, Int) -> AudioStreamResult? = { videoId, maxBitrateKbps ->
         InAppYouTubeExtractor().extractAudioStream(videoId, maxBitrateKbps)
     },
@@ -500,6 +500,37 @@ internal class WindowsOnlineMusicDownloads(
 
     companion object {
         private const val TAG = "WindowsOnlineMusicDownloads"
+        private const val SHARED = "shared"
+        private val perProfile = Regex("""music-online-downloads-(.+)\.properties""")
+
+        /**
+         * The list of downloaded songs every profile sees. Earlier versions kept a list per profile:
+         * those are merged in here. A song listed twice is kept once, and no file is touched.
+         */
+        @Synchronized
+        fun sharedList(
+            dir: Path = DesktopStorage.rootDir,
+            open: (String) -> DesktopStorage.Store = DesktopStorage::store,
+        ): DesktopStorage.Store {
+            val shared = open("music-online-downloads-$SHARED")
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            fun read(store: DesktopStorage.Store): List<OnlineMusicDownloadItem> =
+                store.rawGet(KEY_DOWNLOADS)?.let { json.decodeFromString<List<OnlineMusicDownloadItem>>(it) }.orEmpty()
+            val owners = dir.toFile().list().orEmpty()
+                .mapNotNull { perProfile.matchEntire(it)?.groupValues?.get(1) }
+                .filter { it != SHARED }.sorted()
+            for (owner in owners) runCatching {
+                val old = open("music-online-downloads-$owner")
+                val theirs = read(old)
+                if (theirs.isEmpty()) return@runCatching
+                val all = (read(shared) + theirs)
+                    .sortedByDescending { item -> item.localPath?.let(::File)?.isFile == true }
+                    .distinctBy { it.song.videoId }
+                shared.updateRaw { it[KEY_DOWNLOADS] = json.encodeToString(all) }
+                old.updateRaw { it.remove(KEY_DOWNLOADS) }
+            }
+            return shared
+        }
         private const val KEY_DOWNLOADS = "online_music_downloads"
         private const val DOWNLOAD_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +

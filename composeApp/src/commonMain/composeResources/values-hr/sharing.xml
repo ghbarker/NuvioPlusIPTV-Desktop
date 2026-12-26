@@ -530,4 +530,5 @@
     <string name="live_sync_shortcut_on">Sinkronizacija je uključena</string>
     <string name="live_sync_shortcut_off">Sinkronizacija je isključena</string>
     <string name="live_sync_shortcut_opens">Otvara Postavke › Profili i sinkronizacija</string>
+    <string name="account_applies_to">Primjenjuje se na</string>
 </resources>

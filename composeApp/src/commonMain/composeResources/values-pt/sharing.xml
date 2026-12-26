@@ -530,4 +530,5 @@
     <string name="live_sync_shortcut_on">A sincronização está ligada</string>
     <string name="live_sync_shortcut_off">A sincronização está desligada</string>
     <string name="live_sync_shortcut_opens">Abre Configurações › Perfis e sincronização</string>
+    <string name="account_applies_to">Aplica-se a</string>
 </resources>
