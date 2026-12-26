@@ -705,4 +705,5 @@
     <string name="livetv_sports_jump_cards">Passer directement entre les cartes</string>
     <string name="livetv_sports_jump_cards_description">La surbrillance se déplace d’un coup au lieu de faire glisser les cartes.</string>
     <string name="livetv_sports_include_hidden_groups">Inclure les groupes masqués</string>
+    <string name="livetv_sports_include_hidden_groups_description">Autoriser Sports à utiliser les chaînes des groupes masqués dans la TV en direct.</string>
 </resources>

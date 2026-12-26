@@ -7,4 +7,5 @@
     <string name="mgp_get_nuvio_sports">Pridobi Nuvio Live Sports</string>
     <string name="mgp_no_replays">Na tvojih seznamih ni ničesar za ponovni ogled. Dodatek Nuvio Live Sports ima posnetke mnogih tekem.</string>
     <string name="mgp_tag_recorded">Posneto</string>
+    <string name="mgp_leagues_hold_to_move">Ligo premaknete s pritiskom in pridržanjem.</string>
 </resources>

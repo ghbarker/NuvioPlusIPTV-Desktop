@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="livetv_rec_keyword">Ključna beseda</string>
+    <string name="livetv_rec_by_time">Po času</string>
+    <string name="livetv_rec_keyword_hint">Npr. univerzitetni nogomet</string>
+    <string name="livetv_rec_keyword_detail">Snemaj prihajajoče oddaje na %1$s, katerih naslov v sporedu vsebuje to besedilo.</string>
+    <string name="livetv_rec_keyword_add_rule">Dodaj pravilo</string>
+    <string name="livetv_rec_keyword_added">Pravilo snemanja po ključni besedi je dodano</string>
+    <string name="livetv_rec_keyword_duplicate">Ta kanal že ima pravilo za to besedilo.</string>
+    <string name="livetv_rec_keyword_invalid">Vnesite besedilo, ki vsebuje črko ali številko.</string>
+    <string name="livetv_rec_keyword_stop">Ustavi snemanje po ključni besedi</string>
+    <string name="livetv_rec_rules">Pravila</string>
+    <string name="livetv_rec_rules_empty">Ni pravil snemanja.</string>
 </resources>

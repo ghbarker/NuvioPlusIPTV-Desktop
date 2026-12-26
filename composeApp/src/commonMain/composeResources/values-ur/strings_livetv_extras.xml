@@ -683,4 +683,15 @@
     <string name="livetv_overlay_details_description">پلیئر میں، منتخب چینل پر ابھی اور اگلا پروگرام دکھاتا ہے۔</string>
     <string name="livetv_sports_plain_rows_description">ٹیموں کے نام اور اسکور والے سادہ کارڈز، بغیر لوگو یا تصاویر۔</string>
     <string name="livetv_sports_jump_cards_description">نمایاں نشان ایک ہی قدم میں منتقل ہوتا ہے، کارڈز نہیں سرکتے۔</string>
+    <string name="livetv_sports_live_today">لائیو اور آج</string>
+    <string name="livetv_group_hide">گروپ چھپائیں</string>
+    <string name="livetv_group_delete">گروپ حذف کریں</string>
+    <string name="livetv_rec_delete_one_title">"%1$s" حذف کریں؟</string>
+    <string name="livetv_guide_open_tab">لائیو ٹی وی اس ٹیب پر کھولیں</string>
+    <string name="livetv_guide_favorite_badge">پسندیدہ کا ستارہ</string>
+    <string name="livetv_guide_catchup_badge">کیچ اپ آئیکن</string>
+    <string name="livetv_keep_on_home">ہوم پر لائیو ٹی وی چلتا رہنے دیں</string>
+    <string name="livetv_simple">سادہ لائیو ٹی وی</string>
+    <string name="livetv_sports_plain_rows">سادہ میچ قطاریں</string>
+    <string name="livetv_sports_jump_cards">کارڈز کے درمیان چھلانگ</string>
 </resources>

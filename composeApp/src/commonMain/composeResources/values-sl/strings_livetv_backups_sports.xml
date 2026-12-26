@@ -4,4 +4,13 @@
     <string name="livetv_recent_clear">Počisti nedavno gledano</string>
     <string name="livetv_recent_cleared">Nedavno gledano počiscano</string>
     <string name="livetv_recent_remove">Odstrani iz nedavno gledanega</string>
+    <string name="livetv_auto_backups">Samodejne varnostne kopije</string>
+    <string name="livetv_auto_backups_description">Shranjeno, preden bi sinhronizacija lahko kaj odstranila · najnovejša %1$s</string>
+    <string name="livetv_auto_backups_subtitle">Sinhronizacija nastavitev shrani eno pred spremembo, ki bi lahko odstranila skupine ali priljubljene. Hranijo se najnovejše 3. Izberite eno za obnovitev.</string>
+    <string name="livetv_sports_follow_all_sport">Spremljaj vse lige (%1$d, %2$s)</string>
+    <string name="livetv_sports_following_all_sport">Spremljate vse lige (%1$d, %2$s)</string>
+    <string name="livetv_sports_following_some_sport">Spremljate lige: %1$d od %2$d (%3$s); spremljajte še ostale</string>
+    <string name="livetv_sports_leagues_all_on">Vklopi vse (%1$d)</string>
+    <string name="livetv_sports_leagues_all_off">Izklopi vse (%1$d)</string>
+    <string name="livetv_sports_autoplay_finding">Iskanje kanala za to tekmo. Predvaja se takoj, ko se najde.</string>
 </resources>

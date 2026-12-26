@@ -4,4 +4,6 @@
     <string name="windows_sports_channel_links_empty">آپ کا کوئی محفوظ چینل لنک نہیں۔</string>
     <string name="windows_sports_channel_links_missing_channel">چینل دستیاب نہیں</string>
     <string name="windows_sports_channel_links_remove">%1$s کا چینل لنک ہٹائیں</string>
+    <string name="windows_sports_channel_links">آپ کے چینل لنکس</string>
+    <string name="windows_sports_league_network_links">لیگ نیٹ ورکس</string>
 </resources>

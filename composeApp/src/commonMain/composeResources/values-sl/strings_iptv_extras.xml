@@ -47,4 +47,40 @@
     <string name="iptv_sports_scores_unreachable">Storitev rezultatov ni bilo mogoče doseči (%1$s). Prikazujem shranjeno.</string>
     <string name="iptv_sports_no_answer">ni odgovora</string>
     <string name="iptv_sports_shared_copy_not_yet">skupna kopija tega še ni imela</string>
+    <string name="iptv_sports_period_total">T</string>
+    <string name="iptv_sports_score_alerts_notice">Prejeli boste izide te tekme in končni rezultat</string>
+    <string name="iptv_sports_recording_set_badge">● Snemanje nastavljeno</string>
+    <string name="iptv_sports_replays_heading">Ponovni prenosi in vrhunci</string>
+    <string name="iptv_sports_no_channel_for_game">Za to tekmo še ni kanala. Izberite ga s Popravi kanal.</string>
+    <string name="iptv_sports_showing_it_label">Predvaja</string>
+    <string name="iptv_sports_maybe_label">Morda</string>
+    <string name="iptv_sports_right_channel">To je pravi kanal</string>
+    <string name="iptv_sports_replay_official">Uradni</string>
+    <string name="iptv_sports_period_innings">Menjave</string>
+    <string name="iptv_sports_period_periods">Obdobja</string>
+    <string name="iptv_sports_period_halves">Polčasi</string>
+    <string name="iptv_sports_period_quarters">Četrtine</string>
+    <string name="iptv_sports_tab_matches">Dvoboji</string>
+    <string name="iptv_sports_tab_fight_card">Spored borb</string>
+    <string name="iptv_sports_tab_leaderboard">Lestvica</string>
+    <string name="iptv_sports_play_full_replay">Predvajaj celoten ponovni prenos</string>
+    <string name="iptv_sports_no_games_known">Še ni znanih tekem.</string>
+    <string name="iptv_sports_add_playlist_hint">Za ogled tekem dodajte seznam v nastavitvah TV v živo.</string>
+    <string name="iptv_sports_pick_network_or_team">Izberite mrežo ali ekipo in njihove tekme bodo odslej uporabljale tudi %1$s.</string>
+    <string name="iptv_sports_region_hint">Za vsako tekmo najprej pokaže kanale te regije (priročno za komentar v vašem jeziku).</string>
+    <string name="iptv_sports_catchup_from_start">Od začetka ga lahko predvaja: %1$d · z desnim klikom kanala izberite Glej od začetka</string>
+    <string name="iptv_sports_hold_channel_for_more">Za več z desnim klikom kanala</string>
+    <string name="iptv_sports_shared_copy_out_of_date">deljena kopija je zastarela</string>
+    <plurals name="iptv_sports_shown_on_channels">
+        <item quantity="one">Prikazano na %1$d vašem kanalu</item>
+        <item quantity="two">Prikazano na %1$d vaših kanalih</item>
+        <item quantity="few">Prikazano na %1$d vaših kanalih</item>
+        <item quantity="other">Prikazano na %1$d vaših kanalih</item>
+    </plurals>
+    <plurals name="iptv_sports_region_channels_count">
+        <item quantity="one">%1$d kanal</item>
+        <item quantity="two">%1$d kanala</item>
+        <item quantity="few">%1$d kanali</item>
+        <item quantity="other">%1$d kanalov</item>
+    </plurals>
 </resources>

@@ -17,4 +17,12 @@
     <string name="livetv_backup_order_reset">Nazaj na privzeti vrstni red</string>
     <string name="livetv_backup_order_no_sources">Še ni seznamov ali dodatkov</string>
     <string name="livetv_game_sort_sources">Razvrsti vire</string>
+    <string name="livetv_backup_order_row_subtitle">Združi rezerve in nastavi vrstni red seznamov in dodatkov za tekmovalne kanale Sports Hub</string>
+    <string name="livetv_backup_order_group_by_hint">Znotraj vsakega naslova kanali sledijo drugemu vrstnemu redu spodaj</string>
+    <string name="livetv_backup_order_qualities_hint">če ima ta naprava težave s 4K, postavite FHD nad 4K</string>
+    <string name="livetv_game_sort_sources_hint">Vir, ki ga želite prvega, premaknite na vrh. Shranjen vrstni red združi kanale tekem in rezerve predvajalnika po seznamu ali dodatku.</string>
+    <string name="livetv_game_sort_apply">Uporabi ta vrstni red</string>
+    <string name="livetv_game_sort_reset">Ponastavi vrstni red virov</string>
+    <string name="livetv_source_move_up">Premakni %1$s gor</string>
+    <string name="livetv_source_move_down">Premakni %1$s dol</string>
 </resources>

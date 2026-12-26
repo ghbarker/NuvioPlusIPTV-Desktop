@@ -14,4 +14,7 @@
     <string name="windows_sports_pins">پن شدہ اسکورز</string>
     <string name="windows_sports_pins_description">چلانے کے دوران میچ کے صفحات سے تین تک لائیو میچ پن کریں۔</string>
     <string name="windows_sports_design_gradient">گریڈینٹ</string>
+    <string name="windows_sports_arrange">میرے کھیل ترتیب دیں</string>
+    <string name="windows_sports_links">آپ کے چینل لنکس</string>
+    <string name="windows_sports_design_split">منقسم</string>
 </resources>

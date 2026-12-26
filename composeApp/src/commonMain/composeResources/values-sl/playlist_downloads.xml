@@ -7,4 +7,17 @@
     <string name="playlist_download_size_exact">Velikost · %1$s</string>
     <string name="playlist_download_size_estimate">Ocenjena velikost · %1$s</string>
     <string name="playlist_download_size_unavailable">Velikost ni na voljo</string>
+    <string name="playlist_download_episode">Prenos epizode %1$d</string>
+    <string name="playlist_download_folder">Mapa za prenose seznama</string>
+    <string name="playlist_download_choose">Izberite mapo</string>
+    <string name="playlist_download_picker_failed">Naprava ni mogla odpreti izbirnika map.</string>
+    <string name="playlist_download_folder_denied">Izberite mapo, kamor lahko Nuvio shranjuje datoteke.</string>
+    <string name="playlist_download_unavailable">Ta naslov s seznama ni na voljo za prenos.</string>
+    <string name="playlist_download_protected">Ta naslov je zaščiten s starševskim nadzorom.</string>
+    <string name="playlist_download_reconnect">Shranjene datoteke ni mogoče odpreti. Znova povežite %1$s in poskusite znova.</string>
+    <string name="downloads_playlist_already_saved">Ta naslov je že med prenosi.</string>
+    <string name="playlist_download_folder_unavailable">Mapa za prenose ni na voljo. Znova priključite pogon in omogočite dostop do iste mape.</string>
+    <string name="playlist_download_name_conflict">Datoteka s tem imenom je že v mapi za prenose.</string>
+    <string name="playlist_download_no_video">Ta vnos seznama ni vrnil videodatoteke za prenos.</string>
+    <string name="playlist_download_could_not_start">Android ni mogel začeti prenosa. Odprite aplikacijo in poskusite znova.</string>
 </resources>

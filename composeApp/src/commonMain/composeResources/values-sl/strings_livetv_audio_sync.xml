@@ -3,4 +3,5 @@
     <string name="livetv_audio_sync_settings">Sinhronizacija zvoka po kanalu</string>
     <string name="livetv_audio_sync_none">Ni nastavljenih</string>
     <string name="livetv_audio_sync_reset_all">%1$d kanalov · Ponastavi vse</string>
+    <string name="livetv_audio_sync_settings_hint">Nastavi se med predvajanjem kanala: Zvok › Zamik zvoka v predvajalniku. Shrani se za vsak kanal v tej napravi</string>
 </resources>

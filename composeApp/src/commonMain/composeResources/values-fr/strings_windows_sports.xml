@@ -16,4 +16,5 @@
     <string name="windows_sports_pins">Scores épinglés</string>
     <string name="windows_sports_pins_description">Épinglez jusqu'à trois matchs en direct depuis leur page pendant la lecture.</string>
     <string name="windows_sports_design_gradient">Dégradé</string>
+    <string name="windows_sports_design_split">Divisé</string>
 </resources>

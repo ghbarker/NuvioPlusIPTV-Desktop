@@ -703,4 +703,5 @@
     <string name="livetv_sports_plain_rows_description">כרטיסים שטוחים עם שמות קבוצות ותוצאות, בלי לוגואים או תמונות.</string>
     <string name="livetv_sports_jump_cards">דילוג בין כרטיסים</string>
     <string name="livetv_sports_jump_cards_description">ההדגשה עוברת בצעד אחד במקום שהכרטיסים יחליקו.</string>
+    <string name="livetv_sort_a_z">מיון לפי שם (A–Z)</string>
 </resources>

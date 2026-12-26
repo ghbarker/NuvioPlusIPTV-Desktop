@@ -11,4 +11,6 @@
     <string name="livetv_addon_no_longer_offers">Dodatek ne ponuja več »%1$s«. Morda je bil spremenjen ali odstranjen.</string>
     <string name="livetv_addon_details_damaged">Podrobnosti dodatka za ta kanal so poškodovane. Posodobite seznam predvajanja.</string>
     <string name="livetv_addon_no_link">%1$s trenutno nima povezave. Poskusite pozneje ali izberite drug kanal.</string>
+    <string name="livetv_addon_pick_hint">Vsak seznam se doda kot svoj seznam.</string>
+    <string name="livetv_addon_unreachable">Dodatka za %1$s ni bilo mogoče doseči. Če je aplikacija v tej napravi (kot CNCVerse Bridge), preverite, da teče, in poskusite znova.</string>
 </resources>

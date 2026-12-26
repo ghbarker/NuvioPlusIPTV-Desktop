@@ -8,4 +8,12 @@
     <string name="livetv_error_unreachable">Ponudnika trenutno ni mogoče doseči</string>
     <string name="livetv_error_drm">Ta kanal je zaščiten in ga ni bilo mogoče odkleniti</string>
     <string name="livetv_error_not_playing">Ta kanal trenutno ne predvaja</string>
+    <string name="livetv_error_title_unplayable">Tega naslova ni bilo mogoče predvajati.</string>
+    <string name="livetv_error_renew">Ponudnik ni mogel obnoviti toka. Preverite vir in nastavitve VPN.</string>
+    <string name="livetv_error_open_channel">Ponudnik tega kanala ni mogel odpreti. Preverite vir in nastavitve VPN.</string>
+    <string name="livetv_error_connection_lost">Povezava s tem kanalom v živo je izgubljena. Izberite predvajaj ali drug kanal.</string>
+    <string name="livetv_error_catchup">Te oddaje ni bilo mogoče znova predvajati. Ponudnik je morda nima v ogledu za nazaj</string>
+    <string name="livetv_error_catchup_code">Te oddaje ni bilo mogoče znova predvajati. Ponudnik je morda nima v ogledu za nazaj (HTTP %1$d)</string>
+    <string name="livetv_error_decoder">Ta telefon ni mogel predvajati slike ali zvoka tega kanala</string>
+    <string name="livetv_playback_zone_unknown">»%1$s« ni navedel časovnega pasu, zato se posnetki lahko začnejo ob napačnem času. Izberite ga pod Časovni pas ogleda za nazaj v meniju seznama v nastavitvah TV v živo</string>
 </resources>

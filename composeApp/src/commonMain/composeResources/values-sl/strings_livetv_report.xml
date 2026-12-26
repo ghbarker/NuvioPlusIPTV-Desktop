@@ -4,4 +4,10 @@
     <string name="livetv_report_title">Poročilo o zagonu</string>
     <string name="livetv_report_empty">Še nič: najprej odprite TV v živo.</string>
     <string name="livetv_report_share">Deli</string>
+    <string name="livetv_report_description">Kaj je TV v živo delala od zagona aplikacije: nalaganje, spored, Šport, Na zahtevo, posnetki in težave s predvajanjem</string>
+    <string name="livetv_report_subtitle">Od zagona aplikacije. Pošljite, ko kaj ne deluje, da bo jasno, kaj se je zgodilo.</string>
+    <string name="livetv_report_copy_short">Kopiraj kratko</string>
+    <string name="livetv_report_copy_full">Kopiraj vse</string>
+    <string name="livetv_report_copied_short">Kratko poročilo kopirano: prileže se v eno sporočilo Discord</string>
+    <string name="livetv_report_copied_full">Celotno poročilo kopirano</string>
 </resources>
