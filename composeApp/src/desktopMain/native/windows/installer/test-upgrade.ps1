@@ -98,7 +98,7 @@ foreach ($version in '1.1.1', '1.1.22') {
         $lock.Dispose()
     }
     Assert-Preserved $files
-    if (Get-ChildItem -LiteralPath $registry | Where-Object { $_.Property -contains $cleanup }) {
+    if ((Test-Path -LiteralPath $registry) -and (Get-ChildItem -LiteralPath $registry | Where-Object { $_.Property -contains $cleanup })) {
         throw 'Upgrade left a recursive cleanup path registered'
     }
     if ((Test-Path "$previous\app\legacy.jar") -or !(Test-Path "$target\Nuvio Plus IPTV.exe")) {
