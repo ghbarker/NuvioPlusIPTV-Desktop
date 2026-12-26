@@ -2042,6 +2042,12 @@ internal open class LiveTvPreferencesStore {
 
     fun setGroupName(groupId: String, name: String?) {
         if (groupId.startsWith(ChannelGroup.CUSTOM_PREFIX)) {
+            // A locked group stays locked under its new name.
+            val user = currentUserState()
+            val old = user.customGroups.firstOrNull { it.id == groupId }?.name
+            if (old != null && ParentalControls.renameNeedsOwnLock(old, name, currentSettings(), groupId in user.lockedGroups)) {
+                setGroupLocked(groupId, true)
+            }
             updateCustomGroups { list -> list.map { if (it.id == groupId && !name.isNullOrBlank()) it.copy(name = name.trim()) else it } }
             return
         }
