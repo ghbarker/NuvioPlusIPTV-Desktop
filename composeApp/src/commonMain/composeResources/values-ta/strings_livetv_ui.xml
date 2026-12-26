@@ -143,7 +143,7 @@
     <string name="livetv_ui_tap_to_manage">நிர்வகிக்க தட்டவும்</string>
     <string name="livetv_ui_add_multiview">Multiview இல் சேர்</string>
     <string name="livetv_ui_backups">காப்புப்பிரதிகள்</string>
-    <string name="livetv_ui_also_showing">"இதிலும் ஒளிபரப்பாகிறது: %1$s"</string>
+    <string name="livetv_ui_also_showing">இதிலும் ஒளிபரப்பாகிறது: %1$s</string>
     <string name="livetv_ui_this_game">இந்த விளையாட்டு</string>
     <string name="livetv_ui_addon_stream">ஆட்-ஆன் ஸ்ட்ரீம் · %1$s</string>
     <string name="livetv_ui_same_channel_other">அதே சேனல், மற்ற ஸ்ட்ரீம்கள்</string>

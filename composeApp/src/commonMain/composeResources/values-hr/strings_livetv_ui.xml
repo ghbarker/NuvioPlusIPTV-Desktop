@@ -149,7 +149,7 @@
     <string name="livetv_ui_tap_to_manage">Dodirnite za upravljanje</string>
     <string name="livetv_ui_add_multiview">Dodajte u Multiview</string>
     <string name="livetv_ui_backups">Sigurnosne kopije</string>
-    <string name="livetv_ui_also_showing">"Također prikazuju %1$s"</string>
+    <string name="livetv_ui_also_showing">Također prikazuju %1$s</string>
     <string name="livetv_ui_this_game">ovu utakmicu</string>
     <string name="livetv_ui_addon_stream">Stream dodatka · %1$s</string>
     <string name="livetv_ui_same_channel_other">Isti kanal, drugi streamovi</string>

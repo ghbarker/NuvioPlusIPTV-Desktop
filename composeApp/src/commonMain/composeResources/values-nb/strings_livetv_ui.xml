@@ -143,7 +143,7 @@
     <string name="livetv_ui_tap_to_manage">Trykk for å administrere</string>
     <string name="livetv_ui_add_multiview">Legg til i Multiview</string>
     <string name="livetv_ui_backups">Sikkerhetskopier</string>
-    <string name="livetv_ui_also_showing">"Viser også %1$s"</string>
+    <string name="livetv_ui_also_showing">Viser også %1$s</string>
     <string name="livetv_ui_this_game">denne kampen</string>
     <string name="livetv_ui_addon_stream">Tilleggsstrøm · %1$s</string>
     <string name="livetv_ui_same_channel_other">Samme kanal, andre strømmer</string>
