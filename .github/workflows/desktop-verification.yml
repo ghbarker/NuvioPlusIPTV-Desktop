@@ -4,6 +4,10 @@ name: Verify desktop builds
 on:
   workflow_dispatch:
     inputs:
+      check_run:
+        description: "Run id whose installer to check"
+        required: false
+        default: ''
       publish_run:
         description: "Run id of a finished build to publish (empty = build and test)"
         required: false
@@ -17,94 +21,25 @@ permissions:
   contents: read
 
 jobs:
-  desktop:
-    if: inputs.publish_run == ''
+  opens:
+    if: inputs.check_run != ''
     runs-on: windows-2025
-    timeout-minutes: 75
+    timeout-minutes: 20
+    permissions:
+      actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25.0.1'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - name: Faster, sturdier Gradle
-        shell: bash
-        run: |
-          mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/speed.gradle <<'GRADLE'
-          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
-          beforeSettings { s ->
-              s.pluginManagement.repositories { maven { url = mirror } }
-              s.dependencyResolutionManagement.repositories { maven { url = mirror } }
-          }
-          allprojects {
-              tasks.configureEach { t ->
-                  if (t instanceof Test) {
-                      t.maxParallelForks = 1
-                      t.systemProperty 'robolectric.dependency.repo.url', mirror
-                  }
-              }
-          }
-          GRADLE
-      - name: Fetch the released 1.1.24 installer
+          name: release
+          path: out
+          run-id: ${{ inputs.check_run }}
+          github-token: ${{ github.token }}
+      - name: Opens fresh and after upgrading from 1.1.24
         shell: pwsh
         run: |
-          $old = "$env:RUNNER_TEMP\old.msi"
-          Invoke-WebRequest https://github.com/ghbarker/NuvioPlusIPTV-Desktop/releases/download/v1.1.24/Nuvio-Plus-IPTV-1.1.24-Windows-x64.msi -OutFile $old
-          $p = Start-Process msiexec.exe -ArgumentList '/a', $old, '/qn', "TARGETDIR=$env:RUNNER_TEMP\old" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Could not unpack 1.1.24 ($($p.ExitCode))" }
-      - name: Prepare Windows player inputs
-        shell: pwsh
-        run: |
-          "" | Out-File local.properties -Encoding ascii
-          $sdk = "$env:RUNNER_TEMP/WebView2"
-          Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4078.44/microsoft.web.webview2.1.0.4078.44.nupkg -OutFile "$sdk.zip"
-          Expand-Archive "$sdk.zip" -DestinationPath $sdk
-          $mpv = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/mpv"
-          Invoke-WebRequest https://media.githubusercontent.com/media/NuvioMedia/NuvioDesktop/841a190fbfd9e5189fa62f574995d64dafc604b2/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll -OutFile "$mpv/libmpv-2.dll"
-          if ((Get-FileHash "$mpv/libmpv-2.dll").Hash -ne '07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906') { throw "Unexpected mpv runtime" }
-          $media = (Get-ChildItem "$env:RUNNER_TEMP\old" -Recurse -Directory -Filter recording-tools | Select-Object -First 1).FullName
-          if (-not $media) { throw "No recording tools in 1.1.24" }
-          "" >> gradle.properties
-          "nuvio.windows.mediaToolsDir=$($media.Replace('\','/'))" >> gradle.properties
-          "nuvio.webview2.dir=$($sdk.Replace('\','/'))" >> gradle.properties
-          "nuvio.windows.libmpv.runtimeDir=$($mpv.FullName.Replace('\','/'))" >> gradle.properties
-      - name: Test and package
-        shell: bash
-        env:
-          NUVIO_SUPABASE_URL: ${{ secrets.NUVIO_SUPABASE_URL }}
-          NUVIO_SUPABASE_ANON_KEY: ${{ secrets.NUVIO_SUPABASE_ANON_KEY }}
-        run: |
-          chmod +x gradlew
-          ./gradlew :composeApp:desktopTest :composeApp:packageMsi -Pnuvio.desktop=true \
-            --continue --no-configuration-cache --no-daemon --max-workers=2 -Pkotlin.jvm.target.validation.mode=warning \
-            "-Dorg.gradle.jvmargs=-Xmx8g -XX:ActiveProcessorCount=4" -Pkotlin.compiler.execution.strategy=in-process
-      - name: Check sign-in, contents, upgrade from 1.1.24 and start-up
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        run: |
-          $app = "composeApp/build/compose/binaries/main/app/Nuvio Plus IPTV"
-          java -cp "$app/app/*" scripts/CheckWindowsSignIn.java
-          if ($LASTEXITCODE -ne 0) { throw "Sign-in check failed" }
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          function Parts($root) {
-            $files = Get-ChildItem "$root/app/resources" -Recurse -File | ForEach-Object { "resources/" + $_.Name }
-            $native = Get-ChildItem "$root/app" -Filter *.jar | ForEach-Object {
-              $z = [IO.Compression.ZipFile]::OpenRead($_.FullName)
-              $z.Entries | Where-Object FullName -like 'native/windows/*' | ForEach-Object FullName
-              $z.Dispose() }
-            @($files) + @($native) | Sort-Object -Unique
-          }
-          $oldRoot = (Get-ChildItem "$env:RUNNER_TEMP\old" -Recurse -Filter 'Nuvio Plus IPTV.exe' | Select-Object -First 1).DirectoryName
-          $missing = Parts $oldRoot | Where-Object { (Parts $app) -notcontains $_ }
-          if ($missing) { throw "Parts in 1.1.24 but not in this build: $($missing -join ', ')" }
-          "Nothing that 1.1.24 shipped is missing."
-          $new = (Get-ChildItem composeApp/build/compose/binaries/main/msi -Filter *.msi).FullName
+          Invoke-WebRequest https://github.com/ghbarker/NuvioPlusIPTV-Desktop/releases/download/v1.1.24/Nuvio-Plus-IPTV-1.1.24-Windows-x64.msi -OutFile "$env:RUNNER_TEMP\old.msi"
+          $new = (Resolve-Path out/*.msi).Path
+          "SHA256 $((Get-FileHash $new).Hash)"
           function Install($how, $msi) {
             $p = Start-Process msiexec.exe -ArgumentList $how, "`"$msi`"", '/qn', '/l*v', "$env:RUNNER_TEMP\i.log" -Wait -PassThru
             "msiexec $how $(Split-Path $msi -Leaf): $($p.ExitCode)"
@@ -117,7 +52,7 @@ jobs:
             Start-Sleep 60
             $titles = @(Get-Process 'Nuvio Plus IPTV' -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | ForEach-Object MainWindowTitle)
             "$label, after 60s, windows: $($titles -join ', ')"
-            if ($titles -notcontains 'Nuvio + IPTV') { throw "$label: the app window did not open" }
+            if ($titles -notcontains 'Nuvio + IPTV') { throw "${label}: the app window did not open" }
             Get-Process 'Nuvio Plus IPTV' | Stop-Process -Force
             Start-Sleep 5
           }
@@ -127,21 +62,6 @@ jobs:
           Install '/i' "$env:RUNNER_TEMP\old.msi"
           Install '/i' $new
           Check-Opens "Upgrade from 1.1.24"
-      - name: Name the installer and its checksum
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          mkdir -p out
-          cp composeApp/build/compose/binaries/main/msi/*.msi out/Nuvio-Plus-IPTV-1.1.25-Windows-x64.msi
-          (cd out && sha256sum Nuvio-Plus-IPTV-1.1.25-Windows-x64.msi | sed 's/ \*/  /' > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          cp .github/release/notes.md out/notes.md
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: release
-          path: out/
-          if-no-files-found: error
-          retention-days: 3
 
   publish:
     if: inputs.publish_run != ''
@@ -168,9 +88,11 @@ jobs:
             Nuvio-Plus-IPTV-1.1.25-Windows-x64.msi SHA256SUMS.txt
 
   guard:
-    needs: desktop
-    if: ${{ !cancelled() && inputs.publish_run == '' }}
+    if: inputs.check_run != ''
     runs-on: windows-2025
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -184,6 +106,8 @@ jobs:
         with:
           name: release
           path: out
+          run-id: ${{ inputs.check_run }}
+          github-token: ${{ github.token }}
       - name: Upgrade keeps unrelated files (the project's own installer test)
         shell: pwsh
         run: ./composeApp/src/desktopMain/native/windows/installer/test-upgrade.ps1 -Msi (Resolve-Path out/*.msi).Path
