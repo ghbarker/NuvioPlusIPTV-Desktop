@@ -64,6 +64,15 @@ internal object ParentalControls {
     fun isAdultGroup(id: String, name: String): Boolean = isAdult(name) ||
         (!id.startsWith("vod:") && !id.startsWith(ChannelGroup.CUSTOM_PREFIX) && isAdult(id.substringAfter("::")))
 
+    /**
+     * Whether renaming a group of yours from [oldName] to [newName] would drop a lock it has only
+     * for its name, so it needs one of its own. A group opened with the PIN still needs it.
+     * (A playlist group stays adult by the provider's name, see [isAdultGroup].)
+     */
+    fun renameNeedsOwnLock(oldName: String, newName: String?, s: LiveTvSettings, lockedByChoice: Boolean): Boolean =
+        enabled(s) && s.lockAdultContent && !lockedByChoice &&
+            !newName.isNullOrBlank() && isAdult(oldName) && !isAdult(newName)
+
     /** Whether [channel]'s playlist group, or the group of yours this copy of it sits in, needs the PIN. */
     fun channelNeedsPin(channel: LiveChannel, s: LiveTvSettings, user: LiveUserState): Boolean {
         if (isLocked(channel.groupId, channel.group, s, user.lockedGroups)) return true
