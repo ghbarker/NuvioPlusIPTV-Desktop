@@ -70,4 +70,10 @@ if ((Invoke-Query 'SELECT `Action` FROM `InstallExecuteSequence`' | Where-Object
     throw 'Unsafe Windows installer cleanup'
 }
 
+# Every file is written again on upgrade. The old version is removed after Windows has decided which
+# files to copy, so a file it judged "already there" (same or newer version, for example from a newer
+# Java) would be deleted and never put back, and the app could not start.
+Invoke-Query 'INSERT INTO `Property` (`Property`, `Value`) VALUES (''REINSTALLMODE'', ''amus'')'
+Assert-Value 'SELECT `Value` FROM `Property` WHERE `Property` = ''REINSTALLMODE''' 'amus'
+
 $database.Commit()
