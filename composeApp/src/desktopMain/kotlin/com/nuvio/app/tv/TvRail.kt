@@ -8,6 +8,9 @@
 
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.foundation.*
 import androidx.compose.animation.core.animateFloatAsState
@@ -214,7 +217,7 @@ internal fun TvRail(
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
             IconButton(onClick = { if (surface.menu) dismiss() else surface.menu = true },
                 modifier = Modifier.width(46.dp).height(40.dp)) {
-                Icon(Icons.Outlined.Menu, "Navigation menu", tint = Color.White)
+                Icon(Icons.Outlined.Menu, tx(Res.string.wct_navigation_menu), tint = Color.White)
             }
             @Composable fun destination(i: Int, item: Destination) {
                 key(item.label) {
@@ -233,11 +236,11 @@ internal fun TvRail(
                         .background(background, RoundedCornerShape(24.dp))
                         .clickable(events, null) { choose(item) }, verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(46.dp), contentAlignment = Alignment.Center) {
-                            Icon(item.icon, item.label, Modifier.size(23.dp), tint = tint)
+                            Icon(item.icon, shown(item.label), Modifier.size(23.dp), tint = tint)
                         }
                         Row(Modifier.weight(1f).graphicsLayer { alpha = reveal.value },
                                 verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.label, Modifier.weight(1f), color = tint, fontSize = 16.sp, maxLines = 1)
+                            Text(shown(item.label), Modifier.weight(1f), color = tint, fontSize = 16.sp, maxLines = 1)
                             if (i < pageCount && i < 9) Text("Alt " + (i + 1), Modifier.padding(end = 10.dp),
                                 color = tint.copy(alpha = .82f), fontSize = 12.sp)
                         }

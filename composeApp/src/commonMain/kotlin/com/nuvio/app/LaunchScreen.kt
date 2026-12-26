@@ -124,7 +124,7 @@ private fun LoadingContent(playIntro: Boolean, onIntroFinished: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(MaterialTheme.nuvio.spacing.sectionGap))
                 androidx.compose.material3.Text(
-                    text = "Live TV  ·  On Demand  ·  Streaming",
+                    text = tx(Res.string.wct_live_tv_on_demand_streaming),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.nuvio.colors.textSecondary,
                 )

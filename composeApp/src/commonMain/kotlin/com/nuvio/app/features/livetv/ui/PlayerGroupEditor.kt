@@ -34,7 +34,7 @@ internal fun PlayerGroupEditor(
     val order = lists.filter { it.on && it.id in names }.map { it.id }
     val rank = order.withIndex().associate { it.value to it.index }
     val ids = order + names.keys.filterNot { it in rank }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Channel shortcuts") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(tx(Res.string.wct_channel_shortcuts)) },
         confirmButton = {
             TextButton(onClick = {
                 if (LiveTvPreferences.activeProfileGeneration == owner) {
@@ -46,17 +46,17 @@ internal fun PlayerGroupEditor(
                     }
                 }
                 onDismiss()
-            }) { Text("Save") }
+            }) { Text(tx(Res.string.wct_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tx(Res.string.wct_cancel)) } },
         text = {
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 item {
-                    GroupOption("Keep panel open after tuning", keep) { keep = it }
-                    GroupOption("Put selected groups first", enabled) { enabled = it }
+                    GroupOption(tx(Res.string.wct_keep_panel_open_after_tuning), keep) { keep = it }
+                    GroupOption(tx(Res.string.wct_put_selected_groups_first), enabled) { enabled = it }
                     if (enabled) {
-                        GroupOption("Open last shortcut instead of first", last) { last = it }
-                        Text("All other groups remain available.", style = MaterialTheme.typography.bodySmall)
+                        GroupOption(tx(Res.string.wct_open_last_shortcut_instead_of_first), last) { last = it }
+                        Text(tx(Res.string.wct_all_other_groups_remain_available), style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 if (enabled) items(ids, key = { "group:$it" }) { id ->
@@ -72,7 +72,7 @@ internal fun PlayerGroupEditor(
                                 remove(row)
                                 add(indexOfFirst { it.id == order[index - 1] }, row)
                             }
-                        }) { Text("Move up") }
+                        }) { Text(tx(Res.string.wct_move_up)) }
                     }
                 }
             }

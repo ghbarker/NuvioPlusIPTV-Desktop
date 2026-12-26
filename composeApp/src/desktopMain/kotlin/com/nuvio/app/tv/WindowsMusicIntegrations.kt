@@ -45,21 +45,21 @@ internal fun WindowsMusicIntegrations(
     if (integration == null) {
         val navidrome by library.server.collectAsState()
         val webDav by library.dav.collectAsState()
-        Text("Integrations", style = MaterialTheme.typography.titleMedium)
-        TvChoice(if (navidrome == null) "Connect Navidrome" else "Open Navidrome", selected = false) {
+        Text(tx(Res.string.wct_integrations), style = MaterialTheme.typography.titleMedium)
+        TvChoice(if (navidrome == null) tx(Res.string.wct_connect_navidrome) else tx(Res.string.wct_open_navidrome), selected = false) {
             selected = MusicIntegration.Navidrome
         }
-        TvChoice(if (webDav == null) "Connect WebDAV" else "Open WebDAV", selected = false) {
+        TvChoice(if (webDav == null) tx(Res.string.wct_connect_webdav) else tx(Res.string.wct_open_webdav), selected = false) {
             selected = MusicIntegration.WebDav
         }
-        TvChoice("Internet radio", selected = false) { selected = MusicIntegration.Radio }
+        TvChoice(tx(Res.string.wct_internet_radio), selected = false) { selected = MusicIntegration.Radio }
         LastFmSetup(library)
         library.lastFm?.let { LastFmSettings(it) }
         YouTubeAccountOptions(profile)
         LibraryMessage(library)
         return
     }
-    TvChoice("Back to integrations", selected = false) { selected = null }
+    TvChoice(tx(Res.string.wct_back_to_integrations), selected = false) { selected = null }
     LibraryMessage(library)
     Column(
         Modifier.fillMaxWidth().height(360.dp),
@@ -81,25 +81,25 @@ private fun LastFmSetup(library: MusicLibrary) {
     var secret by remember(library) { mutableStateOf("") }
     var message by remember(library) { mutableStateOf<String?>(null) }
     var busy by remember(library) { mutableStateOf(false) }
-    TvChoice(if (library.lastFm == null) "Set up Last.fm" else "Last.fm API setup", open) { open = !open }
+    TvChoice(if (library.lastFm == null) tx(Res.string.wct_set_up_last_fm) else tx(Res.string.wct_last_fm_api_setup), open) { open = !open }
     message?.let { Text(it) }
     if (!open) return
-    Text("Enter the API key and shared secret for your registered Last.fm application. Changing them disconnects the saved Last.fm session.")
-    androidx.compose.material3.OutlinedTextField(key, { key = it.take(32) }, label = { Text("API key") },
+    Text(tx(Res.string.wct_enter_the_api_key_and_shared_secret_for))
+    androidx.compose.material3.OutlinedTextField(key, { key = it.take(32) }, label = { Text(tx(Res.string.wct_api_key)) },
         visualTransformation = PasswordVisualTransformation(), singleLine = true)
-    androidx.compose.material3.OutlinedTextField(secret, { secret = it.take(32) }, label = { Text("Shared secret") },
+    androidx.compose.material3.OutlinedTextField(secret, { secret = it.take(32) }, label = { Text(tx(Res.string.wct_shared_secret)) },
         visualTransformation = PasswordVisualTransformation(), singleLine = true)
-    TvChoice("Save Last.fm setup", false) {
+    TvChoice(tx(Res.string.wct_save_last_fm_setup), false) {
         if (!busy) {
             busy = true
             scope.launch {
                 try {
                     if (library.configureLastFm(key, secret)) {
                         key = ""; secret = ""; open = false
-                        message = "Last.fm setup saved."
-                    } else message = "Enter a 32-character hexadecimal key and secret."
+                        message = tx(Res.string.wct_last_fm_setup_saved)
+                    } else message = tx(Res.string.wct_enter_a_32_character_hexadecimal_key_and)
                 } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { message = "Could not save Last.fm setup." }
+                catch (_: Exception) { message = tx(Res.string.wct_could_not_save_last_fm_setup) }
                 finally { busy = false }
             }
         }
@@ -124,7 +124,7 @@ private fun LastFmSettings(lastFm: MusicLastFm) {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                message = "Last.fm could not complete the request."
+                message = tx(Res.string.wct_last_fm_could_not_complete_the_request)
             } finally {
                 busy = false
             }
@@ -132,44 +132,44 @@ private fun LastFmSettings(lastFm: MusicLastFm) {
     }
 
     Text("Last.fm", style = MaterialTheme.typography.titleMedium)
-    Text("Scrobbling sends track and artist details for eligible plays from this profile to Last.fm.")
+    Text(tx(Res.string.wct_scrobbling_sends_track_and_artist_detail))
     val connected = account
     val approval = token
     when {
         connected != null -> {
-            Text("Connected as ${connected.user}")
+            Text(tx(Res.string.wct_connected_as_x, connected.user))
             if (!busy) {
-                Toggle("Scrobble to Last.fm", connected.enabled) { enabled ->
+                Toggle(tx(Res.string.wct_scrobble_to_last_fm), connected.enabled) { enabled ->
                     update { lastFm.enabled(enabled) }
                 }
-                TvChoice("Disconnect Last.fm", selected = false) {
+                TvChoice(tx(Res.string.wct_disconnect_last_fm), selected = false) {
                     update { lastFm.save(null, enabled = false) }
                 }
             }
         }
         approval != null -> {
             if (!busy) {
-                TvChoice("Open Last.fm approval", selected = false) {
+                TvChoice(tx(Res.string.wct_open_last_fm_approval), selected = false) {
                     update { browser.openUri(lastFm.api.approvalUrl(approval).toString()) }
                 }
-                TvChoice("Finish connecting Last.fm", selected = false) {
+                TvChoice(tx(Res.string.wct_finish_connecting_last_fm), selected = false) {
                     update {
                         val session = lastFm.api.session(approval)
                         if (session != null) {
                             lastFm.save(session, enabled = false)
                             token = null
                         } else {
-                            message = "Approve the request in your browser, or start a new connection if it expired."
+                            message = tx(Res.string.wct_approve_the_request_in_your_browser_or_s)
                         }
                     }
                 }
-                TvChoice("Cancel Last.fm connection", selected = false) { token = null; message = null }
+                TvChoice(tx(Res.string.wct_cancel_last_fm_connection), selected = false) { token = null; message = null }
             }
         }
-        !busy -> TvChoice("Connect Last.fm", selected = false) {
+        !busy -> TvChoice(tx(Res.string.wct_connect_last_fm), selected = false) {
             update {
                 val requested = lastFm.api.token()
-                if (requested == null) message = "Could not request permission from Last.fm."
+                if (requested == null) message = tx(Res.string.wct_could_not_request_permission_from_last_f)
                 else {
                     token = requested
                     browser.openUri(lastFm.api.approvalUrl(requested).toString())
@@ -177,6 +177,6 @@ private fun LastFmSettings(lastFm: MusicLastFm) {
             }
         }
     }
-    if (busy) Text("Contacting Last.fm…")
+    if (busy) Text(tx(Res.string.wct_contacting_last_fm))
     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }

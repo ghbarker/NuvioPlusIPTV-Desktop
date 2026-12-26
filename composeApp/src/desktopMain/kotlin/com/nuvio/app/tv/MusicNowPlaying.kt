@@ -8,6 +8,9 @@
 
 package com.nuvio.app.tv
 
+import com.nuvio.app.core.i18n.shown
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -160,7 +163,7 @@ internal fun MusicNowPlaying(
             host.applyMix(owned, item, related)
             tab = MusicNowTab.Queue
         } else if (MediaDesk.current.value === item && MediaDesk.queue.value === owned) {
-            library.problem.value = "No related tracks were found for this mix."
+            library.problem.value = tx(Res.string.wct_no_related_tracks_were_found_for_this_mi)
         }
         mixLoading = false
     }
@@ -183,10 +186,10 @@ internal fun MusicNowPlaying(
             controller?.isOnlineLiked(onlineSong.videoId) == true
         )
     val sourceLabel = when {
-        onlineSong != null -> "YOUTUBE MUSIC"
+        onlineSong != null -> tx(Res.string.wct_youtube_music)
         source is MusicServer -> "NAVIDROME"
         source is MusicWebDav -> "WEBDAV"
-        else -> "THIS PC"
+        else -> tx(Res.string.wct_this_pc)
     }
 
     com.nuvio.app.core.ui.PlatformBackHandler(enabled = watchingVideo) { exitMusicVideo() }
@@ -216,7 +219,7 @@ internal fun MusicNowPlaying(
                     TextButton(onClick = ::exitMusicVideo) {
                         Icon(Icons.Outlined.MusicNote, null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Back to Audio", color = Color.White)
+                        Text(tx(Res.string.wct_back_to_audio), color = Color.White)
                     }
                 }
             }
@@ -265,12 +268,12 @@ internal fun MusicNowPlaying(
                 ) {
                     HeaderCircleButton(
                         icon = Icons.Outlined.KeyboardArrowDown,
-                        label = "Close Now Playing",
+                        label = tx(Res.string.wct_close_now_playing),
                         modifier = Modifier.focusRequester(back),
                         onClick = close,
                     )
                     Text(
-                        "NOW PLAYING",
+                        tx(Res.string.wct_now_playing),
                         color = Color.White.copy(alpha = 0.65f),
                         fontSize = 11.sp,
                         letterSpacing = 2.2.sp,
@@ -298,7 +301,7 @@ internal fun MusicNowPlaying(
                     if (canWatchVideo) {
                         HeaderCircleButton(
                             icon = Icons.Outlined.Videocam,
-                            label = "Watch Music Video",
+                            label = tx(Res.string.wct_watch_music_video),
                             active = false,
                             onClick = {
                                 videoStartPositionMs = MediaDesk.currentPositionMs
@@ -310,7 +313,7 @@ internal fun MusicNowPlaying(
                     }
                     HeaderCircleButton(
                         icon = if (lyricsExpanded) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
-                        label = if (lyricsExpanded) "Exit Canvas Lyrics" else "Canvas Lyrics",
+                        label = if (lyricsExpanded) tx(Res.string.wct_exit_canvas_lyrics) else tx(Res.string.wct_canvas_lyrics),
                         active = lyricsExpanded,
                         onClick = {
                             lyricsExpanded = !lyricsExpanded
@@ -320,11 +323,11 @@ internal fun MusicNowPlaying(
                     if (onOpenSettings != null) {
                         HeaderCircleButton(
                             icon = Icons.Outlined.Settings,
-                            label = "Music Settings",
+                            label = tx(Res.string.wct_music_settings),
                             onClick = onOpenSettings,
                         )
                     } else if (openLibrary != null) {
-                        TextButton(openLibrary, Modifier.tvTarget("My music")) { Text("My music", color = Color.White) }
+                        TextButton(openLibrary, Modifier.tvTarget(tx(Res.string.wct_my_music))) { Text(tx(Res.string.wct_my_music), color = Color.White) }
                     }
                 }
 
@@ -365,7 +368,7 @@ internal fun MusicNowPlaying(
                                 { onOpenArtist(onlineSong) }
                             } else null,
                             onAlbumClick = if (onlineSong != null && onOpenAlbum != null && resolvedAlbumId != null) {
-                                { onOpenAlbum(onlineSong.copy(albumId = resolvedAlbumId, albumName = resolvedAlbumName.ifBlank { "Album" })) }
+                                { onOpenAlbum(onlineSong.copy(albumId = resolvedAlbumId, albumName = resolvedAlbumName.ifBlank { tx(Res.string.wct_album) })) }
                             } else null,
                             previous = { host.skip(-1, from = item) },
                             next = { host.skip(1, from = item) },
@@ -374,25 +377,25 @@ internal fun MusicNowPlaying(
                             actions = {
                                 if (onlineSong != null && controller != null) {
                                     TvChoice(
-                                        if (isOnlineLiked) "Liked" else "Like",
+                                        if (isOnlineLiked) tx(Res.string.wct_liked) else tx(Res.string.wct_like),
                                         isOnlineLiked,
                                         if (isOnlineLiked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
                                     ) { controller.toggleOnlineLike(onlineSong) }
-                                    TvChoice("Radio", false, Icons.Outlined.Radio) {
+                                    TvChoice(tx(Res.string.wct_radio), false, Icons.Outlined.Radio) {
                                         controller.startRadio(onlineSong)
                                         tab = MusicNowTab.Queue
                                     }
                                 }
                                 TvChoice(
-                                    "Repeat ${repeat.label.lowercase()}",
+                                    tx(Res.string.wct_repeat_x, shown(repeat.label).lowercase()),
                                     repeat != MusicRepeatMode.Off,
                                     if (repeat == MusicRepeatMode.One) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat,
                                 ) { MediaDesk.cycleRepeat(host.settings.id) }
-                                TvChoice("Shuffle", owned.shuffled, Icons.Outlined.Shuffle) {
+                                TvChoice(tx(Res.string.wct_shuffle), owned.shuffled, Icons.Outlined.Shuffle) {
                                     MediaDesk.toggleShuffle(host.settings.id)
                                 }
                                 if (canWatchVideo) {
-                                    TvChoice("Music Video", false, Icons.Outlined.Videocam) {
+                                    TvChoice(tx(Res.string.wct_music_video), false, Icons.Outlined.Videocam) {
                                         videoStartPositionMs = MediaDesk.currentPositionMs
                                         videoResumePosMs = videoStartPositionMs
                                         MediaDesk.paused.value = true
@@ -400,28 +403,28 @@ internal fun MusicNowPlaying(
                                     }
                                 }
                                 if (onlineSong == null) {
-                                    if (mixLoading) Text("Building mix…", color = Color.White, modifier = Modifier.align(Alignment.CenterVertically))
+                                    if (mixLoading) Text(tx(Res.string.wct_building_mix), color = Color.White, modifier = Modifier.align(Alignment.CenterVertically))
                                     else if (mix.isNotEmpty() || mixServer != null) {
-                                        TvChoice("Start mix", false, Icons.Outlined.Radio) { mixLoading = true }
+                                        TvChoice(tx(Res.string.wct_start_mix), false, Icons.Outlined.Radio) { mixLoading = true }
                                     }
                                 }
                                 if (known != null) {
                                     TvChoice(
-                                        if (known.liked) "Liked" else "Like",
+                                        if (known.liked) tx(Res.string.wct_liked) else tx(Res.string.wct_like),
                                         known.liked,
                                         if (known.liked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
                                     ) { library.like(known.id) }
-                                    TvChoice("Add to playlist", false, Icons.AutoMirrored.Outlined.PlaylistAdd) { playlistTrack = known }
+                                    TvChoice(tx(Res.string.wct_add_to_playlist), false, Icons.AutoMirrored.Outlined.PlaylistAdd) { playlistTrack = known }
                                 }
                                 if (onlineSong == null) {
                                     val transfer = track?.id?.let(transfers::get)
                                     when {
-                                        known?.copy != null -> Text("Downloaded", color = accent, modifier = Modifier.align(Alignment.CenterVertically))
+                                        known?.copy != null -> Text(tx(Res.string.wct_downloaded), color = accent, modifier = Modifier.align(Alignment.CenterVertically))
                                         transfer != null -> TransferControl(transfer, library)
-                                        source != null && remote != null -> TvChoice("Download", false, Icons.Outlined.Download) {
+                                        source != null && remote != null -> TvChoice(tx(Res.string.wct_download), false, Icons.Outlined.Download) {
                                             library.save(source, listOf(remote))
                                         }
-                                        known?.source != null -> TvChoice("Save offline", false, Icons.Outlined.Download) {
+                                        known?.source != null -> TvChoice(tx(Res.string.wct_save_offline), false, Icons.Outlined.Download) {
                                             library.save(listOf(known))
                                         }
                                     }
@@ -438,7 +441,7 @@ internal fun MusicNowPlaying(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             MusicNowTab.entries.forEach { page ->
-                                TvChoice(page.title, tab == page) { tab = page }
+                                TvChoice(shown(page.title), tab == page) { tab = page }
                             }
                         }
                         HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
@@ -637,10 +640,10 @@ internal fun MusicNowPlayingLayout(
             val back = remember { FocusRequester() }
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    NowIcon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", modifier = Modifier.focusRequester(back), click = close)
-                    Text("Now Playing", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
+                    NowIcon(Icons.AutoMirrored.Outlined.ArrowBack, tx(Res.string.wct_back), modifier = Modifier.focusRequester(back), click = close)
+                    Text(tx(Res.string.wct_now_playing_2), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (openLibrary != null) TextButton(openLibrary, Modifier.tvTarget("My music")) { Text("My music") }
+                    if (openLibrary != null) TextButton(openLibrary, Modifier.tvTarget(tx(Res.string.wct_my_music))) { Text(tx(Res.string.wct_my_music)) }
                 }
                 when {
                     lyricsExpanded -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), content = panel)
@@ -734,7 +737,7 @@ private fun MusicPlayingTrackEnhanced(
         val names: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    "PLAYING FROM $sourceLabel",
+                    tx(Res.string.wct_playing_from_x, sourceLabel),
                     color = accent,
                     fontSize = 10.sp,
                     letterSpacing = 1.8.sp,
@@ -810,11 +813,11 @@ private fun MusicPlayingTrackEnhanced(
         if (seekable && duration > 0) key(item) { MediaSeek(position, duration, seek) }
         else if (duration > 0) Text(mediaTime(duration), color = MusicTextSecondary)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NowIcon(Icons.Outlined.SkipPrevious, "Previous track", enabled = canGoBack, click = previous)
-            FilledIconButton(pause, Modifier.size(48.dp).tvTarget(if (paused) "Play" else "Pause")) {
-                Icon(if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, if (paused) "Play" else "Pause")
+            NowIcon(Icons.Outlined.SkipPrevious, tx(Res.string.wct_previous_track), enabled = canGoBack, click = previous)
+            FilledIconButton(pause, Modifier.size(48.dp).tvTarget(if (paused) tx(Res.string.wct_play) else tx(Res.string.wct_pause))) {
+                Icon(if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, if (paused) tx(Res.string.wct_play) else tx(Res.string.wct_pause))
             }
-            NowIcon(Icons.Outlined.SkipNext, "Next track", enabled = canGoForward, click = next)
+            NowIcon(Icons.Outlined.SkipNext, tx(Res.string.wct_next_track), enabled = canGoForward, click = next)
         }
     }
 }
@@ -869,7 +872,7 @@ internal fun MusicArt(artwork: ImageBitmap?, modifier: Modifier) {
     Surface(modifier, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (artwork == null) Icon(Icons.Outlined.MusicNote, null, Modifier.fillMaxSize(.35f))
-            else Image(artwork, "Album artwork", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Image(artwork, tx(Res.string.wct_album_artwork), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
     }
 }
@@ -896,8 +899,8 @@ private fun MusicPlayingQueue(host: WindowsDownloads, queue: MusicPlaybackQueue,
                 color = MusicTextSecondary,
                 modifier = Modifier.weight(1f),
             )
-            if (queue.entries.size > 1) TextButton(host::clearUpcoming, Modifier.tvTarget("Clear upcoming")) {
-                Text("Clear upcoming")
+            if (queue.entries.size > 1) TextButton(host::clearUpcoming, Modifier.tvTarget(tx(Res.string.wct_clear_upcoming))) {
+                Text(tx(Res.string.wct_clear_upcoming))
             }
         }
         LazyColumn(Modifier.weight(1f), state = list, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -907,11 +910,11 @@ private fun MusicPlayingQueue(host: WindowsDownloads, queue: MusicPlaybackQueue,
                 val subtitle = row.onlineSong?.artist ?: track?.artist.orEmpty()
                 MusicLine(title, subtitle, row === item, open = { host.playQueued(row) }) {
                     if (row !== item) {
-                        if (index > 0) NowIcon(Icons.Outlined.KeyboardArrowUp, "Move $title up") { host.moveQueueItem(row, -1) }
+                        if (index > 0) NowIcon(Icons.Outlined.KeyboardArrowUp, tx(Res.string.wct_move_x_up, title)) { host.moveQueueItem(row, -1) }
                         if (index < queue.entries.lastIndex) {
-                            NowIcon(Icons.Outlined.KeyboardArrowDown, "Move $title down") { host.moveQueueItem(row, 1) }
+                            NowIcon(Icons.Outlined.KeyboardArrowDown, tx(Res.string.wct_move_x_down, title)) { host.moveQueueItem(row, 1) }
                         }
-                        NowIcon(Icons.Outlined.Close, "Remove $title from queue") { host.removeQueueItem(row) }
+                        NowIcon(Icons.Outlined.Close, tx(Res.string.wct_remove_x_from_queue, title)) { host.removeQueueItem(row) }
                     }
                 }
             }
@@ -948,20 +951,20 @@ private fun MusicPlayingLyrics(
         ) {
             Text(
                 when {
-                    online == LyricsLookup.Unavailable -> "Lyrics lookup is unavailable."
-                    online == LyricsLookup.Missing -> "No matching lyrics found."
-                    search || sidecar == null -> "Looking up lyrics…"
-                    else -> "No lyrics available for this track."
+                    online == LyricsLookup.Unavailable -> tx(Res.string.wct_lyrics_lookup_is_unavailable)
+                    online == LyricsLookup.Missing -> tx(Res.string.wct_no_matching_lyrics_found)
+                    search || sidecar == null -> tx(Res.string.wct_looking_up_lyrics)
+                    else -> tx(Res.string.wct_no_lyrics_available_for_this_track)
                 },
                 color = MusicTextSecondary,
             )
             if (!search && sidecar != null && artist.isNotBlank() && title.isNotBlank()) {
                 Text(
-                    "Online lookup sends the title, artist and duration to LRCLIB.",
+                    tx(Res.string.wct_online_lookup_sends_the_title_artist_and),
                     style = MaterialTheme.typography.bodySmall,
                     color = MusicTextMuted,
                 )
-                TvChoice("Find lyrics online", false, Icons.Outlined.Search) { search = true }
+                TvChoice(tx(Res.string.wct_find_lyrics_online), false, Icons.Outlined.Search) { search = true }
             }
         }
         return
@@ -1024,24 +1027,24 @@ private fun MusicPlayingLyrics(
 @Composable
 private fun MusicPlayingInfo(item: MusicEntry, title: String, artist: String, album: String, duration: Int, liked: Boolean?) {
     val fields = listOf(
-        "Title" to title,
-        "Artist" to artist,
-        "Album" to album,
-        "Duration" to if (duration > 0) mediaTime(duration) else "",
-        "Source" to when {
+        tx(Res.string.wct_title) to title,
+        tx(Res.string.wct_artist) to artist,
+        tx(Res.string.wct_album) to album,
+        tx(Res.string.wct_duration) to if (duration > 0) mediaTime(duration) else "",
+        tx(Res.string.wct_source) to when {
             item.onlineSong != null -> "YouTube Music"
             item.source is MusicServer -> "Navidrome"
             item.source is MusicWebDav -> "WebDAV"
-            else -> "This PC"
+            else -> tx(Res.string.wct_this_pc_2)
         },
-        "Format" to (
+        tx(Res.string.wct_format) to (
             item.remote?.suffix
                 ?: item.file?.extension
                 ?: if (item.onlineSong?.isVideo == true) "VIDEO" else if (item.onlineSong != null) "STREAM" else ""
             ).uppercase(),
-        "Library" to when (liked) {
-            true -> "Liked"
-            false -> "In Library"
+        tx(Res.string.wct_library) to when (liked) {
+            true -> tx(Res.string.wct_liked)
+            false -> tx(Res.string.wct_in_library)
             null -> ""
         },
     )
@@ -1059,14 +1062,14 @@ private fun MusicPlayingInfo(item: MusicEntry, title: String, artist: String, al
 private fun TransferControl(transfer: MusicTransfer, library: MusicLibrary) {
     val id = transfer.track.id
     when (transfer.state) {
-        MusicTransferState.Queued -> TvChoice("Cancel queued download", false, Icons.Outlined.Close) { library.cancel(id) }
+        MusicTransferState.Queued -> TvChoice(tx(Res.string.wct_cancel_queued_download), false, Icons.Outlined.Close) { library.cancel(id) }
         MusicTransferState.Saving -> TvChoice(
-            "Pause download${transfer.percent?.let { " ($it%)" }.orEmpty()}",
+            tx(Res.string.wct_pause_download_x, transfer.percent?.let { " ($it%)" }.orEmpty()),
             false,
             Icons.Outlined.Pause,
         ) { library.cancel(id, pause = true) }
-        MusicTransferState.Paused -> TvChoice("Resume download", false, Icons.Outlined.Download) { library.resume(id) }
-        MusicTransferState.Failed -> TvChoice("Retry download", false, Icons.Outlined.Refresh) { library.resume(id) }
+        MusicTransferState.Paused -> TvChoice(tx(Res.string.wct_resume_download), false, Icons.Outlined.Download) { library.resume(id) }
+        MusicTransferState.Failed -> TvChoice(tx(Res.string.wct_retry_download), false, Icons.Outlined.Refresh) { library.resume(id) }
     }
 }
 

@@ -31,12 +31,12 @@ internal fun YouTubeAccountOptions(profile: String) {
     val selected = remember(auth, revision) { auth.selectedAccount }
     var showSignIn by remember(profile) { mutableStateOf(false) }
 
-    Text("YouTube account", style = MaterialTheme.typography.titleMedium)
+    Text(tx(Res.string.wct_youtube_account), style = MaterialTheme.typography.titleMedium)
     Text(
         if (accounts.isEmpty()) {
-            "Sign in with YouTube using a quick TV activation code or QR code to access your subscriptions, history, playlists, and personalized Home feed."
+            tx(Res.string.wct_sign_in_with_youtube_using_a_quick_tv_ac)
         } else {
-            "Connected YouTube accounts on this Windows device. Tokens are encrypted locally and never synced."
+            tx(Res.string.wct_connected_youtube_accounts_on_this_windo)
         },
         style = MaterialTheme.typography.bodySmall,
     )
@@ -60,7 +60,7 @@ internal fun YouTubeAccountOptions(profile: String) {
             }
             Column(Modifier.weight(1f)) {
                 Text(
-                    account.name + if (isSelected) " · Active" else "",
+                    account.name + if (isSelected) " " + tx(Res.string.wct_active) else "",
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -76,18 +76,18 @@ internal fun YouTubeAccountOptions(profile: String) {
                 }
             }
             if (!isSelected) {
-                OutlinedButton({ auth.selectAccount(account.id) }) { Text("Switch") }
+                OutlinedButton({ auth.selectAccount(account.id) }) { Text(tx(Res.string.wct_switch)) }
             }
-            TextButton({ auth.signOut(account.id) }) { Text("Remove") }
+            TextButton({ auth.signOut(account.id) }) { Text(tx(Res.string.wct_remove)) }
         }
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ showSignIn = true }) {
-            Text(if (accounts.isEmpty()) "Sign in with YouTube" else "Add account")
+            Text(if (accounts.isEmpty()) tx(Res.string.wct_sign_in_with_youtube) else tx(Res.string.wct_add_account))
         }
         if (accounts.isNotEmpty()) {
-            OutlinedButton({ auth.signOut() }) { Text("Sign out") }
+            OutlinedButton({ auth.signOut() }) { Text(tx(Res.string.wct_sign_out)) }
         }
     }
 
@@ -120,7 +120,7 @@ internal fun YouTubeVideoActions(profile: String, tile: MediaTile, refresh: () -
         busy = true
         scope.launch {
             try { action() } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { message = "YouTube could not complete the request." }
+            catch (_: Exception) { message = tx(Res.string.wct_youtube_could_not_complete_the_request) }
             finally { busy = false }
         }
     }
@@ -130,28 +130,28 @@ internal fun YouTubeVideoActions(profile: String, tile: MediaTile, refresh: () -
             Column(Modifier.heightIn(max = 320.dp)) {
                 when (val list = playlists) {
                     null -> {
-                        TextButton({ runAction { message = if (catalog.like(video, true)) "Liked on YouTube." else "Could not like video." } }, enabled = !busy) { Text("Like video") }
-                        TextButton({ runAction { message = if (catalog.like(video, false)) "Like removed." else "Could not remove like." } }, enabled = !busy) { Text("Remove like") }
+                        TextButton({ runAction { message = if (catalog.like(video, true)) tx(Res.string.wct_liked_on_youtube) else tx(Res.string.wct_could_not_like_video) } }, enabled = !busy) { Text(tx(Res.string.wct_like_video)) }
+                        TextButton({ runAction { message = if (catalog.like(video, false)) tx(Res.string.wct_like_removed) else tx(Res.string.wct_could_not_remove_like) } }, enabled = !busy) { Text(tx(Res.string.wct_remove_like)) }
                         TextButton({ runAction {
                             playlists = catalog.playlists()?.cards
-                            if (playlists == null) message = "Could not load your playlists."
-                        } }, enabled = !busy) { Text("Add to playlist") }
+                            if (playlists == null) message = tx(Res.string.wct_could_not_load_your_playlists)
+                        } }, enabled = !busy) { Text(tx(Res.string.wct_add_to_playlist)) }
                         if (creating) {
-                            OutlinedTextField(title, { title = it.take(150) }, label = { Text("Playlist name") }, singleLine = true)
+                            OutlinedTextField(title, { title = it.take(150) }, label = { Text(tx(Res.string.wct_playlist_name)) }, singleLine = true)
                             TextButton({ runAction {
-                                message = if (catalog.createPlaylist(title)) "Private playlist created." else "Could not create playlist."
+                                message = if (catalog.createPlaylist(title)) tx(Res.string.wct_private_playlist_created) else tx(Res.string.wct_could_not_create_playlist)
                                 creating = false
-                            } }, enabled = !busy && title.isNotBlank()) { Text("Create private playlist") }
-                        } else TextButton({ creating = true }) { Text("Create playlist") }
+                            } }, enabled = !busy && title.isNotBlank()) { Text(tx(Res.string.wct_create_private_playlist)) }
+                        } else TextButton({ creating = true }) { Text(tx(Res.string.wct_create_playlist)) }
                         if (tile.playlistItemId.isNotBlank()) {
                             if (confirmRemove) {
-                                Text("Remove this video from the YouTube playlist?")
+                                Text(tx(Res.string.wct_remove_this_video_from_the_youtube_playl))
                                 TextButton({ runAction {
                                     if (catalog.removePlaylistItem(tile.playlistItemId)) { dismiss(); refresh() }
-                                    else message = "Could not remove playlist item."
-                                } }, enabled = !busy) { Text("Confirm removal") }
-                                TextButton({ confirmRemove = false }) { Text("Cancel") }
-                            } else TextButton({ confirmRemove = true }) { Text("Remove from playlist") }
+                                    else message = tx(Res.string.wct_could_not_remove_playlist_item)
+                                } }, enabled = !busy) { Text(tx(Res.string.wct_confirm_removal)) }
+                                TextButton({ confirmRemove = false }) { Text(tx(Res.string.wct_cancel)) }
+                            } else TextButton({ confirmRemove = true }) { Text(tx(Res.string.wct_remove_from_playlist)) }
                         }
                     }
                     else -> androidx.compose.foundation.lazy.LazyColumn {
@@ -159,7 +159,7 @@ internal fun YouTubeVideoActions(profile: String, tile: MediaTile, refresh: () -
                             val item = list[index]
                             val id = item.path.substringAfter("/playlist?list=", "")
                             TextButton({ runAction {
-                                message = if (catalog.addToPlaylist(video, id)) "Added to playlist." else "Could not add to playlist."
+                                message = if (catalog.addToPlaylist(video, id)) tx(Res.string.wct_added_to_playlist) else tx(Res.string.wct_could_not_add_to_playlist)
                                 playlists = null
                             } }, enabled = !busy) { Text(item.title) }
                         }
@@ -167,7 +167,7 @@ internal fun YouTubeVideoActions(profile: String, tile: MediaTile, refresh: () -
                 }
                 message?.let { Text(it) }
             }
-        }, confirmButton = { TextButton(dismiss) { Text("Close") } })
+        }, confirmButton = { TextButton(dismiss) { Text(tx(Res.string.wct_close)) } })
 }
 
 @Composable
@@ -181,8 +181,8 @@ internal fun YouTubePlaylistActions(profile: String, tile: MediaTile, refresh: (
     val id = tile.path.substringAfter("/playlist?list=", "")
     PlatformBackHandler(true) { if (!busy) dismiss() }
     AlertDialog(onDismissRequest = { if (!busy) dismiss() }, title = { Text(tile.title) },
-        text = { Text(if (confirm) "Delete this playlist from your YouTube account? This cannot be undone."
-            else if (error) "YouTube could not delete this playlist." else "Manage this YouTube playlist.") },
+        text = { Text(if (confirm) tx(Res.string.wct_delete_this_playlist_from_your_youtube_a)
+            else if (error) tx(Res.string.wct_youtube_could_not_delete_this_playlist) else tx(Res.string.wct_manage_this_youtube_playlist)) },
         confirmButton = {
             TextButton({
                 if (!confirm) confirm = true
@@ -198,6 +198,6 @@ internal fun YouTubePlaylistActions(profile: String, tile: MediaTile, refresh: (
                         finally { busy = false }
                     }
                 }
-            }, enabled = !busy) { Text(if (confirm) "Confirm delete" else "Delete playlist") }
-        }, dismissButton = { TextButton(dismiss, enabled = !busy) { Text("Cancel") } })
+            }, enabled = !busy) { Text(if (confirm) tx(Res.string.wct_confirm_delete) else tx(Res.string.wct_delete_playlist)) }
+        }, dismissButton = { TextButton(dismiss, enabled = !busy) { Text(tx(Res.string.wct_cancel)) } })
 }

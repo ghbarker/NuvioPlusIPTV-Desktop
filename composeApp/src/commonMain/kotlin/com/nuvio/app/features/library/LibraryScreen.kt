@@ -533,7 +533,7 @@ fun LibraryScreen(
                     }
 
                     filter.isNotEmpty() && matches.all { it.items.isEmpty() } -> {
-                        item { Text("No matching titles", Modifier.padding(24.dp)) }
+                        item { Text(tx(Res.string.wct_no_matching_titles), Modifier.padding(24.dp)) }
                     }
                     uiState.sections.isEmpty() -> {
                         item {

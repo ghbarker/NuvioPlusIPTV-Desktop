@@ -81,31 +81,31 @@ internal fun nextChatOpacity(value: Int): Int =
     nuTubeChatOpacities[(nuTubeChatOpacities.indexOf(value).coerceAtLeast(0) + 1) % nuTubeChatOpacities.size]
 
 internal fun chatPositionLabel(value: String): String = when (value) {
-    "top_start" -> "Top left"
-    "top_center" -> "Top center"
-    "top_end" -> "Top right"
-    "center_start" -> "Middle left"
-    "center" -> "Center"
-    "center_end" -> "Middle right"
-    "bottom_start" -> "Bottom left"
-    "bottom_center" -> "Bottom center"
-    else -> "Bottom right"
+    "top_start" -> tx(Res.string.wct_top_left)
+    "top_center" -> tx(Res.string.wct_top_center)
+    "top_end" -> tx(Res.string.wct_top_right)
+    "center_start" -> tx(Res.string.wct_middle_left)
+    "center" -> tx(Res.string.wct_center)
+    "center_end" -> tx(Res.string.wct_middle_right)
+    "bottom_start" -> tx(Res.string.wct_bottom_left)
+    "bottom_center" -> tx(Res.string.wct_bottom_center)
+    else -> tx(Res.string.wct_bottom_right)
 }
 
 internal fun chatSizeLabel(value: String): String = when (value) {
-    "small" -> "Small"
-    "large" -> "Large"
-    else -> "Medium"
+    "small" -> tx(Res.string.wct_small)
+    "large" -> tx(Res.string.wct_large)
+    else -> tx(Res.string.wct_medium)
 }
 
 internal fun chatColorLabel(value: Int): String = when (value) {
-    nuTubeChatColors[0] -> "White"
-    nuTubeChatColors[1] -> "Light grey"
-    nuTubeChatColors[2] -> "Yellow"
-    nuTubeChatColors[3] -> "Cyan"
-    nuTubeChatColors[4] -> "Green"
-    nuTubeChatColors[5] -> "Red"
-    else -> "Custom"
+    nuTubeChatColors[0] -> tx(Res.string.wct_white)
+    nuTubeChatColors[1] -> tx(Res.string.wct_light_grey)
+    nuTubeChatColors[2] -> tx(Res.string.wct_yellow)
+    nuTubeChatColors[3] -> tx(Res.string.wct_cyan)
+    nuTubeChatColors[4] -> tx(Res.string.wct_green)
+    nuTubeChatColors[5] -> tx(Res.string.wct_red)
+    else -> tx(Res.string.wct_custom)
 }
 
 internal data class NuTubeChatLine(
@@ -325,7 +325,7 @@ internal fun BoxScope.NuTubeChatOverlay(
     ) {
         if (lines.isEmpty()) {
             Text(
-                "Waiting for chat…",
+                tx(Res.string.wct_waiting_for_chat),
                 color = textColor.copy(alpha = 0.6f),
                 fontSize = fontSize,
             )
@@ -373,32 +373,32 @@ internal fun NuTubeChatSettingsPanel(
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Live chat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tx(Res.string.wct_live_chat), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    "Changes apply immediately",
+                    tx(Res.string.wct_changes_apply_immediately),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFB0B6C0),
                 )
                 HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-                ChatSettingRow("Position", chatPositionLabel(appearance.position)) {
+                ChatSettingRow(tx(Res.string.wct_position), chatPositionLabel(appearance.position)) {
                     onChange(appearance.copy(position = nextChatPosition(appearance.position)))
                 }
-                ChatSettingRow("Size", chatSizeLabel(appearance.size)) {
+                ChatSettingRow(tx(Res.string.wct_size), chatSizeLabel(appearance.size)) {
                     onChange(appearance.copy(size = nextChatSize(appearance.size)))
                 }
-                ChatSettingRow("Text colour", chatColorLabel(appearance.textColor)) {
+                ChatSettingRow(tx(Res.string.wct_text_colour), chatColorLabel(appearance.textColor)) {
                     onChange(appearance.copy(textColor = nextChatColor(appearance.textColor)))
                 }
-                ChatSettingRow("Name colour", chatColorLabel(appearance.nameColor)) {
+                ChatSettingRow(tx(Res.string.wct_name_colour), chatColorLabel(appearance.nameColor)) {
                     onChange(appearance.copy(nameColor = nextChatColor(appearance.nameColor)))
                 }
-                ChatSettingRow("Background", "${appearance.backgroundOpacity}%") {
+                ChatSettingRow(tx(Res.string.wct_background), "${appearance.backgroundOpacity}%") {
                     onChange(appearance.copy(backgroundOpacity = nextChatOpacity(appearance.backgroundOpacity)))
                 }
                 Spacer(Modifier.height(4.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     Button(onClick = onClose, shape = RoundedCornerShape(10.dp)) {
-                        Text("Done")
+                        Text(tx(Res.string.wct_done))
                     }
                 }
             }

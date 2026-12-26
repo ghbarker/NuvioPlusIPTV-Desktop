@@ -74,19 +74,19 @@ internal fun MusicRadioPage(radio: MusicRadio, stream: StartMusicStream) {
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
-    Text("Internet radio", style = MaterialTheme.typography.titleLarge)
-    Text("Add a direct audio stream URL. Stations are saved on this device.")
-    OutlinedTextField(name, { name = it.take(100); invalid = false }, label = { Text("Station name") }, singleLine = true)
-    OutlinedTextField(url, { url = it.take(4096); invalid = false }, label = { Text("Stream URL") },
+    Text(tx(Res.string.wct_internet_radio), style = MaterialTheme.typography.titleLarge)
+    Text(tx(Res.string.wct_add_a_direct_audio_stream_url_stations_a))
+    OutlinedTextField(name, { name = it.take(100); invalid = false }, label = { Text(tx(Res.string.wct_station_name)) }, singleLine = true)
+    OutlinedTextField(url, { url = it.take(4096); invalid = false }, label = { Text(tx(Res.string.wct_stream_url)) },
         visualTransformation = PasswordVisualTransformation(), singleLine = true)
     OutlinedButton({
         if (radio.add(name, url)) { name = ""; url = ""; invalid = false } else invalid = true
-    }) { Text("Add station") }
-    if (invalid) Text("Enter a name and a valid HTTP or HTTPS audio URL.")
+    }) { Text(tx(Res.string.wct_add_station)) }
+    if (invalid) Text(tx(Res.string.wct_enter_a_name_and_a_valid_http_or_https_a))
     radio.stations.forEach { station ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ stream(radio, listOf(radio.track(station)), 0) }) { Text(station.name) }
-            TextButton({ radio.remove(station.id) }) { Text("Remove") }
+            TextButton({ radio.remove(station.id) }) { Text(tx(Res.string.wct_remove)) }
         }
     }
   }

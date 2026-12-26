@@ -268,7 +268,7 @@ internal class TvYouTubeAuth(
 
     suspend fun pollUntilApproved(code: TvDeviceCode): Result<List<TvAccount>> {
         val creds = resolveClientCredentials()
-            ?: return Result.failure(IllegalStateException("Could not initialize YouTube TV sign-in."))
+            ?: return Result.failure(IllegalStateException(tx(Res.string.wct_could_not_initialize_youtube_tv_sign_in)))
         var intervalMs = maxOf(code.intervalSeconds * 1000L, minPollIntervalMs)
         var consecutiveFailures = 0
         val maxAttempts = 200
@@ -276,7 +276,7 @@ internal class TvYouTubeAuth(
         for (attempt in 0 until maxAttempts) {
             coroutineContext.ensureActive()
             if (System.currentTimeMillis() >= code.expiresAtMs) {
-                return Result.failure(IllegalStateException("The sign-in code expired. Please try again."))
+                return Result.failure(IllegalStateException(tx(Res.string.wct_the_sign_in_code_expired_please_try_agai)))
             }
             delay(intervalMs)
             coroutineContext.ensureActive()
@@ -343,15 +343,15 @@ internal class TvYouTubeAuth(
             when (tokenJson.str("error")) {
                 "authorization_pending" -> Unit
                 "slow_down" -> intervalMs = minOf(intervalMs + 5_000L, 15_000L)
-                "access_denied" -> return Result.failure(IllegalStateException("Sign-in was declined."))
-                "expired_token" -> return Result.failure(IllegalStateException("The sign-in code expired. Please try again."))
+                "access_denied" -> return Result.failure(IllegalStateException(tx(Res.string.wct_sign_in_was_declined)))
+                "expired_token" -> return Result.failure(IllegalStateException(tx(Res.string.wct_the_sign_in_code_expired_please_try_agai)))
                 null -> Unit
                 else -> {
                     // Transient or unrecognized error; keep polling unless expired.
                 }
             }
         }
-        return Result.failure(IllegalStateException("YouTube didn't finish signing in. Please try again."))
+        return Result.failure(IllegalStateException(tx(Res.string.wct_youtube_didn_t_finish_signing_in_please)))
     }
 
     suspend fun accessToken(): String? = tokenMutex.withLock {

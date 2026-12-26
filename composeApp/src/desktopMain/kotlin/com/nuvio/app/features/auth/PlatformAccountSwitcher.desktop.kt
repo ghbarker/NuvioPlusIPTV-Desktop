@@ -92,7 +92,7 @@ private fun DesktopAccountSwitcher(
         showMenu = false
         if (LiveTvRecorder.writerCount.value > 0 || LiveTvRecorder.recordings.value.any { it.isRecording } ||
             RecordingMoves.state.value.active) {
-            NuvioToastController.show("Finish recording or moving files before switching accounts.")
+            NuvioToastController.show(tx(Res.string.wct_finish_recording_or_moving_files_before))
             return
         }
         failed = runCatching(change).isFailure
@@ -146,7 +146,7 @@ internal actual fun PlatformSidebarAccountSwitcher() {
     fun changeAccount(change: () -> Unit) {
         if (LiveTvRecorder.writerCount.value > 0 || LiveTvRecorder.recordings.value.any { it.isRecording } ||
             RecordingMoves.state.value.active) {
-            NuvioToastController.show("Finish recording or moving files before switching accounts.")
+            NuvioToastController.show(tx(Res.string.wct_finish_recording_or_moving_files_before))
             return
         }
         failed = runCatching(change).isFailure

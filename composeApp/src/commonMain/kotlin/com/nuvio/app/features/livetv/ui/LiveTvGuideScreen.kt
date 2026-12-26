@@ -749,12 +749,12 @@ private fun GuideGrid(
                 Spacer(Modifier.width(NuvioTokens.Space.s8))
                 if (windowed && !channelsOnly && futureDays > 1) {
                     IconButton(enabled = page > 0, onClick = { offsetDays = page - 1 }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.ChevronLeft, contentDescription = "Previous guide day",
+                        Icon(Icons.Filled.ChevronLeft, contentDescription = tx(Res.string.wct_previous_guide_day),
                             tint = if (page > 0) tokens.colors.textPrimary else tokens.colors.textMuted.copy(alpha = 0.45f))
                     }
                     Text("${page + 1}/$futureDays", style = MaterialTheme.typography.labelMedium, color = tokens.colors.textPrimary)
                     IconButton(enabled = page + 1 < futureDays, onClick = { offsetDays = page + 1 }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.ChevronRight, contentDescription = "Next guide day",
+                        Icon(Icons.Filled.ChevronRight, contentDescription = tx(Res.string.wct_next_guide_day),
                             tint = if (page + 1 < futureDays) tokens.colors.textPrimary else tokens.colors.textMuted.copy(alpha = 0.45f))
                     }
                 }
@@ -850,9 +850,9 @@ private fun GuideGrid(
             }
             val day = remember(edge, now / SLOT_MS) {
                 when (SportsDates.dayOf(edge)) {
-                    SportsDates.dayStart(0, now) -> "Today"
-                    SportsDates.dayStart(-1, now) -> "Yesterday"
-                    SportsDates.dayStart(1, now) -> "Tomorrow"
+                    SportsDates.dayStart(0, now) -> tx(Res.string.wct_today)
+                    SportsDates.dayStart(-1, now) -> tx(Res.string.wct_yesterday)
+                    SportsDates.dayStart(1, now) -> tx(Res.string.wct_tomorrow)
                     else -> SportsDates.shortDayLabel(edge)
                 }
             }

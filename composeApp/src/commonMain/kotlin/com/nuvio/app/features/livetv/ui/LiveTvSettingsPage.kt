@@ -1084,7 +1084,7 @@ internal fun LiveTvSettingsBody(
                 SettingsGroupDivider(isTablet = isTablet)
                 GuideChoiceRow(
                     title = stringResource(Res.string.sharing_f_live_guide_size),
-                    options = listOf("COMPACT" to "Compact", "STANDARD" to "Standard", "LARGE" to "Large", "XLARGE" to "Extra large"),
+                    options = listOf("COMPACT" to tx(Res.string.wct_compact), "STANDARD" to tx(Res.string.wct_standard), "LARGE" to tx(Res.string.wct_large), "XLARGE" to tx(Res.string.wct_extra_large)),
                     selected = settings.effectiveGuideSize,
                     isTablet = isTablet,
                 ) { value ->
@@ -1179,7 +1179,7 @@ internal fun LiveTvSettingsBody(
                 SettingsGroupDivider(isTablet = isTablet)
                 GuideChoiceRow(
                     title = stringResource(Res.string.sharing_f_live_open_group),
-                    options = listOf("LAST" to "Last group", "FAVORITES" to "Favorites", "DEFAULT" to "First group"),
+                    options = listOf("LAST" to tx(Res.string.wct_last_group), "FAVORITES" to tx(Res.string.wct_favorites), "DEFAULT" to tx(Res.string.wct_first_group)),
                     selected = settings.effectiveOpenGroup,
                     isTablet = isTablet,
                 ) { value ->
@@ -1251,16 +1251,16 @@ internal fun LiveTvSettingsBody(
                 SettingsGroupDivider(isTablet = isTablet)
                 if (com.nuvio.app.features.livetv.multiview.isMultiviewSupported) {
                     SettingsSwitchRow(
-                        title = "Preview Home channels on long press",
-                        description = "Hold a channel to preview it. With this off, use Preview channel in its menu.",
+                        title = tx(Res.string.wct_preview_home_channels_on_long_press),
+                        description = tx(Res.string.wct_hold_a_channel_to_preview_it_with_this_o),
                         checked = settings.previewHomeChannels,
                         isTablet = isTablet,
                         onCheckedChange = { on -> update { it.copy(previewHomeChannels = on) } },
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
-                        title = "Start Home previews muted",
-                        description = "You can change the sound in the preview.",
+                        title = tx(Res.string.wct_start_home_previews_muted),
+                        description = tx(Res.string.wct_you_can_change_the_sound_in_the_preview),
                         checked = settings.muteHomePreview,
                         isTablet = isTablet,
                         onCheckedChange = { on -> update { it.copy(muteHomePreview = on) } },
@@ -1682,16 +1682,16 @@ internal fun LiveTvSettingsBody(
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
-                    title = "Game corner card",
-                    description = "Show the current game when Live TV controls are open.",
+                    title = tx(Res.string.wct_game_corner_card),
+                    description = tx(Res.string.wct_show_the_current_game_when_live_tv_contr),
                     checked = sports.cornerCard != false,
                     isTablet = isTablet,
                     onCheckedChange = { on -> SportsRepository.updateSettings { it.copy(cornerCard = on) } },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
-                    title = "Pinned scores",
-                    description = "Pin up to three live games from their game pages during playback.",
+                    title = tx(Res.string.wct_pinned_scores),
+                    description = tx(Res.string.wct_pin_up_to_three_live_games_from_their_ga),
                     checked = sports.pinnedScores != false,
                     isTablet = isTablet,
                     onCheckedChange = { on -> SportsRepository.updateSettings { it.copy(pinnedScores = on) } },
@@ -2868,7 +2868,7 @@ private fun guideChoices(pl: PlaylistSource, playlists: List<PlaylistSource>, ep
     val own = LiveTvRepository.playlistsWithOwnGuide(playlists)
     return epgs.filter { it.url.isNotBlank() }.map { it.id to it.name } +
         playlists.filter { it.id != pl.id && it.liveEnabled && it.useEmbeddedEpg && it.id in own }
-            .map { PlaylistSource.builtInGuideKey(it.id) to it.name + " (built-in)" }
+            .map { PlaylistSource.builtInGuideKey(it.id) to it.name + " " + tx(Res.string.wct_built_in) }
 }
 
 /** "Show on Profiles": which Nuvio profiles get this playlist's channels, On Demand and Sports. */
@@ -3665,7 +3665,7 @@ private fun HomePreviewDuration(minutes: Int, set: (Int) -> Unit) {
     androidx.compose.material3.TextButton(onClick = {
         set(when (minutes) { 0 -> 1; 1 -> 5; 5 -> 10; 10 -> 15; 15 -> 30; else -> 0 })
     }) {
-        androidx.compose.material3.Text(if (minutes > 0) "Stop Home previews after $minutes min" else "Home previews · No timer")
+        androidx.compose.material3.Text(if (minutes > 0) tx(Res.string.wct_stop_home_previews_after_x_min, minutes) else tx(Res.string.wct_home_previews_no_timer))
     }
 }
 

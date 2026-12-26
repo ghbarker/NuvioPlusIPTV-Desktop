@@ -36,7 +36,7 @@ internal actual fun rememberRecordingDocumentPicker(
                         val owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
                         val picker = JFileChooser().apply {
                             fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-                            dialogTitle = "Choose where to create the Nuvio Recordings folder"
+                            dialogTitle = tx(Res.string.wct_choose_where_to_create_the_nuvio_recordi)
                         }
                         if (picker.showOpenDialog(owner) != JFileChooser.APPROVE_OPTION) return@launch
                         if (LiveTvPreferences.activeProfile.value != expectedProfile) return@launch
@@ -48,7 +48,7 @@ internal actual fun rememberRecordingDocumentPicker(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
-                        NuvioToastController.show("Cannot save recordings here. Choose another writable folder.")
+                        NuvioToastController.show(tx(Res.string.wct_cannot_save_recordings_here_choose_anoth))
                     } finally { busy = false }
                 }
             }

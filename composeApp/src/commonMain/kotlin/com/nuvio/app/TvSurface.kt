@@ -77,7 +77,7 @@ internal fun TvPreviewSlot(modifier: Modifier) {
         surface.slotOwner = token
         surface.slot = it.boundsInRoot()
     }.clickable(enabled = surface.playing) { surface.fullscreen() }, contentAlignment = Alignment.Center) {
-        if (!surface.playing) Text("Select a channel to preview", fontSize = 14.sp, color = Color.LightGray)
+        if (!surface.playing) Text(tx(Res.string.wct_select_a_channel_to_preview), fontSize = 14.sp, color = Color.LightGray)
     }
 }
 

@@ -6,6 +6,8 @@
  */
 package com.nuvio.app.tv
 
+import nuvio.composeapp.generated.resources.*
+import com.nuvio.app.core.i18n.tx
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.features.vpn.appWebVpn
 import com.sun.jna.platform.win32.Crypt32Util
@@ -157,8 +159,8 @@ internal class YouTubeAccounts(
                     } }
                     val parts = line.trim().split(' ')
                     received = if (parts.size == 3 && parts[0] == "GET") YouTubeOAuth.callback(parts[1], state) else null
-                    val message = "You can close this window and return to Nuvio."
-                    it.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: ${message.length}\r\n\r\n$message").toByteArray())
+                    val message = tx(Res.string.wct_you_can_close_this_window_and_return_to)
+                    it.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: ${message.toByteArray().size}\r\n\r\n$message").toByteArray())
                 }
             }
             val authCode = received?.code ?: return@withContext false

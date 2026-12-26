@@ -61,7 +61,7 @@ internal fun MusicServerPage(lib: MusicLibrary, play: (List<LibraryTrack>, Int) 
     val active = server
     LaunchedEffect(active) { if (active != null && !loaded) browse(active, false) }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (error) Text("Could not load music. Check the HTTPS address, server access and sign-in details.",
+    if (error) Text(tx(Res.string.wct_could_not_load_music_check_the_https_add),
         color = MaterialTheme.colorScheme.error)
     if (active == null) {
         var url by remember { mutableStateOf("") }
@@ -69,18 +69,18 @@ internal fun MusicServerPage(lib: MusicLibrary, play: (List<LibraryTrack>, Int) 
         var password by remember { mutableStateOf("") }
         var keep by remember { mutableStateOf(false) }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Connect your music server", style = MaterialTheme.typography.titleLarge)
-            Text("Use Navidrome or another Subsonic server to save albums and playlists for offline listening.")
+            Text(tx(Res.string.wct_connect_your_music_server), style = MaterialTheme.typography.titleLarge)
+            Text(tx(Res.string.wct_use_navidrome_or_another_subsonic_server))
             OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Server address") }, placeholder = { Text("https://music.example.org") })
+                label = { Text(tx(Res.string.wct_server_address)) }, placeholder = { Text("https://music.example.org") })
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(user, { user = it }, Modifier.weight(1f), singleLine = true, label = { Text("Username") })
+                OutlinedTextField(user, { user = it }, Modifier.weight(1f), singleLine = true, label = { Text(tx(Res.string.wct_username)) })
                 OutlinedTextField(password, { password = it }, Modifier.weight(1f), singleLine = true,
-                    label = { Text("Password") }, visualTransformation = PasswordVisualTransformation())
+                    label = { Text(tx(Res.string.wct_password)) }, visualTransformation = PasswordVisualTransformation())
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(keep, { keep = it })
-                Text("Remember on this PC")
+                Text(tx(Res.string.wct_remember_on_this_pc))
                 Spacer(Modifier.weight(1f))
                 Button(onClick = {
                     val login = Triple(url, user.trim(), password)
@@ -95,7 +95,7 @@ internal fun MusicServerPage(lib: MusicLibrary, play: (List<LibraryTrack>, Int) 
                         loaded = true
                         lib.connect(client, save)
                     }
-                }, enabled = !busy && url.isNotBlank() && user.isNotBlank() && password.isNotEmpty()) { Text("Connect") }
+                }, enabled = !busy && url.isNotBlank() && user.isNotBlank() && password.isNotEmpty()) { Text(tx(Res.string.wct_connect)) }
             }
         }
         return
@@ -104,8 +104,8 @@ internal fun MusicServerPage(lib: MusicLibrary, play: (List<LibraryTrack>, Int) 
     PlatformBackHandler(enabled = selection != null) { selected = null }
     if (selection == null) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TvChoice("Albums", !playlist) { browse(active, false) }
-            TvChoice("Playlists", playlist) { browse(active, true) }
+            TvChoice(tx(Res.string.wct_albums), !playlist) { browse(active, false) }
+            TvChoice(tx(Res.string.wct_playlists), playlist) { browse(active, true) }
             Spacer(Modifier.weight(1f))
             TextButton(enabled = !busy, onClick = {
                 lib.connect(null)
@@ -114,7 +114,7 @@ internal fun MusicServerPage(lib: MusicLibrary, play: (List<LibraryTrack>, Int) 
                 playlist = false
                 loaded = false
                 error = false
-            }) { Text("Disconnect") }
+            }) { Text(tx(Res.string.wct_disconnect)) }
         }
         key(playlist) {
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -128,12 +128,12 @@ internal fun MusicServerPage(lib: MusicLibrary, play: (List<LibraryTrack>, Int) 
                         }
                     })
                 }
-                if (hasMore) item { TvChoice("More albums", false) { browse(active, false, true) } }
-                if (albums.isEmpty() && !busy && !error) item { Text("Nothing here yet.") }
+                if (hasMore) item { TvChoice(tx(Res.string.wct_more_albums), false) { browse(active, false, true) } }
+                if (albums.isEmpty() && !busy && !error) item { Text(tx(Res.string.wct_nothing_here_yet_2)) }
             }
         }
     } else {
-        RemoteSongs(lib, active, selection.name, songs, play, stream, if (playlist) "Playlists" else "Albums",
+        RemoteSongs(lib, active, selection.name, songs, play, stream, if (playlist) tx(Res.string.wct_playlists) else tx(Res.string.wct_albums),
             up = { selected = null }, collection = selection)
     }
 }
@@ -156,11 +156,11 @@ internal typealias StartMusicStream = (MusicSource, List<ServerTrack>, Int) -> U
                 horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 MusicCover(source as? MusicServer, collection.coverArt, null, Modifier.size(104.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (collection.playlist) "Playlist" else "Album", style = MaterialTheme.typography.labelLarge)
+                    Text(if (collection.playlist) tx(Res.string.wct_playlist) else tx(Res.string.wct_album), style = MaterialTheme.typography.labelLarge)
                     Text(collection.name, style = MaterialTheme.typography.headlineSmall,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (collection.artist.isNotBlank()) Text(collection.artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${songs.size} tracks", style = MaterialTheme.typography.bodySmall)
+                    Text(tx(Res.string.wct_x_tracks, songs.size), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -168,9 +168,9 @@ internal typealias StartMusicStream = (MusicSource, List<ServerTrack>, Int) -> U
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (parent != null) TvChoice(parent, false, click = up)
         Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (songs.isNotEmpty()) TvChoice("Play all", false, Icons.Outlined.PlayArrow) { stream(source, songs, 0) }
-        if (offline.isNotEmpty()) TvChoice("Play saved", false) { play(offline, 0) }
-        if (missing.isNotEmpty()) TvChoice("Download all", false, Icons.Outlined.Download) { lib.save(source, missing) }
+        if (songs.isNotEmpty()) TvChoice(tx(Res.string.wct_play_all), false, Icons.Outlined.PlayArrow) { stream(source, songs, 0) }
+        if (offline.isNotEmpty()) TvChoice(tx(Res.string.wct_play_saved), false) { play(offline, 0) }
+        if (missing.isNotEmpty()) TvChoice(tx(Res.string.wct_download_all), false, Icons.Outlined.Download) { lib.save(source, missing) }
     }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         directories()
@@ -181,9 +181,9 @@ internal typealias StartMusicStream = (MusicSource, List<ServerTrack>, Int) -> U
             else MusicLine(track.song.title, track.song.byline, current?.remote?.song?.id == track.song.id,
                 open = { stream(source, songs, index) },
                 leading = { MusicCover(source as? MusicServer, track.coverArt, null, Modifier.size(48.dp)) }) {
-                TvChoice("Play", false) { stream(source, songs, index) }
-                if (saved != null) TvChoice("Play saved", false) { play(offline, offline.indexOf(saved)) }
-                else TvChoice("Download", false) { lib.save(source, listOf(track)) }
+                TvChoice(tx(Res.string.wct_play), false) { stream(source, songs, index) }
+                if (saved != null) TvChoice(tx(Res.string.wct_play_saved), false) { play(offline, offline.indexOf(saved)) }
+                else TvChoice(tx(Res.string.wct_download), false) { lib.save(source, listOf(track)) }
             }
         }
     }
