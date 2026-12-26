@@ -167,7 +167,7 @@
     <string name="livetv_ui_tap_to_manage">انقر للإدارة</string>
     <string name="livetv_ui_add_multiview">إضافة إلى Multiview</string>
     <string name="livetv_ui_backups">النسخ الاحتياطية</string>
-    <string name="livetv_ui_also_showing">"قنوات أخرى تعرض %1$s"</string>
+    <string name="livetv_ui_also_showing">قنوات أخرى تعرض %1$s</string>
     <string name="livetv_ui_this_game">هذه المباراة</string>
     <string name="livetv_ui_addon_stream">بث إضافة · %1$s</string>
     <string name="livetv_ui_same_channel_other">القناة نفسها، مصادر بث أخرى</string>
@@ -229,7 +229,7 @@
     <string name="livetv_offset_hours">%1$s%2$d س</string>
     <string name="livetv_offset_hours_minutes">%1$s%2$d س %3$d د</string>
     <string name="livetv_delete_source_title">%1$s "%2$s"؟</string>
-    <string name="livetv_stream_format_auto">"تلقائي"</string>
+    <string name="livetv_stream_format_auto">تلقائي</string>
     <string name="livetv_playlist_default_name">قائمة التشغيل</string>
     <string name="livetv_ui_mv_audio_selected">تم اختيار الصوت</string>
     <string name="livetv_ui_mv_change_pane">تغيير النافذة %1$d</string>

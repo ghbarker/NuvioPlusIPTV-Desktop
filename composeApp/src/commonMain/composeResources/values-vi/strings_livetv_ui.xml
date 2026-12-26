@@ -137,7 +137,7 @@
     <string name="livetv_ui_tap_to_manage">Nhấn để quản lý</string>
     <string name="livetv_ui_add_multiview">Thêm vào Multiview</string>
     <string name="livetv_ui_backups">Bản sao lưu</string>
-    <string name="livetv_ui_also_showing">"Cũng đang chiếu %1$s"</string>
+    <string name="livetv_ui_also_showing">Cũng đang chiếu %1$s</string>
     <string name="livetv_ui_this_game">trận này</string>
     <string name="livetv_ui_addon_stream">Luồng phát tiện ích · %1$s</string>
     <string name="livetv_ui_same_channel_other">Cùng kênh, luồng phát khác</string>
@@ -199,7 +199,7 @@
     <string name="livetv_offset_hours">%1$s%2$d giờ</string>
     <string name="livetv_offset_hours_minutes">%1$s%2$d giờ %3$d phút</string>
     <string name="livetv_delete_source_title">%1$s "%2$s"?</string>
-    <string name="livetv_stream_format_auto">"Tự động"</string>
+    <string name="livetv_stream_format_auto">Tự động</string>
     <string name="livetv_playlist_default_name">Danh sách phát</string>
     <string name="livetv_ui_mv_audio_selected">Đã chọn âm thanh</string>
     <string name="livetv_ui_mv_change_pane">Đổi ô %1$d</string>

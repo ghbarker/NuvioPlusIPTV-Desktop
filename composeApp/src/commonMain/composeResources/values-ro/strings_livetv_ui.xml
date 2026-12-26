@@ -149,7 +149,7 @@
     <string name="livetv_ui_tap_to_manage">Atingeți pentru a gestiona</string>
     <string name="livetv_ui_add_multiview">Adaugă la Multiview</string>
     <string name="livetv_ui_backups">Copii de rezervă</string>
-    <string name="livetv_ui_also_showing">"Transmit și %1$s"</string>
+    <string name="livetv_ui_also_showing">Transmit și %1$s</string>
     <string name="livetv_ui_this_game">acest meci</string>
     <string name="livetv_ui_addon_stream">Flux add-on · %1$s</string>
     <string name="livetv_ui_same_channel_other">Același canal, alte fluxuri</string>

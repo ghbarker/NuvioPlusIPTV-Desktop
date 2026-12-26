@@ -3,7 +3,7 @@
     <string name="iptv_rec_watch">Kijken</string>
     <string name="iptv_sports_channel_name">Zendernaam</string>
     <string name="iptv_sports_tab_results">Resultaten</string>
-    <string name="iptv_sports_live">"LIVE"</string>
+    <string name="iptv_sports_live">LIVE</string>
     <string name="iptv_sports_open">Open</string>
     <string name="iptv_sports_guide_showing_now">Nu te zien</string>
     <string name="iptv_sports_guide_something_else_now">Iets anders nu te zien</string>

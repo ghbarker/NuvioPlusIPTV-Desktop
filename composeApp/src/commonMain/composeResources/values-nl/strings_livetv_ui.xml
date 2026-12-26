@@ -143,7 +143,7 @@
     <string name="livetv_ui_tap_to_manage">Tik om te beheren</string>
     <string name="livetv_ui_add_multiview">Toevoegen aan Multiview</string>
     <string name="livetv_ui_backups">Back-ups</string>
-    <string name="livetv_ui_also_showing">"Zenden ook %1$s uit"</string>
+    <string name="livetv_ui_also_showing">Zenden ook %1$s uit</string>
     <string name="livetv_ui_this_game">deze wedstrijd</string>
     <string name="livetv_ui_addon_stream">Add-on-stream · %1$s</string>
     <string name="livetv_ui_same_channel_other">Zelfde zender, andere streams</string>
@@ -186,7 +186,7 @@
     <string name="livetv_country_de">Duitsland</string>
     <string name="livetv_country_in">India</string>
     <string name="livetv_country_jp">Japan</string>
-    <string name="livetv_stream_format_auto">"Auto"</string>
+    <string name="livetv_stream_format_auto">Auto</string>
     <string name="livetv_playlist_default_name">Playlist</string>
     <string name="livetv_country_ie">Ierland</string>
     <string name="livetv_country_nz">Nieuw-Zeeland</string>

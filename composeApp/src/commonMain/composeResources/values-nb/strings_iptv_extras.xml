@@ -13,7 +13,7 @@
     <string name="iptv_sports_guide_listing_ended">Oppføringen er avsluttet</string>
     <string name="iptv_sports_guide_not_in_guide">Ikke i denne kanalens guide</string>
     <string name="iptv_sports_network_no_guide_info">Ingen guideinfo</string>
-    <string name="iptv_sports_nuvio_sports_tip">" Tips: %1$s (%2$s) har repriser av de fleste kamper: legg det til under Tillegg."</string>
+    <string name="iptv_sports_nuvio_sports_tip"> Tips: %1$s (%2$s) har repriser av de fleste kamper: legg det til under Tillegg.</string>
     <string name="iptv_sports_opening_video">Åpner videoen…</string>
     <string name="iptv_sports_video_cant_play">Denne videoen kan ikke spilles av akkurat nå. Prøv en annen.</string>
     <string name="iptv_sports_looking_for_replays">Leter etter repriser og høydepunkter…</string>
