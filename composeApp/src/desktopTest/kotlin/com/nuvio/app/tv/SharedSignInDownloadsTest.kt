@@ -47,6 +47,18 @@ class SharedSignInDownloadsTest {
         assertTrue(auth("2").signedIn)
     }
 
+    @Test fun aSecondSignInCannotTakeOverTheSharedOne() {
+        if (!System.getProperty("os.name").startsWith("Windows")) return
+        signedIn(open("auth-shared"))
+        signedIn(open("auth-2"))
+
+        assertFalse(auth("2").canShare)
+        auth("2").setShared(true)
+
+        assertFalse(auth("2").shared)
+        assertTrue(auth("3").signedIn)
+    }
+
     @Test fun signingOutOfTheSharedSignInEndsTheSharing() {
         if (!System.getProperty("os.name").startsWith("Windows")) return
         signedIn(open("auth-shared"))
