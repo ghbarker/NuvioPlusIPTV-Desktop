@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="livetv_sports_remove_excluded_title">Odstrani %1$s</string>
+    <string name="livetv_sports_exclude_title">Izključi naslov…</string>
+    <string name="livetv_sports_exclude_title_hint">Skrij športne vnose, katerih naslov v TV sporedu vsebuje te besede.</string>
+    <string name="livetv_sports_exclude_title_example">Paddock Live Show</string>
+    <string name="livetv_sports_excluded_titles">Izključeni naslovi</string>
 </resources>

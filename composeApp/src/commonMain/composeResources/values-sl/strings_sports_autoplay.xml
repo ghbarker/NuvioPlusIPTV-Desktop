@@ -8,4 +8,8 @@
     <string name="livetv_sports_autoplay_limit">Pretoki za preverjanje</string>
     <string name="livetv_sports_autoplay_limit_hint">Največje število pretokov, ki jih samodejno predvajanje preveri, preden izbere vir.</string>
     <string name="livetv_sports_autoplay_pick_source">Izberite pretok med kanali za to tekmo.</string>
+    <string name="livetv_sports_autoplay_hint">Kaj se zgodi ob dotiku tekme v živo.</string>
+    <string name="livetv_sports_autoplay_immediate_hint">Predvajaj najbolje uvrščeni vir.</string>
+    <string name="livetv_sports_autoplay_check_hint">Predvajaj najboljši delujoči vir. Če preverjanje ne potrdi toka, izberite med kanali tekme.</string>
+    <string name="livetv_sports_autoplay_checking">Preverjanje tokov…</string>
 </resources>

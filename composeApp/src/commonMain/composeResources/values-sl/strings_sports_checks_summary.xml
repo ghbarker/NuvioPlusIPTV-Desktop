@@ -9,4 +9,5 @@
     <string name="sports_checks_not_checked">%1$d ni preverjenih</string>
     <string name="sports_checks_just_now">preverjeno pravkar</string>
     <string name="sports_checks_hours_ago">preverjeno pred %1$d h</string>
+    <string name="sports_checks_minutes_ago">preverjeno pred %1$d min</string>
 </resources>

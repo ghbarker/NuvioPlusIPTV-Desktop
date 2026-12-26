@@ -87,4 +87,13 @@
     <string name="home_rows_recordings_title">Posnetki</string>
     <string name="home_rows_pick_recordings_hint">Oddaje, ki ste jih posneli iz TV v živo, najnovejše najprej</string>
     <string name="home_rows_options_saved_subtitle">Vrstica shranjenih</string>
+    <string name="home_rows_nothing_to_pick">Še ni ničesar za izbiro.</string>
+    <string name="home_rows_added">Dodano na vrh Domov</string>
+    <string name="home_rows_option_tap">Dotik kartice</string>
+    <string name="home_rows_hold_guide">Odpri spored</string>
+    <string name="home_rows_hold_multiview">Glej v večpogledu</string>
+    <string name="home_rows_hold_edit">Uredi to vrstico</string>
+    <string name="home_rows_vod_continue_hint">Filmi in epizode vašega ponudnika, ki ste jih začeli in ne končali, zadnji gledani najprej.</string>
+    <string name="home_rows_source_unavailable">Shranjeni vir ni na voljo</string>
+    <string name="home_rows_source_unavailable_hint">Shranjeni vir ostane, dokler ne izberete drugega.</string>
 </resources>

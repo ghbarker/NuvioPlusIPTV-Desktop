@@ -5,4 +5,24 @@
     <string name="livetv_backup_order_remove_group">Odstrani %1$s</string>
     <string name="livetv_sports_add_pane">Dodaj okno</string>
     <string name="livetv_sports_no_live_games_title">Ni razpoložljivih tekem v živo</string>
+    <string name="livetv_sports_show_scores">Pokaži izide</string>
+    <string name="livetv_backup_order_groups_hint">Uporabi vrstni red skupin, ko imajo kanali enako uvrstitev vira in kakovosti.</string>
+    <string name="livetv_backup_order_add_group">Dodaj prednostno skupino</string>
+    <string name="livetv_backup_order_groups_search">Iskanje skupin</string>
+    <string name="livetv_backup_order_groups_empty">V tem seznamu ni ujemajočih se skupin</string>
+    <string name="livetv_sports_remove_selected_pane">Odstrani izbrano okno</string>
+    <string name="livetv_sports_close_controls">Zapri kontrolnike Športa</string>
+    <string name="livetv_sports_tap_game_hint">Kliknite tekmo za predvajanje · desni klik za druge tokove</string>
+    <string name="livetv_sports_no_streams_title">Še ni razpoložljivih tokov</string>
+    <string name="livetv_sports_no_streams_detail">Izberite drugo tekmo ali preverite prenose na strani Šport.</string>
+    <string name="livetv_sports_no_live_games_detail">Vaše športne vrstice se pokažejo tu, ko so tekme v živo ali se kmalu začnejo.</string>
+    <string name="livetv_sports_no_stream_toast">Trenutno ni toka za to tekmo. Pridržite, da vidite prenose.</string>
+    <string name="livetv_sports_no_broadcast_toast">Trenutno ni razpoložljivega prenosa te tekme.</string>
+    <string name="livetv_sports_check_broadcasts">Preveri prenose</string>
+    <plurals name="livetv_sports_extra_streams">
+        <item quantity="one">+%1$d tok</item>
+        <item quantity="two">+%1$d toka</item>
+        <item quantity="few">+%1$d tokovi</item>
+        <item quantity="other">+%1$d tokov</item>
+    </plurals>
 </resources>

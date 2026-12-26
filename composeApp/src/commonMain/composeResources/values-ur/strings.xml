@@ -2622,4 +2622,9 @@
     <string name="windows_recording_retention">صرف اس PC پر، حد منتخب کرنے کے بعد۔ محفوظ شدہ، نامکمل، کچھ دیکھی گئی اور شیئر کی گئی ریکارڈنگز رکھی جاتی ہیں۔</string>
     <string name="windows_recording_detection">ایپ کھلی اور فارغ ہو تو نئی ریکارڈنگز میں اشتہاری وقفے تلاش کریں۔ اصل ویڈیو نہیں بدلتی۔</string>
     <string name="windows_calendar_plans">اس PC کے شیڈول</string>
+    <string name="livetv_group_lock">PIN سے لاک کریں</string>
+    <string name="livetv_group_remove_lock">لاک ہٹائیں</string>
+    <string name="livetv_manage_sort_channels">چینل ترتیب</string>
+    <string name="livetv_manage_sort_playlist">پلے لسٹ ترتیب</string>
+    <string name="livetv_manage_sort_name">نام (A–Z)</string>
 </resources>

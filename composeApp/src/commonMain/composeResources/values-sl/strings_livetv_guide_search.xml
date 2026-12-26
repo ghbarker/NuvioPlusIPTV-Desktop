@@ -2,4 +2,6 @@
 <resources>
     <string name="livetv_guide_search_channels">Kanali</string>
     <string name="livetv_guide_search_shows">Oddaje v vodniku</string>
+    <string name="livetv_guide_search_type_more">Za iskanje po sporedu vnesite vsaj 3 črke</string>
+    <string name="livetv_guide_search_no_shows">Nobena oddaja v sporedu se ne ujema</string>
 </resources>

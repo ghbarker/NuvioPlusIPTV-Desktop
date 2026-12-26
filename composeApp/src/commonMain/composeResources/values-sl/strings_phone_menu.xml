@@ -5,4 +5,15 @@
     <string name="phone_menu_off">Izklopljeno</string>
     <string name="phone_menu_pages">Strani</string>
     <string name="phone_menu_reset">Ponastavi</string>
+    <string name="phone_menu_description">Katere strani so v vrstici ali pod Več</string>
+    <string name="phone_menu_bar">Vrstica</string>
+    <string name="phone_menu_section_app">Aplikacija</string>
+    <string name="phone_menu_edit">Uredi meni</string>
+    <string name="phone_menu_hint">Izberite, kam gre vsaka stran. V vrstico gre največ strani: %1$d; druge so pod Več. Povlecite za spremembo vrstnega reda.</string>
+    <string name="phone_menu_moved">%1$s: premaknjeno pod Več, da je prostor</string>
+    <string name="phone_menu_drag">Povlecite za preurejanje</string>
+    <string name="settings_root_nutube_description">Videi, naročnine in prenosi</string>
+    <string name="settings_root_music_description">Vaša glasbena knjižnica in predvajanje</string>
+    <string name="settings_media_open">Odpri %1$s</string>
+    <string name="settings_media_open_desc">Račun, viri in drugo so na strani</string>
 </resources>

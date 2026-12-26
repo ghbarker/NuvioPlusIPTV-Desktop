@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="windows_calendar_entry_action">جب آپ کوئی پروگرام چنیں</string>
+    <string name="windows_calendar_settings">کیلنڈر کی ترتیبات</string>
+    <string name="windows_calendar_live_options">لائیو ٹی وی کے اختیارات</string>
 </resources>

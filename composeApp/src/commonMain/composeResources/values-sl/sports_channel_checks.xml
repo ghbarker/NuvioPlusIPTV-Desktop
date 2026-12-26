@@ -5,4 +5,13 @@
     <string name="sports_channel_check_checking">Preverjanje …</string>
     <string name="sports_channel_check_unavailable">Ni na voljo</string>
     <string name="sports_channel_check_protected">Zaščiteno</string>
+    <string name="sports_channel_checks">Preverjanje kanalov</string>
+    <string name="sports_channel_checks_description">Preveri razpoložljivost, ločljivost in FPS predlaganih kanalov.</string>
+    <string name="sports_channel_checks_idle">Samo v mirovanju</string>
+    <string name="sports_channel_checks_idle_description">Preverjaj na odprti strani tekme, ko se video ne predvaja.</string>
+    <string name="sports_channel_checks_preview">Dovoli ob predogledu</string>
+    <string name="sports_channel_checks_preview_description">Preverjaj tudi med predogledom tekme. Uporabi drugo povezavo toka.</string>
+    <string name="sports_channel_check_available">Na voljo</string>
+    <string name="sports_channel_check_unverified">Ni bilo mogoče preveriti</string>
+    <string name="sports_channel_preview_action">Predogled na tej strani</string>
 </resources>
