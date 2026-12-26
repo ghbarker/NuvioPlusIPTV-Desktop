@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Zet de teams, competities en namen die je volgt hoger of lager.</string>
+    <string name="windows_sports_channel_links">Je zenderkoppelingen</string>
+    <string name="windows_sports_channel_links_empty">Je hebt geen opgeslagen zenderkoppelingen.</string>
+    <string name="windows_sports_channel_links_missing_channel">Zender niet beschikbaar</string>
+    <string name="windows_sports_channel_links_remove">Zenderkoppeling voor %1$s verwijderen</string>
+    <string name="windows_sports_league_network_links">Competitienetwerken</string>
+</resources>

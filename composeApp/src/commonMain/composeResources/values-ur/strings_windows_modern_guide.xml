@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">گائیڈ کے وقت کے خانے</string>
+    <string name="livetv_guide_two_line_titles">پروگرام کے عنوان دو سطروں میں</string>
+    <string name="livetv_guide_two_line_titles_description">نیچے وقت یا لیبل نہ ہو تو لمبے عنوان اگلی سطر پر لائیں۔</string>
+</resources>

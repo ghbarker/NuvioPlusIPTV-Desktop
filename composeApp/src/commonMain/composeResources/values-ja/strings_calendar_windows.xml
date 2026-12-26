@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">カレンダー設定</string>
+    <string name="windows_calendar_entry_action">番組を選択したとき</string>
+    <string name="windows_calendar_live_options">ライブTVのオプション</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Stvara do 20 sekundi međuspremnika TV-a uživo kratkim usporavanjem uz očuvanu visinu glasa. Dostupno kad su pauza i premotavanje isključeni, a audioizlaz podržava korekciju visine.</string>
+    <string name="livetv_windows_pause_rewind_description">Zadrži privremeni međuspremnik TV-a uživo.</string>
+    <string name="livetv_windows_rewind_minutes_description">Najdulje premotavanje unatrag. Kanali visoke brzine prijenosa mogu zadržati manje unutar ograničenja.</string>
+    <string name="livetv_windows_disk_rewind">Koristi privremeni prostor na disku za dulje premotavanje</string>
+    <string name="livetv_windows_disk_rewind_description">Samo ovo računalo. Počinje od sljedećeg prebacivanja uz 4 GiB slobodnog prostora. Oko 8 GiB po streamu ili ispod 2 GiB slobodnog prostora kanal se ponovno učitava u memoriju i povijest se briše.</string>
+    <string name="windows_hide">Sakrij</string>
+</resources>

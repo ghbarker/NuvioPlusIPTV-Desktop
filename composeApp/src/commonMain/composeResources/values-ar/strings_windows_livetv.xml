@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">يبني مخزناً مؤقتاً للبث المباشر حتى 20 ثانية بإبطاء التشغيل قليلاً مع الحفاظ على طبقة الصوت. متاح عند إيقاف الإيقاف المؤقت والترجيع ودعم مخرج الصوت لتصحيح الطبقة.</string>
+    <string name="livetv_windows_pause_rewind_description">الاحتفاظ بمخزن مؤقت للبث المباشر.</string>
+    <string name="livetv_windows_rewind_minutes_description">أقصى مدة للترجيع. قد تحتفظ القنوات عالية معدل البت بسجل أقل ضمن حد التخزين.</string>
+    <string name="livetv_windows_disk_rewind">استخدام مساحة مؤقتة على القرص لترجيع أطول</string>
+    <string name="livetv_windows_disk_rewind_description">هذا الحاسوب فقط. يبدأ عند تغيير القناة التالي مع 4 GiB فارغة. عند نحو 8 GiB للبث أو أقل من 2 GiB فارغة، يعاد تحميل القناة في الذاكرة ويمسح سجل الترجيع.</string>
+    <string name="windows_hide">إخفاء</string>
+</resources>

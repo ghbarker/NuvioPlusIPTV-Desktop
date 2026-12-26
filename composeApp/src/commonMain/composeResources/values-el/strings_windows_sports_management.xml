@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Μετακινήστε πάνω ή κάτω τις ομάδες, τις διοργανώσεις και τα ονόματα που ακολουθείτε.</string>
+    <string name="windows_sports_channel_links">Οι σύνδεσμοι καναλιών σας</string>
+    <string name="windows_sports_channel_links_empty">Δεν έχετε αποθηκευμένους συνδέσμους καναλιών.</string>
+    <string name="windows_sports_channel_links_missing_channel">Το κανάλι δεν είναι διαθέσιμο</string>
+    <string name="windows_sports_channel_links_remove">Κατάργηση συνδέσμου καναλιού για %1$s</string>
+    <string name="windows_sports_league_network_links">Δίκτυα λιγκών</string>
+</resources>

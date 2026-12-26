@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">Cài đặt lịch</string>
+    <string name="windows_calendar_entry_action">Khi bạn chọn một chương trình</string>
+    <string name="windows_calendar_live_options">Tùy chọn TV trực tiếp</string>
+</resources>

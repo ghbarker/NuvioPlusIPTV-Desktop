@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">続きを見る · NuTube</string>
+    <string name="windows_home_nutube_resume_at">%1$sから再開</string>
+    <string name="windows_home_nutube_options">%1$sのオプション</string>
+    <string name="windows_home_nutube_remove">視聴を続けるから削除</string>
+    <string name="windows_music_now_playing">再生中</string>
+</resources>

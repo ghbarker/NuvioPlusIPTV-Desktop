@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">Αυτόματο</string>
+    <string name="windows_media_card_columns">Στήλες καρτών</string>
+    <string name="windows_media_nutube_clock">Εμφάνιση ρολογιού στην περιήγηση NuTube</string>
+    <string name="windows_media_nutube_hide_shorts">Απόκρυψη Shorts στο NuTube</string>
+    <string name="windows_media_empty_filtered_cards">Καμία κάρτα δεν ταιριάζει με τα φίλτρα.</string>
+</resources>

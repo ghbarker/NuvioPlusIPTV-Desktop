@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">Liste, rehber ve portal istekleri için DNS hizmetini seçin.</string>
+    <string name="livetv_windows_dns_dialog_message">Sistem, IPTV istekleri için Windows DNS’i kullanır; Windows’un bulamadığı sağlayıcı adları için Cloudflare ve Google yedektir. Cloudflare veya Google seçilirse önce o hizmet denenir. Yerel adlar ve libmpv’de doğrudan oynatma Windows DNS’i kullanır.</string>
+</resources>

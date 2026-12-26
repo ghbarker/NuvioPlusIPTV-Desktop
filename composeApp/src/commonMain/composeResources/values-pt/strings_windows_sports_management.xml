@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Suba ou desça as equipas, ligas e nomes que segue.</string>
+    <string name="windows_sports_channel_links">Seus links de canal</string>
+    <string name="windows_sports_channel_links_empty">Não tem ligações de canais guardadas.</string>
+    <string name="windows_sports_channel_links_missing_channel">Canal indisponível</string>
+    <string name="windows_sports_channel_links_remove">Remover a ligação de canal de %1$s</string>
+    <string name="windows_sports_league_network_links">Redes das ligas</string>
+</resources>

@@ -6,4 +6,6 @@
     <string name="livetv_score_title">%1$s pontot szerez!</string>
     <string name="livetv_goal_table_place">Élő tabella: %1$s most #%2$d</string>
     <string name="livetv_goal_tap">Koppintson a meccspanelhez</string>
+    <string name="livetv_windows_other_scores">Eredményértesítések más meccsekről</string>
+    <string name="livetv_windows_other_scores_description">Élő TV közben gólértesítések megjelenítése más meccsekről. A végeredmények kikapcsolva is megjelennek.</string>
 </resources>

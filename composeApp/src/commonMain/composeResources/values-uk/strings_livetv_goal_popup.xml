@@ -6,4 +6,6 @@
     <string name="livetv_score_title">%1$s забиває!</string>
     <string name="livetv_goal_table_place">Жива таблиця: %1$s зараз №%2$d</string>
     <string name="livetv_goal_tap">Торкніться для панелі матчу</string>
+    <string name="livetv_windows_other_scores">Сповіщення про рахунок інших матчів</string>
+    <string name="livetv_windows_other_scores_description">Під час прямого ефіру показувати сповіщення про голи в інших матчах. Підсумковий рахунок з’являється, навіть якщо вимкнено.</string>
 </resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">音程を保ったまま一時的に再生を遅くし、ライブTVを最大20秒バッファします。一時停止と巻き戻しがオフで、音声出力が音程補正に対応している場合に使えます。</string>
+    <string name="livetv_windows_pause_rewind_description">ライブTVの一時バッファを保持します。</string>
+    <string name="livetv_windows_rewind_minutes_description">巻き戻せる最大時間。高ビットレートのチャンネルは容量の上限内で保持が短くなることがあります。</string>
+    <string name="livetv_windows_disk_rewind">一時ディスク領域を使って長く巻き戻す</string>
+    <string name="livetv_windows_disk_rewind_description">このPCのみ。空きが4 GiBあると次の選局から有効です。1ストリーム約8 GiB、または空きが2 GiB未満になると、チャンネルはメモリで再読み込みされ履歴が消えます。</string>
+    <string name="windows_hide">非表示</string>
+</resources>

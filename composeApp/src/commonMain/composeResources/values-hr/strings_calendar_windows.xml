@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">Postavke kalendara</string>
+    <string name="windows_calendar_entry_action">Kad odaberete emisiju</string>
+    <string name="windows_calendar_live_options">Opcije TV uživo-a</string>
+</resources>

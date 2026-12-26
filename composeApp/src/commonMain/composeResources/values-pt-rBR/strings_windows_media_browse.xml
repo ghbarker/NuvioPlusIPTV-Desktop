@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">Automático</string>
+    <string name="windows_media_card_columns">Colunas de cartões</string>
+    <string name="windows_media_nutube_clock">Mostrar relógio ao navegar no NuTube</string>
+    <string name="windows_media_nutube_hide_shorts">Ocultar Shorts no NuTube</string>
+    <string name="windows_media_empty_filtered_cards">Nenhum cartão corresponde aos filtros atuais.</string>
+</resources>

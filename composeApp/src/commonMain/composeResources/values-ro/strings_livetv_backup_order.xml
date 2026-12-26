@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">Resetează ordinea surselor</string>
     <string name="livetv_source_move_up">Mută %1$s în sus</string>
     <string name="livetv_source_move_down">Mută %1$s în jos</string>
+    <string name="livetv_backups_country_unknown">Țară necunoscută</string>
 </resources>

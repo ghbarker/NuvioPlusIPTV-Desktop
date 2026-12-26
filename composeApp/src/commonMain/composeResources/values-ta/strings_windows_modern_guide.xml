@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">வழிகாட்டி நேர இடைவெளிகள்</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 நிமிடம்</string>
+    <string name="livetv_guide_two_line_titles">நிகழ்ச்சித் தலைப்புகள் இரு வரிகளில்</string>
+    <string name="livetv_guide_two_line_titles_description">கீழே நேரமோ குறிச்சீட்டோ இல்லாதபோது நீண்ட தலைப்புகளை மடக்கு.</string>
+</resources>

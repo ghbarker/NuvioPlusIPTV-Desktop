@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Mutați în sus sau în jos echipele, ligile și numele urmărite.</string>
+    <string name="windows_sports_channel_links">Legăturile tale de canale</string>
+    <string name="windows_sports_channel_links_empty">Nu aveți legături de canale salvate.</string>
+    <string name="windows_sports_channel_links_missing_channel">Canal indisponibil</string>
+    <string name="windows_sports_channel_links_remove">Elimină legătura de canal pentru %1$s</string>
+    <string name="windows_sports_league_network_links">Rețelele ligilor</string>
+</resources>

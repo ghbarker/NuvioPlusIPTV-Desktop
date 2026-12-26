@@ -6,4 +6,6 @@
     <string name="livetv_score_title">%1$s punktet!</string>
     <string name="livetv_goal_table_place">Live-Tabelle: %1$s jetzt Platz %2$d</string>
     <string name="livetv_goal_tap">Antippen für das Spiel-Panel</string>
+    <string name="livetv_windows_other_scores">Ergebnis-Hinweise zu anderen Spielen</string>
+    <string name="livetv_windows_other_scores_description">Beim Live-TV Torhinweise zu anderen Spielen zeigen. Endergebnisse erscheinen auch, wenn dies aus ist.</string>
 </resources>

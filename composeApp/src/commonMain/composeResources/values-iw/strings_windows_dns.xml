@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">בחרו את שירות ה-DNS לבקשות רשימות, מדריך ופורטלים.</string>
+    <string name="livetv_windows_dns_dialog_message">"מערכת" משתמשת ב-DNS של Windows לבקשות IPTV, עם Cloudflare ו-Google כגיבוי לשמות ספקים ש-Windows לא מוצא. בחירה ב-Cloudflare או Google מנסה את השירות הזה קודם. שמות מקומיים והפעלה ישירה ב-libmpv משתמשים ב-DNS של Windows.</string>
+</resources>

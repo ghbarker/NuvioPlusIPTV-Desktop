@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_follow_teams_leagues">Teams und Ligen folgen</string>
+    <string name="windows_sports_follow_description">Wähle, welche Teams, Ligen und Events in Mein Sport erscheinen.</string>
+    <string name="windows_sports_arrange">Mein Sports anordnen</string>
+    <string name="windows_sports_find_channels_again">Sender erneut suchen</string>
+    <string name="windows_sports_find_channels_description">Sport aktualisieren und Sender suchen, die deine Spiele zeigen.</string>
+    <string name="windows_sports_links">Deine Sender-Links</string>
+    <string name="windows_sports_replays">Wiederholungen &amp; Highlights</string>
+    <string name="windows_sports_video_description">Vor dem Vollbild einen Sender im Videofenster der Spielseite abspielen.</string>
+    <string name="windows_sports_confirm_clear">Gespeicherte Senderauswahlen und Ausschlüsse für Spiele, Netzwerke, Ligen und Teams entfernen?</string>
+    <string name="windows_sports_refresh_requested">Sportaktualisierung angefordert</string>
+    <string name="windows_sports_scores_credit">Ergebnisse und Spielpläne von ESPN und TheSportsDB. Die Senderangaben stammen aus deinem Programmführer.</string>
+    <string name="windows_sports_corner_card">Spielkarte in der Ecke</string>
+    <string name="windows_sports_corner_card_description">Das laufende Spiel anzeigen, wenn die Live-TV-Steuerung geöffnet ist.</string>
+    <string name="windows_sports_pins">Angeheftete Spielstände</string>
+    <string name="windows_sports_pins_description">Bis zu drei Live-Spiele während der Wiedergabe von ihrer Spielseite anheften.</string>
+    <string name="windows_sports_design_gradient">Farbverlauf</string>
+    <string name="windows_sports_design_split">Geteilt</string>
+</resources>

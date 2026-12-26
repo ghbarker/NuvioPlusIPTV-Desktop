@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">دیکھنا جاری رکھیں · NuTube</string>
+    <string name="windows_home_nutube_resume_at">%1$s سے دوبارہ شروع کریں</string>
+    <string name="windows_home_nutube_options">%1$s کے اختیارات</string>
+    <string name="windows_home_nutube_remove">دیکھنا جاری رکھیں سے ہٹائیں</string>
+    <string name="windows_music_now_playing">ابھی چل رہا ہے</string>
+</resources>

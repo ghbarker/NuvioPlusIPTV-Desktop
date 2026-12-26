@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">انقل الفرق والدوريات والأسماء التي تتابعها لأعلى أو لأسفل.</string>
+    <string name="windows_sports_channel_links">روابط قنواتك</string>
+    <string name="windows_sports_channel_links_empty">ليس لديك روابط قنوات محفوظة.</string>
+    <string name="windows_sports_channel_links_missing_channel">القناة غير متاحة</string>
+    <string name="windows_sports_channel_links_remove">إزالة رابط القناة لـ %1$s</string>
+    <string name="windows_sports_league_network_links">شبكات الدوريات</string>
+</resources>

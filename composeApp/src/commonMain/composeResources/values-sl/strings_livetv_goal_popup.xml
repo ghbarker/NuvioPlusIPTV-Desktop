@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_other_scores">Obvestila o izidih drugih tekem</string>
+    <string name="livetv_windows_other_scores_description">Med gledanjem TV v živo prikazuj obvestila o golih z drugih tekem. Končni izidi se prikažejo tudi, ko je izklopljeno.</string>
+</resources>

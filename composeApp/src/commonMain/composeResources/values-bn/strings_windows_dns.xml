@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">প্লেলিস্ট, গাইড ও পোর্টাল অনুরোধের জন্য DNS পরিষেবা বেছে নিন।</string>
+    <string name="livetv_windows_dns_dialog_message">সিস্টেম IPTV অনুরোধে Windows DNS ব্যবহার করে, আর Windows যেসব প্রোভাইডার নাম পায় না তার জন্য Cloudflare ও Google বিকল্প থাকে। Cloudflare বা Google বেছে নিলে আগে সেটি চেষ্টা করা হয়। লোকাল নাম ও libmpv-তে সরাসরি প্লেব্যাক Windows DNS ব্যবহার করে।</string>
+</resources>

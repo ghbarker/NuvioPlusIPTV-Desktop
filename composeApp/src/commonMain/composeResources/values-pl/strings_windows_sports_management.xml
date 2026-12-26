@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Przesuwaj w górę lub w dół obserwowane drużyny, ligi i nazwy.</string>
+    <string name="windows_sports_channel_links">Twoje powiązania kanałów</string>
+    <string name="windows_sports_channel_links_empty">Nie masz zapisanych powiązań kanałów.</string>
+    <string name="windows_sports_channel_links_missing_channel">Kanał niedostępny</string>
+    <string name="windows_sports_channel_links_remove">Usuń powiązanie kanału dla %1$s</string>
+    <string name="windows_sports_league_network_links">Kanały ligowe</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Местете нагоре или надолу отборите, лигите и имената, които следите.</string>
+    <string name="windows_sports_channel_links">Вашите връзки към канали</string>
+    <string name="windows_sports_channel_links_empty">Нямате запазени връзки към канали.</string>
+    <string name="windows_sports_channel_links_missing_channel">Каналът не е достъпен</string>
+    <string name="windows_sports_channel_links_remove">Премахване на връзката към канал за %1$s</string>
+    <string name="windows_sports_league_network_links">Мрежи на лигите</string>
+</resources>

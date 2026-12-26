@@ -6,4 +6,6 @@
     <string name="livetv_score_title">%1$s mencetak skor!</string>
     <string name="livetv_goal_table_place">Klasemen langsung: %1$s kini #%2$d</string>
     <string name="livetv_goal_tap">Ketuk untuk panel pertandingan</string>
+    <string name="livetv_windows_other_scores">Notifikasi skor pertandingan lain</string>
+    <string name="livetv_windows_other_scores_description">Saat menonton TV Langsung, tampilkan notifikasi gol dari pertandingan lain. Skor akhir tetap muncul saat ini nonaktif.</string>
 </resources>

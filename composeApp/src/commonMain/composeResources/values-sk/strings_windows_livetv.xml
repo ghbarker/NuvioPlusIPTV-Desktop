@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Krátkym spomalením prehrávania so zachovaním výšky hlasu vytvorí až 20 sekúnd zásoby živej TV. Dostupné, keď sú pauza a pretáčanie vypnuté a zvukový výstup podporuje korekciu výšky.</string>
+    <string name="livetv_windows_pause_rewind_description">Udržiavať dočasnú vyrovnávaciu pamäť živej TV.</string>
+    <string name="livetv_windows_rewind_minutes_description">Maximálny čas pretočenia späť. Kanály s vysokým dátovým tokom môžu v rámci limitu uchovať menej.</string>
+    <string name="livetv_windows_disk_rewind">Použiť dočasné miesto na disku na dlhšie pretáčanie</string>
+    <string name="livetv_windows_disk_rewind_description">Len tento počítač. Platí od ďalšieho preladenia so 4 GiB voľného miesta. Okolo 8 GiB na stream alebo pod 2 GiB voľného miesta sa kanál znova načíta do pamäte a história sa vymaže.</string>
+    <string name="windows_hide">Skryť</string>
+</resources>

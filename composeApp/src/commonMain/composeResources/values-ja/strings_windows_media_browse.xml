@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">自動</string>
+    <string name="windows_media_card_columns">カードの列数</string>
+    <string name="windows_media_nutube_clock">NuTubeの閲覧中に時計を表示</string>
+    <string name="windows_media_nutube_hide_shorts">NuTubeでShortsを非表示</string>
+    <string name="windows_media_empty_filtered_cards">現在のフィルターに合うカードはありません。</string>
+</resources>

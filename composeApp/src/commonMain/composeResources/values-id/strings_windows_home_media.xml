@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">Lanjutkan Menonton · NuTube</string>
+    <string name="windows_home_nutube_resume_at">Lanjutkan di %1$s</string>
+    <string name="windows_home_nutube_options">Opsi untuk %1$s</string>
+    <string name="windows_home_nutube_remove">Hapus dari Lanjutkan Menonton</string>
+    <string name="windows_music_now_playing">Sedang Diputar</string>
+</resources>

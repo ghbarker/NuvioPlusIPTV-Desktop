@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Mozgassa fel vagy le a követett csapatokat, ligákat és neveket.</string>
+    <string name="windows_sports_channel_links">Csatornakapcsolataid</string>
+    <string name="windows_sports_channel_links_empty">Nincsenek mentett csatorna-hozzárendelések.</string>
+    <string name="windows_sports_channel_links_missing_channel">A csatorna nem elérhető</string>
+    <string name="windows_sports_channel_links_remove">%1$s csatorna-hozzárendelésének eltávolítása</string>
+    <string name="windows_sports_league_network_links">Liga csatornái</string>
+</resources>

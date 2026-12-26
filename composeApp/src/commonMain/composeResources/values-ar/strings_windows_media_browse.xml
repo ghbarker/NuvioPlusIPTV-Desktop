@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">تلقائي</string>
+    <string name="windows_media_card_columns">أعمدة البطاقات</string>
+    <string name="windows_media_nutube_clock">إظهار الساعة أثناء تصفح NuTube</string>
+    <string name="windows_media_nutube_hide_shorts">إخفاء Shorts في NuTube</string>
+    <string name="windows_media_empty_filtered_cards">لا بطاقات تطابق عوامل التصفية الحالية.</string>
+</resources>

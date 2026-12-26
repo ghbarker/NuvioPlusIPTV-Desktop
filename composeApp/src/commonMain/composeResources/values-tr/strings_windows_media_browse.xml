@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">Otomatik</string>
+    <string name="windows_media_card_columns">Kart sütunları</string>
+    <string name="windows_media_nutube_clock">NuTube’da gezinirken saati göster</string>
+    <string name="windows_media_nutube_hide_shorts">NuTube’da Shorts’u gizle</string>
+    <string name="windows_media_empty_filtered_cards">Geçerli filtrelerle eşleşen kart yok.</string>
+</resources>

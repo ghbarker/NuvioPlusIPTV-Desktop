@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">Chọn dịch vụ DNS cho yêu cầu danh sách phát, lịch và cổng.</string>
+    <string name="livetv_windows_dns_dialog_message">Hệ thống dùng DNS của Windows cho yêu cầu IPTV, với Cloudflare và Google dự phòng cho tên nhà cung cấp Windows không tìm được. Chọn Cloudflare hoặc Google sẽ thử dịch vụ đó trước. Tên nội bộ và phát trực tiếp trong libmpv dùng DNS của Windows.</string>
+</resources>

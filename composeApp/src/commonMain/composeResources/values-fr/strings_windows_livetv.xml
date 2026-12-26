@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Constitue jusqu’à 20 secondes de tampon pour la TV en direct en ralentissant brièvement la lecture sans changer la hauteur des voix. Disponible quand la pause et le retour sont désactivés et que la sortie audio gère la correction de hauteur.</string>
+    <string name="livetv_windows_pause_rewind_description">Conserver un tampon temporaire pour la TV en direct.</string>
+    <string name="livetv_windows_rewind_minutes_description">Durée de retour maximale. Les chaînes à haut débit peuvent conserver moins d’historique dans la limite de stockage.</string>
+    <string name="livetv_windows_disk_rewind">Utiliser l’espace disque temporaire pour un retour plus long</string>
+    <string name="livetv_windows_disk_rewind_description">Ce PC uniquement. Démarre au prochain changement de chaîne avec 4 Gio libres. Vers 8 Gio par flux ou sous 2 Gio libres, la chaîne se recharge en mémoire et l’historique de retour est effacé.</string>
+    <string name="windows_hide">Masquer</string>
+</resources>

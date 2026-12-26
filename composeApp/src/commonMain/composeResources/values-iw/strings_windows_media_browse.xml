@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">אוטומטי</string>
+    <string name="windows_media_card_columns">עמודות כרטיסים</string>
+    <string name="windows_media_nutube_clock">הצגת שעון בזמן עיון ב-NuTube</string>
+    <string name="windows_media_nutube_hide_shorts">הסתרת Shorts ב-NuTube</string>
+    <string name="windows_media_empty_filtered_cards">אין כרטיסים שמתאימים למסננים.</string>
+</resources>

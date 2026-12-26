@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Windows média</string>
+    <string name="windows_media_music">Zene megjelenítése</string>
+    <string name="windows_media_videos">NuTube megjelenítése</string>
+    <string name="windows_media_background">Zene folytatása böngészés közben</string>
+    <string name="windows_media_first_click">Először előnézet a műsorújságban és a Kezdőlapon</string>
+    <string name="windows_media_sports_split">Sport két ablaktáblában</string>
+    <string name="windows_media_sports_rows">Összes esemény vízszintes sorokban</string>
+    <string name="windows_media_sports_hero">Kiemelt meccs a Saját sportban</string>
+    <string name="windows_media_sports_clock">Óra megjelenítése a Sportban</string>
+    <string name="windows_media_tv_details">Részletek igazítása a TV-ablakhoz</string>
+    <string name="windows_media_modern">Modern navigációs billentyűk</string>
+    <string name="windows_media_autoplay">Következő helyi szám lejátszása</string>
+    <string name="windows_media_speed">Helyi zene sebessége</string>
+    <string name="windows_media_skip_silence">Csend átugrása a helyi zenében</string>
+    <string name="windows_media_equalizer">Helyi zene hangszínszabályzója</string>
+</resources>

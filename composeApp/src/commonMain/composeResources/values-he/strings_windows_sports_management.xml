@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">הזיזו למעלה או למטה את הקבוצות, הליגות והשמות שאתם עוקבים אחריהם.</string>
+    <string name="windows_sports_channel_links">קישורי הערוצים שלי</string>
+    <string name="windows_sports_channel_links_empty">אין לכם קישורי ערוצים שמורים.</string>
+    <string name="windows_sports_channel_links_missing_channel">הערוץ לא זמין</string>
+    <string name="windows_sports_channel_links_remove">הסרת קישור הערוץ עבור %1$s</string>
+    <string name="windows_sports_league_network_links">רשתות הליגה</string>
+</resources>

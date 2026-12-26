@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Bouwt tot 20 seconden live-tv-buffer op door kort trager af te spelen met behoud van toonhoogte. Beschikbaar als pauzeren en terugspoelen uit staan en de audio-uitvoer toonhoogtecorrectie ondersteunt.</string>
+    <string name="livetv_windows_pause_rewind_description">Een tijdelijke live-tv-buffer bijhouden.</string>
+    <string name="livetv_windows_rewind_minutes_description">Maximale terugspoeltijd. Zenders met een hoge bitrate bewaren mogelijk minder binnen de opslaglimiet.</string>
+    <string name="livetv_windows_disk_rewind">Tijdelijke schijfruimte gebruiken om verder terug te spoelen</string>
+    <string name="livetv_windows_disk_rewind_description">Alleen deze pc. Start bij de volgende zenderwissel met 4 GiB vrij. Rond 8 GiB per stream of onder 2 GiB vrij wordt de zender in het geheugen herladen en de terugspoelgeschiedenis gewist.</string>
+    <string name="windows_hide">Verbergen</string>
+</resources>

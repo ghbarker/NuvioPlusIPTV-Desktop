@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Posuňte sledované tímy, ligy a mená vyššie alebo nižšie.</string>
+    <string name="windows_sports_channel_links">Vaše odkazy na kanály</string>
+    <string name="windows_sports_channel_links_empty">Nemáte žiadne uložené prepojenia kanálov.</string>
+    <string name="windows_sports_channel_links_missing_channel">Kanál nie je dostupný</string>
+    <string name="windows_sports_channel_links_remove">Odobrať prepojenie kanála pre %1$s</string>
+    <string name="windows_sports_league_network_links">Ligové siete</string>
+</resources>

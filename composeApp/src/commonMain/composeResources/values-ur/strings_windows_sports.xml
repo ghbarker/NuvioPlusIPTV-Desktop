@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_follow_teams_leagues">ٹیمیں اور لیگز فالو کریں</string>
+    <string name="windows_sports_follow_description">چنیں کہ میرے کھیل میں کون سی ٹیمیں، لیگز اور ایونٹس دکھیں۔</string>
+    <string name="windows_sports_find_channels_again">چینلز دوبارہ تلاش کریں</string>
+    <string name="windows_sports_find_channels_description">کھیل تازہ کریں اور آپ کے میچ دکھانے والے چینلز تلاش کریں۔</string>
+    <string name="windows_sports_replays">دوبارہ نشر اور جھلکیاں</string>
+    <string name="windows_sports_video_description">فل اسکرین سے پہلے میچ کے صفحے کی ویڈیو ونڈو میں چینل چلائیں۔</string>
+    <string name="windows_sports_confirm_clear">میچوں، نیٹ ورکس، لیگز اور ٹیموں کے محفوظ چینل انتخاب اور استثنا ہٹائیں؟</string>
+    <string name="windows_sports_refresh_requested">کھیل تازہ کرنے کی درخواست کی گئی</string>
+    <string name="windows_sports_scores_credit">اسکور اور شیڈول ESPN اور TheSportsDB سے۔ چینل فہرست آپ کی TV گائیڈ سے آتی ہے۔</string>
+    <string name="windows_sports_corner_card">کونے میں میچ کارڈ</string>
+    <string name="windows_sports_corner_card_description">لائیو TV کنٹرولز کھلے ہوں تو موجودہ میچ دکھائیں۔</string>
+    <string name="windows_sports_pins">پن شدہ اسکورز</string>
+    <string name="windows_sports_pins_description">چلانے کے دوران میچ کے صفحات سے تین تک لائیو میچ پن کریں۔</string>
+    <string name="windows_sports_design_gradient">گریڈینٹ</string>
+</resources>

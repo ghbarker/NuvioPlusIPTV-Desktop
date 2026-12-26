@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">Izberite storitev DNS za zahteve seznamov, sporeda in portalov.</string>
+    <string name="livetv_windows_dns_dialog_message">Sistem za zahteve IPTV uporablja DNS sistema Windows, Cloudflare in Google pa sta rezerva za imena ponudnikov, ki jih Windows ne najde. Če izberete Cloudflare ali Google, se najprej poskusi ta storitev. Krajevna imena in neposredno predvajanje v libmpv uporabljajo DNS sistema Windows.</string>
+</resources>

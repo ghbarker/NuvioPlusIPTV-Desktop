@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">继续观看 · NuTube</string>
+    <string name="windows_home_nutube_resume_at">从 %1$s 继续</string>
+    <string name="windows_home_nutube_options">%1$s 的选项</string>
+    <string name="windows_home_nutube_remove">从继续观看中移除</string>
+    <string name="windows_music_now_playing">正在播放</string>
+</resources>

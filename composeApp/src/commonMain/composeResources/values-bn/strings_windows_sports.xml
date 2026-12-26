@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_follow_teams_leagues">দল ও লিগ অনুসরণ করুন</string>
+    <string name="windows_sports_follow_description">আমার খেলায় কোন দল, লিগ ও ইভেন্ট দেখাবে বেছে নিন।</string>
+    <string name="windows_sports_arrange">মাই স্পোর্টস সাজান</string>
+    <string name="windows_sports_find_channels_again">আবার চ্যানেল খুঁজুন</string>
+    <string name="windows_sports_find_channels_description">খেলা রিফ্রেশ করে আপনার ম্যাচ দেখায় এমন চ্যানেল খুঁজুন।</string>
+    <string name="windows_sports_links">আপনার চ্যানেল লিংক</string>
+    <string name="windows_sports_replays">রিপ্লে ও হাইলাইট</string>
+    <string name="windows_sports_video_description">ফুল স্ক্রিনের আগে ম্যাচ পেজের ভিডিও উইন্ডোতে চ্যানেল চালান।</string>
+    <string name="windows_sports_confirm_clear">ম্যাচ, নেটওয়ার্ক, লিগ ও দলের সেভ করা চ্যানেল বাছাই ও বাদ দেওয়া তালিকা সরাবেন?</string>
+    <string name="windows_sports_refresh_requested">খেলা রিফ্রেশের অনুরোধ করা হয়েছে</string>
+    <string name="windows_sports_scores_credit">স্কোর ও সূচি ESPN ও TheSportsDB থেকে। চ্যানেল তালিকা আপনার টিভি গাইড থেকে।</string>
+    <string name="windows_sports_corner_card">কোণে ম্যাচ কার্ড</string>
+    <string name="windows_sports_corner_card_description">লাইভ টিভির কন্ট্রোল খোলা থাকলে চলতি ম্যাচ দেখান।</string>
+    <string name="windows_sports_pins">পিন করা স্কোর</string>
+    <string name="windows_sports_pins_description">চালানোর সময় ম্যাচ পেজ থেকে সর্বোচ্চ তিনটি লাইভ ম্যাচ পিন করুন।</string>
+    <string name="windows_sports_design_gradient">গ্রেডিয়েন্ট</string>
+    <string name="windows_sports_design_split">স্প্লিট</string>
+</resources>

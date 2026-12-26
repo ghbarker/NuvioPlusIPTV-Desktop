@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_error_refused">Ponudnik je zavrnil tok (HTTP %1$d): omejitev računa, poteklo ali blokirano</string>
+    <string name="livetv_error_not_found">Tok ni najden (HTTP 404). Poskusite drugo obliko toka v nastavitvah seznama predvajanja</string>
+    <string name="livetv_error_too_many">Preveč povezav na tem računu (HTTP %1$d)</string>
+    <string name="livetv_error_server">Napaka strežnika ponudnika (HTTP %1$d)</string>
+    <string name="livetv_error_bad_stream">Ponudnik trenutno ne pošilja tega kanala pravilno</string>
+    <string name="livetv_error_unreachable">Ponudnika trenutno ni mogoče doseči</string>
+    <string name="livetv_error_drm">Ta kanal je zaščiten in ga ni bilo mogoče odkleniti</string>
+    <string name="livetv_error_not_playing">Ta kanal trenutno ne predvaja</string>
+</resources>

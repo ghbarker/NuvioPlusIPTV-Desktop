@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">上移或下移你关注的球队、联赛和名称。</string>
+    <string name="windows_sports_channel_links">你的频道关联</string>
+    <string name="windows_sports_channel_links_empty">你没有保存的频道关联。</string>
+    <string name="windows_sports_channel_links_missing_channel">频道不可用</string>
+    <string name="windows_sports_channel_links_remove">移除 %1$s 的频道关联</string>
+    <string name="windows_sports_league_network_links">联赛频道</string>
+</resources>

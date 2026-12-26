@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Ses perdesini koruyarak oynatmayı kısa süre yavaşlatıp 20 saniyeye kadar Canlı TV arabelleği oluşturur. Duraklatma ve geri sarma kapalıyken ve ses çıkışı perde düzeltmeyi destekliyorsa kullanılabilir.</string>
+    <string name="livetv_windows_pause_rewind_description">Geçici bir Canlı TV arabelleği tut.</string>
+    <string name="livetv_windows_rewind_minutes_description">En uzun geri sarma süresi. Yüksek bit hızlı kanallar depolama sınırı içinde daha az geçmiş tutabilir.</string>
+    <string name="livetv_windows_disk_rewind">Daha uzun geri sarma için geçici disk alanı kullan</string>
+    <string name="livetv_windows_disk_rewind_description">Yalnızca bu bilgisayar. 4 GiB boş alanla bir sonraki kanal açılışında başlar. Akış başına yaklaşık 8 GiB’da veya boş alan 2 GiB altındayken kanal bellekte yeniden yüklenir ve geçmiş silinir.</string>
+    <string name="windows_hide">Gizle</string>
+</resources>

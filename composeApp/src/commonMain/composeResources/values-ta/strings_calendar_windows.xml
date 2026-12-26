@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">நாட்காட்டி அமைப்புகள்</string>
+    <string name="windows_calendar_entry_action">நிகழ்ச்சியைத் தேர்ந்தெடுக்கும்போது</string>
+    <string name="windows_calendar_live_options">நேரலை TV விருப்பங்கள்</string>
+</resources>

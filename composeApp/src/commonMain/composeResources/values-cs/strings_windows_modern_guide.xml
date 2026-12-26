@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">Časové úseky programu</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 min</string>
+    <string name="livetv_guide_two_line_titles">Názvy pořadů na dva řádky</string>
+    <string name="livetv_guide_two_line_titles_description">Zalamovat dlouhé názvy, když pod nimi není čas ani štítek.</string>
+</resources>

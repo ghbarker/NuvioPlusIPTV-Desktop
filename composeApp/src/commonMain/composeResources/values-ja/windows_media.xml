@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Windowsのメディア</string>
+    <string name="windows_media_music">ミュージックを表示</string>
+    <string name="windows_media_videos">NuTubeを表示</string>
+    <string name="windows_media_background">閲覧中も音楽を再生し続ける</string>
+    <string name="windows_media_first_click">番組表とホームではまずプレビュー</string>
+    <string name="windows_media_sports_split">スポーツを2ペインで表示</string>
+    <string name="windows_media_sports_rows">すべてのイベントを横の列で表示</string>
+    <string name="windows_media_sports_hero">マイスポーツに注目の試合を表示</string>
+    <string name="windows_media_sports_clock">スポーツに時計を表示</string>
+    <string name="windows_media_tv_details">詳細をTVウィンドウに合わせる</string>
+    <string name="windows_media_modern">モダンなナビゲーションのショートカット</string>
+    <string name="windows_media_autoplay">次のローカル曲を再生</string>
+    <string name="windows_media_speed">ローカル音楽の再生速度</string>
+    <string name="windows_media_skip_silence">ローカル音楽の無音をスキップ</string>
+    <string name="windows_media_equalizer">ローカル音楽のイコライザー</string>
+</resources>

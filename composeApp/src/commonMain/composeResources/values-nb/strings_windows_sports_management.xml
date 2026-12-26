@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Flytt lagene, ligaene og navnene du følger opp eller ned.</string>
+    <string name="windows_sports_channel_links">Dine kanallinker</string>
+    <string name="windows_sports_channel_links_empty">Du har ingen lagrede kanalkoblinger.</string>
+    <string name="windows_sports_channel_links_missing_channel">Kanalen er utilgjengelig</string>
+    <string name="windows_sports_channel_links_remove">Fjern kanalkoblingen for %1$s</string>
+    <string name="windows_sports_league_network_links">Liganettverk</string>
+</resources>

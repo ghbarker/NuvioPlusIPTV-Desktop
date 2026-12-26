@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">Vyberte službu DNS pre požiadavky na playlisty, program a portály.</string>
+    <string name="livetv_windows_dns_dialog_message">Systém používa pre požiadavky IPTV DNS Windows a Cloudflare s Googlom ako zálohu pre názvy poskytovateľov, ktoré Windows nenájde. Voľba Cloudflare alebo Google skúsi najprv túto službu. Miestne názvy a priame prehrávanie v libmpv používajú DNS Windows.</string>
+</resources>

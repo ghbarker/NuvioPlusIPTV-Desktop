@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Windows میڈیا</string>
+    <string name="windows_media_music">موسیقی دکھائیں</string>
+    <string name="windows_media_videos">NuTube دکھائیں</string>
+    <string name="windows_media_background">براؤز کرتے وقت موسیقی چلتی رہے</string>
+    <string name="windows_media_first_click">گائیڈ اور ہوم میں پہلے پیش منظر</string>
+    <string name="windows_media_sports_split">کھیل دو حصوں میں دکھائیں</string>
+    <string name="windows_media_sports_rows">تمام ایونٹس افقی قطاروں میں دکھائیں</string>
+    <string name="windows_media_sports_hero">میرے کھیل میں نمایاں میچ دکھائیں</string>
+    <string name="windows_media_sports_clock">کھیل میں گھڑی دکھائیں</string>
+    <string name="windows_media_tv_details">تفصیلات TV ونڈو میں سمائیں</string>
+    <string name="windows_media_modern">جدید نیویگیشن شارٹ کٹس</string>
+    <string name="windows_media_autoplay">اگلا مقامی ٹریک چلائیں</string>
+    <string name="windows_media_speed">مقامی موسیقی کی رفتار</string>
+    <string name="windows_media_skip_silence">مقامی موسیقی میں خاموشی چھوڑیں</string>
+    <string name="windows_media_equalizer">مقامی موسیقی کا ایکولائزر</string>
+</resources>

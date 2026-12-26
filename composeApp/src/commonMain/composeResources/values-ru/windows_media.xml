@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Мультимедиа Windows</string>
+    <string name="windows_media_music">Показывать «Музыку»</string>
+    <string name="windows_media_videos">Показывать NuTube</string>
+    <string name="windows_media_background">Не останавливать музыку при просмотре разделов</string>
+    <string name="windows_media_first_click">Сначала предпросмотр в телегиде и на Главной</string>
+    <string name="windows_media_sports_split">Показывать «Спорт» в две панели</string>
+    <string name="windows_media_sports_rows">Показывать «Все события» горизонтальными рядами</string>
+    <string name="windows_media_sports_hero">Показывать главный матч в «Мой спорт»</string>
+    <string name="windows_media_sports_clock">Показывать часы в «Спорте»</string>
+    <string name="windows_media_tv_details">Подгонять подробности под окно ТВ</string>
+    <string name="windows_media_modern">Современные сочетания навигации</string>
+    <string name="windows_media_autoplay">Включить следующий локальный трек</string>
+    <string name="windows_media_speed">Скорость локальной музыки</string>
+    <string name="windows_media_skip_silence">Пропускать тишину в локальной музыке</string>
+    <string name="windows_media_equalizer">Эквалайзер локальной музыки</string>
+</resources>

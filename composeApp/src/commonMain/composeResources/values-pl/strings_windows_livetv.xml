@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Buduje do 20 sekund bufora TV na żywo, na chwilę spowalniając odtwarzanie bez zmiany wysokości głosu. Dostępne, gdy pauza i cofanie są wyłączone, a wyjście dźwięku obsługuje korekcję wysokości.</string>
+    <string name="livetv_windows_pause_rewind_description">Utrzymuj tymczasowy bufor TV na żywo.</string>
+    <string name="livetv_windows_rewind_minutes_description">Maksymalny czas cofania. Kanały o dużym bitrate mogą zachować mniej historii w ramach limitu miejsca.</string>
+    <string name="livetv_windows_disk_rewind">Użyj tymczasowego miejsca na dysku, by cofać dalej</string>
+    <string name="livetv_windows_disk_rewind_description">Tylko ten komputer. Działa od następnego przełączenia przy 4 GiB wolnego. Około 8 GiB na strumień lub poniżej 2 GiB wolnego kanał wczytuje się ponownie w pamięci i historia jest czyszczona.</string>
+    <string name="windows_hide">Ukryj</string>
+</resources>

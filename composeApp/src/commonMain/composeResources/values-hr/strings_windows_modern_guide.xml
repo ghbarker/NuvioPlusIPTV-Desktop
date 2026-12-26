@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">Vremenski razmaci vodiča</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 min</string>
+    <string name="livetv_guide_two_line_titles">Naslovi emisija u dva retka</string>
+    <string name="livetv_guide_two_line_titles_description">Prelomi dulje naslove kad ispod njih nema vremena ni oznake.</string>
+</resources>

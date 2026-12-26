@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">Alegeți serviciul DNS pentru cererile de liste, ghid și portaluri.</string>
+    <string name="livetv_windows_dns_dialog_message">Sistem folosește DNS-ul Windows pentru cererile IPTV, cu Cloudflare și Google ca rezervă pentru numele de furnizori negăsite de Windows. Alegând Cloudflare sau Google se încearcă întâi acel serviciu. Numele locale și redarea directă în libmpv folosesc DNS-ul Windows.</string>
+</resources>

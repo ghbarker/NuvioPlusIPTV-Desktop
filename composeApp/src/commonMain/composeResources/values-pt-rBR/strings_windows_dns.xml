@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">Escolha o serviço de DNS para pedidos de playlist, guia e portal.</string>
+    <string name="livetv_windows_dns_dialog_message">Sistema usa o DNS do Windows nos pedidos de IPTV, com Cloudflare e Google como reserva para nomes de provedores que o Windows não encontra. Escolher Cloudflare ou Google tenta esse serviço primeiro. Nomes locais usam o DNS do Windows, assim como a reprodução direta no libmpv.</string>
+</resources>

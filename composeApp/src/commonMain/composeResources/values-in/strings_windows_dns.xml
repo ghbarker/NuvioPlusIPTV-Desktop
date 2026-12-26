@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">Pilih layanan DNS untuk permintaan daftar putar, panduan, dan portal.</string>
+    <string name="livetv_windows_dns_dialog_message">Sistem memakai DNS Windows untuk permintaan IPTV, dengan Cloudflare dan Google sebagai cadangan untuk nama penyedia yang tidak ditemukan Windows. Memilih Cloudflare atau Google mencoba layanan itu dulu. Nama lokal dan pemutaran langsung di libmpv memakai DNS Windows.</string>
+</resources>

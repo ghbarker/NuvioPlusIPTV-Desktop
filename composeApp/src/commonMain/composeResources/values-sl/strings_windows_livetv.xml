@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Ustvari do 20 sekund medpomnilnika TV v živo, tako da za kratek čas upočasni predvajanje in ohrani višino glasu. Na voljo, ko sta premor in previjanje izklopljena in zvočni izhod podpira popravek višine.</string>
+    <string name="livetv_windows_pause_rewind_description">Ohranjaj začasni medpomnilnik TV v živo.</string>
+    <string name="livetv_windows_rewind_minutes_description">Najdaljši čas previjanja nazaj. Kanali z visoko bitno hitrostjo lahko znotraj omejitve hranijo manj.</string>
+    <string name="livetv_windows_disk_rewind">Za daljše previjanje uporabi začasni prostor na disku</string>
+    <string name="livetv_windows_disk_rewind_description">Samo ta računalnik. Začne ob naslednjem preklopu s 4 GiB prostega prostora. Pri približno 8 GiB na tok ali pod 2 GiB prostora se kanal znova naloži v pomnilnik in zgodovina se izbriše.</string>
+    <string name="windows_hide">Skrij</string>
+</resources>

@@ -6,4 +6,6 @@
     <string name="livetv_score_title">%1$s înscrie!</string>
     <string name="livetv_goal_table_place">Clasament live: %1$s acum #%2$d</string>
     <string name="livetv_goal_tap">Atingeți pentru panoul meciului</string>
+    <string name="livetv_windows_other_scores">Notificări de scor de la alte meciuri</string>
+    <string name="livetv_windows_other_scores_description">În timpul TV live, arată alerte de goluri de la alte meciuri. Scorurile finale apar și când opțiunea e oprită.</string>
 </resources>

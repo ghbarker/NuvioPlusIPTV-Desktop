@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">Poništite redoslijed izvora</string>
     <string name="livetv_source_move_up">Pomakni %1$s gore</string>
     <string name="livetv_source_move_down">Pomakni %1$s dolje</string>
+    <string name="livetv_backups_country_unknown">Nepoznata zemlja</string>
 </resources>

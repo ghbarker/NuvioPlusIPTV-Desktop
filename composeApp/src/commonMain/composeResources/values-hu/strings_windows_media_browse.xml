@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">Automatikus</string>
+    <string name="windows_media_card_columns">Kártyaoszlopok</string>
+    <string name="windows_media_nutube_clock">Óra a NuTube böngészése közben</string>
+    <string name="windows_media_nutube_hide_shorts">Shorts elrejtése a NuTube-ban</string>
+    <string name="windows_media_empty_filtered_cards">Egy kártya sem felel meg a szűrőknek.</string>
+</resources>

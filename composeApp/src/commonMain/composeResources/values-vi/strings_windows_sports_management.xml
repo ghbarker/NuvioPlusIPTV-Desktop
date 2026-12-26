@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Di chuyển lên hoặc xuống các đội, giải đấu và tên bạn theo dõi.</string>
+    <string name="windows_sports_channel_links">Liên kết kênh của bạn</string>
+    <string name="windows_sports_channel_links_empty">Bạn chưa có liên kết kênh đã lưu.</string>
+    <string name="windows_sports_channel_links_missing_channel">Kênh không khả dụng</string>
+    <string name="windows_sports_channel_links_remove">Xóa liên kết kênh cho %1$s</string>
+    <string name="windows_sports_league_network_links">Kênh của giải đấu</string>
+</resources>

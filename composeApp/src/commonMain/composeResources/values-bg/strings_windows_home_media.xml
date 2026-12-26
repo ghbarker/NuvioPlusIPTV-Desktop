@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">Продължи гледането · NuTube</string>
+    <string name="windows_home_nutube_resume_at">Продължи от %1$s</string>
+    <string name="windows_home_nutube_options">Опции за %1$s</string>
+    <string name="windows_home_nutube_remove">Премахване от „Продължи гледането“</string>
+    <string name="windows_music_now_playing">Сега звучи</string>
+</resources>

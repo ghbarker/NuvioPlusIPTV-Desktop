@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">وسائط Windows</string>
+    <string name="windows_media_music">إظهار الموسيقى</string>
+    <string name="windows_media_videos">إظهار NuTube</string>
+    <string name="windows_media_background">استمرار الموسيقى أثناء التصفح</string>
+    <string name="windows_media_first_click">المعاينة أولاً في الدليل والرئيسية</string>
+    <string name="windows_media_sports_split">عرض الرياضة في لوحتين</string>
+    <string name="windows_media_sports_rows">عرض كل الأحداث في صفوف أفقية</string>
+    <string name="windows_media_sports_hero">إظهار المباراة المميزة في رياضتي</string>
+    <string name="windows_media_sports_clock">إظهار الساعة في الرياضة</string>
+    <string name="windows_media_tv_details">ملاءمة التفاصيل لنافذة التلفاز</string>
+    <string name="windows_media_modern">اختصارات التنقل الحديثة</string>
+    <string name="windows_media_autoplay">تشغيل المقطع المحلي التالي</string>
+    <string name="windows_media_speed">سرعة تشغيل الموسيقى المحلية</string>
+    <string name="windows_media_skip_silence">تخطي الصمت في الموسيقى المحلية</string>
+    <string name="windows_media_equalizer">معادل صوت الموسيقى المحلية</string>
+</resources>

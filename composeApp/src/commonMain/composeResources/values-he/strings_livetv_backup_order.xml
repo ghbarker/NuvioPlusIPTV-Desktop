@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">איפוס סדר המקורות</string>
     <string name="livetv_source_move_up">הזזת %1$s למעלה</string>
     <string name="livetv_source_move_down">הזזת %1$s למטה</string>
+    <string name="livetv_backups_country_unknown">מדינה לא ידועה</string>
 </resources>

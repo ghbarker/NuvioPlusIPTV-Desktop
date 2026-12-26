@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">جن ٹیموں، لیگز اور ناموں کو فالو کرتے ہیں انہیں اوپر یا نیچے کریں۔</string>
+    <string name="windows_sports_channel_links_empty">آپ کا کوئی محفوظ چینل لنک نہیں۔</string>
+    <string name="windows_sports_channel_links_missing_channel">چینل دستیاب نہیں</string>
+    <string name="windows_sports_channel_links_remove">%1$s کا چینل لنک ہٹائیں</string>
+</resources>

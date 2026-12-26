@@ -6,4 +6,6 @@
     <string name="livetv_score_title">%1$s ghi điểm!</string>
     <string name="livetv_goal_table_place">Bảng trực tiếp: %1$s hiện #%2$d</string>
     <string name="livetv_goal_tap">Chạm để mở bảng trận đấu</string>
+    <string name="livetv_windows_other_scores">Thông báo tỷ số trận khác</string>
+    <string name="livetv_windows_other_scores_description">Khi xem TV trực tiếp, hiện thông báo bàn thắng từ trận khác. Tỷ số chung cuộc vẫn hiện khi tắt.</string>
 </resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">プレイリスト、番組表、ポータルの通信に使うDNSサービスを選びます。</string>
+    <string name="livetv_windows_dns_dialog_message">「システム」はIPTVの通信にWindowsのDNSを使い、Windowsで見つからないプロバイダー名はCloudflareとGoogleで補います。CloudflareかGoogleを選ぶと、そのサービスを先に試します。ローカル名とlibmpvの直接再生はWindowsのDNSを使います。</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_home_nutube_resume_row">Continuă vizionarea · NuTube</string>
+    <string name="windows_home_nutube_resume_at">Reia de la %1$s</string>
+    <string name="windows_home_nutube_options">Opțiuni pentru %1$s</string>
+    <string name="windows_home_nutube_remove">Elimină din Continuă vizionarea</string>
+    <string name="windows_music_now_playing">Se redă acum</string>
+</resources>

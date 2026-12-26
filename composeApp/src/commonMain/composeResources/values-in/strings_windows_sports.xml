@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_follow_teams_leagues">Ikuti tim &amp; liga</string>
+    <string name="windows_sports_follow_description">Pilih tim, liga, dan acara yang muncul di Olahraga Saya.</string>
+    <string name="windows_sports_arrange">Atur Olahragaku</string>
+    <string name="windows_sports_find_channels_again">Cari saluran lagi</string>
+    <string name="windows_sports_find_channels_description">Muat ulang Olahraga dan cari saluran yang menayangkan pertandingan Anda.</string>
+    <string name="windows_sports_links">Tautan channel-mu</string>
+    <string name="windows_sports_replays">Tayangan ulang &amp; sorotan</string>
+    <string name="windows_sports_video_description">Putar saluran di jendela video halaman pertandingan sebelum layar penuh.</string>
+    <string name="windows_sports_confirm_clear">Hapus pilihan dan pengecualian saluran tersimpan untuk pertandingan, jaringan, liga, dan tim?</string>
+    <string name="windows_sports_refresh_requested">Pemuatan ulang olahraga diminta</string>
+    <string name="windows_sports_scores_credit">Skor dan jadwal dari ESPN dan TheSportsDB. Daftar saluran berasal dari panduan TV Anda.</string>
+    <string name="windows_sports_corner_card">Kartu pertandingan di sudut</string>
+    <string name="windows_sports_corner_card_description">Tampilkan pertandingan saat ini ketika kontrol TV Langsung terbuka.</string>
+    <string name="windows_sports_pins">Skor yang disematkan</string>
+    <string name="windows_sports_pins_description">Sematkan hingga tiga pertandingan langsung dari halaman pertandingannya saat pemutaran.</string>
+    <string name="windows_sports_design_gradient">Gradien</string>
+    <string name="windows_sports_design_split">Belah</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_arrange_hint">Pomaknite momčadi, lige i imena koja pratite gore ili dolje.</string>
+    <string name="windows_sports_channel_links">Tvoje poveznice kanala</string>
+    <string name="windows_sports_channel_links_empty">Nemate spremljenih poveznica kanala.</string>
+    <string name="windows_sports_channel_links_missing_channel">Kanal nije dostupan</string>
+    <string name="windows_sports_channel_links_remove">Ukloni poveznicu kanala za %1$s</string>
+    <string name="windows_sports_league_network_links">Mreže liga</string>
+</resources>

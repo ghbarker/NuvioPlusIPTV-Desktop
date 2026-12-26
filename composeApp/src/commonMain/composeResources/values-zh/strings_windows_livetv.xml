@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">短暂放慢播放并保持音调，为直播电视积累最多 20 秒缓冲。需关闭暂停和回退，且音频输出支持音调校正。</string>
+    <string name="livetv_windows_pause_rewind_description">保留直播电视的临时缓冲。</string>
+    <string name="livetv_windows_rewind_minutes_description">最长回退时间。高码率频道在存储上限内保留的内容可能较少。</string>
+    <string name="livetv_windows_disk_rewind">使用临时磁盘空间以回退更久</string>
+    <string name="livetv_windows_disk_rewind_description">仅限本电脑。有 4 GiB 可用空间时从下次换台起生效。每路约 8 GiB 或可用空间低于 2 GiB 时，频道会在内存中重新加载并清除回退记录。</string>
+    <string name="windows_hide">隐藏</string>
+</resources>

@@ -6,4 +6,6 @@
     <string name="livetv_score_title">%1$s skóruje!</string>
     <string name="livetv_goal_table_place">Živá tabuľka: %1$s teraz #%2$d</string>
     <string name="livetv_goal_tap">Ťuknutím otvoríte panel zápasu</string>
+    <string name="livetv_windows_other_scores">Upozornenia na skóre iných zápasov</string>
+    <string name="livetv_windows_other_scores_description">Pri sledovaní živej TV zobrazovať góly z iných zápasov. Konečné výsledky sa zobrazia aj pri vypnutej voľbe.</string>
 </resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">Automat</string>
+    <string name="windows_media_card_columns">Coloane de carduri</string>
+    <string name="windows_media_nutube_clock">Arată ceasul când răsfoiți NuTube</string>
+    <string name="windows_media_nutube_hide_shorts">Ascunde Shorts în NuTube</string>
+    <string name="windows_media_empty_filtered_cards">Niciun card nu se potrivește filtrelor.</string>
+</resources>

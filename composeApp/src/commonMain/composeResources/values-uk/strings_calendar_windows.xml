@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">Налаштування календаря</string>
+    <string name="windows_calendar_entry_action">Коли ви вибираєте передачу</string>
+    <string name="windows_calendar_live_options">Параметри «Пряме ТБ»</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">குரலின் சுருதி மாறாமல் இயக்கத்தைச் சிறிது மெதுவாக்கி 20 வினாடி வரை நேரலை டிவி பஃபர் உருவாக்கும். இடைநிறுத்தமும் பின்னோட்டமும் அணைந்து, ஒலி வெளியீடு சுருதித் திருத்தத்தை ஆதரித்தால் கிடைக்கும்.</string>
+    <string name="livetv_windows_pause_rewind_description">தற்காலிக நேரலை டிவி பஃபரை வைத்திரு.</string>
+    <string name="livetv_windows_rewind_minutes_description">அதிகபட்சப் பின்னோட்ட நேரம். உயர் பிட்ரேட் சேனல்கள் வரம்புக்குள் குறைவாக வைத்திருக்கலாம்.</string>
+    <string name="livetv_windows_disk_rewind">நீண்ட பின்னோட்டத்திற்குத் தற்காலிக வட்டு இடத்தைப் பயன்படுத்து</string>
+    <string name="livetv_windows_disk_rewind_description">இந்தக் கணினி மட்டும். 4 GiB காலி இடம் இருந்தால் அடுத்த சேனல் திறப்பில் தொடங்கும். ஒரு ஸ்ட்ரீமுக்கு சுமார் 8 GiB அல்லது காலி இடம் 2 GiB-க்குக் கீழ் சென்றால் சேனல் நினைவகத்தில் மீண்டும் ஏற்றப்பட்டுப் பின்னோட்ட வரலாறு அழியும்.</string>
+    <string name="windows_hide">மறை</string>
+</resources>

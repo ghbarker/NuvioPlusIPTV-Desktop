@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_calendar_settings">Pengaturan kalender</string>
+    <string name="windows_calendar_entry_action">Saat Anda memilih acara</string>
+    <string name="windows_calendar_live_options">Opsi TV Langsung</string>
+</resources>

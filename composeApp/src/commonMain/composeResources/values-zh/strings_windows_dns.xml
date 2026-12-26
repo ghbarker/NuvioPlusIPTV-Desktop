@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_dns_description">选择播放列表、节目表和门户请求使用的 DNS 服务。</string>
+    <string name="livetv_windows_dns_dialog_message">“系统”使用 Windows DNS 处理 IPTV 请求，对 Windows 找不到的提供商名称以 Cloudflare 和 Google 备用。选择 Cloudflare 或 Google 会先尝试该服务。本地名称和 libmpv 直接播放使用 Windows DNS。</string>
+</resources>

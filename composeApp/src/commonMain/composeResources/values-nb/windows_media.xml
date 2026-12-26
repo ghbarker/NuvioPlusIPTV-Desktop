@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Windows-medier</string>
+    <string name="windows_media_music">Vis Musikk</string>
+    <string name="windows_media_videos">Vis NuTube</string>
+    <string name="windows_media_background">Spill musikk mens du blar</string>
+    <string name="windows_media_first_click">Forhåndsvis først i guiden og Hjem</string>
+    <string name="windows_media_sports_split">Vis Sport i to ruter</string>
+    <string name="windows_media_sports_rows">Vis Alle arrangementer i vannrette rader</string>
+    <string name="windows_media_sports_hero">Vis hovedkampen i Min sport</string>
+    <string name="windows_media_sports_clock">Vis klokke i Sport</string>
+    <string name="windows_media_tv_details">Tilpass detaljer til TV-vinduet</string>
+    <string name="windows_media_modern">Moderne navigasjonssnarveier</string>
+    <string name="windows_media_autoplay">Spill neste lokale spor</string>
+    <string name="windows_media_speed">Hastighet for lokal musikk</string>
+    <string name="windows_media_skip_silence">Hopp over stillhet i lokal musikk</string>
+    <string name="windows_media_equalizer">Equalizer for lokal musikk</string>
+</resources>

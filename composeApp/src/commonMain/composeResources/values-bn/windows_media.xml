@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Windows মিডিয়া</string>
+    <string name="windows_media_music">মিউজিক দেখান</string>
+    <string name="windows_media_videos">NuTube দেখান</string>
+    <string name="windows_media_background">ব্রাউজ করার সময় গান চলতে থাকুক</string>
+    <string name="windows_media_first_click">গাইড ও হোমে আগে প্রিভিউ</string>
+    <string name="windows_media_sports_split">খেলা দুই অংশে দেখান</string>
+    <string name="windows_media_sports_rows">সব ইভেন্ট আড়াআড়ি সারিতে দেখান</string>
+    <string name="windows_media_sports_hero">আমার খেলায় প্রধান ম্যাচ দেখান</string>
+    <string name="windows_media_sports_clock">খেলায় ঘড়ি দেখান</string>
+    <string name="windows_media_tv_details">বিবরণ টিভি উইন্ডোতে মানিয়ে নিন</string>
+    <string name="windows_media_modern">আধুনিক নেভিগেশন শর্টকাট</string>
+    <string name="windows_media_autoplay">পরের লোকাল ট্র্যাক চালান</string>
+    <string name="windows_media_speed">লোকাল গানের গতি</string>
+    <string name="windows_media_skip_silence">লোকাল গানে নীরবতা এড়িয়ে যান</string>
+    <string name="windows_media_equalizer">লোকাল গানের ইকুয়ালাইজার</string>
+</resources>

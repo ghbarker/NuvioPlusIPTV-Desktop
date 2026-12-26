@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_follow_teams_leagues">Spremljaj ekipe in lige</string>
+    <string name="windows_sports_follow_description">Izberite ekipe, lige in dogodke v razdelku Moj šport.</string>
+    <string name="windows_sports_arrange">Uredi Moj šport</string>
+    <string name="windows_sports_find_channels_again">Znova poišči kanale</string>
+    <string name="windows_sports_find_channels_description">Osveži Šport in poišči kanale, ki prikazujejo vaše tekme.</string>
+    <string name="windows_sports_links">Vaše povezave kanalov</string>
+    <string name="windows_sports_video_description">Pred celozaslonskim načinom predvajaj kanal v video oknu strani tekme.</string>
+    <string name="windows_sports_confirm_clear">Odstranim shranjene izbire in izključitve kanalov za tekme, mreže, lige in ekipe?</string>
+    <string name="windows_sports_refresh_requested">Zahtevana je osvežitev športa</string>
+    <string name="windows_sports_scores_credit">Izidi in urniki iz ESPN in TheSportsDB. Seznam kanalov je iz vašega TV sporeda.</string>
+    <string name="windows_sports_pins">Pripeti rezultati</string>
+    <string name="windows_sports_design_gradient">Preliv</string>
+    <string name="windows_sports_design_split">Razdeljena</string>
+</resources>

@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">重置信号源顺序</string>
     <string name="livetv_source_move_up">将 %1$s 上移</string>
     <string name="livetv_source_move_down">将 %1$s 下移</string>
+    <string name="livetv_backups_country_unknown">未知国家/地区</string>
 </resources>

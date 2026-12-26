@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_follow_teams_leagues">追蹤球隊和聯賽</string>
+    <string name="windows_sports_follow_description">選擇在「我的體育」中顯示哪些球隊、聯賽和賽事。</string>
+    <string name="windows_sports_arrange">整理我的體育</string>
+    <string name="windows_sports_find_channels_again">重新尋找頻道</string>
+    <string name="windows_sports_find_channels_description">重新整理體育內容並尋找轉播你比賽的頻道。</string>
+    <string name="windows_sports_links">你的頻道關聯</string>
+    <string name="windows_sports_replays">重播和集錦</string>
+    <string name="windows_sports_video_description">全螢幕前先在比賽頁面的影片視窗中播放頻道。</string>
+    <string name="windows_sports_confirm_clear">要移除為比賽、電視網、聯賽和球隊儲存的頻道選擇和排除項目嗎？</string>
+    <string name="windows_sports_refresh_requested">已要求重新整理體育內容</string>
+    <string name="windows_sports_scores_credit">比分和賽程來自 ESPN 和 TheSportsDB。頻道資訊來自你的節目表。</string>
+    <string name="windows_sports_corner_card">角落比賽卡片</string>
+    <string name="windows_sports_corner_card_description">開啟直播電視控制列時顯示目前比賽。</string>
+    <string name="windows_sports_pins">置頂比分</string>
+    <string name="windows_sports_pins_description">播放時可從比賽頁面釘選最多三場直播比賽。</string>
+    <string name="windows_sports_design_gradient">漸層</string>
+    <string name="windows_sports_design_split">分割</string>
+</resources>

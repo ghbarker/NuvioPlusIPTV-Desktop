@@ -24,4 +24,5 @@
     <string name="livetv_game_sort_reset">Forrássorrend visszaállítása</string>
     <string name="livetv_source_move_up">%1$s feljebb</string>
     <string name="livetv_source_move_down">%1$s lejjebb</string>
+    <string name="livetv_backups_country_unknown">Ismeretlen ország</string>
 </resources>

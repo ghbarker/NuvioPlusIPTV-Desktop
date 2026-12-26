@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_windows_adaptive_buffer_description">Cria até 20 segundos de memória intermédia da TV em direto abrandando brevemente a reprodução sem mudar o tom de voz. Disponível com a pausa e o recuo desativados e se a saída de áudio suportar correção de tom.</string>
+    <string name="livetv_windows_pause_rewind_description">Manter uma memória intermédia temporária da TV em direto.</string>
+    <string name="livetv_windows_rewind_minutes_description">Tempo máximo de recuo. Canais de débito elevado podem guardar menos histórico dentro do limite de armazenamento.</string>
+    <string name="livetv_windows_disk_rewind">Usar espaço temporário em disco para recuar mais</string>
+    <string name="livetv_windows_disk_rewind_description">Só neste PC. Começa na próxima sintonização com 4 GiB livres. Perto de 8 GiB por transmissão ou abaixo de 2 GiB livres, o canal recarrega em memória e o histórico é apagado.</string>
+    <string name="windows_hide">Ocultar</string>
+</resources>

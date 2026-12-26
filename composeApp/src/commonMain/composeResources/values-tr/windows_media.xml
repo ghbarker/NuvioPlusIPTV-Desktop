@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Windows medyası</string>
+    <string name="windows_media_music">Müzik’i göster</string>
+    <string name="windows_media_videos">NuTube’u göster</string>
+    <string name="windows_media_background">Gezinirken müzik çalmaya devam etsin</string>
+    <string name="windows_media_first_click">Rehberde ve Ana sayfada önce önizle</string>
+    <string name="windows_media_sports_split">Spor’u iki bölmede göster</string>
+    <string name="windows_media_sports_rows">Tüm Etkinlikler’i yatay sıralarda göster</string>
+    <string name="windows_media_sports_hero">Sporlarım’da öne çıkan maçı göster</string>
+    <string name="windows_media_sports_clock">Spor’da saati göster</string>
+    <string name="windows_media_tv_details">Ayrıntıları TV penceresine sığdır</string>
+    <string name="windows_media_modern">Modern gezinme kısayolları</string>
+    <string name="windows_media_autoplay">Sıradaki yerel parçayı çal</string>
+    <string name="windows_media_speed">Yerel müzik oynatma hızı</string>
+    <string name="windows_media_skip_silence">Yerel müzikte sessizliği atla</string>
+    <string name="windows_media_equalizer">Yerel müzik ekolayzeri</string>
+</resources>

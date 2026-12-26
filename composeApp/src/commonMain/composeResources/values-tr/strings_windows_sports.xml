@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_sports_follow_teams_leagues">Takım ve lig takip et</string>
+    <string name="windows_sports_follow_description">Sporlarım’da hangi takım, lig ve etkinliklerin görüneceğini seçin.</string>
+    <string name="windows_sports_arrange">Sporlarım'ı Düzenle</string>
+    <string name="windows_sports_find_channels_again">Kanalları yeniden bul</string>
+    <string name="windows_sports_find_channels_description">Spor’u yenile ve maçlarınızı gösteren kanalları ara.</string>
+    <string name="windows_sports_links">Kanal bağlantıların</string>
+    <string name="windows_sports_replays">Tekrarlar ve öne çıkanlar</string>
+    <string name="windows_sports_video_description">Tam ekrana geçmeden önce kanalı maç sayfasının video penceresinde oynat.</string>
+    <string name="windows_sports_confirm_clear">Maçlar, ağlar, ligler ve takımlar için kayıtlı kanal seçimleri ve hariç tutmalar kaldırılsın mı?</string>
+    <string name="windows_sports_refresh_requested">Spor yenilemesi istendi</string>
+    <string name="windows_sports_scores_credit">Skor ve fikstürler ESPN ve TheSportsDB’den. Kanal bilgileri TV rehberinizden gelir.</string>
+    <string name="windows_sports_corner_card">Köşede maç kartı</string>
+    <string name="windows_sports_corner_card_description">Canlı TV kontrolleri açıkken mevcut maçı göster.</string>
+    <string name="windows_sports_pins">Sabitlenmiş skorlar</string>
+    <string name="windows_sports_pins_description">Oynatma sırasında maç sayfalarından en fazla üç canlı maç sabitleyin.</string>
+    <string name="windows_sports_design_gradient">Gradyan</string>
+    <string name="windows_sports_design_split">Bölünmüş</string>
+</resources>

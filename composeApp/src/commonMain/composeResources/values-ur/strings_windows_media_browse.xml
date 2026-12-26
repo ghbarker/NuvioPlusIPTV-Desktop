@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_auto_columns">خودکار</string>
+    <string name="windows_media_card_columns">کارڈ کالم</string>
+    <string name="windows_media_nutube_clock">NuTube براؤز کرتے وقت گھڑی دکھائیں</string>
+    <string name="windows_media_nutube_hide_shorts">NuTube میں Shorts چھپائیں</string>
+    <string name="windows_media_empty_filtered_cards">موجودہ فلٹرز سے کوئی کارڈ نہیں ملتا۔</string>
+</resources>

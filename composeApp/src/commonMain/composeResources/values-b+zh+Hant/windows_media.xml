@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="windows_media_section">Windows 媒體</string>
+    <string name="windows_media_music">顯示音樂</string>
+    <string name="windows_media_videos">顯示 NuTube</string>
+    <string name="windows_media_background">瀏覽時繼續播放音樂</string>
+    <string name="windows_media_first_click">節目表和首頁先預覽</string>
+    <string name="windows_media_sports_split">體育分兩欄顯示</string>
+    <string name="windows_media_sports_rows">全部賽事以橫列顯示</string>
+    <string name="windows_media_sports_hero">在「我的體育」中顯示焦點比賽</string>
+    <string name="windows_media_sports_clock">在體育中顯示時鐘</string>
+    <string name="windows_media_tv_details">詳細資料配合電視視窗</string>
+    <string name="windows_media_modern">現代導覽快速鍵</string>
+    <string name="windows_media_autoplay">播放下一首本機曲目</string>
+    <string name="windows_media_speed">本機音樂播放速度</string>
+    <string name="windows_media_skip_silence">略過本機音樂中的靜音</string>
+    <string name="windows_media_equalizer">本機音樂等化器</string>
+</resources>

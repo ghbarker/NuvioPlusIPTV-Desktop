@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_guide_time_slots">Intervale orare în ghid</string>
+    <string name="livetv_guide_half_hour_slots">%1$d × 30 min</string>
+    <string name="livetv_guide_two_line_titles">Titluri de emisiuni pe două rânduri</string>
+    <string name="livetv_guide_two_line_titles_description">Împarte titlurile lungi când dedesubt nu există oră sau etichetă.</string>
+</resources>
