@@ -93,6 +93,15 @@ internal fun YouTubeAccountOptions(profile: String) {
         }
     }
 
+    if (auth.canShare) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tx(Res.string.account_applies_to), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton({ auth.setShared(!auth.shared) }) {
+                Text(tx(if (auth.shared) Res.string.sharing_all_profiles else Res.string.sharing_this_profile))
+            }
+        }
+    }
+
     if (showSignIn) {
         TvSignInDialog(
             auth = auth,

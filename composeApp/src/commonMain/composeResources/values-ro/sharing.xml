@@ -530,4 +530,5 @@
     <string name="live_sync_shortcut_on">Sincronizarea este pornită</string>
     <string name="live_sync_shortcut_off">Sincronizarea este oprită</string>
     <string name="live_sync_shortcut_opens">Deschide Setări › Profiluri și sincronizare</string>
+    <string name="account_applies_to">Se aplică la</string>
 </resources>

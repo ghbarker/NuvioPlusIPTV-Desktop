@@ -531,4 +531,5 @@
     <string name="live_sync_shortcut_on">Синхронизация включена</string>
     <string name="live_sync_shortcut_off">Синхронизация выключена</string>
     <string name="live_sync_shortcut_opens">Открывает Настройки › Профили и синхронизация</string>
+    <string name="account_applies_to">Применяется к</string>
 </resources>

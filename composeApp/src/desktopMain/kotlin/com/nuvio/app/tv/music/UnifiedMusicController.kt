@@ -115,7 +115,6 @@ internal class UnifiedMusicController(
         },
         qualityProvider = { settings.musicDownloadQuality },
         wifiOnlyProvider = { settings.musicWifiOnlyDownloads },
-        store = store,
     )
 
     private val _tab = MutableStateFlow(UnifiedMusicTab.Home)

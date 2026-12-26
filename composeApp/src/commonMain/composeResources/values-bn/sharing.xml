@@ -529,4 +529,5 @@
     <string name="live_sync_shortcut_on">সিঙ্ক চালু</string>
     <string name="live_sync_shortcut_off">সিঙ্ক বন্ধ</string>
     <string name="live_sync_shortcut_opens">সেটিংস › প্রোফাইল ও সিঙ্ক খোলে</string>
+    <string name="account_applies_to">যেখানে প্রযোজ্য</string>
 </resources>

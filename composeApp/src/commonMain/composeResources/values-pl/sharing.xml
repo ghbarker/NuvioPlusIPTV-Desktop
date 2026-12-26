@@ -531,4 +531,5 @@
     <string name="live_sync_shortcut_on">Synchronizacja jest włączona</string>
     <string name="live_sync_shortcut_off">Synchronizacja jest wyłączona</string>
     <string name="live_sync_shortcut_opens">Otwiera Ustawienia › Profile i synchronizacja</string>
+    <string name="account_applies_to">Dotyczy</string>
 </resources>

@@ -528,4 +528,5 @@
     <string name="live_sync_shortcut_on">Sinkronisasi aktif</string>
     <string name="live_sync_shortcut_off">Sinkronisasi nonaktif</string>
     <string name="live_sync_shortcut_opens">Membuka Setelan › Profil &amp; Sinkronisasi</string>
+    <string name="account_applies_to">Berlaku untuk</string>
 </resources>

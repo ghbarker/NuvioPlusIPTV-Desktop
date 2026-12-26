@@ -531,4 +531,5 @@
         <item quantity="few">%1$d nastavitve</item>
         <item quantity="other">%1$d nastavitev</item>
     </plurals>
+    <string name="account_applies_to">Velja za</string>
 </resources>

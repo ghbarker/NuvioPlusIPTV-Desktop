@@ -529,4 +529,5 @@
     <string name="live_sync_shortcut_on">ஒத்திசைவு இயக்கத்தில் உள்ளது</string>
     <string name="live_sync_shortcut_off">ஒத்திசைவு முடக்கத்தில் உள்ளது</string>
     <string name="live_sync_shortcut_opens">அமைப்புகள் › சுயவிவரங்கள் &amp; ஒத்திசைவு திறக்கும்</string>
+    <string name="account_applies_to">பொருந்தும் இடம்</string>
 </resources>

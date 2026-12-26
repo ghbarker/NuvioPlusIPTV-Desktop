@@ -529,4 +529,5 @@
     <string name="live_sync_shortcut_on">سنک آن ہے</string>
     <string name="live_sync_shortcut_off">سنک بند ہے</string>
     <string name="live_sync_shortcut_opens">ترتیبات › پروفائلز اور سنک کھولتا ہے</string>
+    <string name="account_applies_to">اس پر لاگو</string>
 </resources>

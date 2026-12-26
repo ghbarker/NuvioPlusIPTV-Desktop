@@ -528,4 +528,5 @@
     <string name="live_sync_shortcut_on">同期はオンです</string>
     <string name="live_sync_shortcut_off">同期はオフです</string>
     <string name="live_sync_shortcut_opens">設定 › プロフィールと同期 を開きます</string>
+    <string name="account_applies_to">適用先</string>
 </resources>

@@ -528,4 +528,5 @@
     <string name="live_sync_shortcut_on">同步已开启</string>
     <string name="live_sync_shortcut_off">同步已关闭</string>
     <string name="live_sync_shortcut_opens">打开 设置 › 个人资料与同步</string>
+    <string name="account_applies_to">应用于</string>
 </resources>
