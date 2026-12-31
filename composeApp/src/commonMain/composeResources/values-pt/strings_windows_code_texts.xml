@@ -71,7 +71,7 @@
     <string name="wct_import_and_back_up_wireguard_and_openvpn">Importar e salvaguardar perfis WireGuard e OpenVPN</string>
     <string name="wct_playback_protection">Proteção da reprodução</string>
     <string name="wct_openvpn_service_credentials">Credenciais de serviço OpenVPN</string>
-    <string name="wct_the_selected_vpn_profile_starts_automati">O perfil VPN escolhido arranca automaticamente nas emissões compatíveis do leitor integrado.</string>
+    <string name="wct_the_selected_vpn_profile_starts_automati">O perfil VPN escolhido arranca automaticamente nas emissões compatíveis do leitor integrado. Se a VPN falhar, o que ela protege não é reproduzido. Nunca é enviado sem ela.</string>
     <string name="wct_openvpn_2_is_selected_automatically_for">O OpenVPN 2 é escolhido automaticamente em perfis compatíveis com fragmentação UDP. A proteção define-se neste dispositivo.</string>
     <string name="wct_windows_could_not_read_the_saved_vpn_pro">O Windows não conseguiu ler os perfis VPN guardados. Restaure uma cópia de configuração válida para os recuperar.</string>
     <string name="wct_select_a_vpn_profile_with_an_available_w">Selecione um perfil VPN com um motor do Windows disponível.</string>

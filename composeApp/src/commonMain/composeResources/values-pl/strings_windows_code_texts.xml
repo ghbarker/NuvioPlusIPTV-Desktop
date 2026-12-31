@@ -71,7 +71,7 @@
     <string name="wct_import_and_back_up_wireguard_and_openvpn">Importuj i twórz kopie profili WireGuard i OpenVPN</string>
     <string name="wct_playback_protection">Ochrona odtwarzania</string>
     <string name="wct_openvpn_service_credentials">Dane logowania do usługi OpenVPN</string>
-    <string name="wct_the_selected_vpn_profile_starts_automati">Wybrany profil VPN uruchamia się sam dla obsługiwanych strumieni we wbudowanym odtwarzaczu.</string>
+    <string name="wct_the_selected_vpn_profile_starts_automati">Wybrany profil VPN uruchamia się sam dla obsługiwanych strumieni we wbudowanym odtwarzaczu. Gdy VPN zawodzi, to, co chroni, się nie odtworzy. Nigdy nie jest wysyłane bez VPN.</string>
     <string name="wct_openvpn_2_is_selected_automatically_for">OpenVPN 2 jest wybierany automatycznie dla obsługiwanych profili z fragmentacją UDP. Ochronę ustawia się na tym urządzeniu.</string>
     <string name="wct_windows_could_not_read_the_saved_vpn_pro">System Windows nie mógł odczytać zapisanych profili VPN. Przywróć poprawną kopię konfiguracji.</string>
     <string name="wct_select_a_vpn_profile_with_an_available_w">Wybierz profil VPN z dostępnym silnikiem Windows.</string>

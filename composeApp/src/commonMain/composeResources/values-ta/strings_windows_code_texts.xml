@@ -71,7 +71,7 @@
     <string name="wct_import_and_back_up_wireguard_and_openvpn">WireGuard, OpenVPN சுயவிவர இறக்குமதி மற்றும் காப்புப்பிரதி</string>
     <string name="wct_playback_protection">இயக்கப் பாதுகாப்பு</string>
     <string name="wct_openvpn_service_credentials">OpenVPN சேவைச் சான்றுகள்</string>
-    <string name="wct_the_selected_vpn_profile_starts_automati">தேர்ந்த VPN சுயவிவரம் உள்ளமைந்த பிளேயரில் ஆதரிக்கப்படும் ஸ்ட்ரீம்களுக்குத் தானாகத் தொடங்கும்.</string>
+    <string name="wct_the_selected_vpn_profile_starts_automati">தேர்ந்த VPN சுயவிவரம் உள்ளமைந்த பிளேயரில் ஆதரிக்கப்படும் ஸ்ட்ரீம்களுக்குத் தானாகத் தொடங்கும். VPN தோல்வியடைந்தால் அது பாதுகாப்பவை இயங்காது. VPN இன்றி ஒருபோதும் அனுப்பப்படாது.</string>
     <string name="wct_openvpn_2_is_selected_automatically_for">ஆதரிக்கப்படும் UDP துண்டாக்கச் சுயவிவரங்களுக்கு OpenVPN 2 தானாகத் தேர்வாகும். பாதுகாப்பு இந்தச் சாதனத்தில் அமைக்கப்படும்.</string>
     <string name="wct_windows_could_not_read_the_saved_vpn_pro">Windows சேமித்த VPN சுயவிவரங்களைப் படிக்க முடியவில்லை. சரியான அமைப்புக் காப்புப்பிரதியை மீட்டமைக்கவும்.</string>
     <string name="wct_select_a_vpn_profile_with_an_available_w">Windows இயந்திரம் உள்ள VPN சுயவிவரத்தைத் தேர்ந்தெடுக்கவும்.</string>

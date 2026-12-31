@@ -71,7 +71,7 @@
     <string name="wct_import_and_back_up_wireguard_and_openvpn">导入和备份 WireGuard 与 OpenVPN 配置文件</string>
     <string name="wct_playback_protection">播放保护</string>
     <string name="wct_openvpn_service_credentials">OpenVPN 服务凭据</string>
-    <string name="wct_the_selected_vpn_profile_starts_automati">所选 VPN 配置文件会为内置播放器中支持的流自动启动。</string>
+    <string name="wct_the_selected_vpn_profile_starts_automati">所选 VPN 配置文件会为内置播放器中支持的流自动启动。 VPN 失效时，受保护的内容无法播放，绝不会绕过 VPN 发送。</string>
     <string name="wct_openvpn_2_is_selected_automatically_for">对支持的 UDP 分片配置文件会自动选用 OpenVPN 2。保护设置保存在本设备上。</string>
     <string name="wct_windows_could_not_read_the_saved_vpn_pro">Windows 无法读取已保存的 VPN 配置文件。请恢复有效的设置备份。</string>
     <string name="wct_select_a_vpn_profile_with_an_available_w">请选择带可用 Windows 引擎的 VPN 配置文件。</string>

@@ -71,7 +71,7 @@
     <string name="wct_import_and_back_up_wireguard_and_openvpn">Import a záloha profilov WireGuard a OpenVPN</string>
     <string name="wct_playback_protection">Ochrana prehrávania</string>
     <string name="wct_openvpn_service_credentials">Prihlasovacie údaje služby OpenVPN</string>
-    <string name="wct_the_selected_vpn_profile_starts_automati">Vybraný profil VPN sa pri podporovaných streamoch vo vstavanom prehrávači spustí sám.</string>
+    <string name="wct_the_selected_vpn_profile_starts_automati">Vybraný profil VPN sa pri podporovaných streamoch vo vstavanom prehrávači spustí sám. Keď VPN zlyhá, chránený obsah sa neprehrá. Bez VPN sa nikdy neposiela.</string>
     <string name="wct_openvpn_2_is_selected_automatically_for">OpenVPN 2 sa pre podporované profily s fragmentáciou UDP vyberá automaticky. Ochrana sa nastavuje v tomto zariadení.</string>
     <string name="wct_windows_could_not_read_the_saved_vpn_pro">Windows nedokázal prečítať uložené profily VPN. Obnovte platnú zálohu nastavenia.</string>
     <string name="wct_select_a_vpn_profile_with_an_available_w">Vyberte profil VPN s dostupným jadrom pre Windows.</string>

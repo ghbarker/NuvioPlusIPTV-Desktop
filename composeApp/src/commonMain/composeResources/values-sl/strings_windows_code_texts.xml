@@ -71,7 +71,7 @@
     <string name="wct_import_and_back_up_wireguard_and_openvpn">Uvoz in varnostna kopija profilov WireGuard in OpenVPN</string>
     <string name="wct_playback_protection">Zaščita predvajanja</string>
     <string name="wct_openvpn_service_credentials">Prijavni podatki storitve OpenVPN</string>
-    <string name="wct_the_selected_vpn_profile_starts_automati">Izbrani profil VPN se za podprte pretoke v vgrajenem predvajalniku zažene sam.</string>
+    <string name="wct_the_selected_vpn_profile_starts_automati">Izbrani profil VPN se za podprte pretoke v vgrajenem predvajalniku zažene sam. Če VPN odpove, se zaščitena vsebina ne predvaja. Brez VPN se nikoli ne pošlje.</string>
     <string name="wct_openvpn_2_is_selected_automatically_for">OpenVPN 2 se za podprte profile z razdrobljenostjo UDP izbere samodejno. Zaščita se nastavi v tej napravi.</string>
     <string name="wct_windows_could_not_read_the_saved_vpn_pro">Windows ni mogel prebrati shranjenih profilov VPN. Obnovite veljavno varnostno kopijo nastavitev.</string>
     <string name="wct_select_a_vpn_profile_with_an_available_w">Izberite profil VPN z razpoložljivim pogonom za Windows.</string>

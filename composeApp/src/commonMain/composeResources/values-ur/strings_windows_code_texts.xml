@@ -71,7 +71,7 @@
     <string name="wct_import_and_back_up_wireguard_and_openvpn">WireGuard اور OpenVPN پروفائل درآمد اور بیک اپ</string>
     <string name="wct_playback_protection">پلے بیک تحفظ</string>
     <string name="wct_openvpn_service_credentials">OpenVPN سروس اسناد</string>
-    <string name="wct_the_selected_vpn_profile_starts_automati">منتخب VPN پروفائل بلٹ اِن پلیئر میں معاون اسٹریمز کے لیے خود شروع ہوتا ہے۔</string>
+    <string name="wct_the_selected_vpn_profile_starts_automati">منتخب VPN پروفائل بلٹ اِن پلیئر میں معاون اسٹریمز کے لیے خود شروع ہوتا ہے۔ VPN ناکام ہو تو محفوظ چیزیں نہیں چلیں گی۔ وہ VPN کے بغیر کبھی نہیں بھیجی جاتیں۔</string>
     <string name="wct_openvpn_2_is_selected_automatically_for">معاون UDP فریگمنٹیشن پروفائلز کے لیے OpenVPN 2 خود منتخب ہوتا ہے۔ تحفظ اسی آلے پر طے ہوتا ہے۔</string>
     <string name="wct_windows_could_not_read_the_saved_vpn_pro">Windows محفوظ شدہ VPN پروفائل نہیں پڑھ سکا۔ درست ترتیبات کا بیک اپ بحال کریں۔</string>
     <string name="wct_select_a_vpn_profile_with_an_available_w">ایسا VPN پروفائل منتخب کریں جس کا Windows انجن دستیاب ہو۔</string>

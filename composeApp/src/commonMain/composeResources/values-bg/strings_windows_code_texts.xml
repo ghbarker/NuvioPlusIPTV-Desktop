@@ -71,7 +71,7 @@
     <string name="wct_import_and_back_up_wireguard_and_openvpn">Импортиране и архив на профили WireGuard и OpenVPN</string>
     <string name="wct_playback_protection">Защита на възпроизвеждането</string>
     <string name="wct_openvpn_service_credentials">Идентификационни данни за услугата OpenVPN</string>
-    <string name="wct_the_selected_vpn_profile_starts_automati">Избраният VPN профил се пуска автоматично за поддържаните потоци във вградения плейър.</string>
+    <string name="wct_the_selected_vpn_profile_starts_automati">Избраният VPN профил се пуска автоматично за поддържаните потоци във вградения плейър. Ако VPN откаже, пазеното от него няма да се пусне. Никога не минава без VPN.</string>
     <string name="wct_openvpn_2_is_selected_automatically_for">OpenVPN 2 се избира автоматично за поддържани профили с UDP фрагментация. Защитата се настройва на това устройство.</string>
     <string name="wct_windows_could_not_read_the_saved_vpn_pro">Windows не успя да прочете запазените VPN профили. Възстановете валиден архив на настройките.</string>
     <string name="wct_select_a_vpn_profile_with_an_available_w">Изберете VPN профил с наличен двигател за Windows.</string>

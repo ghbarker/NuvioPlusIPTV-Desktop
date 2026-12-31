@@ -71,7 +71,7 @@
     <string name="wct_import_and_back_up_wireguard_and_openvpn">ייבוא וגיבוי של פרופילי WireGuard ו-OpenVPN</string>
     <string name="wct_playback_protection">הגנת ניגון</string>
     <string name="wct_openvpn_service_credentials">פרטי כניסה לשירות OpenVPN</string>
-    <string name="wct_the_selected_vpn_profile_starts_automati">פרופיל ה-VPN שנבחר מופעל אוטומטית להזרמות נתמכות בנגן המובנה.</string>
+    <string name="wct_the_selected_vpn_profile_starts_automati">פרופיל ה-VPN שנבחר מופעל אוטומטית להזרמות נתמכות בנגן המובנה. אם ה-VPN נכשל, מה שהוא מגן עליו לא יתנגן. הוא לעולם לא נשלח בלי VPN.</string>
     <string name="wct_openvpn_2_is_selected_automatically_for">OpenVPN 2 נבחר אוטומטית לפרופילים נתמכים עם פיצול UDP. ההגנה נקבעת במכשיר זה.</string>
     <string name="wct_windows_could_not_read_the_saved_vpn_pro">Windows לא הצליח לקרוא את פרופילי ה-VPN השמורים. שחזרו גיבוי הגדרות תקין.</string>
     <string name="wct_select_a_vpn_profile_with_an_available_w">בחרו פרופיל VPN עם מנוע Windows זמין.</string>

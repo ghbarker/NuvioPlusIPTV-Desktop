@@ -71,7 +71,7 @@
     <string name="wct_import_and_back_up_wireguard_and_openvpn">WireGuardとOpenVPNのプロファイルの取り込みとバックアップ</string>
     <string name="wct_playback_protection">再生の保護</string>
     <string name="wct_openvpn_service_credentials">OpenVPN サービス認証情報</string>
-    <string name="wct_the_selected_vpn_profile_starts_automati">選んだVPNプロファイルは、内蔵プレーヤーの対応する配信で自動的に開始します。</string>
+    <string name="wct_the_selected_vpn_profile_starts_automati">選んだVPNプロファイルは、内蔵プレーヤーの対応する配信で自動的に開始します。 VPNに不具合があると保護対象は再生されません。VPNなしで送信されることはありません。</string>
     <string name="wct_openvpn_2_is_selected_automatically_for">対応するUDPフラグメントのプロファイルにはOpenVPN 2が自動選択されます。保護はこの端末で設定します。</string>
     <string name="wct_windows_could_not_read_the_saved_vpn_pro">Windowsで保存されたVPNプロファイルを読み取れませんでした。正しい設定バックアップを復元してください。</string>
     <string name="wct_select_a_vpn_profile_with_an_available_w">使用できるWindows用エンジンがあるVPNプロファイルを選んでください。</string>

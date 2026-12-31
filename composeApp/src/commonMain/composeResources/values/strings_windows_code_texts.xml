@@ -71,7 +71,7 @@
     <string name="wct_import_and_back_up_wireguard_and_openvpn">Import and back up WireGuard and OpenVPN profiles</string>
     <string name="wct_playback_protection">Playback protection</string>
     <string name="wct_openvpn_service_credentials">OpenVPN service credentials</string>
-    <string name="wct_the_selected_vpn_profile_starts_automati">The selected VPN profile starts automatically for supported streams in the built-in player.</string>
+    <string name="wct_the_selected_vpn_profile_starts_automati">The selected VPN profile starts automatically for supported streams in the built-in player. If the VPN fails, what it protects won’t play. It is never sent without the VPN.</string>
     <string name="wct_openvpn_2_is_selected_automatically_for">OpenVPN 2 is selected automatically for supported UDP fragment profiles. Protection is set on this device.</string>
     <string name="wct_windows_could_not_read_the_saved_vpn_pro">Windows could not read the saved VPN profiles. Restore a valid setup backup to recover them.</string>
     <string name="wct_select_a_vpn_profile_with_an_available_w">Select a VPN profile with an available Windows engine.</string>
